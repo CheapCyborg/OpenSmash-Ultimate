@@ -102,7 +102,7 @@ static void test_hello(void) {
     RbnHello h, back;
     memset(buf, 0, sizeof buf);
     h.player = 2; h.version = RBN_VERSION; h.agreed = 1; h.input_delay = 4; h.players = 3; h.assign = 4; h.delay_how = 2;
-    h.seed = 0x123456789abcdefull; h.t = 1000000000000ull; h.echo = 999000000000ull; h.hold = 4000; h.cost = 0; h.runs = 0;
+    h.seed = 0x123456789abcdefull; h.t = 1000000000000ull; h.echo = 999000000000ull; h.hold = 4000; h.cost = 0; h.runs = 0; h.comp_hash = 0;
     size_t k = rbn_hello_build(buf, sizeof buf, &h);
     CHECK(k == RBN_HELLO_BYTES, "HELLO: %zu bytes, expected %d", k, RBN_HELLO_BYTES);
     CHECK(buf[0] == RBN_MSG_HELLO && buf[1] == 2 && buf[2] == RBN_VERSION, "HELLO type/player/version at 0-2");
@@ -123,6 +123,12 @@ static void test_hello(void) {
     CHECK(k == RBN_HELLO_BYTES && buf[36] == 0 && buf[37] == 0 && buf[38] == 0xe5 && buf[39] == 0xd4 && buf[4] == 4 && buf[35] == 0, "HELLO what the game runs on at bytes 38-39");
     CHECK(rbn_hello_parse(buf, k, &back) && back.runs == 0xd4e5 && back.cost == 0 && back.input_delay == 4, "HELLO what the game runs on back");
     h.runs = 0;
+
+    /* (ranked: the profile's hash after everything else, in a hello 4 bytes longer; a short buffer gets the plain one) */
+    h.comp_hash = 0xdeadbeefu; h.runs = 0xd4e5; k = rbn_hello_build(buf, sizeof buf, &h);
+    CHECK(k == 44 && buf[38] == 0xe5 && buf[40] == 0xef && buf[43] == 0xde && rbn_hello_parse(buf, k, &back) && back.comp_hash == 0xdeadbeefu && back.runs == 0xd4e5, "HELLO the ranked profile's hash at bytes 40-43");
+    CHECK(rbn_hello_build(buf, RBN_HELLO_BYTES, &h) == RBN_HELLO_BYTES, "HELLO ranked, no room for the hash");
+    h.comp_hash = 0; h.runs = 0;
 
     /* (a joiner with no number: player -1 goes out as 0xFF) */
     h.player = -1; h.seed = 7; h.t = h.echo = h.hold = 0; h.agreed = 0;

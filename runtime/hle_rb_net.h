@@ -89,6 +89,7 @@ int rbn_parse(const uint8_t *buf, size_t len, RbnMsg *m);       /* 1: a valid me
  * no seed until it has chosen, so player 2 takes both at once). */
 enum { RBN_MSG_HELLO = 2 };
 #define RBN_HELLO_BYTES 40
+#define RBN_HELLO_COMP_BYTES 44   /* (a ranked game's hello: + the profile hash) */
 #define RBN_VERSION 18  /* (3: PADS in runs; 4: a frame hash final once its own pads are real; M6. 5: an ack and a frame heard per player;
                             * 6: Host/Join, a joiner's number from the host; M7. 7: RULES. 8: READY. 9: MENU. 10: the name tag in CHOICE.
                             * 11: no + in fights (no pause menu online): every game must take it out alike.
@@ -114,7 +115,18 @@ enum { RBN_MSG_HELLO = 2 };
  * Nothing is decided by it. Bits 0-1 the system (1 Windows, 2 Linux, 3 macOS), 2-3 the instruction set the game is
  * compiled for (1 avx2, 2 x86-64-v2, 3 arm64, 0 another), 4-5 the processor's maker (1 Intel, 2 AMD, 3 another), 6 the
  * processor has FMA3, 7 a mod runs, 8-15 the first two hex digits of the build's commit. */
-typedef struct RbnHello { int player, version, agreed, input_delay; uint64_t seed, t, echo; uint32_t hold; int players, assign, delay_how, cost, runs; } RbnHello;
+typedef struct RbnHello { int player, version, agreed, input_delay; uint64_t seed, t, echo; uint32_t hold; int players, assign, delay_how, cost, runs; uint32_t comp_hash; } RbnHello;
+/* comp_hash (bytes 40-43, RBN_HELLO_COMP_BYTES): the competitive profile's hash (SSBU_COMPETITIVE, hle_competitive.c); 0 from a game without it,
+ * whose hello stops at byte 39 as before. A game with the profile on plays only a peer that sends the same value; a game with it off
+ * ignores it, so nothing changes for normal matches or older clients. */
+/* The competitive profile: 0 = off (the default; the hello then carries zeros, as every older game's does), else its version
+ * (hle_competitive.c sets it at start). The hash covers the version and every rule value the profile enforces
+ * (competitive_rule.h cr_profile_hash), so a game that enforces other values (a later or changed build) is not matched with
+ * this one. */
+extern int rbn_comp_profile;
+/* (the profile's integrity, hle_competitive.c: the build, no mods or plugins, the game data; folded into the hash) */
+extern uint32_t rbn_comp_integrity;
+uint32_t rbn_comp_hash(void);
 size_t rbn_hello_build(uint8_t *buf, size_t cap, const RbnHello *h);
 /* The input delay for a round trip (ms), when it is left to the handshake (RB_DELAY=auto): 1 up to 50 ms,
  * one more for each 50 ms, at most 5. The rest of the trip the rollback covers (RBN_MAX_BACK frames). */

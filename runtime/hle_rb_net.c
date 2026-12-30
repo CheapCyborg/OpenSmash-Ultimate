@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include "hle_rb_net.h"
 #include "hle_rb_autodelay.h"   /* (0.6.0: rbn_auto_v5_delay) */
+#include "competitive_rule.h"
 
 #define MASK (RBN_RING - 1)
 
@@ -256,6 +257,11 @@ int rbn_parse(const uint8_t *b, size_t len, RbnMsg *m) {
     return i == m->count;
 }
 
+int rbn_comp_profile;
+uint32_t rbn_comp_integrity;
+/* (profile 1 hashed the list of the offsets it cleared; profile 2 hashes the values it enforces and the game's integrity:
+ * competitive_rule.h) */
+uint32_t rbn_comp_hash(void) { return cr_profile_hash(rbn_comp_profile, CR_IMAGE, rbn_comp_integrity); }
 size_t rbn_hello_build(uint8_t *b, size_t cap, const RbnHello *h) {
     if (cap < RBN_HELLO_BYTES || h->player < -1 || h->player >= RBN_PLAYERS) return 0;   /* (-1: a joiner with no number yet) */
     memset(b, 0, RBN_HELLO_BYTES);
@@ -267,7 +273,9 @@ size_t rbn_hello_build(uint8_t *b, size_t cap, const RbnHello *h) {
     put64(b + 8, h->seed); put64(b + 16, h->t); put64(b + 24, h->echo); put32(b + 32, h->hold);
     b[36] = (uint8_t)(h->cost >= 1 && h->cost <= 3 ? h->cost : 0);   /* (0.6.0: the Auto delay v5 cost + 1) */
     b[38] = (uint8_t)h->runs; b[39] = (uint8_t)(h->runs >> 8);   /* (0.6.4: what this game runs on, for the other's log) */
-    return RBN_HELLO_BYTES;
+    if (!h->comp_hash || cap < RBN_HELLO_COMP_BYTES) return RBN_HELLO_BYTES;
+    put32(b + 40, h->comp_hash);   /* (a ranked game's only: every other hello stays the 40 bytes it was) */
+    return RBN_HELLO_COMP_BYTES;
 }
 #define RBN_DELAY_MAX 8
 #define RBN_ONLINE_DELAY_MAX 9   /* (the online rule's: 150 ms one way is 9 frames) */
@@ -327,15 +335,16 @@ int rbn_auto_v5_delay(long eff_us, int bump, int old) {
 }
 int rbn_hello_parse(const uint8_t *b, size_t len, RbnHello *h) {
     /* (a version 1 hello, 16 bytes, is read far enough to say which version the other game speaks) */
-    if ((len != RBN_HELLO_BYTES && len != 16) || b[0] != RBN_MSG_HELLO || (b[1] >= RBN_PLAYERS && b[1] != 0xFF)) return 0;
+    if ((len != RBN_HELLO_BYTES && len != RBN_HELLO_COMP_BYTES && len != 16) || b[0] != RBN_MSG_HELLO || (b[1] >= RBN_PLAYERS && b[1] != 0xFF)) return 0;
     memset(h, 0, sizeof *h);
     h->player = b[1] == 0xFF ? -1 : b[1]; h->version = b[2]; h->agreed = b[3]; h->seed = get64(b + 8);
-    if (len == RBN_HELLO_BYTES) {
+    if (len >= RBN_HELLO_BYTES) {
         h->input_delay = b[4]; h->players = b[5]; h->assign = b[6] <= RBN_PLAYERS ? b[6] : 0;
         h->delay_how = b[7] == 1 || b[7] == 2 ? b[7] : 0;
         h->t = get64(b + 16); h->echo = get64(b + 24); h->hold = get32(b + 32);
         h->cost = b[36] >= 1 && b[36] <= 3 ? b[36] : 0;
         h->runs = b[38] | b[39] << 8;
+        if (len == RBN_HELLO_COMP_BYTES) h->comp_hash = get32(b + 40);
     }
     return 1;
 }

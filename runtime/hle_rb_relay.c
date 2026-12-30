@@ -93,7 +93,7 @@ static void sink(u32 src, const void *data, u32 len) {
         return;
     }
     /* (a HELLO of another version is not one to wait for either: its game says it every 16 ms, and the wait would last its longest) */
-    int v = len == RBN_HELLO_BYTES && ((const u8 *)data)[0] == RBN_MSG_HELLO ? ((const u8 *)data)[2] : 0;
+    int v = (len == RBN_HELLO_BYTES || len == RBN_HELLO_COMP_BYTES) && ((const u8 *)data)[0] == RBN_MSG_HELLO ? ((const u8 *)data)[2] : 0;
     seen_note(src, v && here_version > 0 && v != here_version ? 0 : at, v, NULL);
     AcquireSRWLockExclusive(&q_lock);
     if (q_tail - q_head < QN) {

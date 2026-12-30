@@ -81,6 +81,7 @@ extern u64 gpu_stat_batches, gpu_stat_lists, gpu_stat_draws, gpu_stat_dispatches
     gfx_skip_target, gfx_stat_unmap_dropped;
 u64 present_frames(void);
 void movie_test_start(void);   /* (hle_movie_skip.c) SSBU_SKIP_MOVIES, SSBU_SEQ's mark movie */
+void competitive_start(void);   /* (hle_competitive.c) SSBU_COMPETITIVE=1: rule bytes cleared each frame */
 void test_fight_start(void);   /* (hle_fight_test.c) SSBU_FIGHT_HASH, SSBU_DETERMINISTIC, SSBU_DEBUG_MATCH... */
 void gfx_report_compiles(void (*line)(const char *text));
 void gfx_status_lines(void);
@@ -2315,8 +2316,10 @@ static int nro_linked(const RtModule *mod) {
     return 0;
 }
 
+int competitive_on(void);   /* (hle_competitive.c: SSBU_COMPETITIVE=1: no mod's plugin) */
 static void load_plugin_dlls(void) {
 #ifdef _WIN32
+    if (competitive_on()) return;
     char list[1200], line[1200], root[1024];
     snprintf(list, sizeof list, "%s/../skyline/plugin_dlls.txt", rt_data_dir);
     FILE *f = fopen(list, "r");
@@ -3090,6 +3093,8 @@ int main(int argc, char **argv) {
         h264_open_ahead(folder);
     }
     test_fight_start();
+    competitive_start();
+    ranked_start();   /* (net_ranked.c) */
 #ifndef _WIN32
 #ifndef __APPLE__
     void gfx_nv_cache_early(void);   /* (gpu_d3d11.c, #638: NVIDIA's driver cache path before SDL loads the Vulkan driver) */
