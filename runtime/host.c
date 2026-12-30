@@ -2780,6 +2780,29 @@ static int game_refused(int quiet, const char *path, const char *detail) {
     return 0;
 }
 
+int rt_game_kind_room = -1;   /* (hle_fighter_registry.c) */
+
+/* Whether a library of this id fits this runtime (tools/build/identity.py); a developer's SSBU_GAME_ID_CHECK=0 only says so. */
+static int game_id_fits(int quiet, const char *path, const char *id) {
+    if (!*rt_game_id || !*id || !strcmp(rt_game_id, id)) return 1;
+    char detail[160];
+    snprintf(detail, sizeof detail, "it was made for another recompiler or interface (its id %.32s, this runtime's %s): build the game library again",
+             id, rt_game_id);
+    const char *check = getenv("SSBU_GAME_ID_CHECK");
+    if (!check || strcmp(check, "0")) return game_refused(quiet, path, detail);
+    fprintf(stderr, "[boot] game library %s: %s (SSBU_GAME_ID_CHECK=0: used all the same)\n", path, detail);
+    return 1;
+}
+
+/* The id in the small file beside the library, before a gigabyte is loaded. Without the file the library's own says it. */
+static int game_id_file_fits(int quiet, const char *path, FILE *f) {
+    char id[33] = {0};
+    if (!f) return 1;
+    if (fscanf(f, "%32[0-9a-f]", id) != 1) id[0] = 0;
+    fclose(f);
+    return game_id_fits(quiet, path, id);
+}
+
 #ifdef _WIN32
 /* Why Windows did not load it, for the log: error 126 is "not found" for the file itself and for a library it needs. */
 static void game_load_why(const wchar_t *path, DWORD error, char *out, size_t n) {
@@ -2805,6 +2828,10 @@ static int game_open(int quiet) {
     if (!slash) return game_refused(quiet, RT_GAME_LIBRARY, "the program's own folder is not known");
     wcscpy(slash + 1, L"" RT_GAME_LIBRARY);
     snprintf(path, sizeof path, "%ls", wide);
+    wchar_t beside[MAX_PATH + 32];
+    wcscpy(beside, wide);
+    wcscpy(wcsrchr(beside, L'\\') + 1, L"" RT_GAME_ID_FILE);
+    if (!game_id_file_fits(quiet, path, _wfopen(beside, L"rb"))) return 0;
     HMODULE lib = LoadLibraryExW(wide, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
     if (!lib) {
         game_load_why(wide, GetLastError(), detail, sizeof detail);
@@ -2824,6 +2851,9 @@ static int game_open(int quiet) {
     if (slash) snprintf(slash + 1, sizeof path - (size_t)(slash + 1 - path), "%s", RT_GAME_LIBRARY);
 #endif
     if (!slash) return game_refused(quiet, RT_GAME_LIBRARY, "the program's own folder is not known");
+    char beside[sizeof path];
+    snprintf(beside, sizeof beside, "%.*s%s", (int)(strrchr(path, '/') + 1 - path), path, RT_GAME_ID_FILE);
+    if (!game_id_file_fits(quiet, path, fopen(beside, "rb"))) return 0;
     void *lib = dlopen(path, RTLD_NOW | RTLD_LOCAL);
     if (!lib) return game_refused(quiet, path, dlerror());
     RtGameEntry *entry = (RtGameEntry *)dlsym(lib, RT_GAME_ENTRY);
@@ -2852,6 +2882,7 @@ static int game_open(int quiet) {
         snprintf(detail, sizeof detail, "it is built for game interface %u, and this runtime's is %u", t ? t->abi : 0, RT_GAME_ABI);
         return game_refused(quiet, path, detail);
     }
+    if (!game_id_fits(quiet, path, t->id ? t->id : "")) return 0;
     static const u32 sizes[4] = RT_GAME_SIZES;
     if (memcmp(t->sizes, sizes, sizeof sizes)) {
         snprintf(detail, sizeof detail, "its structures are not this runtime's (their sizes %u %u %u %u, here %u %u %u %u): "
@@ -2909,6 +2940,7 @@ static int game_open(int quiet) {
     rt_module_sdk = *t->boot[2];
     game_nros = t->nros;
     game_nro_count = t->nro_count;
+    rt_game_kind_room = t->kind_room;
     fprintf(stderr, "[boot] game library %s: interface %u, %u runtime functions bound, %u hook slots, %u NROs\n", path,
             t->abi, t->import_count, hooks, t->nro_count);
     return 1;

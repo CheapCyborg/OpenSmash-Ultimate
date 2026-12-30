@@ -1,0 +1,10 @@
+# The Python packages of the build and the tests, pinned: `dev setup` installs them into work/toolchain/python,
+# an environment of the project's own, never the system's.
+pycryptodomex==3.24.2
+numpy==2.6.0; python_version >= "3.12"
+numpy==2.3.5; python_version < "3.12"
+pillow==13.0.0; python_version >= "3.11"
+zstandard==0.25.0; python_version < "3.14"
+# (the tests' differential runs keep the words capstone decodes, so they depend on its version)
+capstone==5.0.9
+unicorn==2.1.4

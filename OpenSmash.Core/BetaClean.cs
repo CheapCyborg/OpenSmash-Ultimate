@@ -22,7 +22,7 @@ namespace OpenSmash.Core
         static readonly TimeSpan T = TimeSpan.FromSeconds(2);
 
         /// <summary>the parts of the log whose lines are kept only in a form listed in Forms</summary>
-        public static readonly string[] Closed = { "net", "online", "nex", "discord", "yuzu", "results", "swkbd", "keyboard", "mii", "guest" };
+        public static readonly string[] Closed = { "net", "online", "nex", "discord", "yuzu", "results", "swkbd", "keyboard", "mii", "guest", "ranked" };
         /// <summary>the game's other parts: kept, with Values' rules</summary>
         public static readonly string[] Open =
         {
@@ -31,7 +31,7 @@ namespace OpenSmash.Core
             "aspect", "mod", "menu", "rb-io", "gputime", "pl", "ipc", "frame rate", "bench", "ro", "gpu times", "framing", "find", "css", "album", "vic", "test",
             "ring", "plugins", "paramconfig", "overlay", "latency", "hunt", "host1x", "probe", "panes", "opus", "n12", "motion", "loop", "kept", "hid", "game", "cs",
             "clock", "capture", "vi", "shader", "rtld", "present", "icache", "hudcalls", "fiber", "env", "debug", "d3d debug", "camwide", "camtrace", "camobj", "aoc",
-            "d3d11", "timing", "perf", "NRO hook", "host", "web",
+            "d3d11", "start", "competitive", "timing", "perf", "NRO hook", "host", "web",
         };
         // (the mods' own loaders, by the start of their tag; another plugin's lines are hidden)
         static readonly string[] OpenStarts = { "arcropolis", "smashline", "skyline" };
@@ -78,7 +78,7 @@ namespace OpenSmash.Core
             ("yuzu", new[] { @"game UDP wire profile=(yuzu|eden) .*", @"this client build currently requires Windows" }),
             ("results", new[] { @"match played \((?<t>.*)\)( with the account's ticket)?: the lobby answered HTTP \d+(?<t2>.*)", @"a match not sent: the (game plays on no official lobby|official lobby's name) \((?<a>.*)\).*" }),
             ("swkbd", new[] { @"""(?<t>.*)"" \(\d+ to \d+ characters\): (typed on the on-screen keyboard|cancelled|[a-z' -]{1,60})", @"answered with SSBU_SWKBD's text \(\d+ bytes\)" }),
-            ("keyboard", Array.Empty<string>()), ("guest", Array.Empty<string>()),
+            ("keyboard", Array.Empty<string>()), ("guest", Array.Empty<string>()), ("ranked", Array.Empty<string>()),
             ("mii", new[] { @"\d+ of your Miis, from .*" }),
             // [rb] link: the rollback's own connection (the rest of [rb] is open)
             ("rb link", new[]

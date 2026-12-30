@@ -1,0 +1,188 @@
+"""`dev test`: the one test runner. Every file is a process of its own, several at a time.
+
+A test file says what it needs in a module-level tuple, read without running it:
+
+    NEEDS = ("game",)
+
+    cc         the C compiler of this system: the workspace's own. A test that does not say so finds what the PC has
+    game       a built game library (`dev game`)
+    dotnet     the .NET SDK
+    windows, linux, macos   that system
+
+A need this PC does not meet is a SKIP with its reason, never a failure; --strict makes it one. A file that fails beside
+many others is run once more beside few: if it then passes, it is reported as such, since a test that cannot run beside
+others is a defect of the test. The report is written as results come, so a run that is stopped leaves what it had."""
+import ast
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+
+from . import toolchain, workspace
+
+ROOT = workspace.ROOT
+TESTS = os.path.join(ROOT, "tests")
+DOTNET = ("core", "desktop", "desktop-native", "launcher_localization", "launcher_settings", "launcher_yuzu_ui")
+SYSTEM_NEEDS = {"desktop-native": ("windows",), "launcher_localization": ("windows",), "launcher_settings": ("windows",),
+                "launcher_yuzu_ui": ("windows",)}
+LONG = {"tests/desktop": 1500}   # seconds, where one file may take longer than the others (about 13 minutes on 16 processors)
+FEW = 3                          # how many run beside each other the second time
+BUILDING = threading.Lock()      # the C# checks build the same projects into the same folders: one after the other
+
+
+def needs_of(file):
+    """The NEEDS a Python test file declares, or ()."""
+    with open(file, encoding="utf-8") as f:
+        tree = ast.parse(f.read(), file)
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "NEEDS" for t in node.targets):
+            return tuple(ast.literal_eval(node.value))
+    return ()
+
+
+def unmet(needs):
+    """Why this PC cannot run a test with these needs, or None."""
+    for need in needs:
+        if need in workspace.SYSTEMS:
+            if need != workspace.SYSTEM:
+                return f"it is for {need}"
+        elif need == "game":
+            from . import game
+            if not os.path.isfile(game.library()):
+                return "it needs a game library: dev game"
+        elif need == "dotnet":
+            if not toolchain.dotnet():
+                return "it needs the .NET SDK: dev setup"
+        elif need == "cc":
+            if not toolchain.compiler_there():
+                return "it needs the compiler: dev setup"
+        else:
+            raise SystemExit(f"NEEDS names {need!r}, which tools/build/testing.py does not know")
+    return None
+
+
+def find(paths):
+    """[(name, command, needs)] of every test under `paths` (default: all)."""
+    wanted = [os.path.abspath(p) for p in paths] or [TESTS]
+    for p in wanted:
+        if not os.path.exists(p):
+            raise SystemExit(f"{p}: no such test")
+
+    def inside(p):
+        return any(os.path.normcase(p) == os.path.normcase(w) or os.path.normcase(p).startswith(os.path.normcase(w) + os.sep) for w in wanted)
+    found = []
+    for folder, dirs, files in os.walk(TESTS):
+        dirs[:] = sorted(d for d in dirs if d not in ("bin", "obj", "__pycache__"))
+        for n in sorted(files):
+            full = os.path.join(folder, n)
+            if n.startswith("test_") and n.endswith(".py") and inside(full):
+                rel = os.path.relpath(full, ROOT).replace("\\", "/")
+                found.append((rel, [toolchain.python(), "-m", "unittest", "discover", "-s", folder, "-p", n], needs_of(full)))
+    for name in DOTNET:
+        folder = os.path.join(TESTS, name)
+        if os.path.isdir(folder) and (inside(folder)):
+            found.append((f"tests/{name}", ["dotnet", "run", "--project", folder, "-c", "Release"], ("dotnet", *SYSTEM_NEEDS.get(name, ()))))
+    return found
+
+
+def ended(command, env, limit):
+    """(exit code, what it said) of a command, stopped with everything it started after `limit` seconds."""
+    apart = {} if os.name == "nt" else {"start_new_session": True}
+    p = subprocess.Popen(command, cwd=ROOT, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **apart)
+    try:
+        said, _ = p.communicate(timeout=limit)
+        return p.returncode, said.decode("utf-8", "replace")
+    except subprocess.TimeoutExpired:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
+        else:
+            import signal
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        p.kill()
+        try:
+            said, _ = p.communicate(timeout=10)
+        except subprocess.TimeoutExpired:   # (something it started left its group and holds the pipe)
+            said = b""
+        return 1, said.decode("utf-8", "replace") + f"\nstopped after {limit} s"
+
+
+def one(test, limit):
+    name, command, needs = test
+    why = unmet(needs)
+    if why:
+        return {"test": name, "result": "skip", "why": why, "seconds": 0, "ran": 0}
+    limit = max(limit, LONG.get(name, 0))
+    t0 = time.monotonic()
+    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1", PYTHONPATH=TESTS, DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_NOLOGO="1")
+    if not {"cc", "game"} & set(needs):
+        for name_ in toolchain.ADDED:
+            env.pop(name_, None)
+    code, said = 0, ""
+    if command[0] == "dotnet":
+        command = [toolchain.dotnet(), *command[1:]]
+        with BUILDING:
+            code, said = ended([command[0], "build", *command[3:], "-v", "q"], env, limit)
+        command.insert(2, "--no-build")
+    if not code:
+        code, said = ended(command, env, limit)
+    ran = re.search(r"^Ran (\d+) test", said, re.M)
+    skipped = re.search(r"skipped=(\d+)", said)
+    if ran and skipped and code in (0, 5) and int(ran.group(1)) <= int(skipped.group(1)):   # (its own unittest.SkipTest)
+        return {"test": name, "result": "skip", "why": "it skips itself here (its own unittest.SkipTest)", "seconds": round(time.monotonic() - t0, 1), "ran": 0}
+    return {"test": name, "result": "pass" if code == 0 else "fail", "seconds": round(time.monotonic() - t0, 1),
+            "ran": int(ran.group(1)) if ran else 0, "skipped": int(skipped.group(1)) if skipped else 0,
+            **({"output": said[-6000:]} if code else {})}
+
+
+def run(paths=(), strict=False, jobs=None, limit=300, report=None, say=print):
+    """Run them; returns the exit code. report: also written there as JSON."""
+    tests = find(paths)
+    if not tests:
+        say("no tests there")
+        return 1
+    jobs = jobs or max(2, min(12, (os.cpu_count() or 4) - 4))
+    t0, results = time.monotonic(), []
+
+    def keep():
+        if report:
+            os.makedirs(os.path.dirname(os.path.abspath(report)), exist_ok=True)
+            with open(report, "w", encoding="utf-8") as f:
+                json.dump(results, f, indent=1)
+
+    def each(some, at_once):
+        with ThreadPoolExecutor(at_once) as pool:
+            for job in as_completed([pool.submit(one, t, limit) for t in some]):
+                yield job.result()
+    # the C# checks first: they are the longest, and the end of a run should not wait for one of them
+    for r in each(sorted(tests, key=lambda t: t[1][0] != "dotnet"), jobs):
+        results.append(r)
+        keep()
+        if r["result"] == "fail":
+            say(f"FAIL  {r['test']} ({r['seconds']} s)")
+    failed = {r["test"]: r for r in results if r["result"] == "fail"}
+    if len(tests) > FEW and jobs > FEW and failed:
+        for r in each([t for t in tests if t[0] in failed and t[1][0] != "dotnet"], FEW):
+            if r["result"] == "pass":
+                failed[r["test"]].update(result="alone", why="it fails beside many tests and passes beside few")
+    results.sort(key=lambda r: r["test"])
+    keep()
+    count = {k: [r for r in results if r["result"] == k] for k in ("pass", "alone", "skip", "fail")}
+    for r in count["alone"]:
+        say(f"ALONE {r['test']}: {r['why']}")
+    whys = {}
+    for r in count["skip"]:
+        whys[r["why"]] = whys.get(r["why"], 0) + 1
+    for why, n in sorted(whys.items()):
+        say(f"SKIP  {n} file{'s' if n != 1 else ''}: {why}")
+    for r in count["fail"]:
+        say(f"\n==== {r['test']}\n{r['output'][-2500:]}")
+    say(f"\n{len(count['pass']) + len(count['alone'])} of {len(results)} test files passed ({sum(r['ran'] for r in results)} tests), "
+        f"{len(count['fail'])} failed, {len(count['skip'])} skipped, in {time.monotonic() - t0:.0f} s")
+    return 1 if count["fail"] or (strict and count["skip"]) else 0

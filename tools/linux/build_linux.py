@@ -61,7 +61,8 @@ RUNTIME_INCLUDES = ["-I", os.path.join(RUNTIME, "linux", "include"), "-I", os.pa
                     "-I", os.path.join(DXVK_INCLUDE, "directx"), "-I", os.path.join(SYSROOT, "usr", "include", "SDL2"),
                     "-I", os.path.join(VKD3D_SRC, "include"), "-I", GEN,
                     "-I", os.path.join(REPO, "third_party", "vulkan-headers", "include")]
-if KIT:   # (libvpx's headers with it: codec_lib)
+OWN_CODECS = KIT or bool(os.environ.get("OSN_CODECS_DIR"))   # (`dev`'s builds have ours on every system: tools/build/toolchain.py)
+if OWN_CODECS:   # (libvpx's headers with it: codec_lib)
     RUNTIME_INCLUDES += ["-I", os.path.join(REPO, "third_party", "libvpx")]
 # Newer compilers (clang 21+, GCC 14+) make some long-standing warnings errors: a 0.6.0 source that passed
 # CI's clang 18 stopped Steam Deck and CachyOS players' builds (0.6.1: hle_rb_state.c, long long * for
@@ -86,9 +87,11 @@ SPIRV_SHIM_HEADERS = [os.path.join(REPO, "tools", n) for n in ("hlsl_spirv.h", "
 # library's symbol table. The program stays as it is (-fno-pic, -no-pie). The cost, which only the
 # game can measure: each switch's jump table is offsets added to its address, not addresses, and the
 # loader relocates the modules' tables of functions when it loads the library.
-GAME_DLL = "--game-dll" in sys.argv
+GAME_DLL = "--game-dll" in sys.argv or "--library" in sys.argv
 GAME_DLL_FLAGS = ["-fPIC", "-fvisibility=hidden"]
 LIBRARY = os.path.join(OUT, game_dll.SO)
+# --library <id> (tools/build/game.py): the game library alone, which says it was made to fit <id> (tools/build/identity.py)
+GAME_ID = arg("--library", "")
 LIBRARY_OBJ = os.path.join(OUT, "game")
 if GAME_DLL:
     RUNTIME_DEFINES = RUNTIME_DEFINES + ["-D" + game_dll.DEFINE]
@@ -377,11 +380,17 @@ def nro_table_text():
             + f"const u32 rt_nro_count = {len(nros)};\n")
 
 
+def kind_room():
+    """The fighter kinds main's code has room for (tools/recomp.py main_kind_room), for the library to say."""
+    import recomp
+    return recomp.main_kind_room([src for _n, src, _o in modules()])
+
+
 def library_jobs(headers):
     """--game-dll: the library's own objects, of gen/game_tables.c (tools/game_dll.py) and gen/nro_table.c, compiled
     as the game is (GAME_DLL_FLAGS), into LIBRARY_OBJ."""
     record, why, jobs = objcache.Record(LIBRARY_OBJ), Counter(), []
-    for name, text in ((game_dll.TABLES, game_dll.tables_text(RUNTIME)), ("nro_table.c", nro_table_text())):
+    for name, text in ((game_dll.TABLES, game_dll.tables_text(RUNTIME, GAME_ID, kind_room())), ("nro_table.c", nro_table_text())):
         src = os.path.join(GEN, name)
         write_if_changed(src, text)
         job = (src, os.path.join(LIBRARY_OBJ, name[:-2] + ".o"), "-O1", GAME_DLL_FLAGS + MARKS)
@@ -491,6 +500,16 @@ def link_map(exe):
     return []
 
 
+def program_command(rsp, exe, options=()):
+    """The command that links the program from the objects `rsp` lists (tools/build/engine.py's build links with it too)."""
+    return [CLANG, *TARGET, "-fuse-ld=lld", "-no-pie", "@" + rsp, "-o", exe,
+            os.path.join(VKD3D_BUILD, "linux", "libvkd3d-shader.a"), codec_lib("opus"), codec_lib("vpx"),
+            "-L" + DXVK_LIBS, "-l:libdxvk_d3d11.so.0", "-l:libdxvk_dxgi.so.0", "-l:libSDL2-2.0.so.0",
+            "-lstdc++", "-lm", "-lpthread", "-ldl", "-lrt",
+            "-Wl,-rpath,$ORIGIN/lib", "-Wl,--allow-shlib-undefined", "-Wl,-z,noexecstack", "-Wl,--build-id",
+            *MARKS_PLACE, *options]
+
+
 def link():
     objs = []
     rt_out = os.path.join(OUT, "rt")
@@ -509,12 +528,7 @@ def link():
     with open(rsp, "w") as f:
         f.write("\n".join('"%s"' % o.replace("\\", "/") for o in objs))
     t0 = time.time()
-    code, out = run([CLANG, *TARGET, "-fuse-ld=lld", "-no-pie", "@" + rsp, "-o", exe,
-                     os.path.join(VKD3D_BUILD, "linux", "libvkd3d-shader.a"), codec_lib("opus"), codec_lib("vpx"),
-                     "-L" + DXVK_LIBS, "-l:libdxvk_d3d11.so.0", "-l:libdxvk_dxgi.so.0", "-l:libSDL2-2.0.so.0",
-                     "-lstdc++", "-lm", "-lpthread", "-ldl", "-lrt",
-                     "-Wl,-rpath,$ORIGIN/lib", "-Wl,--allow-shlib-undefined", "-Wl,-z,noexecstack", "-Wl,--build-id",
-                     *MARKS_PLACE, *link_map(exe)])
+    code, out = run(program_command(rsp, exe, link_map(exe)))
     if code:
         errors = [l for l in out.splitlines() if "error" in l.lower()] or out.splitlines()
         print("link failed\n" + "\n".join(errors)[:6000])
@@ -524,12 +538,7 @@ def link():
     with open(os.path.join(OUT, "ssbu.syms"), "w", newline="\n") as f:
         f.write(syms.stdout)
     if HOST_LINUX:   # (the program looks for them in lib/ beside it: -rpath $ORIGIN/lib)
-        for so in ("libdxvk_d3d11.so.0", "libdxvk_dxgi.so.0"):
-            src, dst = os.path.join(DXVK_LIBS, so), os.path.join(OUT, "lib", so)
-            if not os.path.exists(dst) or os.path.getsize(dst) != os.path.getsize(src):
-                os.makedirs(os.path.dirname(dst), exist_ok=True)
-                shutil.copy2(src, dst)
-        own_sdl2()
+        libraries_beside()
     if HOST_LINUX:   # (the commit it is built from, for its log and reports, as tools/recomp.py's link does)
         import build_commit
         if BESIDE:   # (what every source file held: after_link.py)
@@ -538,6 +547,16 @@ def link():
             build_commit.record(exe)
     print(f"linked {len(objs)} objects into {exe} ({os.path.getsize(exe) / 1048576:,.0f} MB) in {time.time() - t0:,.0f}s")
     return library is None or link_library(library)
+
+
+def libraries_beside():
+    """The libraries the program looks for in lib/ beside it."""
+    for so in ("libdxvk_d3d11.so.0", "libdxvk_dxgi.so.0"):
+        src, dst = os.path.join(DXVK_LIBS, so), os.path.join(OUT, "lib", so)
+        if not os.path.exists(dst) or os.path.getsize(dst) != os.path.getsize(src):
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copy2(src, dst)
+    own_sdl2()
 
 
 def own_sdl2():
@@ -552,6 +571,53 @@ def own_sdl2():
         ctypes.CDLL(kit.SDL2)
     except OSError:
         shutil.copy2(kit.SDL2_LIB, dst)
+
+
+def library_objects():
+    """What the game library is linked from (link's), or None: why not is said."""
+    found = sorted(os.path.join(LIBRARY_OBJ, n) for n in os.listdir(LIBRARY_OBJ) if n.endswith(".o"))
+    for name, src_dir, out_dir in modules():
+        ours, why = occ_build.linux_objects(src_dir, ISA)
+        if why:
+            print(f"link failed\n{name}: {why}")
+            return None
+        found += [os.path.join(out_dir, n) for n in sorted(module_objects(src_dir))] + ours
+    return found
+
+
+def library_alone():
+    """--library: the game's modules compiled and linked into LIBRARY; no runtime, no program."""
+    global STEPS
+    if not modules():
+        raise SystemExit(f"no recompiled game in {os.path.join(PORT, 'build')} (tools/recomp.py all)")
+    print(f"instruction set: {ISA} ({ISA_WHY})")
+    import objstore
+    objstore.unpack(PORT)
+    use_tree()
+    os.makedirs(GEN, exist_ok=True)
+    headers = objcache.digest_files([os.path.join(RUNTIME, n) for n in os.listdir(RUNTIME) if n.endswith(".h")])
+    jobs = in_order(library_jobs(headers) + game_jobs())
+    if not jobs and os.path.isfile(LIBRARY):
+        print(f"{LIBRARY}: up to date")
+        return True
+    shown = progress.Build(JOBS, link=LINK)
+    shown.module("game", 0, [(job[0], estimate(job)) for job in jobs])
+    STEPS = new_ladder()
+    with progress.Line(shown.status, title="building the game library"):
+        try:
+            if not compile_all(jobs, "game", shown):
+                return False
+        finally:
+            STEPS.end(OUT)
+        shown.begin("link")
+        if os.path.exists(LIBRARY):
+            os.remove(LIBRARY)
+        objs = library_objects()
+        ok = objs is not None and link_library(objs)
+        shown.end("link")
+    if ok:
+        isa.record(OUT, ISA, ISA_TOLD)
+    return ok
 
 
 def link_library(objs):
@@ -598,8 +664,8 @@ def link_only():
 def codec_lib(name):
     """libopus or libvpx for the link: cross-compiling, the sysroot's static library; on Linux,
     the system's static one if it has one (then the program needs no copy at run time), else its
-    shared one. With the build kit, ours from third_party/ (tools/codec_libs.py), static too."""
-    if KIT:
+    shared one. With the build kit, or `dev`, ours from third_party/ (tools/codec_libs.py), static too."""
+    if OWN_CODECS:
         import codec_libs
         which = {"opus": "opus", "vpx": "libvpx"}[name]
         return codec_libs.build_static(OUT, CLANG, CFLAGS, LLVM_AR, which=(which,), jobs=JOBS,
@@ -670,6 +736,8 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     if "--ahead" in sys.argv:
         return ahead()
+    if "--library" in sys.argv:
+        return library_alone()
     if not os.path.exists(os.path.join(VKD3D_BUILD, "linux", "libvkd3d-shader.a")):
         raise SystemExit("vkd3d-shader is not built: run tools/linux/build_vkd3d.py linux")
     vkd3d = isa.recorded(os.path.join(VKD3D_BUILD, "linux"))   # (none: an older version built it, with its own flags)

@@ -24,9 +24,10 @@
 #include "module.h"
 #include "hookable.h"
 
-/* (2: the library may ask for the marks' table, ssbu_store_marks: a program of 1 would not know, and its first store
+/* (3: the library says what it was made to fit, RtGameTables.id, and main's kinds, kind_room.
+ * 2: the library may ask for the marks' table, ssbu_store_marks: a program of 1 would not know, and its first store
  * would end it. The number stays alone on its line: tools/game_dll.py abi() reads it) */
-#define RT_GAME_ABI 2
+#define RT_GAME_ABI 3
 #define RT_GAME_ENTRY "rt_game_tables"
 /* the library's file: beside the program (on macOS in the app's Contents/Frameworks) */
 #ifdef _WIN32
@@ -39,6 +40,12 @@
 #define RT_GAME_LIBRARY "ssbu_game.so"
 #define RT_GAME_EXPORT __attribute__((visibility("default")))
 #endif
+/* The library's id beside it, one line: read before the library is loaded, so that a stale one is refused at once. The
+ * id (tools/build/identity.py) is a digest of the recompiler, the runtime functions the game's C is written for, the
+ * headers it includes and the instruction set; the engine has its own in rt_game_id (tools/game_dll.py writes it). An
+ * empty one on either side is not compared. */
+#define RT_GAME_ID_FILE "ssbu_game.id"
+extern const char rt_game_id[];
 /* what this file is compiled for, as tools/isa.py names it (its flags define these macros) */
 #if defined(__aarch64__) || defined(_M_ARM64)
 #define RT_GAME_ISA "arm64"
@@ -66,6 +73,8 @@ typedef struct RtGameTables {
     const RtGameOrig *origs;        /* the original of each function the runtime wraps by address */
     u32 orig_count;
     RtHook *const *hooks;           /* the library's hook slots, as its constructors listed them (newest first) */
+    const char *id;                 /* what the library was made to fit (rt_game_id) */
+    int kind_room;                  /* the fighter kinds main's code has room for (tools/fighter_kinds.py room), -1: not known */
 } RtGameTables;
 #define RT_GAME_SIZES {(u32)sizeof(RtGameTables), (u32)sizeof(RtModule), (u32)sizeof(Cpu), (u32)sizeof(RtHook)}
 typedef const RtGameTables *RtGameEntry(void);

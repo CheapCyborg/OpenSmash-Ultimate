@@ -57,7 +57,7 @@ import patient  # noqa: E402
 ROOT = os.path.dirname(TOOLS)
 DEPS = os.path.join(ROOT, "deps")
 LLVM_DIR = os.path.join(DEPS, "llvm")
-MSVC_DIR = os.path.join(DEPS, "msvc")
+MSVC_DIR = os.environ.get("OSN_MSVC_DIR") or os.path.join(DEPS, "msvc")   # (tools/build/toolchain.py: the workspace's)
 DOWNLOADS = os.path.join(DEPS, "downloads")
 RECORD = "windowsmash.json"   # in each folder, written last (cc.py reads it too)
 USER_AGENT = "OpenSmash-msvc-deps"

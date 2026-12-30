@@ -1,0 +1,35 @@
+# The new build (`dev`), as a developer runs it, on the three systems. No game files: the made-up game of tools/mac/boottest.
+# (Phase B3 of docs/architecture/target-architecture.md makes this the one CI workflow; until then it runs beside the others.)
+name: foundation
+on:
+  pull_request:
+  push:
+    branches: [main, "feat/**"]
+permissions:
+  contents: read
+concurrency:
+  group: foundation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: The system's own parts (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq bison flex libsdl2-dev python3-pil fontconfig fonts-dejavu-core
+      - name: The pinned tools
+        run: python tools/dev/cli.py setup --only engine
+      - run: python tools/dev/cli.py doctor
+      - name: The engine
+        run: python tools/dev/cli.py build --release
+      - name: The build's own tests, and the engine with the made-up game
+        run: python tools/dev/cli.py test tests/test_build_system.py tests/test_engine_build.py tests/test_source_inventory.py --strict

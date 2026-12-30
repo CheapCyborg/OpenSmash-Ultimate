@@ -45,7 +45,7 @@ ROOT = os.path.dirname(TOOLS)
 THIRD_PARTY = os.path.join(ROOT, "third_party")
 OPUS = os.path.join(THIRD_PARTY, "opus")
 VPX = os.path.join(THIRD_PARTY, "libvpx")
-OUT = os.path.join(ROOT, "build", "codecs")
+OUT = os.environ.get("OSN_CODECS_DIR") or os.path.join(ROOT, "build", "codecs")   # (tools/build/toolchain.py)
 OPUS_LIB = os.path.join(OUT, "opus.lib")
 VPX_LIB = os.path.join(OUT, "libvpx.lib")
 

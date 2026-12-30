@@ -1,0 +1,159 @@
+# Every outside tool and library the build uses: its version, where it comes from and its checksum.
+# `dev setup` fetches what this system lacks into work/toolchain/, checked; nothing is installed on the system and
+# no PATH is changed. Change a version here and nowhere else (tools/build/toolchain.py reads this file).
+#
+#   for         why it is needed; groups = who asks for it ("engine", "app")
+#   into        its folder in work/toolchain/ (default: <name>-<version>)
+#   strip       the archive's folder whose contents are taken;  keep: only the paths that match
+#   probe       a file that must be there afterwards
+# A new clang rebuilds every player's game code: the game library's id does not hold the compiler, its record does.
+
+[ninja]
+version = "1.13.2"
+for = "runs the engine's build"
+groups = ["engine"]
+licence = "Apache-2.0"
+[ninja.windows]
+url = "https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-win.zip"
+sha256 = "07fc8261b42b20e71d1720b39068c2e14ffcee6396b76fb7a795fb460b78dc65"
+size = 291570
+probe = "ninja.exe"
+[ninja.linux]
+url = "https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-linux.zip"
+sha256 = "5749cbc4e668273514150a80e387a957f933c6ed3f5f11e03fb30955e2bbead6"
+size = 134040
+probe = "ninja"
+[ninja.macos]
+url = "https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-mac.zip"
+sha256 = "c99048673aa765960a99cf10c6ddb9f1fad506099ff0a0e137ad8960a88f321b"
+size = 314051
+probe = "ninja"
+
+# macOS has none here: Apple's own clang comes with the SDK that Metal and AppKit need (the Command Line Tools).
+[llvm]
+version = "23.1.3"
+for = "compiles the engine and the game's code"
+groups = ["engine"]
+licence = "Apache-2.0 WITH LLVM-exception"
+[llvm.windows]
+url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.3/clang+llvm-23.1.3-x86_64-pc-windows-msvc.tar.zst"
+sha256 = "7e69dc07a4536b79ff24a651a2611990bf8eaab17ea560f1092707c4f31ba01d"
+size = 276320456
+strip = "clang+llvm-23.1.3-x86_64-pc-windows-msvc/"
+keep = ['bin/(clang-cl|lld-link|llvm-lib|clangd|clang-tidy)\.exe', 'lib/clang/\d+/include/.+', 'lib/clang/\d+/lib/windows/clang_rt\.(builtins|asan).*-x86_64.*']
+probe = "bin/clang-cl.exe"
+[llvm.linux]
+url = "https://mirrors.kernel.org/pub/tools/llvm/files/llvm-23.1.3-x86_64.tar.xz"
+sha256 = "54088c15729ff6dc559ece6bb287f5aa8bbd149b3443f48a4f8d50febbdc5c18"
+strip = "llvm-23.1.3-x86_64/"
+probe = "bin/clang"
+
+[sdl3]
+version = "3.4.18"
+for = "controllers (Windows), controllers and window (macOS)"
+groups = ["engine"]
+licence = "Zlib"
+[sdl3.windows]
+url = "https://github.com/libsdl-org/SDL/releases/download/release-3.4.18/SDL3-devel-3.4.18-VC.zip"
+sha256 = "78d84602ae616cfe26b33a73b7d3b9b6b56e8a6650e53d92c9c6ca938f747acd"
+size = 16902234
+strip = "SDL3-3.4.18/"
+keep = ['include/.+', 'lib/x64/SDL3\.(dll|lib)', 'LICENSE.*']
+probe = "lib/x64/SDL3.dll"
+[sdl3.macos]
+url = "https://github.com/libsdl-org/SDL/releases/download/release-3.4.18/SDL3-3.4.18.dmg"
+sha256 = "c1adf3da91108dbc3e4205da5dacebc203085d283fa89e86eb2c889abd03a853"
+size = 28519677
+strip = "SDL3.xcframework/macos-arm64_x86_64/"
+probe = "SDL3.framework/SDL3"
+
+[glslang]
+version = "16.6.0"
+for = "the Vulkan renderer's shader translator, ssbu_glslang.dll"
+groups = ["engine"]
+licence = "BSD-3-Clause and others (NOTICE.md)"
+[glslang.windows]
+url = "https://github.com/KhronosGroup/glslang/releases/download/16.6.0/glslang-16.6.0-windows-x86_64-release.zip"
+sha256 = "82bf434e69b9bb4829de7e2b4bc2c5e7a7861e53d66cf75e5cc70f5f694a8d9b"
+keep = ['(include|lib)/.+']
+probe = "lib/glslang.lib"
+
+# Until Vulkan is the only renderer (docs/architecture/target-architecture.md, phase H) the Linux engine needs these.
+[dxvk]
+version = "3.1.1"
+for = "Direct3D 11 on Linux, until the Vulkan renderer replaces it"
+groups = ["engine"]
+licence = "Zlib"
+into = "linux-parts/dxvk-native"
+[dxvk.linux]
+url = "https://github.com/doitsujin/dxvk/releases/download/v3.1.1/dxvk-native-3.1.1-steamrt-sniper.tar.gz"
+sha256 = "506fa1ea5bb6ce9a89e11436f7ab5191bc0196e8a577e0cf0b16a45bbc9991b7"
+probe = "usr/lib"
+
+[dxvk-headers]
+version = "3.1.1"
+for = "DXVK's headers"
+groups = ["engine"]
+licence = "Zlib"
+into = "linux-parts/dxvk-headers/include/native"
+[dxvk-headers.linux]
+url = "https://codeload.github.com/doitsujin/dxvk/tar.gz/refs/tags/v3.1.1"
+sha256 = "ef4944134f6c39d0937f265391db2d08bca33cd3a2f0ee9133e1eb55f1cc657c"
+strip = "dxvk-3.1.1/include/native/"
+probe = "windows"
+
+[directx-headers]
+version = "9df86f2"
+for = "the Direct3D headers DXVK is used with"
+groups = ["engine"]
+licence = "ZPL-2.1"
+into = "linux-parts/dxvk-headers/include/native/directx"
+[directx-headers.linux]
+url = "https://codeload.github.com/Joshua-Ashton/mingw-directx-headers/tar.gz/9df86f2341616ef1888ae59919feaa6d4fad693d"
+sha256 = "9c1b8bbfd2d6c758fac4d93c2808a46bc1eee429fe656b4f21b29e02615aa8aa"
+strip = "mingw-directx-headers-9df86f2341616ef1888ae59919feaa6d4fad693d/"
+probe = "d3d11.h"
+
+[vkd3d]
+version = "2.1"
+for = "turns Direct3D shaders into Vulkan's on Linux, until our own translator is alone"
+groups = ["engine"]
+licence = "LGPL-2.1-or-later"
+into = "linux-parts/src/vkd3d-2.1"
+[vkd3d.linux]
+url = "https://dl.winehq.org/vkd3d/source/vkd3d-2.1.tar.xz"
+sha256 = "7510146aff2adfb4ae07ab890701a607e5ff7c66e57100cfc9f630ec92eeda6a"
+strip = "vkd3d-2.1/"
+probe = "include/vkd3d_shader.h"
+
+[spirv-headers]
+version = "1.4.363.0"
+for = "vkd3d's build"
+groups = ["engine"]
+licence = "MIT"
+into = "linux-parts/src/SPIRV-Headers-vulkan-sdk-1.4.363.0"
+[spirv-headers.linux]
+url = "https://github.com/KhronosGroup/SPIRV-Headers/archive/refs/tags/vulkan-sdk-1.4.363.0.tar.gz"
+sha256 = "5b3a0d099f5c7649e29c0938476c462e71d66ad89a0bde42fa1ba3eb476956c9"
+strip = "SPIRV-Headers-vulkan-sdk-1.4.363.0/"
+probe = "include/spirv"
+
+# Taken only where the system has no .NET SDK of `accepts` or newer.
+[dotnet]
+version = "11.0.101"
+accepts = 8
+for = "builds the desktop app"
+groups = ["app"]
+licence = "MIT"
+[dotnet.windows]
+url = "https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.101/dotnet-sdk-11.0.101-win-x64.zip"
+sha512 = "990af75124d50732a6a9455cef83ed6bdccb47e46a0aec558cddebcc7767efb7e2d84e1464dbf14f9343d00fbbee24ab43d3a82be0752e0736103a6be73d788f"
+probe = "dotnet.exe"
+[dotnet.linux]
+url = "https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.101/dotnet-sdk-11.0.101-linux-x64.tar.gz"
+sha512 = "295c0ef8402bc44557afca3ec502aae5cff0fd3b0311e3aa617b15b04d5346bec039012c109fc27f116ab4db2b96f3af0846d72b38dfc5fd7d1aa2c0fc2d6c06"
+probe = "dotnet"
+[dotnet.macos]
+url = "https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.101/dotnet-sdk-11.0.101-osx-arm64.tar.gz"
+sha512 = "17157f56307df0688f6c9fc0d1ef7904288b7c61b61a05c7cd046056aa22ba6421ab4b2f8dd9ad5baba7a4292e80f4a92e0f028c6c57b62d6853d285b5fdfbd1"
+probe = "dotnet"

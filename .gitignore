@@ -1,5 +1,7 @@
 # User-supplied or game-derived inputs and generated builds
 /build/
+# Everything `dev` generates (tools/build/workspace.py)
+/work/
 /dump/
 /data/
 /user/
@@ -84,7 +86,9 @@ __pycache__/
 .env
 .env.*
 !.env.example
-.vscode/
+.vscode/*
+!.vscode/launch.json
+!.vscode/tasks.json
 .idea/
 .DS_Store
 Thumbs.db

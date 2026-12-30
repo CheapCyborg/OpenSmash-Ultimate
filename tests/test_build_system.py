@@ -1,0 +1,258 @@
+"""The build system (tools/build, `dev`): what it promises, checked without a compiler or game files where it can be."""
+import io
+import json
+import os
+import sys
+import tarfile
+import tempfile
+import types
+import unittest
+import zipfile
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+from build import bench, engine, game, identity, ninja, play, testing, toolchain, workspace  # noqa: E402
+
+
+class Case(unittest.TestCase):
+    def folder(self):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        return t.name
+
+
+class Workspace(Case):
+    def test_everything_is_under_one_folder(self):
+        for p in (workspace.game("dump"), workspace.engine("dev"), workspace.run("dev"), workspace.toolchain("x")):
+            self.assertTrue(p.startswith(workspace.WORK + os.sep), p)
+
+    def test_a_profile_cannot_leave_it(self):
+        for bad in ("..", "a/b", "a\\b", "", "C:"):
+            with self.assertRaises(ValueError):
+                workspace.run(bad)
+
+    def test_an_unchanged_file_is_not_written(self):
+        f = os.path.join(self.folder(), "a", "b.txt")
+        self.assertTrue(workspace.write_if_changed(f, "x\n"))
+        self.assertFalse(workspace.write_if_changed(f, "x\n"))
+        self.assertTrue(workspace.write_if_changed(f, "y\n"))
+        self.assertEqual(os.listdir(os.path.dirname(f)), ["b.txt"])
+
+
+class Toolchain(Case):
+    def part(self, **more):
+        entry = {"version": "1", "for": "a test", "groups": ["engine"], "licence": "none",
+                 "windows": {"url": "https://example.invalid/a.zip", "sha256": "0" * 64, "probe": "bin/tool", **more}}
+        return toolchain.Part("tool", entry, "windows")
+
+    def test_every_pin_is_whole(self):
+        for system in workspace.SYSTEMS:
+            for p in toolchain.parts(system):
+                self.assertRegex(p.url, "^https://")
+                self.assertRegex(p.digest, "^[0-9a-f]{%d}$" % (64 if p.algorithm == "sha256" else 128), p.name)
+                self.assertTrue(p.licence and p.why and p.probe, p.name)
+
+    def test_a_path_out_of_the_folder_is_refused(self):
+        p = self.part()
+        for bad in ("../x", "a/../../x", "/etc/x", "C:/x", "a\\..\\..\\x"):
+            with self.assertRaises(toolchain.Failed, msg=bad):
+                toolchain.wanted(p, bad)
+
+    def test_only_what_is_kept_is_unpacked(self):
+        folder = self.folder()
+        archive = os.path.join(folder, "a.zip")
+        with zipfile.ZipFile(archive, "w") as z:
+            z.writestr("top/bin/tool", "1")
+            z.writestr("top/doc/manual", "2")
+            z.writestr("else/bin/tool", "3")
+        toolchain.unpack(self.part(strip="top/", keep=["bin/.+"]), archive, os.path.join(folder, "out"))
+        self.assertEqual([f for _d, _s, f in os.walk(os.path.join(folder, "out"))], [[], ["tool"]])
+
+    def test_a_tar_keeps_its_folders(self):
+        folder = self.folder()
+        archive = os.path.join(folder, "a.tar.gz")
+        with tarfile.open(archive, "w:gz") as t:
+            info = tarfile.TarInfo("top/bin/tool")
+            info.size = 1
+            t.addfile(info, io.BytesIO(b"1"))
+        toolchain.unpack(self.part(strip="top/"), archive, os.path.join(folder, "out"))
+        self.assertTrue(os.path.isfile(os.path.join(folder, "out", "bin", "tool")))
+
+    def test_another_file_than_the_pinned_one_is_not_kept(self):
+        folder = self.folder()
+
+        class Reply(io.BytesIO):
+            headers = {}
+        with mock.patch.object(workspace, "WORK", folder), mock.patch("urllib.request.urlopen", lambda *_a, **_k: Reply(b"not it")):
+            with self.assertRaises(toolchain.Failed):
+                toolchain.download(self.part(), lambda _m: None)
+        self.assertEqual(os.listdir(os.path.join(folder, "downloads")), [])
+
+    def test_the_callers_variable_wins(self):
+        with mock.patch.dict(os.environ, {"OSN_GAME_DIR": "mine"}):
+            self.assertNotIn("OSN_GAME_DIR", toolchain.environment())
+
+
+class Identity(Case):
+    def setUp(self):
+        identity.of.cache_clear()
+        self.addCleanup(identity.of.cache_clear)
+
+    def test_it_is_the_instruction_sets_own_and_steady(self):
+        a = identity.of("avx2")
+        self.assertRegex(a, "^[0-9a-f]{16}$")
+        identity.of.cache_clear()
+        self.assertEqual(a, identity.of("avx2"))
+        self.assertNotEqual(a, identity.of("x86-64-v2"))
+
+    def test_a_new_native_function_changes_it(self):
+        import recomp
+        a = identity.of("avx2")
+        identity.of.cache_clear()
+        with mock.patch.object(recomp, "hle_names", lambda: {"one_more"}):
+            self.assertNotEqual(a, identity.of("avx2"))
+
+    def test_a_header_of_the_interface_changes_it_and_its_line_ends_do_not(self):
+        import objcache
+        folder = self.folder()
+        header = os.path.join(folder, "recomp.h")
+
+        def with_text(data):
+            with open(header, "wb") as f:
+                f.write(data)
+            identity.of.cache_clear()
+            with mock.patch.object(objcache, "header_files", lambda *_a: [header]):
+                return identity.of("avx2")
+        self.assertEqual(with_text(b"a\nb\n"), with_text(b"a\r\nb\r\n"))
+        self.assertNotEqual(with_text(b"a\n"), with_text(b"b\n"))
+
+    def test_words_about_the_code_are_not_the_code(self):
+        a = identity.code("lift.py", b'"""About."""\nx = "# no comment"  # one\n\n\ndef f():\n    """Doc.\n    More."""\n    return 1\n')
+        self.assertEqual(a, 'x = "# no comment"\ndef f():\n    return 1')
+        self.assertEqual(a, identity.code("lift.py", a.replace("\n", "\r\n").encode()))
+        self.assertEqual(identity.code("recomp.py", b"def link():\n    pass\nx = 1\n"), "x = 1")   # (modcache.DRIVER_ONLY)
+
+    def test_both_sides_say_it(self):
+        import game_dll
+        self.assertIn('rt_game_id[] = "0123456789abcdef"', game_dll.funcs_text(engine.RUNTIME, "0123456789abcdef"))
+        self.assertIn('&hooks, "0123456789abcdef", 94};', game_dll.tables_text(engine.RUNTIME, "0123456789abcdef", 0x5e))
+
+    def test_the_side_file(self):
+        folder = self.folder()
+        self.assertIsNone(identity.recorded(folder))
+        identity.record(os.path.join(folder, "ssbu_game.dll"), "abc")
+        self.assertEqual(identity.recorded(folder), "abc")
+
+
+class NinjaFile(Case):
+    def test_a_path_with_a_space_and_a_drive(self):
+        self.assertEqual(ninja.path("C:\\a b\\$c"), "C$:\\a$ b\\$$c")
+
+    def test_the_file(self):
+        out = self.folder()
+        f = ninja.File(out, True)
+        f.compile("a.c", "obj/a.obj", ["cc", "/c", "a.c"], "a.c")
+        f.link("p.exe", ["obj/a.obj"], ["cc", "@p.exe.rsp"], ["x.lib"])
+        f.write()
+        with open(os.path.join(out, "build.ninja"), encoding="utf-8") as r:
+            text = r.read()
+        self.assertIn("deps = msvc", text)
+        self.assertIn("  cmd = cc /showIncludes /c a.c\n", text)
+        self.assertIn("build p.exe: link obj/a.obj | x.lib\n", text)
+        with open(os.path.join(out, "compile_commands.json"), encoding="utf-8") as r:
+            self.assertEqual(json.load(r)[0]["arguments"], ["cc", "/c", "a.c"])
+
+
+class Game(Case):
+    def test_only_the_games_own_modules_are_brought(self):
+        folder, work = self.folder(), self.folder()
+        for name in ("exefs/main", "exefs/subsdk0", "exefs/sdk", "nro/lua2cpp_mario.nro", "nro/a_mod.nro", "modules/romfs.cfg", "modules/main.reloc.bin"):
+            workspace.write_if_changed(os.path.join(folder, *name.split("/")), "x")
+        workspace.write_if_changed(os.path.join(folder, "nro", "bases.txt"), "lua2cpp_mario 1 2 A\na_mod 3 4 B\n")
+        workspace.write_if_changed(os.path.join(folder, "skyline", "plugins.json"), json.dumps({"p": {"module": "a_mod"}}))
+        with mock.patch.object(workspace, "WORK", work):
+            game.bring(folder, lambda _m: None)
+        found = sorted(os.path.relpath(os.path.join(d, n), os.path.join(work, "game", "dump")).replace(os.sep, "/")
+                       for d, _s, names in os.walk(work) for n in names)
+        self.assertEqual(found, ["exefs/main", "exefs/sdk", "exefs/subsdk0", "modules/romfs.cfg", "nro/bases.txt", "nro/lua2cpp_mario.nro"])
+        with open(os.path.join(work, "game", "dump", "nro", "bases.txt"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "lua2cpp_mario 1 2 A\n")
+
+    def test_another_folder_is_refused(self):
+        with self.assertRaises(game.Failed):
+            game.bring(self.folder(), lambda _m: None)
+
+
+class Play(Case):
+    def test_a_run_has_its_own_data_and_no_discord(self):
+        env = play.environment("dev", hidden=True)
+        self.assertEqual(env["SSBU_DATA_ROOT"], workspace.run("dev"))
+        self.assertEqual((env["SSBU_DISCORD"], env["SSBU_BETA_DATA"], env["SSBU_HEADLESS"]), ("0", "0", "1"))
+
+    def test_a_server_that_is_not_this_pc_is_refused(self):
+        with mock.patch.dict(os.environ, {"SSBU_LOBBY_SERVER": "play.example.org:7777"}):
+            with self.assertRaises(play.Failed):
+                play.environment("dev")
+        for here in ("127.0.0.1", "127.0.0.1:7777", "http://localhost:80/x", "[::1]:7", ""):
+            self.assertTrue(play.local(here), here)
+        for there in ("127.0.0.1.example.org", "example.org", "10.0.0.2:1", "https://example.org/127.0.0.1"):
+            self.assertFalse(play.local(there), there)
+
+
+class Bench(Case):
+    def one(self, median, spread=0.0):
+        return {"median": median, "spread": spread}
+
+    def test_a_change_inside_the_noise_is_no_change(self):
+        self.assertEqual(bench.verdict("first_frame_s", self.one(5.0, 0.9), self.one(6.5))[0], "same")
+        self.assertEqual(bench.verdict("first_frame_s", self.one(5.0), self.one(5.4))[0], "same")
+
+    def test_a_real_one_is(self):
+        self.assertEqual(bench.verdict("first_frame_s", self.one(5.0), self.one(6.5))[0], "worse")
+        self.assertEqual(bench.verdict("first_frame_s", self.one(6.5), self.one(5.0))[0], "better")
+        self.assertEqual(bench.verdict("stutters", self.one(0), self.one(3))[0], "same")
+        self.assertEqual(bench.verdict("stutters", self.one(0), self.one(9))[0], "worse")
+
+
+class Runner(Case):
+    def test_only_a_test_that_needs_a_compiler_gets_the_workspaces(self):
+        say = [sys.executable, "-c", "import os; raise SystemExit('OSN_A_TEST' in os.environ)"]
+        with mock.patch.object(toolchain, "ADDED", {"OSN_A_TEST"}), mock.patch.dict(os.environ, OSN_A_TEST="1"), \
+                mock.patch.object(toolchain, "compiler_there", lambda: True):
+            self.assertEqual(testing.one(("t", say, ()), 10)["result"], "pass")
+            self.assertEqual(testing.one(("t", say, ("cc",)), 10)["result"], "fail")
+
+    def test_the_projects_python_is_kept_whichever_python_asks(self):
+        with mock.patch.object(toolchain.sys, "version", "9.9.9 (another one)"):
+            other = toolchain.packages()
+        self.assertEqual(other, toolchain.packages())
+
+    def test_needs_are_read_without_running_the_file(self):
+        f = os.path.join(self.folder(), "test_x.py")
+        workspace.write_if_changed(f, 'NEEDS = ("game", "windows")\nraise SystemExit(3)\n')
+        self.assertEqual(testing.needs_of(f), ("game", "windows"))
+
+    def test_another_systems_test_is_skipped_with_its_reason(self):
+        other = next(s for s in workspace.SYSTEMS if s != workspace.SYSTEM)
+        r = testing.one(("t", [sys.executable, "-c", "raise SystemExit(1)"], (other,)), 10)
+        self.assertEqual((r["result"], r["why"]), ("skip", f"it is for {other}"))
+
+    def test_a_failure_is_one_and_a_hang_is_stopped(self):
+        self.assertEqual(testing.one(("t", [sys.executable, "-c", "raise SystemExit(1)"], ()), 10)["result"], "fail")
+        r = testing.one(("t", [sys.executable, "-c", "import time; time.sleep(30)"], ()), 1)
+        self.assertEqual(r["result"], "fail")
+        self.assertIn("stopped after 1 s", r["output"])
+
+
+class Command(Case):
+    def test_every_command_says_what_it_does(self):
+        spec = engine.load("osn_cli", os.path.join(ROOT, "tools", "dev", "cli.py"), [])
+        self.assertIsInstance(spec, types.ModuleType)
+        text = spec.parser().format_help()
+        for name in ("setup", "doctor", "game", "build", "run", "test", "bench", "clean"):
+            self.assertIn(name, text)
+
+
+if __name__ == "__main__":
+    unittest.main()

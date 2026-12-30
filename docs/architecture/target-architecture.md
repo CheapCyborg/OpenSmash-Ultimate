@@ -1,0 +1,1082 @@
+# Target architecture: the new foundation
+
+Status: **accepted** by the owner on 2026-12-30, with eight refinements that are worked into the text. **Phase A
+(section 21) is implemented**; what it left out is listed there. The rest is a plan: a line that is not marked
+"exists" describes the target. How phase A was built and measured:
+[`../research/2026-12-30-phase-a-build-foundation.md`](../research/2026-12-30-phase-a-build-foundation.md).
+
+Evidence is cited as `path:line`. Paths that start with a project name (`mkw/`, `totk/`, `kalamar/`, `las/`,
+`sw/`, `recompia/`, `longshot/`) are in the local clones under `G:\Projects\opensmash-references\`; the commits
+inspected are listed in section 2. All other paths are in this repository as it is today.
+
+Names used here: **engine** (the C program that runs the game, today `runtime/` → `ssbu.exe`), **game library**
+(the recompiled game, today `ssbu_game.dll`, 1 GB), **recompiler** (the Python tools that turn the player's
+dump into C and objects), **app** (the desktop launcher), **workspace** (everything generated on a PC).
+
+---
+
+## 1. Executive summary
+
+The project works, and its foundation does not scale. The measurements:
+
+| Fact today | Where |
+|---|---|
+| The engine is 110 C files in one flat folder; seven of them are over 3,000 lines (11,000 the largest) | `runtime/gpu_vk.c`, `hle_rb_core.c`, `gpu_d3d11.c`, `gpu_menu.c`, `hle_rb_state.c`, `net_relay.c`, `host.c` |
+| Which files are built is decided by a file-name pattern, copied in four build scripts | `tools/recomp.py` ~1874, `tools/linux/build_linux.py:298`, `tools/mac/build_mac.py`, `tools/linux/wintest.py:36` |
+| There are three separate build programs, one per system, and no real header tracking | the same three files |
+| The engine reads 612 different settings straight from the environment; the app and tools name 258 | `getenv("SSBU_…")` across `runtime/*.c` |
+| Logging is 3,153 `printf` and 1,649 `fprintf(stderr)` calls, with no levels | `runtime/*.c` |
+| The engine ends itself from 73 places | `ExitProcess` / `exit(` across `runtime/*.c` |
+| Linux and macOS build by imitating Windows: a `windows.h` of our own, and `_WIN32` tests in 63 files | `runtime/linux/win32.c`, `runtime/linux/include/windows.h` |
+| A player's install *is* a source checkout with generated files, settings, mods and the dump mixed in | the install's folder: `OpenSmash.Core/`, `build/`, `config/`, `dump/`, `mods/` side by side |
+| `tools/` holds 120 files at its top level: recompiler, installer, mods, updater, tests, all together | `tools/` |
+| 129 Python tests read engine sources as text by exact path, so moving a file breaks them | `tests/*.py` |
+| 13 CI workflows, 6 C# test projects, 3 launchers (Avalonia, WinForms, a Python web one), 26 root files of which 17 are start scripts | `.github/workflows/`, `tests/`, `OpenSmash.Launcher/`, `tools/weblauncher/`, the root |
+| Server names, the accounts project and the update source are compiled in, in 7 and more files | `runtime/net.h:67-76`, `OpenSmash.Core/OfficialLobby.cs`, `Updates.cs:18` |
+
+**The decisions, in one place:**
+
+1. **One command, `dev`, replaces every build, install and test script.** It is Python, it writes a Ninja file,
+   Ninja runs the compilers. No CMake.
+2. **Three products with hard boundaries:** `engine/` (C), `recomp/` (Python), `app/` (C#). They meet only
+   through `contracts/`: generated schemas and one documented launch interface.
+3. **The engine is organised by subsystem, not by file-name prefix,** with a rule that game-specific features
+   live in `engine/game/` and register themselves; no subsystem calls a feature by name.
+4. **The game library is always separate from the engine** and carries an identity the engine checks. The
+   one-program build goes away.
+5. **One table of settings** generates the engine's accessors, the app's schema and the documentation.
+6. **Everything generated lives in one workspace folder**, never in the source tree and never in the install's
+   program folder. An install stops being a checkout.
+7. **No service address is compiled in.** One endpoints file names every outside service; each has an interface
+   and today's provider behind it.
+8. **Tests mirror the source tree and declare what they need**; one runner; four CI workflows.
+9. **The game is a complete program once started.** The app signs in, installs, configures and launches; it may then be
+   closed. Session, online play, profiles, statistics and leaderboards belong to the engine (section 12).
+10. **State has a named lifetime** (application, guest runtime, player, online session, mode, match), each with its
+    own start, cleanup and reset, so modes and matches change without ending the program (section 8).
+11. **Performance is measured by a command and compared with an accepted baseline** (section 14).
+
+Decision 1 and decision 4 exist. Measured on the reference PC: clean engine build (110 sources) **7.3 s**; one source
+changed **0.7 s**; the widest header changed **6.3 s**; nothing changed **0.4 s**.
+
+---
+
+## 2. The seven reference projects
+
+| Project | Commit | Licence | Lineage | Build | What it does best | What to avoid from it |
+|---|---|---|---|---|---|---|
+| **mkw-recomp** (Mario Kart World) | 6373597e | MIT | from totk | Python → Ninja (`mkw/tools/build/build.py`) | Engine layout by subsystem; recursive source list (`:185-191`); objects mirror paths (`:530`); game id (`:198-209`); `compile_commands.json` for engine files only (`:729-740`); versioned plugin interface (`runtime/plugin/mkw_plugin.h:29,208`); tests mirror the tree, checked (`tools/tests/layout.py`); CI builds the engine with no game files | Its own features bypass its plugin interface (`core/boot/boot.c:417-424`); tests that cut functions out of source text |
+| **totk-pc-recomp** (Zelda) | b0bafd03 | MIT | from LASRecomp | Python → Ninja with compiler-written dependency files (`totk/tools/build_game.py:524,572`) | Recompiler cache: output in chunks, each with a key over everything that shaped it (`recomp/gen.py:1100`); patch files that verify the original instruction; test table with declared needs → SKIP (`tests/run_all.py:34-48`); setup events without text (`installer/events.py`) | Flat engine folder; 10,537-line files |
+| **Kalamar** (Splatoon 3) | 854d015d | MIT | fork of totk | as totk | The app ↔ engine contract as a versioned document (`engine/docs/launcher-interface.md`); status file replaced atomically (`engine/runtime/auto_match.c:191-211`); the app removes every variable it owns before launch (`launcher/src-tauri/src/launch.rs:43`); pinned, resumable setup (`installer/portable.rs:32-79`); signed updates with trial and rollback (`docs/releasing.md:60-110`); "the service never talks to a game" (`docs/architecture.md:86-102`); no server built in | Settings listed twice, by hand (`cfg.c` and `settings-schema.json`); its engine cannot be compiled without the game's layout |
+| **LASRecomp** (Link's Awakening) | f637469b | MIT | origin of the family | Makefile | Lifecycle: `launcher → boot → run → teardown` in one process (`runtime/main.c:177-194`); reset hooks placed by the linker (`runtime/hle.h:28-44`); crash-safe build cache (`runtime/build_cache.cpp`) | Makefile without dependency files; 8,914-line renderer |
+| **SavageWindRecomp** (Wind Waker HD) | 7931b278 | MIT | from LASRecomp | 1,454-line Makefile | A real command line with documented exit codes (`docs/cli.md`); JSON-lines channel to a launcher (`runtime/launcher_channel.h:1-31`); one command table for socket and console (`docs/CONTROL.md`); problem report zip | ~100 feature files flat in `runtime/`; a 1,707-line hand-written settings file |
+| **Recompia** | 4abf6f41 | GPL-3.0 | separate design, C++ | CMake | The game boundary: shared code names no game (`runtime/docs/GAME_BOUNDARY.md`); features as a table of `install/remove/frame` with hooks they own (`core/pkp_feature.h:25`, `pkp_game.cpp:121-148`); one settings table generating docs and schema (`apps/settings_doc.cpp`); log with levels and tags (`log.h:57`); `diag/` folder; swappable online backends (`runtime/src/net/lobby.h:96-122`, `services/ldn_backend.h:21-35`); paired `init`/`shutdown` (`src/core/runtime.cpp:39,131`); prepare/adopt/revert of a game build | ~45 scripts that edit generated code as text; no automated tests in its build |
+| **Longshot** | fa2cc03a | GPL-3.0 | fork of mkw | Python | Objects cached by content (`nx2/build.py:600`); release in content-addressed parts, only changed parts downloaded (`scripts/make_setup_parts.py`); the tag is the only version (`docs/versioning.md:6`); tests declare needs in the file | ~730 `getenv` lines; its own note that text-cut tests break on renames |
+
+Our licence is GPL-3.0-or-later, so ideas and code from all seven are usable with attribution in `NOTICE.md`.
+None of the seven has rollback netcode, a ranked mode, or a separate desktop app as large as ours: those parts
+are ours to design.
+
+---
+
+## 3. Adoption matrix
+
+"Ours today" names where it is now. "Adopt" is the decision.
+
+| Subsystem | Ours today | Strongest reference | Adopt | Makes unnecessary |
+|---|---|---|---|---|
+| Build system | 3 Python programs, own scheduling, digest of top-level headers | mkw / totk: Python writes Ninja | Python `dev` → Ninja, compiler-written dependencies | `recomp.py` `link()`, `build_linux.py`, `build_mac.py`, `objcache.py` for engine objects, `runtime_compile_check.py` |
+| Source discovery | name pattern ×4 | mkw: recursive, by folder | By place: exists as `tools/source_inventory.py` | the four patterns, the `LEFT_OUT` tables |
+| Toolchain | `cc.py` searches 5 places; `msvc_deps.py` downloads | Kalamar: pinned with SHA-256; SW/LAS: one pinned compiler on all systems | One data file of pins, `dev setup` fetches into the workspace | PATH searches, `find_python.*`, `python_path.txt` |
+| Game library | optional (`--game-dll`), interface number + struct sizes (`runtime/game_dll.h:29`) | mkw: content id + side file | Always separate; id = hash of generator + CPU interface headers; checked before loading | the one-program build and its link path |
+| Generated code cache | per-module stamps (`modcache.py`), object keys (`objcache.py`) | totk: per-chunk keys; LAS: atomic publish | Keep our keys, make every input explicit, publish a finished game build atomically | stale-object classes of bug |
+| Game patches | `tools/hooks.txt`, wraps by address in C | totk: patch files that verify the original word | Sites in data files under `recomp/game/`, original bytes verified | hand-kept address lists |
+| Engine layout | flat, prefix names | mkw (C), Recompia (game boundary) | Subsystem folders + `engine/game/` | the name-pattern rule itself |
+| Features / extensions | `HLE_WRAP` scattered; features called by name from `host.c:3096` and from inside rollback (`hle_rb_core.c:1844`) | Recompia feature table; LAS linker sections; mkw plugin interface | `FEATURE()` registration, hooks owned by the feature, events from core systems | calls into features from core files |
+| Settings | 612 env names, ~14 files in `config/`, `SettingCatalog.cs` | Recompia: one table → schema + docs | One table → C, JSON schema, docs | `SettingCatalog.cs`, `SettingDefaults.cs`, per-file readers |
+| Lifecycle | `main` at `host.c:2958`, 73 exits | Recompia init/shutdown; LAS reset hooks | Ordered stages, one exit path, reset hooks | scattered `ExitProcess` |
+| Logging / diagnostics | `printf`; `debug_*.c` | Recompia levels+tags, `diag/`; mkw flight recorder | `log.h` with levels and tags; `engine/diag/` | raw prints |
+| Platform layer | Win32 imitated on Linux/macOS | mkw `platform.h` (`plat_*`) | `engine/platform/` with one header, three folders | `runtime/linux/win32.c` (in time) |
+| App ↔ engine | env variables in, log text out | Kalamar interface document | Launch file in, status file out, exit codes, capability probe | text scraping of `play.log` |
+| Online boundaries | names compiled in | Kalamar (service), Recompia (in-engine backends) | Endpoints file + backend interfaces | 7 copies of the lobby names |
+| Setup | `build_game.py` 2,539 lines + 3 installers | Kalamar/totk: fingerprinted, resumable steps, events | Steps with keys and typed progress events | `install_*.ps1`, `install-*.sh`, `rebuild-all.ps1` |
+| Updates | GitHub releases, whole tree | Kalamar signed manifest; Longshot parts | Signed manifest, content-addressed parts, behind an interface | `Updater.cs`'s rewrite of lobby files |
+| Tests | 308 flat Python files, 55 C tests in `tools/dev/`, 6 C# projects | mkw mirror; totk/Longshot needs | Mirror the tree, declared needs, one runner | text-reading tests |
+| CI | 13 workflows | mkw `ci.yml` | 4 workflows | 9 workflows |
+| Versioning | `release_version.txt`, `source_version.txt`, `version.ini`, `build_commit.txt` | Longshot: tag only | One `VERSION` file, checked against the tag | the other three |
+
+---
+
+## 4. Assessment of what exists
+
+**Genuinely good, keep (section 20 lists them):** the lifter and its register passes; our own code compiler for
+cold functions (no reference has one); the compile ladder; the rollback engine's behaviour; the Vulkan and
+Direct3D 11 renderers' behaviour; the NEX and relay code; the Avalonia app; the game-library loader's checks.
+
+**Structural problems:**
+
+1. *No boundaries.* `host.c` starts features by name (`competitive_start(); ranked_start();`, 3096-3097).
+   The rollback core closes the program for the ranked mode from 7 places (`comp_close`, `hle_rb_core.c:1844`).
+   A feature cannot be added without editing core files.
+2. *The file name is the build system.* A file named `rank_x.c` is silently not built; a file in a subfolder is
+   refused by a checker (`tools/dev/runtime_compile_check.py`).
+3. *Three builds.* Each system has its own source rule, object naming and staleness rule; Linux links every
+   object in the folder, stale ones included.
+4. *Settings have no owner.* 612 names, each read where it is used, defaults in the code, documentation by hand,
+   and the app keeps its own list.
+5. *Install = checkout.* Updating means changing sources under a player's generated files; our data folder is
+   shared with upstream's (`%LOCALAPPDATA%\OpenSmash`).
+6. *Competing implementations:* three launchers; two mod front ends (`tools/modmanager` web UI, the app's Mods
+   page); two staging conventions (`build/`, `build/run/`); the older project `ssbu-recomp/` (604 files) kept
+   whole for one source file and four small tool modules.
+7. *Tests police text.* 129 tests open engine sources by path; a reorganisation breaks them without any
+   behaviour changing.
+
+---
+
+## 5. Technology stack
+
+| Area | Choice | Why |
+|---|---|---|
+| Engine language | C17, Objective-C for Metal, small C++ only where a dependency demands | It is what exists and works; a rewrite to C++ buys nothing |
+| Recompiler, build tool | Python 3.12+, standard library only for `dev` itself | Already the language of the recompiler; players already get a Python |
+| Build executor | **Ninja** | Section 9 |
+| Compiler | **Clang, one pinned version on all three systems** (clang-cl mode with the Windows SDK on Windows) | One compiler means one set of generated-code behaviour to validate, which rollback determinism depends on |
+| App | C# / .NET, Avalonia | Exists, cross-platform, 32,000 lines of working UI |
+| In-game UI | The engine's own menu code, moved under `engine/ui/` | Exists; no reason to add a UI library now |
+| Settings file | One INI file, written line-preserving | Simple to parse in C and C#; players can edit it; mkw and Recompia do the same |
+| Contracts | JSON Schema, generated | Read natively by C# and Python |
+| Tests | Python `unittest` under one runner; C unit tests built by `dev`; `dotnet test` | No new dependency needed |
+| CI | GitHub Actions, replaceable: every job is one `dev` command | Independence: CI holds no logic |
+
+**Not chosen: CMake.** Only Recompia uses it, and Recompia still needs ~45 scripts around it. Our build's hard
+parts are things CMake does not help with: 1 GB of generated C in thousands of chunks with content keys, a
+second compiler of our own, a per-file fallback ladder, and running on players' PCs with a toolchain we ship.
+CMake would add a dependency to every player's setup and a second language to maintain, to gain project-file
+generation we do not need (the editor support comes from `compile_commands.json`, which Ninja writes).
+
+**Not chosen: Make** (LAS, SW): no Windows story without MSYS2, no compiler-written dependencies in theirs.
+
+**Not chosen now: Zig as the C compiler** (LAS, SW, Recompia) or llvm-mingw (Kalamar). Attractive, because
+one download cross-compiles everywhere. But it changes the Windows ABI and runtime library under a renderer and
+a rollback engine validated on clang-cl. Recorded as a later experiment behind the toolchain file, not a
+foundation decision.
+
+---
+
+## 6. The target repository
+
+```
+/
+├── dev  dev.cmd                 the one command (thin starters for tools/dev)
+├── README.md  LICENSE  NOTICE.md  CONTRIBUTING.md  SECURITY.md  AGENTS.md
+├── VERSION                      the only version number
+├── toolchain.toml               every outside tool and library: version, URL, SHA-256, per system
+├── .clangd  .editorconfig  .gitattributes  .gitignore  .mailmap
+│
+├── engine/                      the C program that runs the game
+│   ├── include/engine/          headers other products may read: cpu.h, game_abi.h, plugin.h
+│   ├── core/                    boot (main, stages, shutdown), settings, log, events, feature registry
+│   ├── cpu/                     guest CPU state, dispatch, exceptions/unwind, fibers
+│   ├── kernel/                  threads, sync, handles, svc; memory/ (guest address space)
+│   ├── loader/                  game library loading and checks, NRO modules, rtld
+│   ├── sdk/                     replacements of the console SDK the game calls
+│   │   ├── libc/  fs/  hid/  applet/  nv/  time/  …
+│   ├── services/                console services over IPC (vi, audio, …)
+│   ├── gfx/
+│   │   ├── common/              guest GPU state, shader translation, texture decode, display pacing
+│   │   ├── vk/  d3d11/  metal/  one folder per back end, behind gfx/backend.h
+│   ├── audio/
+│   ├── input/                   pads: usb, bluetooth, GameCube adapter, calibration
+│   ├── net/
+│   │   ├── link/                datagram transports: direct, relay, STUN, UPnP
+│   │   ├── lobby/               lobby back ends behind lobby.h: own lobby (NEX), rooms, direct
+│   │   ├── nex/                 the NEX protocol
+│   │   └── endpoints.c          reads the endpoints file; the only place addresses enter
+│   ├── rollback/                save/restore of state, input sync, session, statistics. No policy
+│   ├── ui/                      in-game menus and overlay
+│   ├── diag/                    crash reports, watchdog, profiler, perf sessions, flight recorder
+│   ├── mods/                    players' mods: file mods, Skyline plugins, material fixes
+│   ├── game/                    everything that knows it is Smash, one folder per feature
+│   │   ├── fighters/  select/  mastery/  movie/  fight_test/  online_delay/  competitive/  …
+│   ├── platform/
+│   │   ├── platform.h           the only way engine code asks the system for anything
+│   │   ├── windows/  linux/  macos/
+│   └── third_party/             small sources compiled into the engine (hde, zstd, tex_decode)
+│
+├── recomp/                      Python package: the player's dump → C → objects
+│   ├── formats/                 nca, nsz, nso, nro, arc, prc, msbt, romfs
+│   ├── analysis/                function discovery, exception tables, coverage (cold code)
+│   ├── lift/                    AArch64 → C, register and vector passes
+│   ├── occ/                     our own code compiler for cold functions
+│   ├── emit/                    chunking, keys, generated tables (game functions, modules)
+│   ├── game/                    this game's data: versions, patch sites, hooks, fighter kinds
+│   └── shaders/                 ahead-of-time shader compile
+│
+├── app/
+│   ├── Core/                    logic without a window
+│   │   ├── Services/            interfaces + providers: identity, lobby directory, updates, ladder
+│   ├── Desktop/                 the Avalonia app
+│   └── App.slnx
+│
+├── contracts/                   what products agree on; mostly generated, all checked in
+│   ├── settings.def             THE table of settings (source of truth)
+│   ├── settings.schema.json     generated
+│   ├── launch.schema.json  status.schema.json  result.schema.json
+│   ├── endpoints.schema.json
+│   └── INTERFACE.md             app ↔ engine: launch file, status file, exit codes, probes. Versioned
+│
+├── tools/
+│   ├── dev/                     the `dev` command: doctor, setup, game, build, run, test, package
+│   ├── build/                   ninja writer, source inventory, toolchain, object keys, ladder
+│   ├── setup/                   the steps a player's setup runs (shared with `dev game`)
+│   ├── mods/                    mod installation and conversion
+│   ├── release/                 packaging, manifest, signing
+│   └── repo/                    checks of the repository itself (layout, licence inventory, docs links)
+│
+├── tests/                       mirrors the tree above
+│   ├── engine/…  recomp/…  tools/…  contracts/…
+│   ├── app/                     Core.Tests, Desktop.Tests
+│   ├── integration/             tests that run the built engine (need: game)
+│   └── _lib/                    harness: needs, C unit test helper, lobby stand-in
+│
+├── assets/                      fonts, icons, media, locales/
+├── third_party/                 vendored libraries built separately (enet, opus, libvpx, vulkan-headers)
+├── docs/
+│   ├── player/                  install, playing, multiplayer, mods, per-system notes
+│   ├── dev/                     building, debugging, testing, releasing
+│   ├── architecture/            this document, then one page per subsystem as it lands
+│   ├── adr/                     decisions
+│   ├── research/                dated findings
+│   └── reference/               generated: settings, command line, exit codes
+└── .github/workflows/           ci.yml  release.yml  nightly.yml  site.yml
+
+(not in git)  work/              the workspace on a developer's PC: see section 9
+```
+
+**Who may depend on whom** (checked by `tools/repo/`):
+
+```mermaid
+flowchart TD
+  contracts --> engine
+  contracts --> app
+  contracts --> recomp
+  recomp -- "game library (objects)" --> engine
+  engine_include["engine/include"] --> recomp
+  tools --> recomp
+  tools --> engine
+  tools --> app
+  app -. "starts, per INTERFACE.md" .-> engine
+```
+
+Inside the engine:
+
+```mermaid
+flowchart BT
+  platform --> core
+  core --> cpu --> kernel --> loader
+  kernel --> sdk & services
+  core --> gfx & audio & input & net
+  net --> rollback
+  gfx & input & sdk --> ui
+  rollback & ui & net & sdk & mods --> game
+  core --> diag
+```
+
+Rules: arrows point from what is used to what uses it. `platform` uses nothing of ours. Nothing outside
+`engine/game/` includes a header from `engine/game/`. Only `engine/platform/<system>/` includes a system header.
+`engine/rollback/` knows no mode (casual, ranked): it publishes events.
+
+Folders do not get a README each. What a subsystem is for, what it owns and what it may use is one page per
+subsystem in `docs/architecture/`, written when the subsystem has something to say that its headers do not.
+
+---
+
+## 7. Migration matrix
+
+Actions: **K** keep in place · **M** move · **S** split · **C** consolidate · **R** reimplement · **X** remove after
+verification.
+
+### Root files
+
+| Today | Action | Destination |
+|---|---|---|
+| `README.md`, `LICENSE`, `NOTICE.md`, `CONTRIBUTING.md`, `SECURITY.md`, `.gitattributes`, `.gitignore`, `.mailmap`, `AGENTS.md` | K | root (rewritten for the new identity) |
+| `Build Launcher Linux.sh`, `Build Launcher Windows.bat`, `Build Launcher macOS.command` | X | `dev build app` |
+| `Install OpenSmash.command`, `Install WindowSmash.command`, `install-opensmash.sh`, `install-windowsmash.sh` | X | the packaged app's setup |
+| `Play SSBU.command`, `play-ssbu.sh`, `OpenSmash Launcher.command`, `OpenSmash Launcher.desktop`, `opensmash-launcher.sh`, `Mods.command` | X | the packaged app (desktop entry generated by packaging) |
+| `online_server.txt` | X | a setting + the endpoints file |
+| `recomplauncher.json`, `recomplauncher-prepare.cmd` | M | `tools/release/recomplauncher/` (generated at packaging; keep if we still want that store) |
+| `requirements.txt` | C | `toolchain.toml` (Python packages pinned with hashes) |
+| `OpenSmash-Engineering-Proposal.md`, `OpenSmash-Claude-Prompt.md` | M (done) | `docs/research/` |
+
+### Top-level folders
+
+| Today | Files | Action | Destination |
+|---|---|---|---|
+| `runtime/` | 273 | M + S | `engine/…` (table below) |
+| `tools/` top level | 120 | S | `recomp/`, `tools/{build,setup,mods,release}` (table below) |
+| `tools/dev/` | 117 | S | 55 C tests → `tests/engine/…`; runners → `tools/dev/`; research scripts → `tools/research/` or removed |
+| `tools/linux/`, `tools/mac/` | 63 | C | build parts → `tools/build/`; packaging → `tools/release/`; system setup → `tools/setup/` |
+| `tools/modmanager/` | 14 | C then X | logic → `tools/mods/`; its web UI replaced by the app's Mods page |
+| `tools/weblauncher/` | 6 | X | the app |
+| `tools/coverage/`, `spirv_tools/`, `skyline_seed/`, `ports/` | 11 | M | `recomp/analysis/`, `recomp/shaders/`, `recomp/game/` |
+| `tools/release/` | 3 | K | `tools/release/` |
+| `OpenSmash.Avalonia/` | 202 | M | `app/Desktop/` |
+| `OpenSmash.Core/` | 73 | M | `app/Core/` (services split out, section 12) |
+| `OpenSmash.Launcher/` | 63 | X | 4 files still compiled (`OpenSmash.csproj:25-30`): `SettingCatalog.cs`, `SettingDefaults.cs` replaced by the generated schema; `StickCalibration.cs`, `ShaderCache.cs` → `app/Core/` |
+| `launchers/` | 21 | X | app pages or `dev` commands |
+| `tests/` top level | 310 | S | `tests/<mirror>` ; text-reading tests rewritten or removed (section 13) |
+| `tests/{core,desktop,desktop-native,launcher_*}` | 6 projects | C | `tests/app/Core.Tests`, `tests/app/Desktop.Tests` |
+| `ssbu-recomp/` | 604 | X | take `runtime/tex_decode.c` → `engine/third_party/`; the modules `fighter_kinds.py`, `ladder.py`, `menu_sounds.py`, `nsz.py`, `mac/icon.py` read → into `recomp/`; the rest stays in git history |
+| `third_party/` | 397 | K | `third_party/` (+ `engine/third_party/` for the small compiled-in ones); `fonts_open` → `assets/fonts/` |
+| `docs/` | 29 | S | `docs/{player,dev,architecture,adr,research}` (section 17) |
+| `media/`, `locales/`, `notices/` | 22 | M | `assets/media/`, `assets/locales/`, `assets/notices/` |
+| `.github/workflows/` | 13 | C | 4 (section 13) |
+
+### `runtime/` → `engine/`
+
+| Today | Action | Destination |
+|---|---|---|
+| `host.c` (3,133) | S | `core/boot/` (main, arguments, stages), `loader/game_library.c` (2798-2905), `core/settings`, `diag/` |
+| `kernel.c` (2,725) | S | `kernel/{thread,sync,handle,svc}.c`, `kernel/memory/` |
+| `cpu_check.c`, `hle_setjmp`, `hle_unwind`, `hle_fiber`, `recomp.h` | M | `cpu/`, `include/engine/cpu.h` |
+| `hle_rtld`, `hle_ro`, `hle_native`, `game_dll.h` | M | `loader/`, `include/engine/game_abi.h` |
+| `hle_libc`, `hle_fs` (2,385), `hle_env`, `hle_init`, `hle_applet`, `hle_album`, `hle_web`, `hle_settings`, `hle_pl`, `hle_nv`, `hle_zstd` | M (+S `hle_fs`) | `sdk/<area>/` |
+| `ipc_*.c` (6) | M | `services/`; `ipc_audio.c` → `audio/` |
+| `gpu.c`, `gpu_shader.c` (2,882), `gpu_display.c`, `gpu_backend.c`, `gpu_window.c`, `gpu_watch.c` | M | `gfx/common/` |
+| `gpu_vk.c` (11,000) | S | `gfx/vk/{device,swapchain,pipeline,texture,draw,memory,cache}.c` |
+| `gpu_d3d11.c` (7,772) | M | `gfx/d3d11/`, whole: it is replaced, not improved (section 8) |
+| `macos/gpu_metal*.m/.h` | M | `gfx/metal/` |
+| `gpu_menu.c` (5,342), `gpu_overlay.c`, `gpu_news.c` | S | `ui/{menu,overlay,news,widgets}/` |
+| `hle_pad.c` (2,235), `hle_padusb`, `hle_padble`, `hle_hid`, `hle_input`, `macos/gcadapter.c` | M (+S) | `input/` |
+| `net_relay.c` (3,314) | S | `net/link/{relay,stun,punch,direct}.c` |
+| `net_nex_core.c`, `net_nex_match.c` | M | `net/nex/` |
+| `hle_net.c`, `net.h` regions, `net_region.c`, `net_yuzu.c`, `hle_online*.c` | S | `net/lobby/` back ends, `net/endpoints.c`; delay tuning → `game/online_delay/` |
+| `hle_rb_core.c` (7,786), `hle_rb_state.c` (4,903), other `hle_rb_*`, `hle_rollback.c`, `hle_latency.c` | S | `rollback/{session,sync,inputs,save,restore,checksum,stats,test}.c`; mode decisions leave (events) |
+| `hle_competitive.c`, `competitive_rule.h`, `net_ranked.c`, `net_results.c` | M | `game/competitive/` |
+| `hle_fighter_*`, `hle_select`, `hle_mastery*`, `hle_movie*`, `hle_fight*`, `hle_offline`, `hle_paramconfig`, `hle_bench` | M | `game/<feature>/` |
+| `hle_skyline.c` (2,122), `hle_mod_*`, `hle_hooks`, `hle_detour` | M (+S) | `mods/` |
+| `hle_each_frame.c`, `hle_frame.c` | R | `core/events` (the frame event features subscribe to) |
+| `hle_config.c`, `hle_build.c` | R | `core/settings` (generated), `core/boot/version.c` |
+| `debug_*.c`, `linux/profile.c`, `macos/profile.c` | M | `diag/`, `platform/<system>/` |
+| `linux/*`, `macos/*` | M | `platform/linux/`, `platform/macos/`; `linux/win32.c` kept until section 8's platform step retires it |
+| `difftest.c`, `functest.c`, `smoke.c` | M | `tests/engine/` |
+| `hde/`, `zstd135/` | M | `engine/third_party/` |
+
+### `tools/` top level (120 files)
+
+| Group today | Action | Destination |
+|---|---|---|
+| `a64.py`, `lift.py`, `lift_simd.py`, `regcache.py`, `vcache.py`, `marks.py` | M | `recomp/lift/` |
+| `occ*.py`, `occ_opt.c` | M | `recomp/occ/` |
+| `funcs.py`, `eh.py`, `plugin_eh.py`, `coldcode.py`, `coverage/` | M | `recomp/analysis/` |
+| `nca`, `nsz`, `nso`, `arc`, `prc`, `msbt`, `aes_ctr`, `romfs_hash`, `nro_repair` | M | `recomp/formats/` |
+| `recomp.py` (2,364) | S | `recomp/emit/` (generation) + `tools/build/` (compile and link: replaced by Ninja) |
+| `game_dll.py`, `modcache.py`, `objcache.py`, `ladder.py`, `cc.py`, `isa.py`, `codec_libs.py`, `glslang_lib.py`, `vkd3d_lib.py`, `source_inventory.py` | C | `tools/build/` |
+| `hooks.txt`, `fighter_kinds.py`, `paramconfig*.py`, `game_version.py`, `std_plugins.py`, `hdr_pin.json` | M | `recomp/game/` |
+| `shader_aot.py` (3,335), `shaderaot.c`, `shader_ready.py`, `shader_prewarm_list.py`, `spirv_*`, `hlsl_spirv.h` | M + S | `recomp/shaders/` |
+| `build_game.py` (2,539), `update.py`, `gamefiles.py`, `msvc_deps.py`, `disk_room.py`, `drives.py`, `progress.py`, `data_location.py` | S + R | `tools/setup/` as steps with keys and typed events |
+| `mods.py` (3,271), `os_mods.py`, `skyline.py`, `port_plugin.py`, `hdr*.py`, `fighter_mod.py`, `fighter_skin.py`, `csk.py`, `css_layout.py`, `miis.py` | M + S | `tools/mods/` |
+| `install_*.ps1`, `launcher.ps1`, `build_launcher.ps1`, `build_avalonia.*`, `rebuild*.ps1/.py`, `find_python.*`, `yuzu_client.ps1`, `Configure-Game-Data.ps1`, `Unlock-All-Fighters.ps1`, `recomplauncher_prepare.ps1` | X | `dev` commands and the app |
+| `launcher_fetch.py`, `runtime_fetch.py`, `discord_fetch.py`, `https.py`, `certs.py` | C | `tools/setup/fetch.py`, reading `toolchain.toml` and the endpoints file |
+| `publish_avalonia.py`, `make_recomplauncher_zip.py`, `release/`, `build_commit.py`, `release_version.txt`, `source_version.txt` | C | `tools/release/`, `VERSION` |
+| `tidy.py`, `trim.py`, `compact.py`, `copied.py`, `own_copy.py`, `bigdir.py`, `patient.py`, and the remaining one-purpose scripts | review each | most disappear with the workspace model; the rest → `tools/setup/` |
+
+Duplication this removes: 4 source rules → 1; 4 scans for game functions → 1 (exists); 3 build programs → 1;
+3 launchers → 1; 2 settings lists → 1 generated; 4 version files → 1; 7 copies of lobby names → 1 file;
+5 fetchers → 1; 17 root start scripts → 0.
+
+---
+
+## 8. Engine architecture
+
+### Lifecycle
+
+Today `main` (`host.c:2958`) starts things in an order known only to that function, and 73 places end the
+process. Proposed, from Recompia's paired init/shutdown and LAS's teardown:
+
+```c
+/* engine/core/boot/stage.h */
+STAGE(platform, 10, plat_init, plat_shutdown);
+STAGE(settings, 20, settings_init, 0);
+STAGE(log,      30, log_init, log_shutdown);
+...
+```
+
+`STAGE` places a record in a linker section (the technique of `las/runtime/hle.h:28-44` and
+`totk/runtime/host.h:113`, with PE `.stg$a/$m/$z` and ELF `__start_/__stop_`). Boot sorts by number and calls
+`init`; shutdown calls in reverse. **One exit function**, `rt_exit(code, reason)`, runs the shutdown stages and
+is the only caller of the system's exit; exit codes are in `contracts/INTERFACE.md`.
+
+### Lifetimes
+
+Stages say in which order the program starts. Lifetimes say how long a piece of state is valid. Today there is one
+answer for everything, "until the process ends", which is why leaving a match in a hurry is an `ExitProcess`.
+
+| Lifetime | Begins | Ends | Owns, for example | Reset without ending the one above |
+|---|---|---|---|---|
+| **Application** | `main` | `rt_exit` | window, graphics device, audio device, pads, settings, log | — |
+| **Guest runtime** | game library loaded, `nnMain` entered | the guest program is torn down | guest memory, guest threads, modules, saves mounted, guest GPU state | No, at first: see below |
+| **Player** | a player is chosen or signs in | sign out, change of player | account session, profile, preferences that follow the player | Yes |
+| **Online session** | connected to a lobby | left or lost | lobby connection, ticket in use, relay, region | Yes |
+| **Mode** | a mode is entered from the menus | back to the menus | the mode's rules, locks, queue, screens | Yes |
+| **Match** | the peers agree to start | verdict, abort, or a peer leaves | rollback session, inputs, checksums, statistics, result | Yes |
+
+Player and online session sit beside the guest runtime, not inside it: a sign-in outlives a lost connection, and a
+player can play with neither. A mode sits in the guest runtime; a match sits in a mode, and in an online session when
+it is played online.
+
+```c
+/* engine/core/lifetime.h */
+SCOPE(match, mode) = { .begin = match_begin, .end = match_end };   /* its parent is `mode` */
+IN_SCOPE(match, stats, stats_reset);                                /* run at match end, newest first */
+```
+
+Rules:
+
+- State that belongs to a lifetime is a structure owned by it, zeroed at `begin`. A file-level `static` that a match
+  writes is a defect, because it reaches the next match.
+- Ending a scope ends the scopes inside it first. Ending is safe to repeat, and safe from a scope half begun.
+- A failure ends the smallest scope that contains it: a lost peer ends the match, a lost lobby the online session, a
+  refused ticket the player's session. Only a failure of the application or the guest calls `rt_exit`.
+- A mode asks for a transition (`mode_leave(reason)`); it is carried out at a frame boundary, on the guest's frame
+  thread. No worker thread ends a match.
+- The test is a repetition: begin and end each scope many times in one process, and compare handles, memory and the
+  rollback checksum of a recorded match with those of a fresh process.
+
+**The guest runtime cannot be restarted in one process today.** Guest code holds addresses into guest memory, its
+threads are ours, and nothing puts either back. Restarting it stays a restart of the program until someone shows the
+need. The other five are in reach, and returning to the menus from a match goes through the game's own path.
+
+### Events instead of calls by name
+
+Core systems publish; features subscribe. `engine/core/events.h`: `EV_FRAME`, `EV_GAME_LOADED`,
+`EV_MATCH_START`, `EV_MATCH_END`, `EV_PEER_LEFT`, `EV_DESYNC`, `EV_SETTINGS_CHANGED`, `EV_SHUTDOWN`. The
+rollback engine raises `EV_MATCH_END` with a result structure; it no longer knows a ranked mode exists
+(today: `hle_rb_core.c:1844, 5546, 6941-6949, 7039, 7125, 6444`).
+
+### Settings, logging, diagnostics
+
+- Settings: section 11.
+- `engine/core/log.h`: `LOG_E/W/I/D/T(tag, fmt, …)`; level per tag from settings; one sink that writes the log
+  file and keeps the last N seconds in memory for crash reports (Recompia `log.h:57`; mkw `flight.c`).
+- `engine/diag/`: crash handler, watchdog, profiler, perf session, the flight recorder, and a "problem report"
+  bundle (SW `problem_report.c`).
+
+### Platform
+
+Today the Linux and macOS programs compile the Windows code against an imitation of `windows.h`. That made the
+ports quick and makes every file Windows-shaped. Target: `engine/platform/platform.h` declares `plat_*`
+functions (files, memory mapping, threads, time, dynamic libraries, windows, sockets), implemented in three
+folders (mkw: `runtime/platform/platform.h`, 615 lines, with `win32_*.c` and `linux_*.c`). This is the longest
+conversion and is done subsystem by subsystem **after** the move; until a subsystem is converted it keeps
+using the imitation, which moves to `platform/linux/win32_compat/` and shrinks as users leave.
+
+### Source organisation
+
+What decides where a line of code goes, in this order: one responsibility per file; code that changes together stays
+together; includes only point the way section 6 draws them; a reader can find it. **1,500 lines is a guideline**, a
+question to ask in review ("is this two things?"), not a check that fails. A cohesive 2,500-line file is better than
+three files that share their private state through a header. The seven files over 3,000 lines are split because they hold
+several responsibilities, and only along those.
+
+### Renderers
+
+Windows has two complete back ends (Direct3D 11 is the default, `gpu_backend.c:11`; Vulkan optional), Linux
+runs the Direct3D one through DXVK, macOS has Metal. **Decided:** Vulkan becomes the one renderer for Windows and
+Linux (native on Linux, no DXVK and vkd3d in the toolchain). Metal stays for macOS.
+
+Until then Direct3D 11 is **isolated, not improved**:
+
+- It moves to `gfx/d3d11/` as it is, in one file, behind `gfx/backend.h`. It is not split and not restructured.
+- It gets fixes for crashes and wrong pictures only. A new graphics feature is written for Vulkan (and Metal).
+- `gfx/common/` is shaped by what Vulkan needs. If Direct3D 11 needs an exception, the exception lives in its folder.
+- The work goes into Vulkan: its structure, correctness, compatibility across drivers, and performance.
+
+**Direct3D 11 is removed when Vulkan meets all of these**, each measured or listed by name:
+
+| Criterion | Measured by |
+|---|---|
+| Frame time: p50, p95, p99 no worse than Direct3D 11 beyond the noise of the benchmark | `dev bench match`, both renderers, same route |
+| Stutter: no more late frames, no more pipelines compiled during play, with a cold and with a warm cache | the same, cache removed and kept |
+| Picture: no open difference on the reference scenes | a list of scenes, captured with both and compared |
+| Compatibility: NVIDIA, AMD and Intel on Windows; Mesa on Linux, Steam Deck included | a named list of PCs, each with a report |
+| Memory: committed memory and video memory no worse than 10% above | `dev bench match` |
+| A release in which Vulkan was the default and Direct3D 11 the fallback, with no unresolved report that needs it | the issue list |
+
+---
+
+## 9. Build and recompilation architecture
+
+### The workspace
+
+Everything generated goes to one folder, outside the sources. For a developer `work/` in the checkout
+(ignored by git); for a player, the app's data folder.
+
+```
+work/                                  (or the folder OSN_WORK names)
+├── toolchain/<name>-<version>/        exists: fetched by `dev setup`, verified against toolchain.toml
+├── downloads/                         exists: the archives, by hash
+├── game/                              exists: one recompiled game
+│   ├── dump/  build/                  extracted files; generated C and objects, by content key
+│   └── ssbu_game.<dll|so|dylib> + .id
+├── engine/<system>-<config>/          exists: build.ninja, obj/<mirrored path>, gen/, the program
+├── compile_commands.json              exists: the last engine build's, read by .clangd
+├── app/                               dotnet output
+├── run/<profile>/                     exists: a run's own data; never the player's
+├── reports/                           exists: test and benchmark reports, accepted baselines
+└── dist/                              packages (phase G)
+```
+
+One recompiled game is kept, not one per id: a game build is 1 GB of library and several of objects, and nearly all
+of its objects survive a change of id (measured: a new id with the same generated code relinked in 12 s, compiling
+nothing).
+
+### From a clean checkout to a running game
+
+```mermaid
+flowchart LR
+  A[git clone] --> B[dev doctor]
+  B --> C[dev setup<br/>toolchain.toml → work/toolchain]
+  C --> D[dev game --from dump<br/>extract → lift → compile → game library]
+  C --> E[dev build engine<br/>inventory → build.ninja → ninja]
+  C --> F[dev build app<br/>dotnet]
+  D --> G[dev run]
+  E --> G
+  F --> G
+```
+
+1. `dev doctor`: checks system, disk room, Python, what `toolchain.toml` needs; prints what is missing and the
+   command that fixes it. (No reference has this as a command; totk's `installer/hostcheck.c` is closest.)
+2. `dev setup`: downloads the pinned tools (clang, Ninja, .NET SDK, SDKs, codecs' sources) into
+   `work/toolchain`, each checked by SHA-256 (Kalamar `installer/portable.rs:32-79`). No administrator rights,
+   no PATH change.
+3. `dev game --from <folder>`: the recompiler, as resumable steps each with a key (totk `installer/steps.py`).
+4. `dev build engine`: seconds. Section below.
+5. `dev build app`.
+6. `dev run`: starts the engine from `work/run/dev/` with its own settings; never the player's install.
+
+### Engine build
+
+- **Sources:** `tools/source_inventory.py` (exists). Every
+  source under `engine/` is built unless it is in another system's `platform/` or `gfx/` back-end folder. No name
+  rule, no left-out lists: where a file is says what it is for.
+- **Ninja file:** written by `tools/build/ninja.py` from what `tools/build/engine.py` decides (exists). One `cc` rule with
+  the compiler's own dependency output (`deps = msvc` with `/showIncludes` on Windows, `deps = gcc` with
+  `-MD -MF` elsewhere; totk `tools/build_game.py:524,572`). Objects mirror the source path. Generated files
+  (function table, kind room, game functions) are written only when their content changes.
+- **Configs:** `dev` (default: optimised, with symbols) and `release` exist. `asan` (SW runs tests under
+  sanitizers, `tests.yml:198`) and `werror` (mkw `--runtime-only --werror`) come with phase B3.
+- **`compile_commands.json`:** `ninja -t compdb`, engine files only; `.clangd` in the root points at it (exists).
+- **Three systems, one tool.** The differences are data: flags, libraries, the platform folder. Until phase B4 the
+  Linux and macOS flags are read from `build_linux.py` and `build_mac.py`, so there is one copy of them.
+- **What Ninja does not build:** the game's own objects. The recompiler's driver keeps its compile ladder and our
+  second compiler, which decide per file what happens after a failure; Ninja has no such notion.
+
+### Game library
+
+- **Always separate.** The engine links in seconds because the 1 GB is not in it.
+- **Identity** (exists): `game id` = 16 hex digits of a SHA-256 over what shapes generated code: the processor level, the
+  sorted names of the functions the engine replaces, the flags of the register passes, the text of the generator's
+  sources, and the interface headers (`tools/build/identity.py`). Comments, docstrings and the driver's own functions
+  are left out, and the text is compared rather than Python's syntax tree, so the id is the same on every system and
+  Python version. The compiler's version is **not** in it: it is recorded beside the library.
+- **Three copies:** in the library, in a side file `ssbu_game.id`, and in the engine. The engine reads the side file first,
+  so a mismatch is reported without mapping 1 GB, then checks the library's own copy, the interface number, struct sizes
+  and import names (`runtime/host.c`). `SSBU_GAME_ID_CHECK=0` lets a developer load a mismatched library.
+- **The engine needs nothing from the game to build.** The one value it took from the dump (the kinds' room)
+  is now in the library's table (interface 3), so CI builds the real engine with no game files.
+- **When the id changes**, `dev build` and `dev doctor` say so, and the engine refuses the library with the command that
+  rebuilds it. A report of how many chunks a change invalidates (Recompia `rebuild_impact.py`) comes with phase B2.
+
+### Recompiler
+
+- A package, `recomp/`, with a command line of its own (`python -m recomp …`) that `dev game` drives.
+- **Chunk keys** (totk `recomp/gen.py:1100`): each generated file's key covers the generator version, the
+  module's bytes, the function ranges, and the patch sites inside the range. Our `modcache.py`/`objcache.py`
+  already do most of this; the change is one explicit list of inputs with a test per input
+  (totk `tests/lift_cache_test.py`), so "it did not rebuild" cannot happen silently.
+- **Patch sites as data:** `recomp/game/<version>/sites.txt`, each line naming a module, an offset and the
+  original instruction word, which the generator verifies (totk `patches-v110.txt`). Engine code refers to a
+  site by name, never by address: `HOOK(name)`. Today addresses are in C (`HLE_WRAP(hexaddr)`, 53 of them) and in
+  `tools/hooks.txt`.
+- **Atomic publish** (LAS `runtime/build_cache.cpp`; Recompia `pkp_build.py --prepare/--adopt/--revert`): a
+  game build is made beside the current one and swapped in when complete; a failed or interrupted build leaves
+  the working one untouched.
+- Our own compiler and the ladder stay as they are, moved.
+
+### Packaging and CI
+
+- `dev package`: engine + app + recompiler + pinned toolchain parts for the system, no generated game code
+  (checked, as SW's `dist` target does), a manifest of files with hashes.
+- CI (section 13) runs the same `dev` commands.
+
+---
+
+## 10. Native extension architecture
+
+Three tiers, each with a different promise.
+
+**Tier 1 — features (ours, in the engine).** One folder per feature under `engine/game/`. A feature is:
+
+```c
+/* engine/game/mastery/mastery.c */
+FEATURE(mastery) = {
+    .init = mastery_init,            /* subscribe to events, add hooks */
+    .reset = mastery_reset,
+    .settings_changed = mastery_settings,
+    .shutdown = mastery_shutdown,
+};
+```
+
+- `FEATURE` registers through a linker section; boot starts features in a declared order and stops them in
+  reverse (Recompia `pkp_game.cpp:121-148`).
+- A feature adds guest hooks through its own set: `hook_entry(&set, SITE(name), fn)`, `hook_wrap(…)`. Removing
+  the feature removes its hooks (Recompia `hooks.h:31-34`, `HookSet`).
+- A feature talks to core systems only through their public headers and events. **Checked rule:** no file
+  outside `engine/game/` includes from it.
+- The test of the design: the ranked mode must be addable and removable by adding or deleting one folder, with
+  no edit to `rollback/`, `net/` or `core/`.
+
+**Tier 2 — players' mods of the game** (file mods, Skyline plugins): exists, moves to `engine/mods/` and
+`tools/mods/`. Skyline plugins are recompiled on the player's PC as today.
+
+**Tier 3 — native plugins (later, not in the first phases).** A versioned interface on mkw's model:
+`engine/include/engine/plugin.h`, a struct that starts with `size` and `version` and only ever grows
+(`mkw/runtime/plugin/mkw_plugin.h:208-210`), named sub-interfaces through `extension(name, version)`.
+Improvement over every reference: **our own features are written against the same hook and event calls the
+plugin interface exposes**, so the interface is exercised daily (mkw's own features bypass theirs,
+`boot.c:417-424`). Rollback makes this delicate: a plugin that changes the fight must be identical on both PCs,
+so plugins declare `affects_simulation`, and online play requires matching sets.
+
+---
+
+## 11. Configuration architecture
+
+One table, `contracts/settings.def`:
+
+```
+#  key                 type   default  range/values   scope    apply    doc
+S( video.renderer,     enum,  vulkan,  vulkan|d3d11,  player,  restart, "Which renderer draws the game" )
+S( net.input_delay,    int,   2,       0..8,          player,  live,    "Frames of input delay online" )
+S( dev.rb_test_time,   int,   0,       0..3600,       dev,     restart, "Shorten matches (tests)" )
+```
+
+`dev build` generates from it:
+
+- `work/build/…/gen/settings.h/.c`: typed accessors (`cfg.video.renderer`), parser, change notification;
+- `contracts/settings.schema.json`: what the app reads to draw its settings pages and validate;
+- `docs/reference/settings.md`.
+
+Rules:
+
+- **Order of sources:** command line > environment (`<PREFIX>_VIDEO_RENDERER`, derived from the key, for tests
+  and scripts) > the launch file > `settings.ini` > default (Recompia `config.h:5-10`).
+- **One file,** `settings.ini`, saved by changing only the edited lines (mkw `cfg_save_to`). It replaces
+  `display.ini`, `launcher.ini`'s engine part, `online_*.txt`, `server_region*.txt`, `netplay_*.txt`.
+- `scope`: `player` (shown in the app), `dev` (never shown; refused in a release build unless a developer
+  switch is on), `session` (passed per launch, never saved).
+- `apply`: `live` or `restart` (mkw's `LIVE|RESTART`).
+- `getenv` outside `engine/core/settings` and `engine/platform` fails a repository check.
+
+The 612 names are migrated by tool: a scan lists each with its file, default and reader; most become `dev`
+rows; names nobody sets are deleted.
+
+Secrets (the account session) are never settings and never in the launch file: section 12 says where they are.
+
+---
+
+## 12. Networking and service boundaries
+
+**Rule 1: no address in code.** One file, `endpoints.json` (schema in `contracts/`), shipped with a release
+and replaceable by the operator:
+
+```json
+{ "version": 1,
+  "lobby":    { "regions": [ { "id": "eu", "host": "…", "port": 39421 } ] },
+  "identity": { "provider": "supabase", "url": "…", "public_key": "…" },
+  "updates":  { "provider": "github", "repository": "…" },
+  "ladder":   { "url": "…" },
+  "stun":     [ "…" ],
+  "news":     { "url": "…" } }
+```
+
+A build with no file has no online services and says so; it still plays offline and by direct connection
+(Kalamar: "no server is built in", `docs/servers.md:5-6`). A development build reads `work/run/<profile>/
+endpoints.json`, which `dev` writes pointing at this PC only.
+
+**Rule 2: each service has an interface and a named provider behind it.**
+
+| Service | Interface | Lives in | Provider today | Later |
+|---|---|---|---|---|
+| Lobby | `net/lobby/lobby.h`: connect, list, create, join, leave, events, `link()` (shape of Recompia `lobby.h:96-122`) | engine | the lobby server's protocol with NEX inside | our lobby |
+| Transport | `net/link/link.h`: send, receive, state | engine | direct UDP, relay, hole punching | our relay |
+| Rooms (yuzu-compatible) | a second `lobby.h` back end | engine | `net_yuzu.c` | — |
+| Identity and session | `services/session.h`: sign in, sign out, state, ticket for a named audience | app: signing in and out; engine: keeping the session while it runs | Supabase project shared with another product | our accounts |
+| Competitive | `services/ladder.h`: queue, report result, standings, history | engine | none in production | our referee |
+| Profile, statistics, leaderboards | `services/profile.h` | engine | none | ours |
+| News, community | `services/news.h` | engine; the app may show the same feed | fetched feeds | ours |
+| Updates | `IUpdateSource`: latest manifest, fetch part | app | GitHub releases | our CDN |
+
+**Rule 3: who talks to whom.**
+
+```mermaid
+flowchart LR
+  subgraph PC
+    App -- "launch file" --> Engine
+    Engine -- "status, result files" --> App
+    App <-. "one session store, one lock" .-> Store[(Session store)]
+    Engine <-.-> Store
+  end
+  App -- HTTPS --> Updates
+  App -- "HTTPS: sign-in page" --> Identity
+  Engine -- HTTPS --> Identity & Competitive & Profile & News
+  Engine -- "UDP/TCP" --> Lobby & Relay
+  Engine -- UDP --> Peer[Other player's engine]
+```
+
+**The game must be complete without the app.** The first version of this document gave the app everything with HTTPS
+and accounts. That was wrong for the goal: the game would lose its session whenever the launcher closed. This is how it
+is today:
+
+| Held today by | What | Consequence |
+|---|---|---|
+| App (`OpenSmash.Core/Account.cs`) | Sign-in, the refresh token (DPAPI on Windows, an owner-only file elsewhere), refreshing it | The engine cannot renew anything |
+| App (`OpenSmash.Core/OnlinePass.cs:119`, `KeepFresh`) | Renewing the lobby ticket at half its life, into a file | Close the launcher and online play ends when the ticket does |
+| Engine (`runtime/net_relay.c:281`, `net_discord_core.c`) | Reading that file at most every 5 s | — |
+| Engine (`gpu_news.c`, `net_discord.c`, `net_results.c`, `net_ranked.c`) | HTTPS already, each with its own code; Discord even keeps and refreshes a token | HTTPS in the engine is not new, only unowned |
+
+Target ownership:
+
+- **One owner of the session while the game runs: the engine.** `engine/services/session` refreshes the account session
+  and asks for tickets. **Signing in happens in the app**, once; the game starts signed in.
+- **Nobody is sent back to the app to play again.** Queueing, rematches, results, rating and leaderboards are in the game,
+  whether the app is open or not.
+- **One session store**, a file in the data folder protected by the system (DPAPI, Keychain, Secret Service, or an
+  owner-only file), whose format is in `contracts/`. The provider's refresh tokens can be **used once**: if both programs
+  refreshed, one would be signed out. So refreshing needs the store's lock, reads the store again after taking it, and
+  writes the new token before it is used. While the game runs, the app does not refresh; it reads the state.
+- **Tickets are for one audience and short-lived.** A lobby gets a lobby ticket, the ladder a ladder ticket. The account
+  session goes to the identity service and nowhere else.
+- **When a session cannot be renewed** (signed out elsewhere, revoked), the game says so, offers to open the app to sign in, and picks
+  up the new session without a restart. That is the only reason to go back. Neither program sees a password: the app signs in
+  through the system's browser (PKCE), as today.
+- **One HTTPS client in the engine** (`engine/platform`: WinHTTP, libcurl, NSURLSession): certificate checks always
+  on, time limits, never on the guest's threads, repeated only when the request is safe to repeat. The four copies end.
+- **Contracts are shared, code is not.** Requests and answers are schemas in `contracts/services/`; C and C# types are
+  generated or tested against the same recorded examples. Every contract has a version and tolerates unknown fields.
+- **The competitive service judges; the engine reports.** The engine sends signed facts (inputs' hash, checksums,
+  verdict) and shows what the service answers. It never computes a rating that counts.
+- **Offline is a state, not an error.** Each service has `off`, `connecting`, `ready` and `failed(reason)`; the game plays
+  on without it, and a result that could not be sent waits in the data folder.
+
+The app keeps what must work when the game does not: setup, updates, repair, settings, mods and launching.
+
+None of these services is implemented yet. They come after phases C (lifetimes, settings) and D (boundaries), on
+which they stand.
+
+Things to change with the boundary: an override lobby currently counts as official and receives account
+tickets (`net_relay.c:274-278`): tickets go only to a lobby the endpoints file marks as trusted. The updater
+no longer rewrites lobby configuration (`Updater.cs:392-402`). The data folder gets the new product's name.
+
+Not built in this initiative: any server.
+
+---
+
+## 13. Testing architecture
+
+- **Layout mirrors the source:** `tests/engine/rollback/test_sync.py` tests `engine/rollback/sync.c`. Checked
+  (mkw `tools/tests/layout.py`).
+- **Every test declares what it needs,** in the file: `NEEDS = ("cc",)`, `("game",)`, `("gui",)`, `("net-local",)`.
+  The runner skips with the reason; `--strict` makes a skip a failure (totk `tests/run_all.py:34-48`;
+  Longshot). CI without game files runs everything that needs none: today that separation is by workflow.
+- **C unit tests are built by the build:** `tests/engine/**/x_test.c` is compiled and linked against the objects
+  of the subsystem it names, with stubs from `tests/_lib/`. Today 55 such programs in `tools/dev/` each include
+  engine sources by relative path (`#include "../../runtime/x.c"`).
+- **No test reads source text to assert behaviour.** 129 do today. Each becomes a behaviour test, a
+  repository check in `tools/repo/` (when the thing checked really is the text, e.g. "no `getenv` outside
+  settings"), or is deleted. Longshot's own contributor notes record why (17 tests broke on one file's rename).
+- **Integration:** `tests/integration/` starts the built engine with a launch file and reads the status file:
+  the same interface the app uses, so the contract is tested by use. Short by rule: a boot-to-menu smoke test,
+  a two-engine local match of seconds.
+- **Runner:** `dev test [path] [--needs …] [--strict]`; runs tests in parallel; chooses by path.
+- **C#:** two projects, `Core.Tests` and `Desktop.Tests`.
+
+CI, four workflows:
+
+| Workflow | Does |
+|---|---|
+| `ci.yml` | on every change, filtered by path: repository checks; Python tests; engine build with warnings as errors on Windows, Linux, macOS (no game files); C unit tests; app build and tests; contracts regenerated and compared |
+| `nightly.yml` | sanitizer builds; packages for three systems; rebuild-impact report |
+| `release.yml` | on a tag that equals `VERSION`: package, sign the manifest, draft release |
+| `site.yml` | documentation site |
+
+---
+
+## 14. Performance engineering
+
+A change to a renderer, the rollback engine or the recompiler is judged by numbers from the same command each time.
+
+| Area | What is measured | Command | State |
+|---|---|---|---|
+| Build time | clean, unchanged, one source, widest header | `dev bench build` | exists |
+| Startup | game library loaded, `nnMain`, first frame shown | `dev bench startup` | exists |
+| Frame time | p50, p95, p99, late frames, stutters, over a scripted match with a fixed route | `dev bench match` | exists |
+| Shader compilation | pipelines compiled during play, waits for a shader and their time | `dev bench match` | exists; a run that starts with an empty cache does not |
+| Memory | committed memory at the end of the match | `dev bench match` | exists; video memory does not |
+| Input latency | from a pad's report to the frame that shows it | — | planned: below |
+| Networking | rollbacks and their depth, delay in frames, bytes per second, time to join | — | planned: below |
+| Game build | time per step, chunks recompiled | `dev game`'s log | the log exists, not a benchmark |
+
+**Repeatable** means: a scripted route in the run's own data folder from a completed save, a fixed renderer, a hidden
+window, a warm-up that is not counted, the same length. A report records the commit, whether the tree was changed, the
+config, the compiler and the game id; it names neither the PC nor its user. **A number means something only on the PC it
+was taken on**, so a baseline is local (`work/reports/`), not in git.
+
+**In the workflow:**
+
+1. `dev bench <what>` writes a report. `dev bench accept` makes the latest the baseline of this PC.
+2. `dev bench compare` prints each number beside the baseline and fails if one is worse by more than its threshold. A
+   threshold has a relative and an absolute part, so 0.02 s on a 0.4 s build is not a regression, and a change inside
+   twice the spread of the runs counts as none.
+3. A change to `gfx/`, `rollback/`, `cpu/` or the recompiler states the comparison in its description.
+4. CI has no game and shared machines. It records build times as a trend and never fails on them. Comparisons that gate a
+   change need a reference PC with a game, when there is one.
+5. Releases keep their reports in `docs/research/`, so a slow drift over many small changes is visible.
+
+**Input latency, planned.** Three clocks inside the engine: the pad report's arrival, the guest frame that reads it, that
+frame's presentation. It measures everything except the pad's cable and the display. Checked once from outside, with a
+high-speed camera, so the inside number can be trusted.
+
+**Networking, planned.** Two engines on this PC and a stand-in lobby, with delay, jitter and loss added between them from
+a fixed seed. The rollback engine already counts most of what is needed (`runtime/hle_rb_*`); it needs a report.
+
+---
+
+## 15. Installation and distribution
+
+- **An install is a product, not a checkout.** Program folder (replaceable whole): engine, app, recompiler
+  with its Python, pinned compiler. Data folder (the player's): `game/`, `settings.ini`, `mods/`, saves, logs,
+  caches. An update never touches the data folder except through migrations with a version number.
+- **Setup inside the app:** steps with keys, resumable, each emitting typed events (`start/step/progress/
+  warning/error/end`, ids not text; totk `installer/events.py`). The same steps are `dev game` for developers.
+- **Updates:** a manifest of content-addressed parts, signed with an offline key (Kalamar
+  `docs/releasing.md:60-70`; Longshot's parts). The app downloads only changed parts, starts the new version
+  once on trial and returns to the previous one if it does not come up (Kalamar `:91-110`). Before applying,
+  it says whether game code must be rebuilt, from the game id.
+- **Version:** `VERSION` at the root, compiled into engine and app, equal to the tag (checked in
+  `release.yml`).
+- **Channels:** stable and preview, a field of the manifest.
+- **Fresh installs only.** No migration from upstream's or today's installs; the first run offers to reuse an
+  existing dump folder to save extraction time.
+
+---
+
+## 16. Developer workflows
+
+`dev setup`, `doctor`, `game`, `build`, `run`, `test`, `bench` and `clean` **exist** (`docs/dev/building.md`). `dev package`,
+`dev run --pair`, `dev impact` and `work/local.toml` do not.
+
+| The developer wants to | Runs | What happens |
+|---|---|---|
+| Start | `git clone …`, `dev doctor`, `dev setup` | Needs only Git and Python 3.12. Everything else is fetched, pinned, into `work/toolchain` |
+| Set their environment | nothing | No PATH, no variables. `work/local.toml` holds optional choices (dump folder, default profile) |
+| Generate game code | `dev game --from <dump folder>` | Extract, lift, compile, link the game library. Resumable. First time: tens of minutes; later: only changed chunks |
+| Build the engine | `dev build engine` | Seconds (7.3 s clean, 0.4 s unchanged) |
+| Build the app | `dev build app` | `dotnet build` |
+| Build everything | `dev build` | Engine, app, contracts; says if the game library's id no longer matches |
+| Change one subsystem | edit under `engine/net/`, `dev build engine`, `dev test tests/engine/net` | Only changed files and their users compile |
+| Run | `dev run [--profile p2] [-- settings…]` | Own data folder per profile; local endpoints only |
+| Run two players | `dev run --pair` | Two profiles, local lobby stand-in |
+| Test | `dev test`, `dev test tests/engine/rollback`, `dev test --needs game` | One runner for Python, C and C# |
+| Debug | `dev build engine --config dev`, then F5 in VS Code | Checked-in `.vscode/launch.json` starts the engine on `dev run`'s data; symbols on; `.clangd` gives navigation |
+| Measure a change | `dev bench match`, `dev bench compare` | Numbers beside this PC's accepted baseline (section 14) |
+| Make a release | `dev package` | `work/dist/<system>/` + manifest; refuses if generated game code is inside |
+
+What happens when…
+
+- **…one header changes:** Ninja recompiles exactly the sources whose last compile read it (6.3 s for
+  the widest one). If it is one the game's code is compiled against (`recomp.h`, `module.h`, `hookable.h`, `game_dll.h`),
+  the game id changes and `dev build` says the game library must be rebuilt.
+- **…generated code is outdated:** `dev build` and the engine both see the id mismatch. `dev game` rebuilds the
+  chunks whose keys changed. The engine refuses to load a stale library with a one-line reason.
+- **…only UI code changes:** `dev build app`; engine and game untouched. In-game UI (`engine/ui/`): an engine
+  build of seconds.
+- **…the recompiler changes:** the generator's fingerprint changes → the game id changes; `dev game` regenerates;
+  unchanged output files are not rewritten, so only chunks whose C really changed are recompiled;
+  `dev impact` shows the count before starting.
+- **…a setting is added:** one line in `contracts/settings.def`; the accessor, the app's page entry and the
+  documentation are generated.
+
+---
+
+## 17. Documentation and research
+
+```
+docs/
+├── README.md            index by reader: players, contributors, operators
+├── player/              install, playing, multiplayer, mods, linux, macos, troubleshooting
+├── dev/                 building (exists), testing, releasing, adding a feature, adding a setting
+├── architecture/        overview (this document, kept current) + one page per subsystem
+├── adr/                 NNNN-title.md, status proposed/accepted/superseded
+├── research/            YYYY-MM-DD-title.md; references.md (the seven projects, commits, licences)
+└── reference/           generated: settings, command line, exit codes, interface
+```
+
+- `docs/STATUS.md` stays as the one page that says where the work stands.
+- Generated reference replaces hand-kept lists (`TECHNICAL.md`'s settings, `TESTING-RUNS.md`'s variables).
+- **Three kinds of document, no more:** architecture pages written by hand, reference generated from the source, and a
+  subsystem page where one is needed. A README in every folder is not one of them: it repeats what file names say and
+  goes out of date first.
+- Decision records of this architecture: 0007 independent successor; 0008 one build tool on Ninja; 0009 repository
+  layout and dependency rules; 0010 settings table; 0011 a game complete without its launcher, and its services;
+  0012 workspace, install and game id; 0013 lifetimes; 0014 performance measured against a baseline.
+- Documents that describe the other product's service or upstream's processes (`ARENA.md`, `YUZU_*`) move to
+  `research/` or go.
+
+---
+
+## 18. Diagrams
+
+Products and artifacts:
+
+```mermaid
+flowchart TB
+  dump[(Player's game dump)] --> recomp
+  subgraph Repository
+    contracts
+    recomp
+    engine
+    app
+    tools
+  end
+  recomp -- "generated C + objects" --> gamelib[Game library + id]
+  engine --> exe[Engine program]
+  contracts -- "settings.def → settings.h" --> engine
+  contracts -- "schemas" --> app
+  app --> desk[Desktop app]
+  desk -- "launch file" --> exe
+  exe -- "status / result files, exit code" --> desk
+  exe -- "loads, checks id" --> gamelib
+  desk -- HTTPS --> updates[(Updates)]
+  exe -- HTTPS --> services[(Identity · Competitive · Profile)]
+  exe -- UDP --> online[(Lobby · Relay · Peers)]
+```
+
+A frame and a match inside the engine:
+
+```mermaid
+sequenceDiagram
+  participant Game as Game library
+  participant Core as core/events
+  participant RB as rollback
+  participant F as game/competitive (a feature)
+  participant App
+  Game->>Core: frame hook
+  Core->>RB: EV_FRAME
+  RB->>RB: sync inputs, save / restore
+  RB->>Core: EV_MATCH_END(result)
+  Core->>F: EV_MATCH_END(result)
+  F->>App: result file (atomic)
+  F->>Core: request return to menu (not exit)
+```
+
+Build:
+
+```mermaid
+flowchart LR
+  inv[tools/source_inventory.py] --> nj[build.ninja]
+  def[contracts/settings.def] --> gen[gen/*.c,h]
+  gen --> nj
+  tc[toolchain.toml] --> nj
+  nj --> ninja((ninja)) --> objs[obj/ mirrored paths] --> exe[engine]
+  ninja -. "deps log" .-> ninja
+```
+
+---
+
+## 19. Replace entirely
+
+| What | With |
+|---|---|
+| `recomp.py`'s compile/link path, `build_linux.py`, `build_mac.py`, `runtime_compile_check.py`, `wintest.py`'s source rule | `dev build` → Ninja |
+| The file-name source rule | Source inventory by place (exists) |
+| The one-program (no game library) build | Always-separate game library with id |
+| `getenv` settings, `SettingCatalog.cs`, `SettingDefaults.cs`, the `config/*.txt` files | `contracts/settings.def` and generated code |
+| Environment variables and log scraping between app and engine | Launch, status and result files per `INTERFACE.md` |
+| `printf` logging | `log.h` |
+| Scattered exits and start-by-name | Stages, events, `rt_exit` |
+| `HLE_WRAP(address)` in C and `hooks.txt` | Named sites in `recomp/game/` |
+| Install scripts, rebuild scripts, root start scripts, `launchers/` | The packaged app and `dev` |
+| `OpenSmash.Launcher/` (WinForms), `tools/weblauncher/`, `tools/modmanager/ui` | `app/Desktop` |
+| Whole-tree GitHub updates | Signed manifest with parts, behind `IUpdateSource` |
+| Compiled-in service names | `endpoints.json` |
+| Text-reading tests | Behaviour tests and repository checks |
+| 13 workflows, 4 version files, 5 fetchers | 4, 1, 1 |
+| `ssbu-recomp/` | Five files taken in; the rest removed |
+
+## 20. Preserve
+
+| What | Why |
+|---|---|
+| The lifter and its passes (`lift.py`, `a64.py`, `regcache.py`, `vcache.py`, `lift_simd.py`) | Correct on the whole game; determinism validated |
+| Our own code compiler (`occ*.py`, `occ_opt.c`) and cold-code coverage | Cuts the player's build time; no reference has an equivalent |
+| The compile ladder (`ladder.py`) | No single file can stop a player's build |
+| Object and module keys (`objcache.py`, `modcache.py`) | Already content-based; made explicit, not rewritten |
+| The game-library loader's checks (`host.c:2831-2905`) | Stronger than most references; gains the id |
+| Rollback behaviour (`hle_rb_*`) | Works at 60 fps with no desyncs; reorganised along its seams, logic unchanged |
+| Renderers' behaviour, shader translation and cache | Years of fixes; split by file, not rewritten |
+| NEX, relay and hole-punching code | Works; goes behind `lobby.h` / `link.h` |
+| File mods and Skyline plugin support | A differentiator |
+| The Avalonia app and `OpenSmash.Core` logic | Working, with its own C# test projects |
+| The formats code (`nca`, `nsz`, `nso`, `arc`, …) | Correct, self-contained |
+
+---
+
+## 21. Roadmap
+
+Each phase ends with something measurable about the system it modernises. Order follows the dependencies:
+the build must understand folders before files can move; files must move before boundaries can be enforced;
+settings and the interface must exist before the app can drop its copies.
+
+| Phase | Work | Done when |
+|---|---|---|
+| **A. Build foundation** (done, see below) | `dev` command; `toolchain.toml`; engine built by Ninja on all three systems; workspace folder; game library always separate, with id; `compile_commands.json`; benchmarks | Clean engine build under 15 s and unchanged under 1 s on the reference PC; one header change rebuilds only its users; engine and game library boot and play a match |
+| **B1. Engine source organisation** | `runtime/` → `engine/` subsystem folders, moves only, no logic; include rules checked; Direct3D 11 moved whole | The game id is unchanged or changed once, on purpose; benchmark within thresholds; no file-name rule in the engine build |
+| **B2. Recompiler and tooling organisation** | `tools/` → `recomp/` and `tools/*`; explicit list of inputs per chunk; `dev impact` | A game build from the moved recompiler has the same generated C, byte for byte |
+| **B3. Testing infrastructure** | Tests mirror the tree and declare needs; text-reading tests become behaviour tests or repository checks; C tests built by Ninja; `asan` and `werror` | `dev test` is the only runner; no test opens an engine source by path |
+| **B4. Legacy consolidation and removal** | `build_linux.py`, `build_mac.py`, `recomp.py`'s engine link, `runtime_compile_check.py`; `ssbu-recomp/`; WinForms and web launchers; install scripts | One engine build, one launcher; what was removed is listed with what replaces it |
+| **B5. Root cleanup and documentation** | Root scripts, `assets/`, `docs/{player,dev,architecture,adr,research,reference}` | Root as in section 6; no dead link in the documents (checked) |
+| **C. Engine core** | Stages and `rt_exit`; lifetimes (section 8); events; `log.h`; settings table with generated accessors (migration tool for the 612 names); `diag/` | No `getenv`, raw print or direct exit outside the allowed folders (checks); a match begins and ends 20 times in one process with no growth; settings reference generated |
+| **D. Boundaries** | Features (`FEATURE`, hook sets); rollback publishes events and knows no mode; `lobby.h`/`link.h`; `endpoints.json`; named patch sites | The competitive feature can be removed by deleting its folder and the engine still builds and plays; no address in code (check) |
+| **E. Contracts and app** | `INTERFACE.md`, launch/status/result files; app moves to `app/`, reads generated schema; `IUpdateSource` in `app/Core`; C# tests consolidated | The app launches the engine with no environment variables of its own; integration tests use the same interface |
+| **F. Split the giants** | `gpu_vk.c`, `hle_rb_core.c`, `gpu_menu.c`, `hle_rb_state.c`, `net_relay.c`, `host.c` along the seams of section 7; begin `platform.h` conversion per subsystem | Each file has one responsibility that its header states; a recorded match replays identically before and after each split |
+| **G. Product** | Setup as steps with events; packaging; signed manifest updates; install/data folder model; identity and naming; four CI workflows | A fresh PC goes from installer to menu with no script; an update replaces the program folder and keeps the data folder |
+| **H. One renderer** | Vulkan made the default on Windows, native on Linux; measured against Direct3D 11; Direct3D 11, DXVK and vkd3d removed | Every criterion of section 8's table; `gfx/d3d11/` gone |
+| **I. The game on its own** | Session, identity, competitive, profile and news services in the engine; signing in stays in the app; screens in the game for queue, results, rating and leaderboards | After one sign-in in the app, the game queues, plays and queues again for longer than a ticket's life with no app running |
+| **Later, separately decided** | The native plugin interface; our own servers | — |
+
+A, B1 and C are strictly ordered. B2 to B5 follow B1 and are independent of one another, except that B4 needs B3's tests.
+D and E can run side by side once C lands. F can start after B1 and continues in the background. H depends only on B1. I
+needs C and D. Recompiler changes that alter the game id (named sites, phase D) are batched so players'
+game code is rebuilt once.
+
+### Phase A as built
+
+- **Exists:** everything in its row, plus `.vscode/` tasks and launch, a CI workflow for three systems, a completed-save
+  helper so that runs start in the game and not in its unlock screens.
+- **Differs from the plan:** the old engine builds are **not deleted**. Packaging, the installers and the updater still
+  call them, and the Linux and macOS flags are read from them; they go in B4 with their callers.
+- **Later than planned:** `asan` and `werror` (B3), `dev impact` (B2), `dev package` (G).
+- **Not verified:** listed in the phase A record; above all macOS, which has never been built with it.
+
+### Decided by the owner (2026-12-30)
+
+1. **Name:** working name **OpenSmash Next**; data folder `OpenSmashNext`, separate from upstream's
+   `OpenSmash`. It is a working name: it lives in one place (`VERSION`'s neighbour, `product.toml`) so that
+   changing it before phase G is one edit.
+2. **Vulkan is the only renderer** on Windows and Linux. Direct3D 11 is removed once Vulkan's measurements
+   match it, and with it DXVK and vkd3d on Linux. macOS keeps Metal (it has no Vulkan of its own).
+3. The two briefing files are in `docs/research/` (`2026-12-30-engineering-proposal.md`,
+   `2026-12-30-engineering-brief.md`).

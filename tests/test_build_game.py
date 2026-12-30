@@ -740,6 +740,10 @@ class CompilerDownloadTests(unittest.TestCase):
     msvc_deps here: no downloads)."""
 
     def setUp(self):
+        clean = mock.patch.dict(os.environ)   # (these PCs have no compiler: not the one `dev test` names)
+        clean.start()
+        self.addCleanup(clean.stop)
+        os.environ.pop('SSBU_CLANG', None)
         self.ns = runpy.run_path(str(ROOT / 'tools/build_game.py'), run_name='build_game_compiler')['build'].__globals__
         self.logged = []
         self.deps = types.ModuleType('msvc_deps')
@@ -1084,6 +1088,18 @@ class RelocateCfgTests(unittest.TestCase):
         self.assertIn(self.old, self.cfg.read_text(encoding='utf-8'))
 
 
+def this_python():
+    """The program this process runs, as Windows names it: in a virtual environment, and with the Microsoft Store's Python,
+    sys.executable is only a starter for it."""
+    import ctypes
+    name = ctypes.create_unicode_buffer(1024)
+    ctypes.windll.kernel32.GetModuleFileNameW(None, name, len(name))
+    return name.value
+
+
+THIS_PYTHON = this_python() if os.name == 'nt' else sys.executable
+
+
 class ProgramHoldersTests(unittest.TestCase):
     """0.5.5's first day: 10 update builds stopped on "The game is running from build\\ssbu.exe" hours after the last
     match. A game process of this folder with no window, under the launcher's build (nobody to ask), is ended."""
@@ -1101,16 +1117,16 @@ class ProgramHoldersTests(unittest.TestCase):
         if os.name != 'nt':
             self.skipTest('Windows')
         self.assertEqual(BUILD['windows_game_processes'](str(ROOT / 'build' / 'no-such-program.exe')), [])
-        me = BUILD['windows_game_processes'](sys.executable)   # (this Python: found, by its own path)
+        me = BUILD['windows_game_processes'](THIS_PYTHON)   # (this Python: found, by its own path)
         self.assertIn(os.getpid(), [pid for pid, _shown in me])
 
     def test_young_or_other_session_is_kept(self):
         if os.name != 'nt':
             self.skipTest('Windows')
         # (this Python: younger than a very long min_age, so kept; with min_age 0 it is listed, kept only for a window)
-        me = dict(BUILD['windows_game_processes'](sys.executable, min_age=10 ** 9))
+        me = dict(BUILD['windows_game_processes'](THIS_PYTHON, min_age=10 ** 9))
         self.assertTrue(me[os.getpid()])
-        self.assertIn(os.getpid(), dict(BUILD['windows_game_processes'](sys.executable, min_age=0)))
+        self.assertIn(os.getpid(), dict(BUILD['windows_game_processes'](THIS_PYTHON, min_age=0)))
 
     def test_end_process_checks_the_path(self):
         if os.name != 'nt':

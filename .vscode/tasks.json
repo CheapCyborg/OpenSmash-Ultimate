@@ -1,0 +1,7 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "dev build", "type": "shell", "command": "./dev", "windows": { "command": ".\\dev.cmd" }, "args": ["build"], "group": { "kind": "build", "isDefault": true }, "problemMatcher": [] },
+    { "label": "dev test", "type": "shell", "command": "./dev", "windows": { "command": ".\\dev.cmd" }, "args": ["test"], "group": "test", "problemMatcher": [] }
+  ]
+}

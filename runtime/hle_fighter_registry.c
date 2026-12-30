@@ -173,9 +173,14 @@ static int nm_exists(const char *path) { return GetFileAttributesA(path) != INVA
  * init 0x71006867e0: svcBreak from abort), and the kind component's rows of array B, written at +0x19A8 of the
  * parameter object, fall past the end of the game's 0x19A8-byte one: heap corruption that stops even a match of
  * the game's own fighters, wherever the heap's layout puts something there. */
+#ifdef SSBU_GAME_DLL
+extern int rt_game_kind_room;   /* (host.c game_open: the game library says it, RtGameTables.kind_room) */
+#define rt_main_kind_room rt_game_kind_room
+#else
 extern const int rt_main_kind_room;
 const int rt_main_kind_room_unknown = -1;
 #pragma comment(linker, "/alternatename:rt_main_kind_room=rt_main_kind_room_unknown")
+#endif
 
 /* (hle_native_mods.c, before it reads SSBU_MODS; and ssbu_registry()) */
 int competitive_on(void);   /* (hle_competitive.c: SSBU_COMPETITIVE=1: no new fighter) */

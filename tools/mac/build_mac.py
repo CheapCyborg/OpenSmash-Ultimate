@@ -101,9 +101,10 @@ FRAMEWORKS = ("SDL3", "Metal", "QuartzCore", "AppKit", "Foundation", "CoreFounda
 # landing site in the library, and on arm64 the type_info of a type with hidden visibility is matched by
 # its address, which each image has its own of: so both sides' C++ is compiled with the types' visibility
 # default (GAME_DLL_CXX), which has them matched by name. The rest stays hidden, as it is.
-GAME_DLL = "--game-dll" in sys.argv
+GAME_DLL = "--game-dll" in sys.argv or "--library" in sys.argv
+GAME_ID = arg("--library", "")   # (tools/build/game.py: the game library alone, made to fit this id: tools/build/identity.py)
 GAME_DLL_CXX = ["-fvisibility-ms-compat"]
-LIBRARY = os.path.join(APP, "Contents", "Frameworks", game_dll.DYLIB)
+LIBRARY = os.path.join(OUT, game_dll.DYLIB) if GAME_ID else os.path.join(APP, "Contents", "Frameworks", game_dll.DYLIB)
 if GAME_DLL:
     RUNTIME_DEFINES = RUNTIME_DEFINES + ["-D" + game_dll.DEFINE]
 # (how game_sources.tsv tells a C++ object of the library from one of the program: compiled with GAME_DLL_CXX)
@@ -531,12 +532,18 @@ def generated_sources():
     return out
 
 
+def kind_room():
+    """The fighter kinds main's code has room for (tools/recomp.py main_kind_room), for the library to say."""
+    import recomp
+    return recomp.main_kind_room([src for _n, src, _o in modules()])
+
+
 def library_sources():
     """--game-dll: the library's own files, gen/game_tables.c (tools/game_dll.py) and nro_table.c, written when
     they change and compiled as the game is, into obj/game: (source, object, flags)."""
     os.makedirs(GEN, exist_ok=True)
     out = []
-    for name, text in ((game_dll.TABLES[:-2], game_dll.tables_text(RUNTIME)), ("nro_table", nro_table_text(nro_names()))):
+    for name, text in ((game_dll.TABLES[:-2], game_dll.tables_text(RUNTIME, GAME_ID, kind_room())), ("nro_table", nro_table_text(nro_names()))):
         src = os.path.join(GEN, name + ".c")
         write_if_changed(src, text)
         out.append((src, os.path.join(OBJ, "game", name + ".o"), ["-I", RUNTIME, *STORE_MARKS_FLAGS]))
@@ -675,6 +682,32 @@ def info_plist(version=None):
     }
 
 
+def library_alone():
+    """--library <id>: the game's modules compiled and linked into LIBRARY; no runtime, no app."""
+    global STEPS
+    if not modules():
+        raise SystemExit(f"no recompiled game in {os.path.join(PORT, 'build')} (tools/mac/gen_mac.py all)")
+    use_tree()
+    STEPS = new_ladder()
+    try:
+        own = [(src, obj, "-O1", flags) for src, obj, flags in library_sources() + [landing_source()]]
+        game = game_jobs()
+        if not game and os.path.isfile(LIBRARY) and not any(needs(LIBRARY, src) for src, *_ in own):
+            print(f"{LIBRARY}: up to date")
+            return True
+        if not compile_all(own, "game library") or not compile_all(game, "game", record_compiled):
+            return False
+    finally:
+        STEPS.end(OUT)
+    objs = [job[1] for job in own] + [o for _name, src_dir, out_dir in modules() for o in game_objects(src_dir, out_dir)]
+    if not link_library(objs):
+        return False
+    if not tables_apart(objs):
+        os.remove(LIBRARY)
+        return False
+    return True
+
+
 def tree_version():
     """The game version of the tree (version.txt's first line, e.g. 13.0.5), or None."""
     try:
@@ -782,6 +815,13 @@ def link_errors(out):
     return kept or lines
 
 
+def program_command(objects, out, libs):
+    """The command that links the program (tools/build/engine.py's build links with it too); objects: arguments that name them."""
+    frameworks = [a for fw in FRAMEWORKS for a in ("-framework", fw)]
+    return [CLANG, *TARGET, *objects, "-o", out, *libs, "-F", SDL3_DIR, *frameworks, "-lc++",
+            "-Wl,-rpath,@executable_path/../Frameworks", "-Wl,-no_deduplicate"]
+
+
 def link():
     objs, library = runtime_objects(), [obj for _src, obj, _f in library_sources()] if GAME_DLL else None
     (objs if library is None else library).append(landing_source()[1])
@@ -803,10 +843,7 @@ def link():
     partial = os.path.join(OUT, "ssbu.partial")   # (moved into the app when linked: a running copy keeps its file)
     print(f"linking {len(objs)} objects into {APP}", flush=True)
     t0 = time.time()
-    frameworks = [a for fw in FRAMEWORKS for a in ("-framework", fw)]
-    code, out = run([CLANG, *TARGET, "-Xlinker", "-filelist", "-Xlinker", filelist, "-o", partial, *libs,
-                     "-F", SDL3_DIR, *frameworks, "-lc++", "-Wl,-rpath,@executable_path/../Frameworks",
-                     "-Wl,-no_deduplicate"])
+    code, out = run(program_command(["-Xlinker", "-filelist", "-Xlinker", filelist], partial, libs))
     if code:
         print("link failed\n" + "\n".join(link_errors(out))[:6000])
         return failed(out)
@@ -906,6 +943,8 @@ def main():
     global STEPS, CLEAN
     ladder.settings()   # (SSBU_COMPILE_LIMIT, SSBU_OPTNONE_ABOVE, SSBU_LONGEST_FIRST: one that is not a number stops the build now)
     os.makedirs(OUT, exist_ok=True)
+    if GAME_ID:
+        return library_alone()
     if not os.path.isfile(os.path.join(SDL3_FRAMEWORK, "Headers", "SDL.h")):
         raise SystemExit(f"SDL3.framework is not in {SDL3_DIR}: Install OpenSmash.command downloads it "
                          "(SSBU_SDL3_DIR names another folder holding one)")

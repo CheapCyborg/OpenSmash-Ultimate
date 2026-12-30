@@ -75,7 +75,7 @@ class TrimAfterBuild(unittest.TestCase):
         node = next(n for n in ast.parse(text).body if isinstance(n, ast.FunctionDef) and n.name == 'link_map')
         g = {'os': os}
         exec(ast.get_source_segment(text, node), g)
-        self.assertIn('*link_map(exe)]', text)
+        self.assertIn('program_command(rsp, exe, link_map(exe))', text)
         exe = str(self.tree / 'build-linux' / 'ssbu')
         with mock.patch.dict(os.environ, SSBU_LINK_MAP='1'):
             self.assertEqual(g['link_map'](exe), ['-Wl,-Map=' + exe + '.map'])

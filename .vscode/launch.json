@@ -1,0 +1,22 @@
+{
+  // F5 builds the engine and starts it under the debugger, on data of its own (as `dev run`)
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Engine (Windows)",
+      "type": "cppvsdbg",
+      "request": "launch",
+      "preLaunchTask": "dev build",
+      "program": "${workspaceFolder}/work/engine/windows-dev/ssbu.exe",
+      "args": ["${workspaceFolder}/work/game/dump/modules"],
+      "cwd": "${workspaceFolder}/work/run/dev",
+      "environment": [
+        { "name": "SSBU_DATA_ROOT", "value": "${workspaceFolder}/work/run/dev" },
+        { "name": "SSBU_DISCORD", "value": "0" },
+        { "name": "SSBU_BETA_DATA", "value": "0" },
+        { "name": "SSBU_SKIP_MOVIES", "value": "1" }
+      ],
+      "console": "integratedTerminal"
+    }
+  ]
+}

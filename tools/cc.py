@@ -42,7 +42,7 @@ def _find_toolchain():
     and SDK; else a standalone LLVM install, else whatever is on PATH. Without deps\\msvc,
     clang-cl finds the system C runtime and Windows SDK through Visual Studio."""
     if os.environ.get("SSBU_CLANG"):
-        return os.environ["SSBU_CLANG"], None, "SSBU_CLANG"
+        return os.environ["SSBU_CLANG"], os.environ.get("OSN_WINSYSROOT") or None, "SSBU_CLANG"   # (tools/build/toolchain.py sets both)
     llvm, msvc = _deps_record(DEPS_LLVM), _deps_record(DEPS_MSVC)
     clang = os.path.join(DEPS_LLVM, "bin", "clang-cl.exe")
     if llvm is not None and msvc is not None and os.path.isfile(clang):
@@ -361,7 +361,8 @@ def _icon_resources(path):
     """RT_ICON images plus RT_GROUP_ICON id 1, from an .ico file, so the exe carries the launcher's icon."""
     import struct
     try:
-        data = open(path, "rb").read()
+        with open(path, "rb") as f:
+            data = f.read()
     except OSError:
         return b""
     if len(data) < 6:

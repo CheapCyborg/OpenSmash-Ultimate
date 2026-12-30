@@ -49,7 +49,7 @@ HELPERS, HELPERS_PER_FILE = "g_occ.c", 1500   # (g_occ.c, g_occ1.c, ...)
 SYSTEM = os.environ.get("SSBU_OCC_SYSTEM", "")   # (whose objects: this system's unless set)
 LINUX_DEFAULT = "1"   # (SSBU_OCC where it is not set, on Linux: "0" and clang makes the whole game there again)
 PER_FILE = {1: 60000, 2: 400000}   # (guest instructions an object, by tier)
-BLOCKED = os.path.join(os.path.dirname(TOOLS), "build", "occ", "blocked.txt")   # (why our compiler did not run at the last build)
+BLOCKED = os.path.join(os.environ.get("OSN_GAME_DIR") or os.path.dirname(TOOLS), "build", "occ", "blocked.txt")   # (why our compiler did not run at the last build)
 DURING = "during the build: "   # (... it began to, and was stopped later)
 HOT_PER_FILE = 12000   # (... and a C file of the hot functions: few enough that the longest file does not end alone)
 # Hot functions whose loops cost clang far more than their size says: {module: {offset: (instructions, seconds with 12

@@ -69,23 +69,28 @@ import modcache  # noqa: E402
 import objcache  # noqa: E402
 import occ_build  # noqa: E402
 import progress  # noqa: E402
+import source_inventory  # noqa: E402
 import tidy  # noqa: E402
 from funcs import discover  # noqa: E402
 from lift import Lifter  # noqa: E402
 from nso import Module  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TREE = ROOT   # (the tree whose dump/skyline/hooks.txt is read: tools/skyline.py points it at another)
+# The game's own files (dump/) and what is made of them (build/): the workspace's game folder (OSN_GAME_DIR, tools/build/
+# workspace.py), or this checkout's for an install laid out the old way.
+DATA = os.path.abspath(os.environ.get("OSN_GAME_DIR") or ROOT)
+TREE = DATA   # (the tree whose dump/skyline/hooks.txt is read: tools/skyline.py points it at another)
 # Load addresses, in the order the console's loader places (and searches) the modules.
 MODULES = {"main": 0x7100000000, "subsdk0": 0x7108000000, "sdk": 0x7109000000}
 # Modules the game loads at run time (NROs). The runtime saves each one it is handed that is
 # not compiled in yet as dump/nro/<build id>.nro; each is then given a load address of its
 # own for good, recorded in dump/nro/bases.txt, so that rebuilding never moves a module
 # (modcache.place).
-NRO_DIR = os.path.join(ROOT, "dump", "nro")
+NRO_DIR = os.path.join(DATA, "dump", "nro")
 # --game-dll (link, all; the command line sets it): link() links the modules into game_dll.DLL beside the
 # exe, which the exe's runtime, compiled to (game_dll.DEFINE), loads (tools/game_dll.py).
 GAME_DLL = False
+LINK = None   # (tools/build/game.py: what links the compiled modules in link()'s place - the library alone)
 _state = {}
 COLD_SUFFIX = "_cold.c"   # (a generated file's functions marked unoptimised: tools/coldcode.py; compiled at /Od)
 
@@ -137,13 +142,7 @@ def base_of(path):
 
 def hle_names():
     """Exported names that have a native implementation in the runtime sources."""
-    names = set()
-    runtime = os.path.join(ROOT, "runtime")
-    for name in os.listdir(runtime):
-        if name.endswith(".c") and not name.startswith("._"):   # (not macOS's ._* files on exFAT)
-            with open(os.path.join(runtime, name), encoding="utf-8") as f:
-                names |= set(re.findall(r"^HLE\((\w+)\)", f.read(), re.M))
-    return names
+    return set(source_inventory.game_functions(os.path.join(ROOT, "runtime"))[0])
 
 
 # `/* signature: 16 words, sha256 0123456789abcdef */`, then `HLE_WRAP(<address>)` or
@@ -182,28 +181,27 @@ def runtime_wraps():
     stop the build."""
     by_address, by_name, replaced = {}, {}, set()
     runtime = os.path.join(ROOT, "runtime")
-    for name in sorted(os.listdir(runtime)):
-        if name.endswith(".c") and not name.startswith("._"):
-            with open(os.path.join(runtime, name), encoding="utf-8") as f:
-                text = f.read()
-            if WORDS_SIGNATURE.search(text):
-                raise SystemExit(f"runtime/{name}: an HLE_WRAP signature spells out the game's instruction words; "
-                                 "give its hash instead (`tools/recomp.py wrap-sig <module> <address>` prints it)")
-            wraps = WRAP.findall(text)
-            if len(ANY_SIGNATURE.findall(text)) != sum(1 for n, _d, _a, _s in wraps if n):
-                raise SystemExit(f"runtime/{name}: an HLE_WRAP signature is not in the form "
-                                 "`/* signature: <n> words, sha256 <16 hex digits> */`")
-            if "HLE_WRAP" in text and wrap_uses_unread(text):
-                raise SystemExit(f"runtime/{name}: an HLE_WRAP is not `HLE_WRAP(<hex address>)` or "
-                                 "`HLE_WRAP_EXPORT(<exported name>)` at the start of a line, outside comments "
-                                 "(and code names no other that starts as they do: a string or comment may)")
-            replaced |= set(re.findall(r"^HLE\((\w+)\)", text, re.M))
-            for n, digest, a, symbol in wraps:
-                key, found = (int(a, 16), by_address) if a else (symbol, by_name)
-                if key in found:
-                    raise SystemExit(f"runtime/{name}: {f'HLE_WRAP({a})' if a else f'HLE_WRAP_EXPORT({symbol})'} "
-                                     "is wrapped twice")
-                found[key] = (int(n), digest) if n else None
+    for name in source_inventory.shared_sources(runtime):
+        with open(os.path.join(runtime, *name.split("/")), encoding="utf-8") as f:
+            text = f.read()
+        if WORDS_SIGNATURE.search(text):
+            raise SystemExit(f"runtime/{name}: an HLE_WRAP signature spells out the game's instruction words; "
+                             "give its hash instead (`tools/recomp.py wrap-sig <module> <address>` prints it)")
+        wraps = WRAP.findall(text)
+        if len(ANY_SIGNATURE.findall(text)) != sum(1 for n, _d, _a, _s in wraps if n):
+            raise SystemExit(f"runtime/{name}: an HLE_WRAP signature is not in the form "
+                             "`/* signature: <n> words, sha256 <16 hex digits> */`")
+        if "HLE_WRAP" in text and wrap_uses_unread(text):
+            raise SystemExit(f"runtime/{name}: an HLE_WRAP is not `HLE_WRAP(<hex address>)` or "
+                             "`HLE_WRAP_EXPORT(<exported name>)` at the start of a line, outside comments "
+                             "(and code names no other that starts as they do: a string or comment may)")
+        replaced |= set(re.findall(r"^HLE\((\w+)\)", text, re.M))
+        for n, digest, a, symbol in wraps:
+            key, found = (int(a, 16), by_address) if a else (symbol, by_name)
+            if key in found:
+                raise SystemExit(f"runtime/{name}: {f'HLE_WRAP({a})' if a else f'HLE_WRAP_EXPORT({symbol})'} "
+                                 "is wrapped twice")
+            found[key] = (int(n), digest) if n else None
     both = sorted(replaced & set(by_name))
     if both:
         raise SystemExit(f"runtime: {both[0]} is both replaced (HLE) and wrapped (HLE_WRAP_EXPORT): one or the other")
@@ -1096,11 +1094,11 @@ def _functions(mod):
 
 def boot_module(path):
     """The Module of main, subsdk0 or sdk, from the unpacked image a build before it left (image_file), if it is there."""
-    return Module(path, os.path.join(ROOT, "build"))
+    return Module(path, os.path.join(DATA, "build"))
 
 
 def image_file(mod):
-    build_dir = os.path.join(ROOT, "build")
+    build_dir = os.path.join(DATA, "build")
     os.makedirs(build_dir, exist_ok=True)
     path = os.path.join(build_dir, f"image-{mod.build_id[:16]}.img")
     same = os.path.exists(path) and os.path.getsize(path) == len(mod.image)
@@ -1314,7 +1312,7 @@ def build(path, outdir, jobs, per_file, imports=None, mod=None):
 def plugin_modules():
     """The module names of every Skyline plugin placed (tools/skyline.py's record, dump/skyline/plugins.json)."""
     try:
-        with open(os.path.join(ROOT, "dump", "skyline", "plugins.json"), encoding="utf-8") as f:
+        with open(os.path.join(DATA, "dump", "skyline", "plugins.json"), encoding="utf-8") as f:
             return {r["module"] for r in json.load(f).values()}
     except (OSError, ValueError):
         return set()
@@ -1323,7 +1321,7 @@ def plugin_modules():
 def standard_plugins():
     """The module names of the standard plugins (tools/skyline.py's record, dump/skyline/plugins.json)."""
     try:
-        with open(os.path.join(ROOT, "dump", "skyline", "plugins.json"), encoding="utf-8") as f:
+        with open(os.path.join(DATA, "dump", "skyline", "plugins.json"), encoding="utf-8") as f:
             record = json.load(f)
     except (OSError, ValueError):
         return set()
@@ -1724,7 +1722,7 @@ def _generate(args):
 
 def module_image(nso, mod=None):
     """dump/modules/<module>.reloc.bin (image), made unless it is there and newer than the module."""
-    img = os.path.join(ROOT, "dump", "modules", module_key(nso) + ".reloc.bin")
+    img = os.path.join(DATA, "dump", "modules", module_key(nso) + ".reloc.bin")
     if not os.path.exists(img) or os.path.getmtime(img) < os.path.getmtime(nso):
         image(nso, img, mod)
 
@@ -1733,7 +1731,7 @@ def kept_imports(mods, known, make=True):
     """hook_imports of main, subsdk0 and sdk, kept in build/hook_imports.json for the next process of the same build
     (tools/boot_c.py, then recomp.py all). It is made from the three modules and by what their fingerprints cover, so
     those name it. make: whether to work it out when it is not there (else None)."""
-    path = os.path.join(ROOT, "build", "hook_imports.json")
+    path = os.path.join(DATA, "build", "hook_imports.json")
     key = [[name, mods[name].build_id, known[name][0]] for name in BOOT_MODULES if name in mods]
     try:
         with open(path, encoding="utf-8") as f:
@@ -1748,7 +1746,7 @@ def kept_imports(mods, known, make=True):
 
 
 def keep_imports(mods, known, imports):
-    path = os.path.join(ROOT, "build", "hook_imports.json")
+    path = os.path.join(DATA, "build", "hook_imports.json")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     key = [[name, mods[name].build_id, known[name][0]] for name in BOOT_MODULES if name in mods]
     with open(path + ".tmp", "w", encoding="utf-8", newline="\n") as f:
@@ -1932,7 +1930,7 @@ def link(dirs, exe, rt_dir=None, steps=None):
     funcs, tables = os.path.join(rt_dir, game_dll.FUNCS), os.path.join(rt_dir, game_dll.TABLES)
     if GAME_DLL:   # (the program's side of the interface, and the library's, compiled as the game is)
         write_if_changed(funcs, game_dll.funcs_text(cc.RUNTIME))
-        write_if_changed(tables, game_dll.tables_text(cc.RUNTIME))
+        write_if_changed(tables, game_dll.tables_text(cc.RUNTIME, kind_room=main_kind_room(dirs)))
         want(funcs, funcs[:-2] + ".obj", "/O1", rt_flags)
         want(tables, tables[:-2] + ".obj", "/O1", cc.GAME_CFLAGS)
     game_lib = os.path.join(os.path.dirname(os.path.abspath(exe)), game_dll.DLL)
@@ -2134,7 +2132,7 @@ def check(exefs, mods=None):
     """The imports no module exports and the runtime does not implement, listed before
     anything is compiled. mods: the modules, if loaded already (name -> Module)."""
     mods = mods or {name: Module(path) for name, path in module_paths(exefs).items()}
-    return modcache.report_imports(mods, hle_names(), os.path.join(ROOT, "build", "imports.unresolved.txt"))
+    return modcache.report_imports(mods, hle_names(), os.path.join(DATA, "build", "imports.unresolved.txt"))
 
 
 def build_all(exefs, out, jobs, compile_c=True, gen_jobs=None):
@@ -2174,9 +2172,9 @@ def build_all(exefs, out, jobs, compile_c=True, gen_jobs=None):
         again += 0 if current else mod.text.end - mod.text.mem
         shown.module(name, (mod.text.end - mod.text.mem) // 4, stale(targets[name]) if current else None)
     ours = bool(occ_build.mode())
-    clean = tidy.from_env(ROOT if compile_c else None)
+    clean = tidy.from_env(DATA if compile_c else None)
     if compile_c or sys.platform == "darwin":   # (now that it is known who compiles the game, and how much of it: tools/disk_room.py)
-        disk_room.before_build(again / max(1, code), not ours, clean.objects, ROOT)
+        disk_room.before_build(again / max(1, code), not ours, clean.objects, DATA)
     build_ids = {name: mod.build_id for name, mod in mods.items()}
     # (for the modules whose C is generated again; the names come from the boot modules, 13.0.5's,
     # so a module whose C is current has them already)
@@ -2248,7 +2246,7 @@ def early_shaders():
         return
     import subprocess
     try:
-        with open(os.path.join(ROOT, "build", "shaders_early.log"), "w", encoding="utf-8") as log:
+        with open(os.path.join(DATA, "build", "shaders_early.log"), "w", encoding="utf-8") as log:
             subprocess.Popen([sys.executable, os.path.join(ROOT, "tools", "shader_aot.py"), "--early", "--priority", "low"], cwd=ROOT,
                              stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
                              env=dict(os.environ, PYTHONIOENCODING="utf-8"), creationflags=0x00000040)   # (IDLE_PRIORITY_CLASS)
@@ -2295,7 +2293,7 @@ def compile_and_link(paths, targets, build_ids, fps, jobs, shown, exe, out, clea
         clean.finish()
         import cc
         try:
-            ok = link([t for n, t in targets.items() if n not in left_out], exe, steps=steps)
+            ok = (LINK or link)([t for n, t in targets.items() if n not in left_out], exe, steps=steps)
         except cc.LinkFailed as e:   # (its text without a traceback, and an exit code of its own: tools/build_game.py)
             sys.stdout.flush()
             print(e, file=sys.stderr, flush=True)
@@ -2326,7 +2324,7 @@ if __name__ == "__main__":
     elif cmd == "build":
         imports = None
         if any(kind in EXACT_CALLEES for kind, _a in hook_list()):   # (this module's import stubs: hook_imports)
-            exefs = arg("--exefs", os.path.join(ROOT, "dump", "exefs"))
+            exefs = arg("--exefs", os.path.join(DATA, "dump", "exefs"))
             if not all(os.path.isfile(os.path.join(exefs, n)) for n in ("main", "subsdk0", "sdk")):
                 sys.exit(f"tools/hooks.txt has exact-callees (or hookable functions, which are exact-callees too), and "
                          f"finding the import stubs bound to them needs "

@@ -104,7 +104,7 @@ class Generated(unittest.TestCase):
         self.assertEqual(text.count('RT_GAME_EXPORT'), 2 + marks.on())   # (and rt_game_build_commit: SSBU_BUILD_COMMIT_CHECK)
         self.assertIn('RT_GAME_EXPORT const RtGameTables *rt_game_tables(void) {\n', text)
         self.assertIn('(RtGameTables){RT_GAME_ABI, RT_GAME_SIZES, RT_GAME_ISA, boot, rt_nro_modules, rt_nro_count,\n'
-                      f'                       {n + 4}, imports, origs, 1, &hooks}};\n', text)
+                      f'                       {n + 4}, imports, origs, 1, &hooks, "", -1}};\n', text)
         self.assertNotIn('appledouble', text)
         self.assertNotIn('notAtTheStart', text)
         self.assertNotIn('header', text)

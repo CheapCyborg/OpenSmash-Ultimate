@@ -1,0 +1,56 @@
+# Building and running, for developers
+
+For players' installs see [`../BUILDING.md`](../BUILDING.md). This page is about the `dev` command (since phase A, 2026-12-30).
+On Windows it is `dev`, in Git Bash, on Linux and on macOS `./dev`.
+
+## Start
+
+You need Git and Python 3.12 or newer. On Linux also (Ubuntu 24.04): `python3-venv bison flex libsdl2-dev libstdc++-14-dev fontconfig fonts-dejavu-core`
+and `python3-pil`. On macOS: Apple's Command Line Tools.
+
+```
+dev setup                      the pinned compiler, Ninja, SDL and Python packages, into work/toolchain (about 0.6 GB on Windows)
+dev doctor                     what is there, what is missing, and the command that gets it
+dev game --from <dump folder>  the game library, from a dump/ folder set up before; it is only read
+dev run                        builds what changed and starts the game, on data of its own
+```
+
+`dev setup` installs nothing on the system and changes no PATH. On Windows, Microsoft's C runtime and SDK come from Visual Studio
+(or its Build Tools). Without it, `dev setup` stops and says so; `--accept-microsoft-licence` downloads them, if you accept
+Microsoft's licence.
+
+No game files? `dev game --made-up` makes a stand-in game library that the build's own tests use. The engine builds without any.
+
+## Every day
+
+| To | Run |
+|---|---|
+| Build the engine | `dev build` (`--release`: without debug information) |
+| Build the desktop app | `dev build app` |
+| Run, with a save of its own per profile | `dev run --profile two`; `-- <arguments>` go to the game |
+| Test | `dev test`, or `dev test tests/test_rb_net.py`; `--strict` makes a skip a failure |
+| Measure | `dev bench build`, `startup` or `match`, then `dev bench compare`; `accept` makes the last reports the baseline |
+| Remove generated files | `dev clean engine`, `game`, `runs`, `tools` or `made-up` |
+| Debug (Windows, VS Code) | F5: builds, then starts the engine under the debugger |
+
+Everything generated is in `work/`, or in the folder `OSN_WORK` names. A second checkout needs its own.
+
+## What happens when
+
+- **A source or header changes:** `dev build` compiles what the compiler itself said reads it.
+- **A new source is added:** it is built because of where it is. No list to edit. `windows/`, `linux/` and `macos/` folders are for
+  that system only (`python tools/source_inventory.py` prints the list).
+- **"the game library was made for other sources":** you changed what the game's code is made of: the recompiler, or `recomp.h`,
+  `module.h`, `hookable.h`, `game_dll.h`, or added or removed a function the engine replaces. Run `dev game`; only what really changed
+  is compiled. `SSBU_GAME_ID_CHECK=0` loads the old one at your own risk.
+- **A tool's version changes:** edit `toolchain.toml` (version, address, checksum) and run `dev setup`.
+
+## Rules a development run keeps
+
+Its own save and settings (`work/run/<profile>/`), Discord off, and no server but this PC: a setting that names another one is refused.
+A new profile starts from a completed save, so that it begins in the game and not in its unlock screens.
+
+## Not there yet
+
+`dev package`; a Linux or macOS debugger set-up; sanitizer builds. Installers and packages still use the older scripts
+(`tools/build_game.py`, `tools/linux/build_linux.py`, `tools/mac/build_mac.py`) until phase B4.

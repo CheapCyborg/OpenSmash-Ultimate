@@ -50,16 +50,10 @@ MISSING = "wrapped guest function missing from this build's modules"   # (runtim
 
 
 def runtime_functions(runtime):
-    """(HLE names, HLE_WRAP addresses, HLE_WRAP_EXPORT names), each sorted: what runtime/*.c
-    defines, found as the builds find them (tools/recomp.py checks their form)."""
-    names, addresses, exported = set(), set(), set()
-    for n in sorted(os.listdir(runtime)):
-        if n.endswith(".c") and not n.startswith("._"):   # (not macOS's ._* files on exFAT)
-            with open(os.path.join(runtime, n), encoding="utf-8") as f:
-                text = f.read()
-            names |= set(re.findall(r"^HLE\((\w+)\)", text, re.M))
-            addresses |= {int(a, 16) for a in re.findall(r"^HLE_WRAP\(([0-9a-fA-F]+)\)", text, re.M)}
-            exported |= set(re.findall(r"^HLE_WRAP_EXPORT\(([A-Za-z_]\w*)\)", text, re.M))
+    """(HLE names, HLE_WRAP addresses, HLE_WRAP_EXPORT names), each sorted: what runtime's sources
+    define, in any of its folders (tools/source_inventory.py finds them, for every build)."""
+    import source_inventory
+    names, addresses, exported, _files = source_inventory.game_functions(runtime)
     return sorted(names), sorted(addresses), sorted(exported)
 
 
@@ -81,8 +75,9 @@ def _call(head, slot, args):
     return f"{{ {call}; }}" if head.startswith("void ") else f"{{ return {call}; }}"
 
 
-def tables_text(runtime):
-    """game_tables.c, the library's side (see the top of this file and runtime/game_dll.h)."""
+def tables_text(runtime, game_id="", kind_room=-1):
+    """game_tables.c, the library's side (see the top of this file and runtime/game_dll.h). game_id: tools/build/identity.py's.
+    kind_room: tools/recomp.py main_kind_room's."""
     _names, addresses, _exported = runtime_functions(runtime)
     every = imports(runtime)
     core = {name: (head, args) for name, head, args in CORE}
@@ -130,14 +125,14 @@ def tables_text(runtime):
                f"RT_GAME_EXPORT const RtGameTables *{ENTRY}(void) {{\n"
                "    static RtGameTables t;\n"
                "    t = (RtGameTables){RT_GAME_ABI, RT_GAME_SIZES, RT_GAME_ISA, boot, rt_nro_modules, rt_nro_count,\n"
-               f"                       {len(every)}, imports, origs, {len(addresses)}, &hooks}};\n"
+               f"                       {len(every)}, imports, origs, {len(addresses)}, &hooks, \"{game_id}\", {kind_room}}};\n"
                "    return &t;\n"
                "}\n")
     return "".join(out)
 
 
-def funcs_text(runtime):
-    """game_funcs.c, the program's side (see the top of this file and runtime/game_dll.h)."""
+def funcs_text(runtime, game_id=""):
+    """game_funcs.c, the program's side (see the top of this file and runtime/game_dll.h). game_id: as tables_text's."""
     _names, addresses, exported = runtime_functions(runtime)
     out = ["/* The runtime program's side of its interface with the game library (runtime/game_dll.h), written by\n"
            " * tools/game_dll.py from the runtime's sources: the runtime functions the library calls, by name (the HLE ones\n"
@@ -151,7 +146,8 @@ def funcs_text(runtime):
     rows += [f'    {{"hle_wrap_{a:x}", (RtGameFn *)hle_wrap_{a:x}, 0x{a:X}ull, &orig_{a:x}}},\n' for a in addresses]
     rows += [f'    {{"hle_wrap_{n}", (RtGameFn *)hle_wrap_{n}, 0, 0}},\n' for n in exported]
     out.append("\nconst RtGameFunc rt_game_funcs[] = {\n" + "".join(rows) + "    {0, 0, 0, 0}\n};\n"
-               f"const u32 rt_game_func_count = {len(rows)};\n")
+               f"const u32 rt_game_func_count = {len(rows)};\n"
+               f'const char rt_game_id[] = "{game_id}";\n')
     return "".join(out)
 
 

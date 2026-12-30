@@ -13,6 +13,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+NEEDS = ("cc",)   # (which loops stay wide depends on the compiler's version: tools/build/testing.py)
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 sys.path.insert(0, str(ROOT / 'tests'))
