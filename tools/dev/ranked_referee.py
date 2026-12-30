@@ -22,7 +22,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-RULE = "ed6b277e"   # runtime/competitive_rule.h CR_OFFICIAL_HASH
+RULE = "8a598e3f"   # runtime/competitive_rule.h CR_OFFICIAL_HASH
 STAGES = {"battle_field", "battle_field_s", "end", "poke_stadium2", "animal_village", "animal_city"}
 START, K, WAIT = 1500, 32.0, 20.0
 MAX_BODY = 16384

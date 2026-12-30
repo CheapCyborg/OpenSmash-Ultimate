@@ -79,7 +79,8 @@ static const uint8_t CR_IMAGE[CR_LEN] = {
 
 /* the match block's rule header as the rule gives it, written at the match set-up (the header is built from the copies
  * before the player records; Arena's SSBU_ONLINE_RULES writes the same values) */
-#define CR_MB_KIND   1u                 /* match block + 5: rule kind 1 (stock) */
+#define CR_MB_KIND   2u                 /* match block + 5: 2 stock, 1 time - not the copies' and the panels' numbers (0 time, 1 stock): 13.0.5
+                                         * builds 1 for a timed ruleset, and with 1 here a ranked match was a timed one (2026-12-30) */
 #define CR_MB_TIME   (420u * 60u)       /* + 0x48: the time limit in frames */
 #define CR_MB_STOCK  3u                 /* + 0x4c */
 #define CR_MB_ITEMS  0u                 /* + 0x54: item frequency, none */
@@ -120,7 +121,7 @@ static inline void cr_official(CrPlayed *p) {
 static inline uint32_t cr_official_hash(void) { CrPlayed p; cr_official(&p); return cr_hash(&p); }
 /* the official rule's hash, pinned (rbnettest checks cr_official_hash() against it; Arena's RR_OFFICIAL_HASH, the value its
  * server compares) */
-#define CR_OFFICIAL_HASH 0xed6b277eu
+#define CR_OFFICIAL_HASH 0x8a598e3fu
 
 /* The hello's profile hash: the profile's version, each value it enforces (the block `img`, the match block's and the
  * panels' values) and `integrity` (hle_competitive.c comp_integrity; 0 before it is known). A different number, any
