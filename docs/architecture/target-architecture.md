@@ -1043,6 +1043,7 @@ settings and the interface must exist before the app can drop its copies.
 | Phase | Work | Done when |
 |---|---|---|
 | **A. Build foundation** (done, see below) | `dev` command; `toolchain.toml`; engine built by Ninja on all three systems; workspace folder; game library always separate, with id; `compile_commands.json`; benchmarks | Clean engine build under 15 s and unchanged under 1 s on the reference PC; one header change rebuilds only its users; engine and game library boot and play a match |
+| **A2. Shaders** (next) | Preparation that is true, repeats nothing without need, and makes a missed pipeline cheap; Vulkan only. [Brief](../research/2026-12-30-phase-a2-shader-brief.md) | No late frame from a shader on a first-use route after "ready"; an update prepares only what is new |
 | **B1. Engine source organisation** | `runtime/` → `engine/` subsystem folders, moves only, no logic; include rules checked; Direct3D 11 moved whole | The game id is unchanged or changed once, on purpose; benchmark within thresholds; no file-name rule in the engine build |
 | **B2. Recompiler and tooling organisation** | `tools/` → `recomp/` and `tools/*`; explicit list of inputs per chunk; `dev impact` | A game build from the moved recompiler has the same generated C, byte for byte |
 | **B3. Testing infrastructure** | Tests mirror the tree and declare needs; text-reading tests become behaviour tests or repository checks; C tests built by Ninja; `asan` and `werror` | `dev test` is the only runner; no test opens an engine source by path |
@@ -1057,7 +1058,7 @@ settings and the interface must exist before the app can drop its copies.
 | **I. The game on its own** | Session, identity, competitive, profile and news services in the engine; signing in stays in the app; screens in the game for queue, results, rating and leaderboards | After one sign-in in the app, the game queues, plays and queues again for longer than a ticket's life with no app running |
 | **Later, separately decided** | The native plugin interface; our own servers | — |
 
-A, B1 and C are strictly ordered. B2 to B5 follow B1 and are independent of one another, except that B4 needs B3's tests.
+A, A2, B1 and C are strictly ordered. B2 to B5 follow B1 and are independent of one another, except that B4 needs B3's tests.
 D and E can run side by side once C lands. F can start after B1 and continues in the background. H depends only on B1. I
 needs C and D. Recompiler changes that alter the game id (named sites, phase D) are batched so players'
 game code is rebuilt once.

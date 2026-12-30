@@ -10,7 +10,9 @@ Where the project stands. This file says what is true now; history is in git, fi
 
 ## Phase
 
-**Phase A, the build foundation, is finished and waits for the owner's review.** Phase B has not begun and needs their go-ahead.
+**Phase A, the build foundation, is finished.** The owner put a **phase A2, shaders**, before phase B (2026-12-30): "ready" has to be true, and nothing
+rebuilt without need. It has not begun; its brief is [`research/2026-12-30-phase-a2-shader-brief.md`](research/2026-12-30-phase-a2-shader-brief.md).
+Its research and proposal may start; building it, and phase B, need the owner's go-ahead.
 
 ## Verified
 
@@ -42,6 +44,7 @@ rest are plans. 0003 and 0006 (ranked) are paused, 0005 is superseded.
 
 - **Two engine builds exist** until phase B4: `dev`, and the older scripts that packaging, the installers and the updater call.
 - Slow tests: `tests/desktop` (13 minutes), `tests/core` and `test_rb_page_hash.py` (over 2 minutes each). To split in B3.
+- Players report shaders prepared again without need, and hitches at a move's first use after "ready". Phase A2.
 - The ranked proof of concept is still in the engine, off unless `SSBU_COMPETITIVE=1`. It is not being worked on. Its open
   points are in [`research/2026-12-30-phase-1-first-ranked-matches.md`](research/2026-12-30-phase-1-first-ranked-matches.md).
 
@@ -51,4 +54,4 @@ rest are plans. 0003 and 0006 (ranked) are paused, 0005 is superseded.
 
 ## Next action
 
-The owner reviews phase A. Then phase B1: `runtime/` into `engine/`'s folders, moves only.
+Phase A2: research and measurements, then a proposal for the owner. After it, phase B1: `runtime/` into `engine/`'s folders, moves only.
