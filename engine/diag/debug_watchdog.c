@@ -16,6 +16,7 @@
 #include <string.h>
 #include <windows.h>
 
+#include "include/engine/setting.h"
 #include "diag/debug_profile.h"
 #include "kernel/freeze_schedule.h"
 
@@ -93,7 +94,7 @@ static DWORD WINAPI watchdog(void *unused) {
     (void)unused;
     SetThreadDescription(GetCurrentThread(), L"freeze watchdog");
     FreezeSchedule s;   /* (freeze_schedule.h: SSBU_FREEZE_CONFIRM, the first report after 15 s; 0: after 5 s, as before) */
-    freeze_schedule_init(&s, getenv("SSBU_FREEZE_CONFIRM"));
+    freeze_schedule_init(&s, setting(SSBU_FREEZE_CONFIRM));
     if (!s.old) fprintf(stderr, "[watchdog] a freeze report after %.0f s with no frame (SSBU_FREEZE_CONFIRM; 0: after 5 s, as before)\n", s.at[0] / 1000.0);
     U64 stalls = 0, prev = wd_now();
     for (;;) {
@@ -126,12 +127,12 @@ void watchdog_present(void) {
     last_present = wd_now();
     presented++;
     if (started < 0) {   /* the first frame: start (once) */
-        const char *v = getenv("SSBU_WATCHDOG");
+        const char *v = setting(SSBU_WATCHDOG);
         started = !v || atoi(v) != 0;
         if (started) CloseHandle(CreateThread(NULL, 0, watchdog, NULL, 0, NULL));
     }
     static double freeze_at = -1;
-    if (freeze_at == -1) freeze_at = getenv("SSBU_FREEZE_TEST") ? atof(getenv("SSBU_FREEZE_TEST")) : -2;
+    if (freeze_at == -1) freeze_at = setting(SSBU_FREEZE_TEST) ? atof(setting(SSBU_FREEZE_TEST)) : -2;
     static U64 t0;
     if (!t0) t0 = GetTickCount64();
     if (freeze_at >= 0 && GetTickCount64() - t0 >= (U64)(freeze_at * 1000)) {
@@ -143,7 +144,7 @@ void watchdog_present(void) {
 
 /* (gpu_vk.c vk_warm_gate, the watchdog paused) The same report at once, for a wait that is given up. */
 void watchdog_report(const char *what, U64 ms) {
-    const char *v = getenv("SSBU_WATCHDOG");
+    const char *v = setting(SSBU_WATCHDOG);
     if (!v || atoi(v) != 0) write_report(what, ms, 1);
 }
 
@@ -161,7 +162,7 @@ void watchdog_frame(void) {
  * with a freeze report written meanwhile), and its report and minidump - written while the cache was - made the save
  * slower still. SSBU_WATCHDOG_QUIT=0: still armed while the game closes, as before. */
 void watchdog_disarm(void) {
-    const char *v = getenv("SSBU_WATCHDOG_QUIT");
+    const char *v = setting(SSBU_WATCHDOG_QUIT);
     if (v && *v == '0') return;
     U64 since = wd_now() - last_present;
     if (started > 0 && since > 2000) {   /* (a close of a game already frozen - the player gave up on it: its report is wanted) */

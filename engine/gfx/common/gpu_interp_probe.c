@@ -27,6 +27,7 @@
 #include <string.h>
 #include <math.h>
 
+#include "include/engine/setting.h"
 #include "core/host.h"
 
 void interp_probe_frame(u64 mark, u32 ticks);
@@ -60,7 +61,7 @@ static u64 mix(u64 h, u64 v) { h ^= v + 0x9e3779b97f4a7c15ull + (h << 6) + (h >>
 
 int interp_probe_on(void) {
     if (state < 0) {
-        const char *p = getenv("SSBU_INTERP_PROBE");
+        const char *p = setting(SSBU_INTERP_PROBE);
         state = 0;
         if (p && *p && (out = fopen(p, "w")) != NULL) {
             int ok = 1;

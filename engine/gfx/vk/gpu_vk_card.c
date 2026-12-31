@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "include/engine/setting.h"
 
 #ifndef SSBU_HAVE_VULKAN
 #include "gfx/vk/gpu_vk_card.h"
@@ -61,12 +62,12 @@ int vk_card_pick(const VkPhysicalDevice *devs, uint32_t n, PFN_vkGetPhysicalDevi
 /* ---- what the card makes of the programs --------------------------------------------------------------------------------
  * These two decide which translation of the game's programs is read, and so which files the preparation makes. */
 static int by_hand(const char *name) {   /* (-1: not set) */
-    const char *e = getenv(name);
+    const char *e = setting_named(name);
     return e && *e ? atoi(e) != 0 : -1;
 }
 
 int vk_card_exact_f16(PFN_vkGetInstanceProcAddr gipa, VkInstance instance, VkPhysicalDevice card) {
-    int hand = by_hand("SSBU_EXACT_F16");
+    int hand = by_hand(SETTING_NAME(SSBU_EXACT_F16));
     if (hand >= 0) return hand;
     PFN_vkGetPhysicalDeviceProperties properties = (PFN_vkGetPhysicalDeviceProperties)gipa(instance, "vkGetPhysicalDeviceProperties");
     VkPhysicalDeviceProperties p = {0};
@@ -116,7 +117,7 @@ VkFormat vk_vertex_format(uint32_t fmt) {
 /* Every format a program of the game can ask for: the choice is in the programs' code, so it cannot change while the game runs. */
 static int fetches_every_format(VkPhysicalDevice card, PFN_vkGetPhysicalDeviceFormatProperties of) {
     static const unsigned char sizes[] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x0A, 0x0F, 0x12, 0x13, 0x18, 0x1B, 0x1D, 0x30, 0x32, 0x33, 0x34};
-    const char *fake = getenv("SSBU_VK_VERTEX_INPUT_LACKS");   /* (a test: a Vulkan format's number, as if the card did not fetch it) */
+    const char *fake = setting(SSBU_VK_VERTEX_INPUT_LACKS);   /* (a test: a Vulkan format's number, as if the card did not fetch it) */
     int lacks = fake && *fake ? atoi(fake) : 0;
     for (uint32_t i = 0; i < sizeof sizes; i++)
         for (uint32_t type = 0; type < 8; type++)
@@ -133,7 +134,7 @@ static int fetches_every_format(VkPhysicalDevice card, PFN_vkGetPhysicalDeviceFo
 }
 
 int vk_card_fetches_vertices(PFN_vkGetInstanceProcAddr gipa, VkInstance instance, VkPhysicalDevice card) {
-    int hand = by_hand("SSBU_VK_VERTEX_INPUT");
+    int hand = by_hand(SETTING_NAME(SSBU_VK_VERTEX_INPUT));
     if (!hand) return 0;
 #define ASK(name) PFN_##name name = (PFN_##name)gipa(instance, #name)
     ASK(vkGetPhysicalDeviceProperties);

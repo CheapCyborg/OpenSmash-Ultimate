@@ -32,6 +32,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "include/engine/setting.h"
 #include "core/host.h"
 
 #define CAPS_RESULT(desc) RESULT(206, desc)
@@ -47,7 +48,7 @@ _Static_assert(sizeof(AlbumEntry) == 0x20, "AlbumFileEntry");
 static const char *album_dir(void) {
     static char dir[512];
     if (!dir[0]) {
-        const char *root = getenv("SSBU_DATA_ROOT");   /* (hle_fs.c's data_root: test runs) */
+        const char *root = setting(SSBU_DATA_ROOT);   /* (hle_fs.c's data_root: test runs) */
         if (root && *root) snprintf(dir, sizeof dir, "%s/album", root);
         else snprintf(dir, sizeof dir, "%s/../../album", rt_data_dir ? rt_data_dir : ".");
     }

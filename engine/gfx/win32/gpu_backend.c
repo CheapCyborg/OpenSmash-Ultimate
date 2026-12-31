@@ -11,6 +11,7 @@
  * renderer (gpu_display.c) - Direct3D 11 (gpu_d3d11.c) by default, as before; vulkan starts the
  * Vulkan back end (gpu_vk.c), and Direct3D 11 draws if it cannot start, saying why. After the choice
  * each entry point is one indirect call into the chosen back end. */
+#include "include/engine/setting.h"
 #ifndef __APPLE__
 #include <stdio.h>
 #include <stdlib.h>
@@ -60,7 +61,7 @@ static BOOL CALLBACK choose(PINIT_ONCE o, PVOID p, PVOID *c) {
     char why[600];
 #ifdef _WIN32
     if (automatic) {   /* (the card Direct3D 11 would take, through DXGI: on another vendor's, Vulkan is not even loaded) */
-        const char *test = getenv("SSBU_VK_AUTO_VENDOR");   /* (testing: another vendor taken for AMD's) */
+        const char *test = setting(SSBU_VK_AUTO_VENDOR);   /* (testing: another vendor taken for AMD's) */
         unsigned amd = test && *test ? (unsigned)strtoul(test, NULL, 16) : 0x1002;
         char name[128];
         unsigned vendor = d3d11_card_vendor(name, sizeof name);
@@ -89,7 +90,7 @@ static BOOL CALLBACK choose(PINIT_ONCE o, PVOID p, PVOID *c) {
      * up to an hour, holding a GameCube adapter, the shader preparation waiting on it: it ends here, code 0 with no
      * "warm only:" line (shader_aot.py: nothing to make on this PC). SSBU_WARM_STRICT=0: as before. */
     if (b == &D3D11) {
-        const char *w = getenv("SSBU_VK_WARM_ONLY"), *strict = getenv("SSBU_WARM_STRICT");
+        const char *w = setting(SSBU_VK_WARM_ONLY), *strict = setting(SSBU_WARM_STRICT);
         if (w && *w == '1' && !(strict && *strict == '0')) {
             fprintf(stderr, "[vulkan] warm-only start: the game draws with Direct3D 11 here, nothing to make: it ends\n");
             rt_exit(RT_EXIT_OK, "the shader pass has nothing to make");

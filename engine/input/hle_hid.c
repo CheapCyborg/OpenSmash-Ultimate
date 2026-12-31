@@ -9,6 +9,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 
+#include "include/engine/setting.h"
 #include "core/play_state.h"
 #include "core/exit.h"
 #include "input/pad.h"
@@ -52,7 +53,7 @@ static int seq_mark_count;
 
 static BOOL CALLBACK seq_start(PINIT_ONCE once, PVOID param, PVOID *ctx) {
     (void)once; (void)param; (void)ctx;
-    const char *text = getenv("SSBU_SEQ"), *v;
+    const char *text = setting(SSBU_SEQ), *v;
     if (!text) return TRUE;
     char why[200];
     int n = seq_parse(&seq, text, why, sizeof why);
@@ -64,12 +65,12 @@ static BOOL CALLBACK seq_start(PINIT_ONCE once, PVOID param, PVOID *ctx) {
         fprintf(stderr, "[seq] SSBU_SEQ has no steps: no sequence, player 1 plays as usual\n");
         return TRUE;
     }
-    seq_keyboard = (v = getenv("SSBU_SEQ_KEYBOARD")) && atoi(v) != 0;
-    seq_log_every = (v = getenv("SSBU_SEQ_LOG")) ? atoi(v) : 0;
+    seq_keyboard = (v = setting(SSBU_SEQ_KEYBOARD)) && atoi(v) != 0;
+    seq_log_every = (v = setting(SSBU_SEQ_LOG)) ? atoi(v) : 0;
     fprintf(stderr, "[seq] %d steps, counted in player 1's polls; player 1's pad is not read, the keyboard is %s\n", n,
             seq_keyboard ? "read (SSBU_SEQ_KEYBOARD)" : "nobody's");
     seq_on = 1;
-    if ((v = getenv("SSBU_SEQ2")) && *v) {
+    if ((v = setting(SSBU_SEQ2)) && *v) {
         n = seq_parse(&seq2, v, why, sizeof why);
         if (n < 0) { fprintf(stderr, "[seq] SSBU_SEQ2: %s\n", why); rt_exit(RT_EXIT_USAGE, "SSBU_SEQ2 cannot be read"); }
         seq2_on = n > 0;
@@ -172,7 +173,7 @@ u32 rb_slot_phys(u32 id);
  * a scripted run. */
 static int pad_connected(u32 id) {
     static int scripted = -1;
-    if (scripted < 0) scripted = getenv("SSBU_INPUT") != NULL || input_seq_on();
+    if (scripted < 0) scripted = setting(SSBU_INPUT) != NULL || input_seq_on();
     if (id >= PAD_SLOTS) return 0;
     if (test_plays()) return id == NPAD_NO1;
     PadState p;
@@ -204,7 +205,7 @@ static u64 scripted_buttons(i32 *lx, i32 *ly) {
     int count = __atomic_load_n(&ready, __ATOMIC_ACQUIRE);
     if (count < 0) {
         count = 0;
-        const char *s = getenv("SSBU_INPUT");
+        const char *s = setting(SSBU_INPUT);
         while (s && *s && count < 128) {
             char name[16] = {0};
             double at, hold = 0.25;
@@ -274,7 +275,7 @@ static void npad_state(u64 out, u32 id, u32 style) {
         }
         if (ph == NPAD_NO1 && !test_player()) buttons |= scripted_buttons(&lx, &ly);
         if ((int)ph == keyboard_slot() && !test_plays()) buttons |= keyboard_buttons(&lx, &ly, &rx, &ry);
-        if (menu_blocks_input() || (input_gate && !test_player() && !input_seq_on() && !getenv("SSBU_INPUT"))) {
+        if (menu_blocks_input() || (input_gate && !test_player() && !input_seq_on() && !setting(SSBU_INPUT))) {
             buttons = 0; lx = ly = rx = ry = 0;   /* (the menu, or the shader preparation, has them; still connected) */
         }
         web_modes_pad(id, &buttons);
@@ -453,7 +454,7 @@ HLE(_ZN2nn3hid30GetActualVibrationGcErmCommandEPNS0_21VibrationGcErmCommandERKNS
 static int hid_plugin_on(void) {
     static int on = -1;
     if (on < 0) {
-        const char *v = getenv("SSBU_HID_PLUGIN");
+        const char *v = setting(SSBU_HID_PLUGIN);
         on = !(v && *v == '0');
         if (!on) fprintf(stderr, "[hid] SSBU_HID_PLUGIN=0: a plugin's keyboard, mouse and plural npad reads run the SDK's own code\n");
     }

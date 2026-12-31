@@ -10,6 +10,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 
+#include "include/engine/setting.h"
 #include "diag/debug_profile.h"
 #include "gfx/common/display.h"
 #include "core/play_state.h"
@@ -275,7 +276,7 @@ static int scale_skipped(u32 w, u32 h) {
     static int loaded;
     static u32 sizes[32][2], nsizes, squares;
     if (!loaded) {
-        const char *e = getenv("SSBU_SCALE_SKIP");
+        const char *e = setting(SSBU_SCALE_SKIP);
         for (const char *p = e; p && *p;) {
             u32 a, b;
             if (!_strnicmp(p, "square", 6)) squares = 1;
@@ -557,7 +558,7 @@ static void CALLBACK on_dll_loaded(ULONG reason, const DllLoaded *dll, void *unu
 
 static void driver_stacks(void) {
     static void *cookie;
-    if (getenv("SSBU_DRIVER_STACKS") && !atoi(getenv("SSBU_DRIVER_STACKS"))) return;
+    if (setting(SSBU_DRIVER_STACKS) && !atoi(setting(SSBU_DRIVER_STACKS))) return;
     LONG (NTAPI *reg)(ULONG, void (CALLBACK *)(ULONG, const DllLoaded *, void *), void *, void **) =
         (LONG (NTAPI *)(ULONG, void (CALLBACK *)(ULONG, const DllLoaded *, void *), void *, void **))(void *)GetProcAddress(
             GetModuleHandleW(L"ntdll.dll"), "LdrRegisterDllNotification");
@@ -594,7 +595,7 @@ static void adapter_name(const DXGI_ADAPTER_DESC1 *d, char *out, size_t size) {
  * ~/.cache/nvidia/GLCache and never read what Prepare Shaders' warm pass put in <shader cache>/nvidia.
  * SSBU_NV_CACHE_EARLY=0: not here (as v0.5.4). */
 void gfx_nv_cache_early(void) {
-    const char *e = getenv("SSBU_NV_CACHE_EARLY");
+    const char *e = setting(SSBU_NV_CACHE_EARLY);
     if (e && !strcmp(e, "0")) return;
     nv_cache_vulkan_setup(cache_dir());
 }
@@ -760,10 +761,10 @@ static BOOL CALLBACK init(PINIT_ONCE o, PVOID p, PVOID *c) {
 
     D3D_FEATURE_LEVEL levels[] = {D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0};
     UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
-    if (getenv("SSBU_D3D_DEBUG")) flags |= D3D11_CREATE_DEVICE_DEBUG;
+    if (setting(SSBU_D3D_DEBUG)) flags |= D3D11_CREATE_DEVICE_DEBUG;
     /* SSBU_D3D_DRIVER_THREADS=0: the driver does its work on the thread that calls it (as AMD's
      * and Intel's mostly do) - for measuring what the renderer costs such a driver */
-    UINT render_flags = getenv("SSBU_D3D_DRIVER_THREADS") && !atoi(getenv("SSBU_D3D_DRIVER_THREADS"))
+    UINT render_flags = setting(SSBU_D3D_DRIVER_THREADS) && !atoi(setting(SSBU_D3D_DRIVER_THREADS))
                         ? D3D11_CREATE_DEVICE_PREVENT_INTERNAL_THREADING_OPTIMIZATIONS : 0;
     IDXGIAdapter1 *chosen = NULL;
     int warp = 0;
@@ -837,7 +838,7 @@ static BOOL CALLBACK init(PINIT_ONCE o, PVOID p, PVOID *c) {
     }
     nvidia = 0;   /* (the compile device is for NVIDIA's Direct3D driver: see below) */
 #endif
-    const char *cd = getenv("SSBU_COMPILE_DEVICE");
+    const char *cd = setting(SSBU_COMPILE_DEVICE);
     /* A device of its own for the compiler threads' first make of a program (create_noted): the
      * renders' device does not wait for it. NVIDIA's Direct3D driver compiles a program there
      * instead of at first use. DXVK too: every create takes the device's own lock, so 12 compiler
@@ -862,7 +863,7 @@ static BOOL CALLBACK init(PINIT_ONCE o, PVOID p, PVOID *c) {
      * that has it (see "first draws"). SSBU_SHADER_WARM=0/1/2 overrides. =2 draws the prewarm's
      * programs at start too, which can hold the start while the driver compiles them: it is
      * opt-in, and the default stays 1, the pass after the game. */
-    const char *wv = getenv("SSBU_SHADER_WARM");
+    const char *wv = setting(SSBU_SHADER_WARM);
 #ifdef _WIN32
     warm_mode = wv ? atoi(wv) : ad.VendorId == 0x1002 && !on_dxvk() ? 1 : 0;
 #else
@@ -938,7 +939,7 @@ static BOOL CALLBACK init(PINIT_ONCE o, PVOID p, PVOID *c) {
      * ahead-of-time cache drawn once (Prepare Shaders), DXVK's shader cache holds every program's
      * IR, so a prewarm job is a quick IR load: it is on by default now, DXVK included. Its budget
      * keeps it from making every program of a full cache (a third of the PC's memory). */
-    const char *prewarm = getenv("SSBU_SHADER_PREWARM");
+    const char *prewarm = setting(SSBU_SHADER_PREWARM);
     if (prewarm ? atoi(prewarm) != 0 : 1) {   /* (on by default, DXVK included: see above) */
         prewarm_listed = 0;
         HANDLE t = CreateThread(NULL, 0, prewarm_main, NULL, 0, NULL);
@@ -1034,7 +1035,7 @@ static void dump_shaders(const u32 *regs) {
     static int checked;
     static u64 seen[8192];
     static u32 nseen;
-    if (!checked++) dir = getenv("SSBU_DUMP_SHADERS");
+    if (!checked++) dir = setting(SSBU_DUMP_SHADERS);
     if (!dir) return;
     u64 region = (u64)regs[M_PROGRAM_REGION] << 32 | regs[M_PROGRAM_REGION + 1];
     static int shown;
@@ -1201,7 +1202,7 @@ static u32 ncompilers;
 static const char *cache_dir(void) {
     static char dir[1024];
     if (!dir[0]) {   /* SSBU_SHADER_CACHE: another directory (an empty one: a first run's compiles) */
-        if (getenv("SSBU_SHADER_CACHE")) snprintf(dir, sizeof dir, "%s", getenv("SSBU_SHADER_CACHE"));
+        if (setting(SSBU_SHADER_CACHE)) snprintf(dir, sizeof dir, "%s", setting(SSBU_SHADER_CACHE));
         else snprintf(dir, sizeof dir, "%s/../shadercache", rt_data_dir);
         CreateDirectoryA(dir, NULL);
     }
@@ -1252,7 +1253,7 @@ static void compute_first_launch(const void *code, size_t size) {
     static int off;
     AcquireSRWLockExclusive(&one);
     if (!off && !d) {
-        const char *e = getenv("SSBU_COMPUTE_FIRST");
+        const char *e = setting(SSBU_COMPUTE_FIRST);
         D3D_FEATURE_LEVEL levels[] = {D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0};
         D3D11_QUERY_DESC qd = {D3D11_QUERY_EVENT, 0};
         IDXGIDevice *same = NULL;
@@ -1694,7 +1695,7 @@ static DWORD WINAPI compiler_main(void *arg) {
 static void start_compilers(void) {
     SYSTEM_INFO si;
     GetSystemInfo(&si);
-    const char *env = getenv("SSBU_COMPILE_THREADS");
+    const char *env = setting(SSBU_COMPILE_THREADS);
     /* Under DXVK a program's making is a quick cache load, and the threads idle otherwise, so
      * more of them make a first use's burst of programs land in one round instead of two: all
      * but 4 of the processors, at most 12. The system's Direct3D drivers (NVIDIA's, AMD's) do
@@ -1811,7 +1812,7 @@ static int prewarm_queue_file(const char *fname, Shader **head, Shader **tail, P
 #define PREWARM_LIST_TOTAL 6000
 static u32 prewarm_queue_named(const char *list, u32 total, Shader **head, Shader **tail, Prewarm ***order, u32 *cap, u32 *queued, u32 *listed);
 static u32 prewarm_list_total(void) {
-    const char *set = getenv("SSBU_SHADER_PREWARM_LIST");
+    const char *set = setting(SSBU_SHADER_PREWARM_LIST);
     u32 total = set && *set ? (u32)strtoul(set, NULL, 10) : PREWARM_LIST_TOTAL;
     if (set && *set && total < 2) total = total ? PREWARM_LIST_TOTAL : 0;   /* (=1 was "on" before the number meant a total) */
     return total;
@@ -1826,7 +1827,7 @@ static u32 prewarm_queue_list(Shader **head, Shader **tail, Prewarm ***order, u3
  * first use (logged as "loaded from the disk cache in N ms": about 1 s each on average), 3,685 of them in shader_prewarm.txt past what was made; 1,173 of those
  * (29%) are in this list's 1,522, which now come before the rest. SSBU_SHADER_PREWARM_COMMON=0: not read (the order before). */
 static u32 prewarm_queue_common(Shader **head, Shader **tail, Prewarm ***order, u32 *cap, u32 *queued, u32 *listed) {
-    const char *set = getenv("SSBU_SHADER_PREWARM_COMMON");
+    const char *set = setting(SSBU_SHADER_PREWARM_COMMON);
     if (set && *set == '0') return 0;
     return prewarm_queue_named("shader_prewarm_common.txt", prewarm_list_total(), head, tail, order, cap, queued, listed);
 }
@@ -1902,7 +1903,7 @@ static DWORD WINAPI prewarm_helper(void *arg) {
 }
 
 static void prewarm_gate(void) {
-    const char *set = getenv("SSBU_SHADER_PREWARM_WAIT");
+    const char *set = setting(SSBU_SHADER_PREWARM_WAIT);
     double limit_s = set && *set ? atof(set) : 0;
     if ((set && *set && limit_s <= 0) || prewarm_listed == 2) return;
     u64 t0 = GetTickCount64();
@@ -1963,17 +1964,17 @@ static DWORD WINAPI prewarm_main(void *unused) {
 #ifndef _WIN32
     compute_first_launch(NULL, 0);
 #endif
-    const char *mb = getenv("SSBU_SHADER_PREWARM_MB");
+    const char *mb = setting(SSBU_SHADER_PREWARM_MB);
     u64 ram = total_ram_bytes();
     if (mb) prewarm_budget = strtoull(mb, NULL, 10) << 20;
     else prewarm_budget_default(ram);
-    const char *settle = getenv("SSBU_SHADER_SETTLE");
+    const char *settle = setting(SSBU_SHADER_SETTLE);
     if (settle && *settle) {
         double s = atof(settle);
         prewarm_settle_ms = s > 0 ? (u64)(s * 1000) : 0;
         if (prewarm_settle_ms > 300000) prewarm_settle_ms = 300000;
     }
-    const char *unplayed_env = getenv("SSBU_SHADER_PREWARM_UNPLAYED");
+    const char *unplayed_env = setting(SSBU_SHADER_PREWARM_UNPLAYED);
     int explicit_unplayed = unplayed_env && *unplayed_env;
     int unplayed = UNPLAYED_NONE;
     if (explicit_unplayed)
@@ -2015,7 +2016,7 @@ static DWORD WINAPI prewarm_main(void *unused) {
     u32 n = cache_files(cache_dir(), &found, unplayed != UNPLAYED_NONE);
     prewarm_t0 = GetTickCount64();
     prewarm_bytes0 = private_bytes();
-    const char *threads = getenv("SSBU_SHADER_PREWARM_THREADS");
+    const char *threads = setting(SSBU_SHADER_PREWARM_THREADS);
     if (threads && *threads) prewarm_after = atoi(threads) > 0 ? atoi(threads) : 0;
     Prewarm *table = calloc(PREWARM_SLOTS, sizeof *table);
     prewarm_table = table;
@@ -2424,14 +2425,14 @@ static DWORD WINAPI warm_worker(void *arg) {
     ID3D11Device *d = NULL;
     ID3D11DeviceContext *c = NULL;
     /* (SSBU_D3D_DEBUG: Direct3D's debug layer, a draw it refused counted as not drawn, its message on stderr) */
-    UINT debug = getenv("SSBU_D3D_DEBUG") ? D3D11_CREATE_DEVICE_DEBUG : 0;
+    UINT debug = setting(SSBU_D3D_DEBUG) ? D3D11_CREATE_DEVICE_DEBUG : 0;
     /* SSBU_WARM_GAME_DEVICE (on unless 0): the device is made as the game makes its rendering device (init: BGRA support,
      * the driver's own threads on). Made with D3D11_CREATE_DEVICE_PREVENT_INTERNAL_THREADING_OPTIMIZATIONS, as before, AMD's
      * driver (RX 6800 XT, 32.0.21045) cached nothing the game's device could use for a VERTEX program: a test program's 8
      * vertex programs drawn so in one process still took the next process's Present 2.0 s (cold: 2.6 s), drawn with the
      * game's flags 5 ms; a whole warm pass (1,506 programs, 12 min) left the first game as cold as without it (128 frames
      * over 50 ms against 138). Pixel programs were reused either way. 0: the old flags. */
-    const char *gd = getenv("SSBU_WARM_GAME_DEVICE");
+    const char *gd = setting(SSBU_WARM_GAME_DEVICE);
     UINT flags = gd && gd[0] == '0' ? D3D11_CREATE_DEVICE_PREVENT_INTERNAL_THREADING_OPTIMIZATIONS : D3D11_CREATE_DEVICE_BGRA_SUPPORT;
     if (FAILED(D3D11CreateDevice((IDXGIAdapter *)r->adapter, r->adapter ? D3D_DRIVER_TYPE_UNKNOWN : D3D_DRIVER_TYPE_HARDWARE, NULL,
                                  flags | debug, levels, 2, D3D11_SDK_VERSION, &d, NULL, &c)))
@@ -2579,7 +2580,7 @@ int gfx_warm_shaders_main(const char *dir, const char *luid) {
     driver_stacks();
     /* "auto" (Prepare Shaders, tools/shader_aot.py, which knows no adapter): the game's own card when it is an AMD one, or
      * with SSBU_SHADER_WARM set whatever hardware card it is; otherwise nothing to do (the other drivers compile at creation, see "first draws") */
-    int any = getenv("SSBU_SHADER_WARM") && atoi(getenv("SSBU_SHADER_WARM")) > 0;
+    int any = setting(SSBU_SHADER_WARM) && atoi(setting(SSBU_SHADER_WARM)) > 0;
     int automatic = !strcmp(luid, "auto");
     u64 want = automatic ? warm_auto_adapter(any) : strtoull(luid, NULL, 16);
     if (automatic && !want) {   /* (a LUID of 0 from the game still means the default card, as before) */
@@ -2634,7 +2635,7 @@ int gfx_warm_shaders_main(const char *dir, const char *luid) {
     free(names);
     SYSTEM_INFO si;
     GetSystemInfo(&si);
-    const char *env = getenv("SSBU_WARM_THREADS");
+    const char *env = setting(SSBU_WARM_THREADS);
     u32 nthreads = env ? (u32)atoi(env) : si.dwNumberOfProcessors / 2;
     nthreads = nthreads < 1 ? 1 : nthreads > 6 ? 6 : nthreads;
     HANDLE threads[6];
@@ -2833,7 +2834,7 @@ static void warm_driver_icds(u64 *h) {
 }
 
 static u64 warm_driver_key(void) {
-    const char *over = getenv("SSBU_WARM_DRIVER");
+    const char *over = setting(SSBU_WARM_DRIVER);
     if (over && *over) return name_hash(over);
     u64 h = 1469598103934665603ull;
     warm_driver_lib(&h, (const void *)D3D11CreateDevice);
@@ -2864,7 +2865,7 @@ static int warm_device(WarmRun *r) {
     ID3D11DeviceContext *c = NULL;
     u32 here = 0;
     /* (SSBU_D3D_DEBUG: Direct3D's debug layer, a draw it refused counted as not drawn, its message on stderr) */
-    UINT debug = getenv("SSBU_D3D_DEBUG") ? D3D11_CREATE_DEVICE_DEBUG : 0;
+    UINT debug = setting(SSBU_D3D_DEBUG) ? D3D11_CREATE_DEVICE_DEBUG : 0;
     UINT flags = D3D11_CREATE_DEVICE_PREVENT_INTERNAL_THREADING_OPTIMIZATIONS | debug;
     HRESULT made = D3D11CreateDevice((IDXGIAdapter *)r->adapter, r->adapter ? D3D_DRIVER_TYPE_UNKNOWN : D3D_DRIVER_TYPE_HARDWARE, NULL,
                                      flags, levels, 2, D3D11_SDK_VERSION, &d, NULL, &c);
@@ -3011,7 +3012,7 @@ int gfx_warm_shaders_main(const char *dir, const char *arg) {
     signal(SIGINT, warm_stop_signal);
     signal(SIGPIPE, warm_stop_signal);   /* (the launcher that reads these lines has gone: #638's code -13) */
 #endif
-    int rewarm = (arg && !strcmp(arg, "rewarm")) || (getenv("SSBU_SHADER_WARM_ALL") && atoi(getenv("SSBU_SHADER_WARM_ALL")));
+    int rewarm = (arg && !strcmp(arg, "rewarm")) || (setting(SSBU_SHADER_WARM_ALL) && atoi(setting(SSBU_SHADER_WARM_ALL)));
     /* the processor below what the user does, as the compile workers are (Prepare Shaders runs it; a game
      * that starts meanwhile stops it: game_running) */
     setpriority(PRIO_PROCESS, 0, 10);
@@ -3076,7 +3077,7 @@ int gfx_warm_shaders_main(const char *dir, const char *arg) {
     }
     SYSTEM_INFO si;
     GetSystemInfo(&si);
-    const char *env = getenv("SSBU_WARM_THREADS");
+    const char *env = setting(SSBU_WARM_THREADS);
     /* On a full pass DXVK's shader-cache writer and the driver's cache writes are the bottleneck:
      * a worker creates programs faster than those can write them, so more workers only build a
      * backlog that the pass then waits out after its last draw (measured: 416 s with 6 threads,
@@ -3538,8 +3539,8 @@ static int by_use(const void *a, const void *b) {
 static void evict_shaders(void) {
     static u32 keep = ~0u;
     static int count_prewarm = -1;
-    if (keep == ~0u) { const char *e = getenv("SSBU_SHADER_KEEP"); keep = e ? (u32)atoi(e) : 2500; }
-    if (count_prewarm < 0) { const char *e = getenv("SSBU_SHADER_KEEP_PREWARM"); count_prewarm = e && atoi(e) > 0; }
+    if (keep == ~0u) { const char *e = setting(SSBU_SHADER_KEEP); keep = e ? (u32)atoi(e) : 2500; }
+    if (count_prewarm < 0) { const char *e = setting(SSBU_SHADER_KEEP_PREWARM); count_prewarm = e && atoi(e) > 0; }
     if (!keep || gfx_stat_presented % 60) return;
     u32 made = 0, old = 0;
     for (u32 i = 0; i < shader_count; i++)
@@ -3691,7 +3692,7 @@ static Shader *find_shader_ex(u64 g, int stage, u32 vs_outputs, const CbBinding 
     s->hlsl = stage == SHADER_COMPUTE ? shader_hlsl_cs(p, size, local, shared, &s->info, read_cbuf_word, &src)
             : alpha_tested            ? shader_hlsl_alpha_tested(p, size, vs_outputs, &s->info, read_cbuf_word, &src)
                                       : shader_hlsl_ex(p, size, stage, vs_outputs, &s->info, read_cbuf_word, &src);
-    const char *cdump = getenv("SSBU_DUMP_SHADERS");
+    const char *cdump = setting(SSBU_DUMP_SHADERS);
     if (cdump && stage == SHADER_COMPUTE) {   /* C_<hash>_<local x>x<y>x<z>_<shared>.bin, behind 0x50 zero bytes */
         char path[1024];
         snprintf(path, sizeof path, "%s/C_%016llx_%ux%ux%u_%u.bin", cdump, h, local[0], local[1], local[2], shared);
@@ -3700,7 +3701,7 @@ static Shader *find_shader_ex(u64 g, int stage, u32 vs_outputs, const CbBinding 
     }
     s->table_hash = table_hash(&s->info, &src);
     if (s->info.unsupported[0]) fprintf(stderr, "[gfx] %s: %s\n", s->name, s->info.unsupported);
-    const char *find = getenv("SSBU_GFX_FIND");   /* debug: other copies of this program in guest memory */
+    const char *find = setting(SSBU_GFX_FIND);   /* debug: other copies of this program in guest memory */
     if (find && strstr(s->name, find) && size > 0x90) {
         fprintf(stderr, "[find] %s at %#llx, %#x bytes; around it:", s->name, g, size);
         for (u32 i = 0; i < 0x1000 / 4; i++) {
@@ -3725,7 +3726,7 @@ static Shader *find_shader_ex(u64 g, int stage, u32 vs_outputs, const CbBinding 
     }
     static const char *dump;
     static int checked;
-    if (!checked++) dump = getenv("SSBU_DUMP_HLSL");
+    if (!checked++) dump = setting(SSBU_DUMP_HLSL);
     if (dump) {
         char path[1024];
         snprintf(path, sizeof path, "%s/%s.hlsl", dump, s->name);
@@ -3841,10 +3842,10 @@ static int rings_ok = -1;
 static int rings_init(void) {
     D3D11_FEATURE_DATA_D3D11_OPTIONS o;
     memset(&o, 0, sizeof o);
-    if (getenv("SSBU_NO_UPLOAD_RINGS") || FAILED(ID3D11Device_CheckFeatureSupport(dev, D3D11_FEATURE_D3D11_OPTIONS, &o, sizeof o)) ||
+    if (setting(SSBU_NO_UPLOAD_RINGS) || FAILED(ID3D11Device_CheckFeatureSupport(dev, D3D11_FEATURE_D3D11_OPTIONS, &o, sizeof o)) ||
         !o.MapNoOverwriteOnDynamicBufferSRV) {
         fprintf(stderr, "[gfx] upload rings off (%s): every upload renames a buffer\n",
-                getenv("SSBU_NO_UPLOAD_RINGS") ? "SSBU_NO_UPLOAD_RINGS" : "the driver does not allow writing a buffer the GPU reads through a view");
+                setting(SSBU_NO_UPLOAD_RINGS) ? "SSBU_NO_UPLOAD_RINGS" : "the driver does not allow writing a buffer the GPU reads through a view");
         return 0;
     }
     for (u32 c = 0; c < RING_CLASSES; c++) {
@@ -4246,7 +4247,7 @@ static void resident_watch_reset(Resident *r) {
  * minutes; the guarded copy stays for memory taken away without notice. */
 static void resident_sync(Resident *r, int every_frame) {
     static int no_pages = -1;   /* debug: leave resident regions alone */
-    if (no_pages < 0) no_pages = getenv("SSBU_NO_RESIDENT_PAGES") != NULL;
+    if (no_pages < 0) no_pages = setting(SSBU_NO_RESIDENT_PAGES) != NULL;
     if (no_pages || (!every_frame && r->checked == gpu_stat_batches) || !r->edge || !watched(r->guest, r->size)) return;
     r->checked = gpu_stat_batches;
     if (!resident_take_edge(r, r->guest, r->edge, r->head, &r->head_taken) ||
@@ -4792,7 +4793,7 @@ static int decode_rgba8_parallel(int nf, const u8 *src, int w, int h, u8 *dst, u
     t_par = rt_now_ns() - t_par;
     /* SSBU_DECODE_CHECK=1 (tests): the same texture decoded whole as well, and compared */
     static int check = -1;
-    if (check < 0) { const char *e = getenv("SSBU_DECODE_CHECK"); check = e && *e == '1'; }
+    if (check < 0) check = setting_on(SSBU_DECODE_CHECK);
     if (check && !failed) {
         static volatile LONG checked, differed;
         static double ms_par, ms_ser;
@@ -4941,7 +4942,7 @@ static ID3D11ShaderResourceView *get_texture(const u32 *tic, u32 shader_type, fl
     /* A render target at this address: use it directly, read as the texture header says (sRGB
      * or not) - the latest one, as memory is reused. A depth buffer only for a depth format of
      * its size (shadow maps): the same memory may hold a colour image by now. */
-    if (depth_sampling < 0) depth_sampling = !getenv("SSBU_NO_DEPTH_SAMPLING");
+    if (depth_sampling < 0) depth_sampling = !setting(SSBU_NO_DEPTH_SAMPLING);
     int depth_tic = d.format == 0x29 || d.format == 0x2A || d.format == 0x2B || d.format == 0x2F || d.format == 0x30 || d.format == 0x3A;
     Surface *rt = NULL;
     for (u32 i = 0; i < nsurfaces; i++) {
@@ -4980,7 +4981,7 @@ static ID3D11ShaderResourceView *get_texture(const u32 *tic, u32 shader_type, fl
         }
     Texture *t = free_slot;
     static u32 most;   /* SSBU_TEXTURES: fewer textures kept (1 to 4096; a test of what they cost) */
-    if (!most) { const char *e = getenv("SSBU_TEXTURES"); most = e && atoi(e) > 0 && atoi(e) < 4096 ? (u32)atoi(e) : 4096; }
+    if (!most) { const char *e = setting(SSBU_TEXTURES); most = e && atoi(e) > 0 && atoi(e) < 4096 ? (u32)atoi(e) : 4096; }
     if (!t) t = ntextures < most ? &textures[ntextures++] : lru;
     if (t->srv) { decode_cancel(&t->dec); ID3D11ShaderResourceView_Release(t->srv); ID3D11Texture2D_Release(t->tex); t->srv = NULL; }
     if (t != hit) { t->guest = g; memcpy(t->tic, tic, 32); texture_index_add(t); }
@@ -5069,7 +5070,7 @@ static ID3D11ShaderResourceView *get_texture(const u32 *tic, u32 shader_type, fl
          * reads the blocks it would otherwise free first. */
         static int async_decode;
         if (!async_decode)
-            async_decode = on_dxvk() && (!getenv("SSBU_ASYNC_DECODE") || atoi(getenv("SSBU_ASYNC_DECODE")) != 0) ? 1 : -1;
+            async_decode = on_dxvk() && (!setting(SSBU_ASYNC_DECODE) || atoi(setting(SSBU_ASYNC_DECODE)) != 0) ? 1 : -1;
         int decode_here = async_decode <= 0 || d.astc;   /* (ASTC: never the async job, always here - its blocks are no D3D format) */
         if (async_decode > 0 && !d.astc) {
             adec = calloc(1, sizeof *adec);
@@ -5322,7 +5323,7 @@ u64 gfx_stat_drawn, gfx_stat_skipped, gfx_skip_shader, gfx_skip_topology, gfx_sk
 static u32 gfx_debug(void) {
     static int checked;
     static u32 v;
-    if (!checked++ && getenv("SSBU_GFX_DEBUG")) v = (u32)strtoul(getenv("SSBU_GFX_DEBUG"), NULL, 0);
+    if (!checked++ && setting(SSBU_GFX_DEBUG)) v = (u32)strtoul(setting(SSBU_GFX_DEBUG), NULL, 0);
     return v;
 }
 static int draw_logging;
@@ -5468,7 +5469,7 @@ static ID3D11ShaderResourceView *kept_cb(u64 va, u32 size) {
     if (!watched(g, mapped)) return NULL;
     if (!e) e = lru;
     kept_drop(e);
-    if (kept_verify < 0) kept_verify = getenv("SSBU_KEPT_VERIFY") != NULL;
+    if (kept_verify < 0) kept_verify = setting(SSBU_KEPT_VERIFY) != NULL;
     u32 cap = (size + 15) & ~15u;
     D3D11_BUFFER_DESC bd = {cap, D3D11_USAGE_DEFAULT, D3D11_BIND_SHADER_RESOURCE, 0, D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS, 0};
     u8 *init = calloc(1, cap);
@@ -5703,7 +5704,7 @@ static void bind_resources(const u32 *regs, const CbBinding cb[STAGES][18], int 
             fprintf(stderr, "[draw]   %s cb%u: va %#llx size %#x guest %#llx: %g %g %g %g | %g %g %g %g\n",
                     stage == SHADER_VERTEX ? "vs" : "ps", b, cb[mstage][b].address, cb[mstage][b].size,
                     gpu_va_to_guest(cb[mstage][b].address), f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7]);
-            const char *more = getenv("SSBU_GFX_LOG_CB");   /* this bank in full (first 64 words) */
+            const char *more = setting(SSBU_GFX_LOG_CB);   /* this bank in full (first 64 words) */
             if (more && (!strcmp(more, "all") || strtoul(more, NULL, 0) == b)) {   /* ("all": every bank) */
                 u32 before[64];
                 read_gpu(cb[mstage][b].address - 0x100, 0x100, before);
@@ -5832,7 +5833,7 @@ static void gpu_times_after(const char *vs, const char *ps, u32 w, u32 h) {
 /* (at each present) */
 static void gpu_times_frame(void) {
     if (gpu_times_state == 0) {
-        gpu_times_state = getenv("SSBU_GPU_TIMES") ? 1 : 3;
+        gpu_times_state = setting(SSBU_GPU_TIMES) ? 1 : 3;
         if (gpu_times_state == 1) {
             D3D11_QUERY_DESC qd = {D3D11_QUERY_TIMESTAMP, 0}, dd = {D3D11_QUERY_TIMESTAMP_DISJOINT, 0};
             for (u32 i = 0; i < GPU_TIMES_MAX + 2; i++)
@@ -5840,7 +5841,7 @@ static void gpu_times_frame(void) {
             if (FAILED(ID3D11Device_CreateQuery(dev, &dd, &gpu_times_disjoint))) gpu_times_state = 3;
         }
     }
-    if (gpu_times_state == 1 && rt_now_ns() > (u64)(atof(getenv("SSBU_GPU_TIMES")) * 1e9)) {
+    if (gpu_times_state == 1 && rt_now_ns() > (u64)(atof(setting(SSBU_GPU_TIMES)) * 1e9)) {
         ID3D11DeviceContext_Begin(ctx, (ID3D11Asynchronous *)gpu_times_disjoint);
         ID3D11DeviceContext_End(ctx, (ID3D11Asynchronous *)gpu_times_q[GPU_TIMES_MAX]);
         gpu_times_n = 0;
@@ -6313,7 +6314,7 @@ void d3d11_draw(const u32 *regs, const CbBinding cb[STAGES][18], int indexed) {
     {   /* (SSBU_DEBUG_CAMERA_HUNT: 3D draws on a widened target, 300 of them every 10 s) */
         static int hunting = -1, budget;
         static u64 next;
-        if (hunting < 0) hunting = getenv("SSBU_DEBUG_CAMERA_HUNT") != NULL;
+        if (hunting < 0) hunting = setting(SSBU_DEBUG_CAMERA_HUNT) != NULL;
         if (hunting && rt_now_ns() > next) { budget = 300; next = rt_now_ns() + 10000000000ull; }
         cam_hunt_draw = hunting && budget > 0 && rt_wide > 1.0f && dd.DepthEnable && dd.DepthFunc != D3D11_COMPARISON_ALWAYS;
         if (cam_hunt_draw) budget--;
@@ -6377,8 +6378,8 @@ void d3d11_draw(const u32 *regs, const CbBinding cb[STAGES][18], int indexed) {
     static const char *ps_for = (const char *)1;
     static ID3D11PixelShader *ps_override;
     if (ps_for == (const char *)1) {
-        ps_for = getenv("SSBU_GFX_PS_FOR");
-        FILE *f = ps_for && getenv("SSBU_GFX_PS_FILE") ? fopen(getenv("SSBU_GFX_PS_FILE"), "rb") : NULL;
+        ps_for = setting(SSBU_GFX_PS_FOR);
+        FILE *f = ps_for && setting(SSBU_GFX_PS_FILE) ? fopen(setting(SSBU_GFX_PS_FILE), "rb") : NULL;
         if (f) {
             static char src[65536];
             size_t n = fread(src, 1, sizeof src - 1, f);
@@ -6393,7 +6394,7 @@ void d3d11_draw(const u32 *regs, const CbBinding cb[STAGES][18], int indexed) {
     }
     if (ps_override && ps && strstr(ps->name, ps_for)) { ID3D11DeviceContext_PSSetShader(ctx, ps_override, NULL, 0); cur.ps = ps_override; }
     static const char *magenta_only = (const char *)1;
-    if (magenta_only == (const char *)1) magenta_only = getenv("SSBU_GFX_MAGENTA");   /* only draws with this pixel shader */
+    if (magenta_only == (const char *)1) magenta_only = setting(SSBU_GFX_MAGENTA);   /* only draws with this pixel shader */
     if ((gfx_debug() & 32) && ps && (!magenta_only || strstr(ps->name, magenta_only))) {   /* debug: every pixel magenta, to see what geometry lands where */
         static ID3D11PixelShader *magenta;
         if (!magenta) {
@@ -6487,7 +6488,7 @@ void d3d11_draw(const u32 *regs, const CbBinding cb[STAGES][18], int indexed) {
     int split = dd.StencilEnable && (regs[M_TWO_SIDED_STENCIL] & 1) &&
                 (back_ref != (regs[M_STENCIL_REF] & 0xFF) || back_write != dd.StencilWriteMask || back_read != dd.StencilReadMask);
     static int force_swap = -2;   /* debug: SSBU_STENCIL_SWAP=0/1 overrides */
-    if (force_swap == -2) force_swap = getenv("SSBU_STENCIL_SWAP") ? atoi(getenv("SSBU_STENCIL_SWAP")) != 0 : -1;
+    if (force_swap == -2) force_swap = setting(SSBU_STENCIL_SWAP) ? atoi(setting(SSBU_STENCIL_SWAP)) != 0 : -1;
     int swap_faces = force_swap >= 0 ? force_swap : (int)((regs[M_WINDOW_ORIGIN] >> 4) & 1);
     const Shader *first = !vs->drawn ? vs : ps && !ps->drawn ? ps : NULL;   /* (its first draw: timed) */
     u64 first_t0 = first ? rt_clock_ns() : 0;
@@ -6658,7 +6659,7 @@ static void save_bmp(ID3D11Texture2D *back, const char *path) {
 static int capture_fight_window(void) {
     static int read; static long long from, to;
     if (!read++) {
-        const char *f = getenv("SSBU_CAPTURE_FROM"), *t = getenv("SSBU_CAPTURE_TO");
+        const char *f = setting(SSBU_CAPTURE_FROM), *t = setting(SSBU_CAPTURE_TO);
         from = f ? atoll(f) : 0; to = t ? atoll(t) : 0;
     }
     static long long last;   /* (the fight's last frame: the span goes on after it ends - TIME!, GAME!) */
@@ -6675,9 +6676,9 @@ static void capture(ID3D11Texture2D *back, ID3D11Texture2D *window) {
     static int most = 40;   /* SSBU_CAPTURE_MAX: how many (6 MB each at 1920x1080, 4 times that at render scale 2) */
     static u64 every = 3000000000ull;   /* SSBU_CAPTURE_EVERY: seconds apart */
     if (!checked++) {
-        dir = getenv("SSBU_CAPTURE");
-        if (getenv("SSBU_CAPTURE_MAX")) most = atoi(getenv("SSBU_CAPTURE_MAX"));
-        if (getenv("SSBU_CAPTURE_EVERY")) every = (u64)(atof(getenv("SSBU_CAPTURE_EVERY")) * 1e9);
+        dir = setting(SSBU_CAPTURE);
+        if (setting(SSBU_CAPTURE_MAX)) most = atoi(setting(SSBU_CAPTURE_MAX));
+        if (setting(SSBU_CAPTURE_EVERY)) every = (u64)(atof(setting(SSBU_CAPTURE_EVERY)) * 1e9);
     }
     /* SSBU_CAPTURE_AT=<fight frame>,<fight frame>,...: one capture at each of these frames of a test fight
      * (the first frame shown at or past it), whatever SSBU_CAPTURE_EVERY says: the same moments in runs that
@@ -6686,7 +6687,7 @@ static void capture(ID3D11Texture2D *back, ID3D11Texture2D *window) {
     static int nat = -1, next_at;
     if (nat < 0) {
         nat = 0;
-        for (const char *e = getenv("SSBU_CAPTURE_AT"); e && *e && nat < 32; ) {
+        for (const char *e = setting(SSBU_CAPTURE_AT); e && *e && nat < 32; ) {
             at[nat++] = atoll(e);
             e = strchr(e, ',');
             if (e) e++;
@@ -6704,11 +6705,11 @@ static void capture(ID3D11Texture2D *back, ID3D11Texture2D *window) {
     snprintf(path, sizeof path, "%s/frame_%03d.bmp", dir, count);
     save_bmp(back, path);
     if (game_fight_frame) fprintf(stderr, "[capture] frame_%03d.bmp at fight frame %lld\n", count, game_fight_frame);
-    if (window && getenv("SSBU_CAPTURE_WINDOW")) {
+    if (window && setting(SSBU_CAPTURE_WINDOW)) {
         snprintf(path, sizeof path, "%s/window_%03d.bmp", dir, count);
         save_bmp(window, path);
     }
-    if (getenv("SSBU_CAPTURE_SURFACES")) capture_surfaces(dir, count);
+    if (setting(SSBU_CAPTURE_SURFACES)) capture_surfaces(dir, count);
     count++;
 }
 
@@ -6718,7 +6719,7 @@ static void capture(ID3D11Texture2D *back, ID3D11Texture2D *window) {
 static void present_hash(ID3D11Texture2D *tex) {
     static FILE *out; static int checked; static u64 n; static ID3D11Texture2D *staging; static u32 sw, sh;
     extern volatile int gpu_hidden_since_present;
-    if (!checked++) { const char *p = getenv("SSBU_PRESENT_HASH"); if (p && *p) out = fopen(p, "w"); }
+    if (!checked++) { const char *p = setting(SSBU_PRESENT_HASH); if (p && *p) out = fopen(p, "w"); }
     int hid = gpu_hidden_since_present; gpu_hidden_since_present = 0;
     if (!out || !tex) return;
     D3D11_TEXTURE2D_DESC td;
@@ -6815,7 +6816,7 @@ static void input_drop(InputBuf *b) {
 
 static ID3D11UnorderedAccessView *input_uav(u64 va, u32 size) {
     static int verify = -1;   /* SSBU_INPUT_VERIFY (debugging): keep a copy of what each holds, and report uses that find memory different */
-    if (verify < 0) verify = getenv("SSBU_INPUT_VERIFY") != NULL;
+    if (verify < 0) verify = setting(SSBU_INPUT_VERIFY) != NULL;
     u64 g = gpu_va_to_guest(va);
     if (!g || !size || !watched(g, size) || gpu_va_to_guest(va + size - 1) != g + size - 1) return NULL;   /* one watched piece only */
     InputBuf *b = NULL, *lru = &inputs[0];
@@ -6970,10 +6971,10 @@ void d3d11_dispatch(const u32 *regs, const u32 *q) {
     static u8 *gdata;
     static u32 gcap;
     static int no_resident = -1;   /* debug: always read results back to guest memory */
-    if (no_resident < 0) no_resident = getenv("SSBU_NO_RESIDENT") != NULL;
+    if (no_resident < 0) no_resident = setting(SSBU_NO_RESIDENT) != NULL;
     int learned = cs->learn_runs >= 8 && !no_resident;   /* until then, what it writes is read back and noted */
     static int log_left = -1;
-    if (log_left < 0) log_left = getenv("SSBU_LOG_DISPATCH") ? atoi(getenv("SSBU_LOG_DISPATCH")) : 0;
+    if (log_left < 0) log_left = setting(SSBU_LOG_DISPATCH) ? atoi(setting(SSBU_LOG_DISPATCH)) : 0;
     int logging = learned && log_left > 0 && log_left--;
     for (u32 k = 0; k < cs->info.sb_count; k++) {
         u32 desc[4] = {0};
@@ -7300,7 +7301,7 @@ static void frame_ts_after_present(void) {   /* (the next frame's start) */
  * and its Release faulted.) */
 static HRESULT device_removed_reason(void) {
     static double lose_at = -1;   /* SSBU_GFX_LOSE_DEVICE_AT: the second to act as if the GPU hung (tests) */
-    if (lose_at == -1) lose_at = getenv("SSBU_GFX_LOSE_DEVICE_AT") ? atof(getenv("SSBU_GFX_LOSE_DEVICE_AT")) : -2;
+    if (lose_at == -1) lose_at = setting(SSBU_GFX_LOSE_DEVICE_AT) ? atof(setting(SSBU_GFX_LOSE_DEVICE_AT)) : -2;
     if (lose_at >= 0 && rt_now_ns() > (u64)(lose_at * 1e9)) return DXGI_ERROR_DEVICE_HUNG;
     return ID3D11Device_GetDeviceRemovedReason(dev);
 }
@@ -7377,17 +7378,17 @@ void d3d11_present(u64 guest, u32 width, u32 height) {
     debug_messages();
     static int logged, frames_logged, frames_to_log;
     static const char *after_compute = (const char *)1;
-    if (after_compute == (const char *)1) after_compute = getenv("SSBU_GFX_LOG_AFTER_COMPUTE");
+    if (after_compute == (const char *)1) after_compute = setting(SSBU_GFX_LOG_AFTER_COMPUTE);
     if (draw_logging) {
         fprintf(stderr, "[draw] -- frame presented from %#llx\n", guest);
-        const char *n = getenv("SSBU_GFX_LOG_FRAMES");   /* how many frames to log (1; F4: 2) */
+        const char *n = setting(SSBU_GFX_LOG_FRAMES);   /* how many frames to log (1; F4: 2) */
         if (++frames_logged >= (n ? atoi(n) : frames_to_log ? frames_to_log : 1)) { draw_logging = 0; logged = 1; frames_to_log = 0; }
     }
     else if (gfx_debug() & 16) {   /* SSBU_GFX_LOG_AT: the seconds to log a frame at (comma-separated; 10) */
         static double at[16];
         static int nat = -1, next;
         if (nat < 0) {
-            const char *s = getenv("SSBU_GFX_LOG_AT");
+            const char *s = setting(SSBU_GFX_LOG_AT);
             nat = 0;
             for (char *e; s && *s && nat < 16; s = *e ? e + 1 : e) { at[nat++] = strtod(s, &e); if (e == s) break; }
             if (!nat) at[nat++] = 10;
@@ -7499,11 +7500,11 @@ void d3d11_present(u64 guest, u32 width, u32 height) {
     /* debug keys and the overlay */
     LONG keys = (LONG)gfx_take_hotkeys();
     static double f4_at = -1;   /* SSBU_F4_AT: the second to press F4 at (debug runs) */
-    if (f4_at == -1) f4_at = getenv("SSBU_F4_AT") ? atof(getenv("SSBU_F4_AT")) : -2;
+    if (f4_at == -1) f4_at = setting(SSBU_F4_AT) ? atof(setting(SSBU_F4_AT)) : -2;
     if (f4_at >= 0 && rt_now_ns() > (u64)(f4_at * 1e9)) { f4_at = -2; keys |= 8; }
     static int overlay = -1, details;
     if (overlay < 0) {
-        overlay = getenv("SSBU_OVERLAY") ? atoi(getenv("SSBU_OVERLAY")) != 0 : display_overlay();
+        overlay = setting(SSBU_OVERLAY) ? atoi(setting(SSBU_OVERLAY)) != 0 : display_overlay();
         details = overlay == 2;
     }
     if (keys & 1) overlay = !overlay;
@@ -7531,11 +7532,11 @@ void d3d11_present(u64 guest, u32 width, u32 height) {
     }
     {   /* SSBU_F4_AT=<fight frame> (test runs, with SSBU_DEBUG_MATCH or SSBU_DEBUG_END): F4 at that frame of the fight */
         static long long f4_at = -1;
-        if (f4_at == -1) f4_at = getenv("SSBU_F4_AT") ? atoll(getenv("SSBU_F4_AT")) : 0;
+        if (f4_at == -1) f4_at = setting(SSBU_F4_AT) ? atoll(setting(SSBU_F4_AT)) : 0;
         if (f4_at > 0 && game_fight_frame >= f4_at) { f4_at = 0; keys |= 8; }
         /* SSBU_F4_AFTER_END=<frames shown>: F4 that many frames after the fight's last one (TIME!, GAME!) */
         static long long after = -1, seen, since;
-        if (after == -1) after = getenv("SSBU_F4_AFTER_END") ? atoll(getenv("SSBU_F4_AFTER_END")) : 0;
+        if (after == -1) after = setting(SSBU_F4_AFTER_END) ? atoll(setting(SSBU_F4_AFTER_END)) : 0;
         if (after > 0) {
             if (game_fight_frame) { seen = 1; since = 0; }
             else if (seen && ++since == after) { after = 0; keys |= 8; }
@@ -7568,12 +7569,12 @@ void d3d11_present(u64 guest, u32 width, u32 height) {
         fprintf(stderr, "[draw] -- frame start (F4)\n");
     }
     if (keys & 16) {   /* F5: depth buffers sampled as textures, or not */
-        if (depth_sampling < 0) depth_sampling = !getenv("SSBU_NO_DEPTH_SAMPLING");
+        if (depth_sampling < 0) depth_sampling = !setting(SSBU_NO_DEPTH_SAMPLING);
         depth_sampling = !depth_sampling;
         fprintf(stderr, "[gfx] depth sampling %s (F5)\n", depth_sampling ? "on" : "off");
     }
     static double profile_at = -1;   /* SSBU_PROFILE_AT: the second to start one at (debug runs) */
-    if (profile_at == -1) profile_at = getenv("SSBU_PROFILE_AT") ? atof(getenv("SSBU_PROFILE_AT")) : -2;
+    if (profile_at == -1) profile_at = setting(SSBU_PROFILE_AT) ? atof(setting(SSBU_PROFILE_AT)) : -2;
     if (profile_at >= 0 && rt_now_ns() > (u64)(profile_at * 1e9)) { profile_at = -2; keys |= 32; }
     if (keys & 32) profile_start(10.0);   /* F6 */
     if (keys & 256) aspect_pick_next();   /* F9: the next kind of 2D draw left unsqueezed (gpu_aspect.c) */
@@ -7621,7 +7622,7 @@ void d3d11_present(u64 guest, u32 width, u32 height) {
         pad_describe(pads, sizeof pads);
         { size_t l = strlen(detail); snprintf(detail + l, sizeof detail - l, "\npads: %s", pads[0] ? pads : "none (keyboard only)"); }
         static int log_stats = -1, stat_tick;   /* SSBU_LOG_STATS: the details to the log too, every 5 s */
-        if (log_stats < 0) log_stats = getenv("SSBU_LOG_STATS") != NULL;
+        if (log_stats < 0) log_stats = setting(SSBU_LOG_STATS) != NULL;
         if (log_stats && ++stat_tick % 10 == 0) {
             char line[1024];
             snprintf(line, sizeof line, "%s", detail);
@@ -7716,7 +7717,7 @@ void *d3d11_display_output(void) {
  * (tex_<frame>_<guest address>_fmt<format>.bmp). */
 static void capture_textures(const char *dir, int frame) {
     u32 saved = 0;
-    const char *only = getenv("SSBU_CAPTURE_TEX_FMT");   /* just this texture format */
+    const char *only = setting(SSBU_CAPTURE_TEX_FMT);   /* just this texture format */
     for (u32 i = 0; i < ntextures && saved < 40; i++) {
         Texture *t = &textures[i];
         if (!t->srv) continue;

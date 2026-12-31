@@ -31,7 +31,7 @@ class OnlineBanOff(unittest.TestCase):
     def test_off_unless_game(self):
         step = src('game/hle_online_delay.c')
         game = body(step, 'static int penalty_game(void) {')
-        self.assertIn('getenv("SSBU_NET_PENALTY")', game)
+        self.assertIn('setting(SSBU_NET_PENALTY)', game)
         self.assertIn('game = e && !strcmp(e, "game");', game, 'off by default: only "game" gives the game\'s own penalty')
 
     def test_ban_check_says_no(self):
@@ -65,7 +65,7 @@ class OnlineBanOff(unittest.TestCase):
     def test_the_test_switch(self):
         step = src('game/hle_online_delay.c')
         test = body(step, 'static void online_penalty_test(Cpu *c) {')
-        self.assertIn('getenv("SSBU_NET_PENALTY_TEST")', test)
+        self.assertIn('setting(SSBU_NET_PENALTY_TEST)', test)
         self.assertIn('rt_call(c, PENALTY_ADD);', test)
         self.assertIn('f_7101705be0_orig(c);', test)
         self.assertIn('rt_call(c, 0x7101705be0ull);', test)

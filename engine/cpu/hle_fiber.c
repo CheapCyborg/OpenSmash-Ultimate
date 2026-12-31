@@ -30,6 +30,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 
+#include "include/engine/setting.h"
 #include "core/host.h"
 #ifndef _WIN32
 #include <sys/mman.h>
@@ -101,13 +102,13 @@ static double sweep_ms_most = 2.0;   /* (ms) a step of the sweep outside a fight
 static __declspec(thread) Host *left_host;   /* what this thread last switched away from, with `left` */
 static int fiber_free_want = -1;
 static int fiber_free_on(void) {
-    if (fiber_free_want < 0) { const char *e = getenv("SSBU_RB_FIBER_FREE"); fiber_free_want = !(e && *e == '0'); }
+    if (fiber_free_want < 0) fiber_free_want = setting_on(SSBU_RB_FIBER_FREE);
     return fiber_free_want;
 }
 static int hosts_kept(void) { return fiber_free_on() ? fsnaps != 0 : rb_keep_fibers; }   /* (lock held) */
 static int fight_free_want = -1;
 static int fight_free_on(void) {
-    if (fight_free_want < 0) { const char *e = getenv("SSBU_RB_FIBER_FIGHT"); fight_free_want = !(e && *e == '0'); }
+    if (fight_free_want < 0) fight_free_want = setting_on(SSBU_RB_FIBER_FIGHT);
     return fight_free_want && fiber_free_on();
 }
 static u64 snap_in(void) {   /* (lock held, and kept until the slots are copied: a fiber made in between would be named and not count so) a snapshot's number */
@@ -275,7 +276,7 @@ u32 fiber_rb_sweep_states(u32 most) {
 #endif
 static int fight_scale_want = -1;
 static u32 fight_share(u32 waiting, int busy) {
-    if (fight_scale_want < 0) { const char *e = getenv("SSBU_RB_FIBER_SCALE"); fight_scale_want = !(e && *e == '0'); }
+    if (fight_scale_want < 0) fight_scale_want = setting_on(SSBU_RB_FIBER_SCALE);
     if (!fight_scale_want) return busy ? 0 : 2;
     if (waiting > FIGHT_FULL) return 8;
     return busy ? 0 : waiting > 512 ? 8 : waiting > 128 ? 4 : 2;
@@ -365,7 +366,7 @@ static int stack_in_use(const u8 *blk, const u64 *live, u32 nlive) {
 }
 
 void *fiber_rb_save(u64 *bytes, u32 *suspended, const u64 *live, u32 nlive, u32 *in_use) {
-    if (fpool_want < 0) { const char *e = getenv("SSBU_RB_KPOOL"); fpool_want = !(e && *e == '0'); }   /* (test/os-opt: on by default) */
+    if (fpool_want < 0) fpool_want = setting_on(SSBU_RB_KPOOL);   /* (test/os-opt: on by default) */
     FSnap *s = NULL;
     if (fpool_want) { AcquireSRWLockExclusive(&fpool_lock); if (fpool_n) s = fpool[--fpool_n]; ReleaseSRWLockExclusive(&fpool_lock); }
     FSave *keep_v = s ? s->v : NULL; u32 keep_cap = s ? s->vcap : 0;
@@ -478,7 +479,7 @@ void fiber_rb_free(void *p) {
  * most once per 256 fibers started. A FiberType whose memory is gone counts as dropped too - the
  * console would fault on it. */
 static void reclaim(void) {
-    if (!reclaim_from) reclaim_from = getenv("SSBU_FIBER_RECLAIM_FROM") ? (u32)atoi(getenv("SSBU_FIBER_RECLAIM_FROM")) : 1024;
+    if (!reclaim_from) reclaim_from = setting(SSBU_FIBER_RECLAIM_FROM) ? (u32)atoi(setting(SSBU_FIBER_RECLAIM_FROM)) : 1024;
     if (fib_count < reclaim_from || started < reclaim_at) return;
     reclaim_at = started + (reclaim_from < 256 ? reclaim_from : 256);
     u32 n = 0;

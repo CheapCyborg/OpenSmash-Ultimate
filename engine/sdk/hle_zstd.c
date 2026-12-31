@@ -36,6 +36,7 @@
 #else
 #include <time.h>
 #endif
+#include "include/engine/setting.h"
 #include "core/host.h"
 
 /* ---------------------------------------------------------------- zstd 1.3.5, decompression side only, one unit */
@@ -177,7 +178,7 @@ void zstd_native_install(void) {
     static int done;
     if (done) return;
     done = 1;
-    const char *e = getenv("SSBU_ZSTD_NATIVE");
+    const char *e = setting(SSBU_ZSTD_NATIVE);
     if (!e || atoi(e) != 1) return;
     if (RT_MEMBASE) { fprintf(stderr, "[zstd] SSBU_ZSTD_NATIVE: the DCtx's pointers are guest addresses, not this system's: off\n"); return; }
     u64 base = rt_module_main.base, fn = base + ZN_FN_OFF;
@@ -193,7 +194,7 @@ void zstd_native_install(void) {
             return;
         }
     for (int i = 0; i < 3; i++) g_zn_guest_tab[i] = (u64)(uintptr_t)RT_HOST(base + ZN_TABLES[i]);
-    const char *ck = getenv("SSBU_ZSTD_CHECK");
+    const char *ck = setting(SSBU_ZSTD_CHECK);
     g_zn_check = ck && atoi(ck) == 1;
     g_zn_orig = rt_hook_function(fn, rt_native(zn_hook, "zstd 1.3.5 block decoder (native, SSBU_ZSTD_NATIVE)"));
     if (!g_zn_orig) { fprintf(stderr, "[zstd] SSBU_ZSTD_NATIVE: the hook could not be placed: off\n"); return; }

@@ -36,13 +36,14 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/setting.h"
 #include "core/events.h"
 #include "core/host.h"
 
 static int elite_game(void) {
     static int game = -1;
     if (game < 0) {
-        const char *e = getenv("SSBU_ELITE_SMASH");
+        const char *e = setting(SSBU_ELITE_SMASH);
         game = e && !strcmp(e, "game");
         fprintf(stderr, game ? "[online] Elite Smash: the game's own checks (SSBU_ELITE_SMASH=game)\n"
                              : "[online] Elite Smash is off: no fighter may enter it, whatever the server says "

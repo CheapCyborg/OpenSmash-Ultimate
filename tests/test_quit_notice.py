@@ -235,7 +235,7 @@ class QuitNoticeWiring(unittest.TestCase):
         hook = hook[:hook.index('\n}\n')]
         self.assertIn('(lr >= QUIT_FIGHT_END_LO && lr < QUIT_FIGHT_END_HI) || lr == QUIT_STATION_GONE_1', hook)
         self.assertIn('quit_notice_drop_error(now_ms(), gone, code, from_end)', hook)
-        self.assertIn('getenv("SSBU_QUIT_NOERR")', hook)
+        self.assertIn('setting(SSBU_QUIT_NOERR)', hook)
         self.assertTrue(hook.rstrip().endswith('quit_errq_orig(c);'))
         self.assertIn('quit_hold(c, gen, code)) return;', hook)
 
@@ -254,7 +254,7 @@ class QuitNoticeWiring(unittest.TestCase):
         self.assertIn('quit_notice_held(now,', tick)
         self.assertIn('#define QUIT_ERRQ 0x710167ebf0ull', core)
         inst = core[core.index('static void quit_errq_install(void) {'):]
-        self.assertLess(inst.index('getenv("SSBU_QUIT_NOERR")'), inst.index('rt_hook_function(QUIT_ERRQ'))
+        self.assertLess(inst.index('setting(SSBU_QUIT_NOERR)'), inst.index('rt_hook_function(QUIT_ERRQ'))
         self.assertIn('double net_link_heard_ms(void);', read('engine/net/net.h'))
 
     def test_switch_first(self):
@@ -262,7 +262,7 @@ class QuitNoticeWiring(unittest.TestCase):
         core = read('engine/rollback/hle_rb_core.c')
         body = core[core.index('static void quit_watch_arm(void) {'):]
         body = body[:body.index('\n}\n')]
-        self.assertLess(body.index('getenv("SSBU_QUIT_NOTICE")'), body.index('CreateThread(NULL, 0, quit_watch,'))
+        self.assertLess(body.index('setting(SSBU_QUIT_NOTICE)'), body.index('CreateThread(NULL, 0, quit_watch,'))
         self.assertIn("if (e && *e == '0') return;", body)
 
     def test_armed_at_the_fight_end_and_ended_with_the_results(self):
@@ -280,7 +280,7 @@ class QuitNoticeWiring(unittest.TestCase):
         body = core[core.index('static void quit_watch_arm(void) {'):]
         body = body[:body.index('\n}\n')]
         self.assertIn('quit_notice_armed_for(online_hdr[0], online_lw)', body)
-        self.assertIn('getenv("SSBU_QUIT_NOTICE_ROOMS")', body)
+        self.assertIn('setting(SSBU_QUIT_NOTICE_ROOMS)', body)
         self.assertLess(body.index('quit_notice_armed_for('), body.index('CreateThread(NULL, 0, quit_watch,'))
         self.assertIn('quit_room_end_ms = now_ms();', body)
         gn = core[core.index('static void quit_watch_arm_gn(void) {'):]
@@ -292,7 +292,7 @@ class QuitNoticeWiring(unittest.TestCase):
         hook = hook[:hook.index('\n}\n')]
         self.assertIn('if (lr == QUIT_ARENA_STATION_LEFT) {', hook)
         self.assertIn('quit_notice_room_end_drop(now, end, code, 1, link)', hook)
-        self.assertIn('getenv("SSBU_ARENA_END_NOERR")', hook)
+        self.assertIn('setting(SSBU_ARENA_END_NOERR)', hook)
         self.assertIn('#define QUIT_ARENA_STATION_LEFT 0x71016b3d18ull', core)
         forget = core[core.index('static void online_forget(const char *why) {'):]
         forget = forget[:forget.index('\n}\n')]
@@ -308,8 +308,8 @@ class QuitNoticeWiring(unittest.TestCase):
         self.assertNotIn('quit_notice_qp_end', read('engine/core/quit_notice.h'))
         tick = core[core.index('static void quit_held_tick(Cpu *c) {'):]
         tick = tick[:tick.index('\n}\n')]
-        self.assertIn('getenv("SSBU_RB_QP_END_DROP")', tick)
-        self.assertIn("qp = !(q && *q == '0');", tick)
+        self.assertIn('setting_on(SSBU_RB_QP_END_DROP)', tick)
+        self.assertIn("qp = setting_on(SSBU_RB_QP_END_DROP);", tick)
         self.assertLess(tick.index('quit_notice_held(now,'), tick.index('quit_notice_qp_end(r,'))
         self.assertIn('if (qp) {', tick)
         self.assertIn('lr == QUIT_STATION_GONE_1 || lr == QUIT_STATION_GONE_2 || lr == QUIT_STATION_GONE_3', tick)

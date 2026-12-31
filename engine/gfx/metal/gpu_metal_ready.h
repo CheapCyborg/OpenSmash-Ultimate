@@ -29,6 +29,7 @@
 #define fail fscomp_fail
 #define flush fscomp_flush
 #define one fscomp_one
+#include "include/engine/setting.h"
 #include "../../../tools/mac/fscomp.c"
 #undef fail
 #undef flush
@@ -158,7 +159,7 @@ static int ready_open(Prewarm *table, u32 i) {
 
 /* (gpu_metal_warm.h's thread, before the lists) */
 static void ready_load(Prewarm *table) {
-    const char *e = getenv("SSBU_METAL_READY");
+    const char *e = setting(SSBU_METAL_READY);
     if (e && *e == '0') return;
     u64 t0 = rt_clock_ns(), bytes = private_bytes();
     u32 n = 0;
@@ -509,7 +510,7 @@ static int ready_archives_made(const WarmRec *recs, u32 n, u32 chunk, u32 thread
     }
     ready_sweep_begin();
     fscomp_flush = 1;
-    const char *e = getenv("SSBU_READY_OPEN");
+    const char *e = setting(SSBU_READY_OPEN);
     if (e && *e >= '1' && *e <= '0' + READY_OPEN) ready_most_open = (u32)(*e - '0');
     pthread_t th[64];
     pthread_attr_t attr;
@@ -569,9 +570,9 @@ static int ready_all(void) {
 /* Exit code 0: all is made. 1: something went wrong (what is made stays). 2: no Metal, or no texts. */
 int gfx_warm_shaders_main(const char *dir, const char *arg) {
     setenv("SSBU_SHADER_CACHE", dir, 1);
-    const char *most_ = getenv("SSBU_READY_MOST"), *chunk_ = getenv("SSBU_READY_CHUNK");
+    const char *most_ = setting(SSBU_READY_MOST), *chunk_ = setting(SSBU_READY_CHUNK);
     u32 most = most_ && *most_ ? (u32)atoi(most_) : ~0u, chunk = chunk_ && atoi(chunk_) > 0 ? (u32)atoi(chunk_) : 512, threads = (u32)[NSProcessInfo processInfo].activeProcessorCount;
-    if (getenv("SSBU_WARM_THREADS")) threads = (u32)atoi(getenv("SSBU_WARM_THREADS"));
+    if (setting(SSBU_WARM_THREADS)) threads = (u32)atoi(setting(SSBU_WARM_THREADS));
     if (threads < 1) threads = 1;
     int again = arg && !strcmp(arg, "rewarm"), code = 0;
     @autoreleasepool {
@@ -638,7 +639,7 @@ int gfx_warm_shaders_main(const char *dir, const char *arg) {
         }
         if (warm_ngroups <= WG_FIGHTER) early = n;
         n = ready_unique(todo, n, early);
-        if (getenv("SSBU_READY_SKIP")) { u32 k = (u32)atoi(getenv("SSBU_READY_SKIP")); k = k < n ? k : n; memmove(todo, todo + k, sizeof *todo * (n -= k)); }
+        if (setting(SSBU_READY_SKIP)) { u32 k = (u32)atoi(setting(SSBU_READY_SKIP)); k = k < n ? k : n; memmove(todo, todo + k, sizeof *todo * (n -= k)); }
         printf("shaders: %u pipelines are there, %u to make, %u threads\n", in, n, threads);
         if (n > most) n = most;
         fflush(stdout);

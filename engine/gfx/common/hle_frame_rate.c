@@ -46,6 +46,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/setting.h"
 #include "core/host.h"
 #include "core/frame_hooks.h"
 
@@ -127,7 +128,7 @@ static void frame_end_after(Cpu *c, const u64 args[8], void *ctx) {
     rt_passes_per_logic = own ? (float)m * 60.0f / (float)own : (float)m;
     u32 refreshes = 1;   /* (the refreshes this pass stands for: 1 on time) */
     static int slowdown = -1;
-    if (slowdown < 0) { const char *e = getenv("SSBU_FRAME_RATE_SLOWDOWN"); slowdown = e && *e == '1'; }
+    if (slowdown < 0) slowdown = setting_on(SSBU_FRAME_RATE_SLOWDOWN);
     static double late;   /* (refreshes the passes ran late in all, not made up yet) */
     if (!slowdown && took) {
         double period = 1e9 / (60.0 * m), r = (double)took / period;

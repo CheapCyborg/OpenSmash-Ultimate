@@ -10,6 +10,7 @@ import unittest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import cc  # noqa: E402
+from setting_h import SETTING_H  # noqa: E402
 
 HEAD = r"""
 #include <windows.h>
@@ -78,7 +79,7 @@ class BrokenStackTests(unittest.TestCase):
                 + part("#define CRASH_OUT out", "/* (v0.5.5) The last chance"))
         with tempfile.TemporaryDirectory() as d:
             src, exe = Path(d) / "report.c", Path(d) / "report.exe"
-            src.write_text(HEAD + code + TAIL, encoding="utf-8")
+            src.write_text(SETTING_H + HEAD + code + TAIL, encoding="utf-8")
             built = subprocess.run([cc.CLANG, "/nologo", "/O2", "-Wno-everything", *cc.LINK_FLAGS, "/I", str(ROOT / "engine"), str(src),
                                     "/Fo" + d + os.sep, "/Fe" + str(exe), "/link", *cc.LINK_OPTIONS], capture_output=True, text=True)
             self.assertEqual(built.returncode, 0, built.stdout + built.stderr)

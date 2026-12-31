@@ -34,7 +34,7 @@ class TearfreeFifoTests(unittest.TestCase):
     def test_switch_and_window_mode(self):
         source = (ROOT / 'engine/gfx/common/gpu_display.c').read_text(encoding='utf-8')
         fn = block(source, 'int display_fifo_tearfree(void) {', '\n}')
-        self.assertIn('getenv("SSBU_VK_TEARFREE")', fn)
+        self.assertIn('setting(SSBU_VK_TEARFREE)', fn)
         self.assertIn("current_mode == MODE_WINDOWED", fn)
         self.assertIn('cfg.pacing == PACING_VRR', fn)
         self.assertIn('display_frame_rate()', fn)

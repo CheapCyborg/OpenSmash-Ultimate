@@ -60,6 +60,9 @@ counts as a pipe. `NO_COLOR=1` turns the colours off.
   `tools/repo/include_breaks.txt`, in batches; that list may only get shorter.
 - **The engine should end the program:** `rt_exit(code, reason)` (`core/exit.h`), and nothing else. What must be saved or given back then is a stage's stop, in the list
   in `engine/core/host.c`. `python tools/repo/exits.py` checks it, and the tests run it; `tools/repo/exits.txt` has the exceptions.
+- **The engine needs a new switch:** a row in `engine/include/engine/settings.inc`, then `setting(SSBU_X)`, `setting_on` or `setting_number`
+  (`include/engine/setting.h`) where it is read; `getenv` fails the check. `python tools/repo/settings.py` checks, `--write` makes the reference page again, and
+  `--convert` turns the `getenv` calls that a merge from upstream brings into the new form.
 - **Is it still the same fight?** `python tools/dev/fight_hash_diff.py` on two `SSBU_FIGHT_HASH` files. Not their checksums: a run can end a frame later.
 - **"the game library was made for other sources":** you changed what the game's code is made of: the recompiler, or `recomp.h`,
   `module.h`, `hookable.h`, `game_dll.h`, or added or removed a function the engine replaces. Run `dev game`; only what really changed

@@ -1,6 +1,7 @@
 /* Optional Windows yuzu-compatible ROOM CLIENT. No server is started here.
  * Dependencies are loaded from build/yuzu beside ssbu.exe, never from DLL search PATH.
  * Build them using python tools/yuzu_client_deps.py. See docs/player/yuzu-rooms.md. */
+#include "include/engine/setting.h"
 #include "net/net.h"
 #include "net/yuzu_wire.h"
 #include <stdio.h>
@@ -45,7 +46,7 @@ static void detail(const char *s) {
     /* Lifecycle only, no credentials or packet contents; consumed by the launcher UI. */
     if(changed) fprintf(stderr,"[yuzu] state: %s\n",s);
 }
-static int selected(void) { const char *s=getenv("SSBU_NET_BACKEND"); return s && !_stricmp(s,"yuzu"); }
+static int selected(void) { const char *s=setting(SSBU_NET_BACKEND); return s && !_stricmp(s,"yuzu"); }
 static uint32_t local_ip(void) { return (uint32_t)InterlockedCompareExchange(&Y.ip,0,0); }
 static const char *player_name(void) { return Y.name[0]?Y.name:"OpenSmash"; }
 static int unreachable(void) { return !local_ip() && (Y.terminal || GetTickCount64()-Y.since>5000); }
@@ -204,7 +205,7 @@ retry:
     session_reset(); Y.host_destroy(host); return 0;
 }
 static int load_api(void) {
-    char base[32768],path[32768]; const char *custom=getenv("SSBU_YUZU_LIBDIR");
+    char base[32768],path[32768]; const char *custom=setting(SSBU_YUZU_LIBDIR);
     if(custom && *custom) {
         DWORD n=GetFullPathNameA(custom,sizeof base,base,NULL); if(!n || n>=sizeof base) return 0;
     } else {
@@ -235,8 +236,8 @@ static void stop(void) {
 }
 static void start(void) {
     Y.since=GetTickCount64();
-    const char *server=getenv("SSBU_YUZU_SERVER"),*name=getenv("SSBU_NET_NAME"),*password=getenv("SSBU_YUZU_PASSWORD"),*token=getenv("SSBU_YUZU_TOKEN");
-    const char *profile=getenv("SSBU_YUZU_PROXY_PROFILE");
+    const char *server=setting(SSBU_YUZU_SERVER),*name=setting(SSBU_NET_NAME),*password=setting(SSBU_YUZU_PASSWORD),*token=setting(SSBU_YUZU_TOKEN);
+    const char *profile=setting(SSBU_YUZU_PROXY_PROFILE);
     if(!profile || !*profile || !strcmp(profile,"eden")) Y.proxy_profile=YW_PROXY_EDEN;
     else if(!strcmp(profile,"yuzu")) Y.proxy_profile=YW_PROXY_YUZU;
     else { detail("SSBU_YUZU_PROXY_PROFILE must be eden or yuzu"); goto fail; }
@@ -256,7 +257,7 @@ static void start(void) {
     if(!Y.address[0] || strspn(Y.address,"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-")!=strlen(Y.address)) { detail("expected IPv4 address or hostname, with optional :port"); goto fail; }
     if((password && strlen(password)>=sizeof Y.password) || (token && strlen(token)>=sizeof Y.token)) { detail("room password or token is too long"); goto fail; }
     snprintf(Y.password,sizeof Y.password,"%s",password?password:""); snprintf(Y.token,sizeof Y.token,"%s",token?token:"");
-    const char *rb=getenv("SSBU_RB");
+    const char *rb=setting(SSBU_RB);
     if(rb && *rb && strcmp(rb,"0")) { detail("yuzu rooms require SSBU_RB=0 (mixed rollback is unsupported)"); goto fail; }
     if(!load_api() || Y.init()) { if(!Y.detail[0]) detail("could not initialize ENet"); goto fail; }
     Y.initialized=1; Y.thread=CreateThread(NULL,0,worker,NULL,0,NULL);
@@ -287,7 +288,7 @@ static const NetBackend backend={selected,start,local_ip,player_name,unreachable
 __attribute__((constructor)) static void install(void) { net_backend_candidate=&backend; }
 #else
 /* Other platforms keep native networking and explicitly report this optional mode. */
-static int selected(void) { const char *v=getenv("SSBU_NET_BACKEND"); return v && !strcmp(v,"yuzu"); }
+static int selected(void) { const char *v=setting(SSBU_NET_BACKEND); return v && !strcmp(v,"yuzu"); }
 static void start(void) { fprintf(stderr,"[yuzu] this client build currently requires Windows\n"); }
 static uint32_t local_ip(void) { return 0; }
 static const char *player_name(void) { return "OpenSmash"; }

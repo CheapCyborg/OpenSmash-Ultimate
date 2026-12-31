@@ -32,6 +32,7 @@
  * fps with ~250-320 frames over 25 ms in 2 minutes, against a flat 60.0 and none with them off; at 240, 178-195 fps
  * against 226. Making their bookkeeping lock-free changed nothing (the cost is the hooked calls themselves). Off,
  * every page is in the savestates (correct by construction; a save copies the built-in sites' pages too). */
+#include "include/engine/setting.h"
 #if defined(_WIN32) || defined(__APPLE__)
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
@@ -228,7 +229,7 @@ static void hook_fr(Cpu *c) {   /* free(p) */
 }
 
 static void read_list(void) {
-    const char *f = getenv("SSBU_RB_MAP_SKIP");
+    const char *f = setting(SSBU_RB_MAP_SKIP);
     static Site buf[4096];
     nwant = 0;
     if (f && *f && strcmp(f, "0")) {
@@ -252,7 +253,7 @@ void rb_map_install(void) {
     extern int rb_on;   /* (hle_rb_core.c) */
     if (map_on >= 0) return;
     map_on = 0;
-    const char *e = getenv("SSBU_RB_MAP"), *cz = getenv("SSBU_RB_MAP_CENSUS");
+    const char *e = setting(SSBU_RB_MAP), *cz = setting(SSBU_RB_MAP_CENSUS);
     /* (0.5.6: off unless SSBU_RB_MAP=1 or the census - see the head of this file) */
     int census_asked = cz && *cz && *cz != '0';
     if (!rb_on || (e && *e == '0') || (!(e && *e) && !census_asked)) {
@@ -278,7 +279,7 @@ void rb_map_install(void) {
     orig_fr = rt_hook_function(JE_FREE, rt_native(hook_fr, "rollback map: free"));
     map_on = orig_aa && orig_pm && orig_ra && orig_fr;
     fprintf(stderr, "[rb] state map by owner: allocator hooks %s; %u sites left out (%s)%s\n", map_on ? "on" : "MISSED (nothing left out)", nwant,
-            getenv("SSBU_RB_MAP_SKIP") ? getenv("SSBU_RB_MAP_SKIP") : "the built-in list", census_on ? "; census on" : "");
+            setting(SSBU_RB_MAP_SKIP) ? setting(SSBU_RB_MAP_SKIP) : "the built-in list", census_on ? "; census on" : "");
     if (!map_on) { nwant = 0; census_on = 0; }
 }
 

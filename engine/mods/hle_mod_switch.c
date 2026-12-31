@@ -20,6 +20,7 @@
 extern char **environ;
 #endif
 
+#include "include/engine/setting.h"
 #include "core/play_state.h"
 #include "core/host.h"
 #include "mods/mod_switch.h"
@@ -180,7 +181,7 @@ void mods_start(const char *data_dir) {
         free(t);
     }
     code_patches = mod_switch_code_patches(setting, running);
-    const char *env = getenv("SSBU_CODE_PATCHES");   /* (test runs) */
+    const char *env = setting(SSBU_CODE_PATCHES);   /* (test runs) */
     if (env && (*env == '0' || *env == '1')) code_patches = *env == '1';
     fprintf(stderr, "[mods] %d mod%s run; %s: %s%s\n", running, running == 1 ? "" : "s", MOD_SWITCH_CODE_TITLE, code_patches ? "on" : "off",
             setting < 0 && !(env && (*env == '0' || *env == '1')) ? " (on while a mod runs)" : "");
@@ -188,7 +189,7 @@ void mods_start(const char *data_dir) {
 
 int rt_code_patches_on(void) {
     if (code_patches < 0) {   /* (no mods_start: a test program) */
-        const char *env = getenv("SSBU_CODE_PATCHES");
+        const char *env = setting(SSBU_CODE_PATCHES);
         code_patches = env && *env == '1';
     }
     return code_patches;

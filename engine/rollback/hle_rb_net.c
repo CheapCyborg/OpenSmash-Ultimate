@@ -3,6 +3,7 @@
  * an older lap is never taken for the current frame. */
 #include <string.h>
 #include <stdlib.h>
+#include "include/engine/setting.h"
 #include "rollback/hle_rb_net.h"
 #include "rollback/hle_rb_autodelay.h"   /* (0.6.0: rbn_auto_v5_delay) */
 
@@ -171,7 +172,7 @@ uint32_t rbn_real_to(void) {
 /* SSBU_RB_MAXBACK=<n> (1..16): how far past a peer's newest pad the game runs before it waits (default RBN_MAX_BACK) */
 int rbn_max_back(void) {
     static int max_back = -1;
-    if (max_back < 0) { const char *e = getenv("SSBU_RB_MAXBACK"); int v = e && *e ? atoi(e) : 0; max_back = v >= 1 && v <= 16 ? v : RBN_MAX_BACK; }
+    if (max_back < 0) { const char *e = setting(SSBU_RB_MAXBACK); int v = e && *e ? atoi(e) : 0; max_back = v >= 1 && v <= 16 ? v : RBN_MAX_BACK; }
     return max_back;
 }
 int rbn_can_run(uint32_t frame) {
@@ -306,7 +307,7 @@ int rbn_online_delay_for_rtt(double rtt_ms) {
      * (SSBU_RB_EARLY_SEND), frames over 25 ms a minute on both games: 100 ms delay 2 -> 3: 21-42 -> 5; 150 ms 3 -> 4: 91 -> 8,
      * 200 ms 4 -> 6; the catch-ups that miss the frame are what players see as stutter, and a catch-up of 3+ frames
      * costs 10-12 ms on players' PCs (their logs), so the frame of input delay buys most of them back. */
-    {   const char *e = getenv("SSBU_RB_AUTO_DELAY_V2");
+    {   const char *e = setting(SSBU_RB_AUTO_DELAY_V2);
         if (!(e && *e == '0')) {
             int d = ((int)(rtt_ms + 0.5) * 3 + 25 + 99) / 100 - 1;   /* (ceil(ms * 60 / 2000 + 0.25) - 1 in integers, as Arena's) */
             return d < 2 ? 2 : d > RBN_ONLINE_DELAY_MAX ? RBN_ONLINE_DELAY_MAX : d;
@@ -316,7 +317,7 @@ int rbn_online_delay_for_rtt(double rtt_ms) {
     int d = (int)(one_way / (1000.0 / 60) + 0.5) - 2;
     return d < 2 ? 2 : d > RBN_ONLINE_DELAY_MAX ? RBN_ONLINE_DELAY_MAX : d;
 }
-int rbn_auto_less1(void) { const char *e = getenv("SSBU_RB_AUTO_DELAY_LESS1"); return !(e && *e == '0'); }
+int rbn_auto_less1(void) { return setting_on(SSBU_RB_AUTO_DELAY_LESS1); }
 int rbn_auto_v5_delay(long eff_us, int bump, int old) {
     int d = rbad_v4_frames(eff_us, 1000) + (bump > 0 ? (bump > 2 ? 2 : bump) : 0);
     if (d < 2) d = 2;

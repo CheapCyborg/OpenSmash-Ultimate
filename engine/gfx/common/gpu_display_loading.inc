@@ -13,6 +13,7 @@
  * again, so the animation never covers a Vulkan (or OpenGL) frame. gdiplus.dll is loaded at run time (no link change);
  * no PNG, no gdiplus.dll, a test window off-screen or SSBU_LOADING_ANIM=0: the window stays black as before. Host only:
  * nothing the game reads changes. */
+#include "include/engine/setting.h"
 
 /* ---- the art, as the owner approved it (2026-10-21; his reference: Pictures\OpenSmash\loading\kong_arm_v4_fast.gif):
  * the arm's point LA_ARM_PIN (arm SVG units; bottom-left of the arm, outside its shape) is put on Kong's shoulder
@@ -56,12 +57,12 @@ typedef int (WINAPI *la_drawi_t)(void *, void *, INT, INT, INT, INT);
 /* SSBU_LOADING_ANIM_FAST=2 (OpenSmash runtime round 3): the same, and the parts that do not move - Kong's black silhouette
  * and Kong - drawn once, at the window's size, into a PARGB picture of their own (LA.still) that each frame puts 1:1 over
  * the arm: one bicubic scaled draw a frame instead of three. Made again when the window's size changes. */
-static int la_fast(void) { static int v = -1; if (v < 0) { const char *e = getenv("SSBU_LOADING_ANIM_FAST"); v = e && (*e == '0' || *e == '1' || *e == '2') ? *e - '0' : 2; } return v; }   /* (test/os-opt: 2 by default; =0 off) */
+static int la_fast(void) { static int v = -1; if (v < 0) { const char *e = setting(SSBU_LOADING_ANIM_FAST); v = e && (*e == '0' || *e == '1' || *e == '2') ? *e - '0' : 2; } return v; }   /* (test/os-opt: 2 by default; =0 off) */
 /* SSBU_LOADING_ANIM_STOP=1 (OpenSmash runtime round 3, default 0 = as before): the animation also stops at the game's first
  * frame when that frame is not shown (no window to show it in: the display off, the window with no size), and paints
  * nothing while the window is minimised or hidden. Before, with the monitor in standby, no present ever happened, so it
  * painted all game long: ~4 ms of the window thread's CPU a frame in fights. */
-static int la_stop_unshown(void) { static int v = -1; if (v < 0) { const char *e = getenv("SSBU_LOADING_ANIM_STOP"); v = !(e && *e == '0'); }   /* (test/os-opt: on by default; =0 off) */ return v; }
+static int la_stop_unshown(void) { static int v = -1; if (v < 0) v = setting_on(SSBU_LOADING_ANIM_STOP);   /* (test/os-opt: on by default; =0 off) */ return v; }
 static void *la_pargb(HMODULE g, void *img) {   /* (the picture as a PARGB bitmap; the original kept if anything fails) */
     la_size_t w_of = (la_size_t)(void *)GetProcAddress(g, "GdipGetImageWidth"), h_of = (la_size_t)(void *)GetProcAddress(g, "GdipGetImageHeight");
     la_clone_t clone = (la_clone_t)(void *)GetProcAddress(g, "GdipCloneBitmapAreaI");
@@ -118,8 +119,8 @@ static void la_start(HWND h, int visible) {
     QueryPerformanceCounter(&LA.t0);
     g_la_t_window = LA.t0.QuadPart;
     printf("display: window made %.2f s after the process started\n", la_since_process_start());
-    const char *e = getenv("SSBU_LOADING_ANIM");
-    if (!visible || (e && atoi(e) == 0) || getenv("SSBU_VK_SELFTEST")) { InterlockedExchange(&g_la_off, 1); return; }
+    const char *e = setting(SSBU_LOADING_ANIM);
+    if (!visible || (e && atoi(e) == 0) || setting(SSBU_VK_SELFTEST)) { InterlockedExchange(&g_la_off, 1); return; }
     HMODULE g = LoadLibraryA("gdiplus.dll");
     la_startup_t startup = g ? (la_startup_t)(void *)GetProcAddress(g, "GdiplusStartup") : NULL;
     la_load_t load = g ? (la_load_t)(void *)GetProcAddress(g, "GdipLoadImageFromFile") : NULL;
@@ -211,7 +212,7 @@ static void la_paint(HWND h, HDC dc) {
     /* SSBU_LOADING_ANIM_SHOT=<file.bmp> (tests: the drawing switches compared) - the 10th picture with the arm at a fixed
      * angle, written to that file as painted */
     static const char *shot = (const char *)-1; static int paints;
-    if (shot == (const char *)-1) shot = getenv("SSBU_LOADING_ANIM_SHOT");
+    if (shot == (const char *)-1) shot = setting(SSBU_LOADING_ANIM_SHOT);
     int shoot = shot && ++paints == 10;
     if (shoot) turn = 0.125f;
     float ox = (float)(cw - margin - iw - r.left), oy = (float)(ch - margin - ih - r.top);

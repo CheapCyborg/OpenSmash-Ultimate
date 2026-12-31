@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 sys.path.insert(0, str(ROOT / 'tools'))
 import cc  # noqa: E402
+from setting_h import SETTING_H  # noqa: E402
 
 # (no system header: the function is compiled for each system on any of them)
 STUBS = r'''
@@ -64,7 +65,7 @@ class FrameRatePlatformTests(unittest.TestCase):
         on = ''.join(f'#define {m} 1\n' for m in defines)
         with tempfile.TemporaryDirectory() as d:
             src, exe = Path(d) / 't.c', Path(d) / ('t.exe' if os.name == 'nt' else 't')
-            src.write_text(f'#define HIGH {int(high)}\n' + STUBS + off + on + fn + MAIN, encoding='utf-8')
+            src.write_text(SETTING_H + f'#define HIGH {int(high)}\n' + STUBS + off + on + fn + MAIN, encoding='utf-8')
             built = subprocess.run(
                 [cc.CLANG, '/nologo', *cc.LINK_FLAGS, str(src), '/Fo' + d + os.sep, '/Fe' + str(exe),
                  '/link', *cc.LINK_OPTIONS] if os.name == 'nt' else

@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/setting.h"
 #include "core/match.h"
 #include "core/events.h"
 #include "core/host.h"
@@ -68,7 +69,7 @@ static void online_pads_local(u64 self, int after) {
     static int on = -1, switched;
     static u64 fc_was;
     static u32 map_was[8], mode_was;
-    if (on < 0) { const char *e = getenv("SSBU_RB_FC_LOCAL"); on = !(e && *e == '0'); }
+    if (on < 0) on = setting_on(SSBU_RB_FC_LOCAL);
     if (!on) return;
     u64 fc = ld64(PAD_CTRL);
     int n = rb_online_match_now();
@@ -121,7 +122,7 @@ static void arena_scene_end(Cpu *c, u64 self) {
     int rb_online_arena_decided(void);
     int rb_online_match_reported(void);
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_RB_ARENA_END"); on = !(e && *e == '0'); }
+    if (on < 0) on = setting_on(SSBU_RB_ARENA_END);
     if (ld8(0x71052C51B0ull) != 20) return;
     if (!on || !rb_online_arena_decided()) {
         fprintf(stderr, "[net] online step: a Battle Arena's match: its end stays \"over\" (%s)\n", on ? "the fight did not decide it" : "SSBU_RB_ARENA_END=0");
@@ -203,7 +204,7 @@ static void online_match_over(void) {
 static int gn_rb_played;   /* (rollback played this match: its step left out at state 4; cleared at the next set-up) */
 static int gn_over_on(void) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_NET_GAME_OVER"); on = !(e && *e == '0'); }
+    if (on < 0) on = setting_on(SSBU_NET_GAME_OVER);
     return on;
 }
 static void gn_match_end(u64 self, u8 state) {
@@ -270,14 +271,14 @@ static u64 penalty_obj(void) {
 }
 static int penalty_log_on(void) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_NET_PENALTY_LOG"); on = !(e && *e == '0'); }
+    if (on < 0) on = setting_on(SSBU_NET_PENALTY_LOG);
     return on;
 }
 /* 1: the game's own penalty (SSBU_NET_PENALTY=game); 0: off, the default */
 static int penalty_game(void) {
     static int game = -1;
     if (game < 0) {
-        const char *e = getenv("SSBU_NET_PENALTY");
+        const char *e = setting(SSBU_NET_PENALTY);
         game = e && !strcmp(e, "game");
         fprintf(stderr, game ? "[net] penalty: the game's own online penalty and its temporary bans (SSBU_NET_PENALTY=game)\n"
                              : "[net] penalty: the game's online ban is off: no player is ever banned, its records are dropped "
@@ -407,7 +408,7 @@ static void online_penalty_watch(const char *where) {
 #define PENALTY_KIND 0x71016acd30ull   /* (): the evaluator's kind, 0 a clean match */
 static void penalty_settle(Cpu *c) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_RB_PENALTY_SETTLE"); on = !(e && *e == '0'); }
+    if (on < 0) on = setting_on(SSBU_RB_PENALTY_SETTLE);
     online_penalty_watch("the match's end");
     u64 p = penalty_obj(), k6 = penalty_match_k6;
     penalty_match_k6 = 0;
@@ -471,7 +472,7 @@ static void online_penalty_test(Cpu *c) {
     static long wait, frames;
     static u32 kind = 6;
     if (n < 0) {
-        const char *e = getenv("SSBU_NET_PENALTY_TEST"), *k = e ? strchr(e, ',') : NULL, *k2 = k ? strchr(k + 1, ',') : NULL;
+        const char *e = setting(SSBU_NET_PENALTY_TEST), *k = e ? strchr(e, ',') : NULL, *k2 = k ? strchr(k + 1, ',') : NULL;
         n = e && *e ? atoi(e) : 0;
         if (n > PENALTY_RECORDS) n = PENALTY_RECORDS;
         wait = k ? atol(k + 1) : 1800;   /* (,<frames>: that many menu frames after the manager is there - the game's online
@@ -544,7 +545,7 @@ HLE_WRAP(71016d7730) {
     u64 self = c->x[0];
     static int logged_state = -1, logged_delay = -1, verbose = -1;
     static long calls;
-    if (verbose < 0) { const char *v = getenv("SSBU_NET_DELAY_LOG"); verbose = v && v[0] == '1'; }
+    if (verbose < 0) verbose = setting_on(SSBU_NET_DELAY_LOG);
     u8 state = ld8(self + 0x62), game = ld8(self + 0x41);
     int want = online_delay_setting();
     if (want >= 0 && want != game) st8(self + 0x41, (u8)want);
@@ -585,9 +586,9 @@ HLE_WRAP(71016d7730) {
         int rb_online_match_now(void);
         static int keep = -1, played, after = -1, since;
         static u64 played_self;
-        if (after < 0) { const char *e = getenv("SSBU_RB_OVER_AFTER"); after = e && *e ? atoi(e) : 0; }
+        if (after < 0) after = setting_number(SSBU_RB_OVER_AFTER);
         static long undone;
-        if (keep < 0) { const char *e = getenv("SSBU_RB_STEP_END"); keep = e && *e == '1'; }
+        if (keep < 0) keep = setting_on(SSBU_RB_STEP_END);
         u8 asked = ld8(self + 0x63);
         {   /* (the sudden death's new session, states 1-3, before the step's match state: the game's check answers "over"
              * again there at once - the first fight's result - and asks it, kind 1, in 30 frames: latch 1 at state 1 in a
@@ -607,7 +608,7 @@ HLE_WRAP(71016d7730) {
         }
         {   /* (SSBU_RB_OVER_LATE: the other game's end moved this step on while rollback plays the match here) */
             static int late_on = -1;
-            if (late_on < 0) { const char *e = getenv("SSBU_RB_OVER_LATE"); late_on = !(e && *e == '0'); }
+            if (late_on < 0) late_on = setting_on(SSBU_RB_OVER_LATE);
             u8 st = ld8(self + 0x62);
             if (late_on && !keep && played && self == played_self && rb_online_match_now() > 0 && (st == 5 || st == 6) && !asked && !late_moved) {
                 late_moved = 1; late_held = 0; late_self = self;
@@ -630,7 +631,7 @@ HLE_WRAP(71016d7730) {
                  * the gathering, the pad frame controller stayed in its online mode, both games stalled 10 s and split
                  * (wsdB2, sdB1 2026-11-17; every passing tie had 0 there). The sudden death is the match going on: cleared.
                  * SSBU_RB_SD_KEEP_LATCH=1: left set, as before) */
-                const char *keep_latch = getenv("SSBU_RB_SD_KEEP_LATCH");
+                const char *keep_latch = setting(SSBU_RB_SD_KEEP_LATCH);
                 if (ld8(self + 0x5E) && !(keep_latch && *keep_latch == '1')) {
                     fprintf(stderr, "[net] rollback's Online match, a sudden death's hold: the step's \"match over\" latch (+0x5e = %u) cleared\n",
                             ld8(self + 0x5E));
@@ -679,7 +680,7 @@ HLE_WRAP(71016d7730) {
              * moment a step at 5 or 6 with nothing asked was moved by the other game's end: the same "over".
              * SSBU_RB_OVER_LATE=0: as 0.5.4, both) */
             static int late_on = -1;
-            if (late_on < 0) { const char *e = getenv("SSBU_RB_OVER_LATE"); late_on = !(e && *e == '0'); }
+            if (late_on < 0) late_on = setting_on(SSBU_RB_OVER_LATE);
             u8 st_now = ld8(self + 0x62);
             int moved_at_end = !late_moved && asked == 0;
             if (late_on && self == played_self && (st_now == 5 || st_now == 6) && ((late_moved && asked != 1) || moved_at_end)) {
@@ -734,7 +735,7 @@ HLE_WRAP(71016d7730) {
         static int keep = -1, marked;
         static u64 marked_self;
         static u8 was;
-        if (keep < 0) { const char *e = getenv("SSBU_RB_QUIET_CHECK"); keep = e && *e == '1'; }
+        if (keep < 0) keep = setting_on(SSBU_RB_QUIET_CHECK);
         int now = rb_online_match_now() > 0;
         if (marked && (state > 4 || self != marked_self || (state < 4 && !now))) {   /* (kept through the results: "over" is asked there, below the fight) */
             if (self == marked_self) st8(self + 0x3F, was);
@@ -758,7 +759,7 @@ HLE_WRAP(71016d7730) {
         int rb_online_match_now(void);
         static int run = -1;
         static long skipped;
-        if (run < 0) { const char *e = getenv("SSBU_RB_STEP_RUN"); run = e && *e == '1'; }
+        if (run < 0) run = setting_on(SSBU_RB_STEP_RUN);
         if (!run && rb_online_match_now() > 0 && (ld8(self + 0x62) == 4 || (late_moved && self == late_self && late_held++ < LATE_HOLD))) {
             if (!skipped++) fprintf(stderr, "[net] rollback's Online match: the game's own step left out while rollback plays the match (logic frame %u)\n",
                                     ld32(0x71052c5184ull));

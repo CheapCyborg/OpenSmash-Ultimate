@@ -23,6 +23,7 @@
 #include <unistd.h>
 
 #include <windows.h>
+#include "include/engine/setting.h"
 
 typedef uint64_t u64;
 
@@ -38,7 +39,7 @@ static int os_sync = -1;   /* 1: os_sync_*, 0: __ulock_* */
 
 static int use_os_sync(void) {
     if (os_sync < 0) {
-        const char *force = getenv("SSBU_FUTEX");
+        const char *force = setting(SSBU_FUTEX);
         int have = 0;
         if (__builtin_available(macOS 14.4, *)) have = 1;
         os_sync = have && !(force && !strcmp(force, "ulock"));

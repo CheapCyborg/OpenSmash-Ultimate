@@ -503,7 +503,7 @@ class Wiring(unittest.TestCase):
     def test_streams_and_datagrams(self):
         online, net = self.src('net/lobby/hle_online.c'), self.src('net/lobby/hle_net.c')
         self.assertNotIn('net_eos', online, 'no Epic Online Services (0.5.0): the server is in the game with SSBU_NEX_LOCAL alone')
-        self.assertIn('const char *v = getenv("SSBU_NEX_LOCAL");', online)
+        self.assertIn('const char *v = setting(SSBU_NEX_LOCAL);', online)
         self.assertIn('int ok = ns && nex_stream_bytes(ns, vip, vport, dport, (const u8 *)p, left);', online,
                       'a stream to 10.13.0.1 goes to the server in the game')
         self.assertIn('if (ns) nex_stream_closed(ns, vip, vport, dport);', online)

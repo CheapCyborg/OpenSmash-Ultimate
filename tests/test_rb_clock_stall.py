@@ -13,6 +13,7 @@ import unittest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 import cc
+from setting_h import SETTING_H  # noqa: E402
 K = (ROOT / 'engine' / 'kernel/kernel.c').read_text(encoding='utf-8')
 
 
@@ -24,7 +25,7 @@ def body(name):
 
 class ClockStall(unittest.TestCase):
     def test_switch(self):
-        self.assertIn('getenv("SSBU_RB_CLOCK_STALL")', K)
+        self.assertIn('setting(SSBU_RB_CLOCK_STALL)', K)
         self.assertRegex(K, r'clock_stall_ms = e && \*e \? atoi\(e\) : 100;')   # default 100 ms, 0 off
 
     def test_ticks(self):
@@ -36,7 +37,7 @@ class ClockStall(unittest.TestCase):
         self.assertIn('rb_sp_ns + (u64)ms * 1000000', t)
         # a movie playing (a video engine job in the last 2 s): the shorter bound
         self.assertIn('h && now - h < 2000000000ull ? clock_stall_movie_ms : clock_stall_ms', t)
-        self.assertIn('getenv("SSBU_RB_CLOCK_STALL_MOVIE")', K)
+        self.assertIn('setting(SSBU_RB_CLOCK_STALL_MOVIE)', K)
         self.assertIn('host1x_last_ns = rt_clock_ns();', (ROOT / 'engine' / 'gfx/common/gpu_host1x.c').read_text(encoding='utf-8'))
 
     def test_safe_point(self):
@@ -51,7 +52,7 @@ class ClockStallSync(unittest.TestCase):
     """SSBU_RB_CLOCK_STALL_SYNC (default 1): a stall's time is handed out within the frame only (at most 7/8 of a pass,
     not kept), so the clock stays the same function of the logic frame on both games of a pair; 0 = as above."""
     def test_switch(self):
-        self.assertIn('getenv("SSBU_RB_CLOCK_STALL_SYNC")', K)
+        self.assertIn('setting(SSBU_RB_CLOCK_STALL_SYNC)', K)
         self.assertIn("clock_stall_sync = !(y && *y == '0');", K)
         self.assertIn('static int clock_stall_sync = 1;', K)
 
@@ -80,7 +81,7 @@ class ClockMovieReal(unittest.TestCase):
     real time (continued from the fixed clock, never below it), the main thread the fixed clock; after it they never
     read less than the most they had."""
     def test_switch(self):
-        self.assertIn('getenv("SSBU_RB_CLOCK_MOVIE_REAL")', K)
+        self.assertIn('setting(SSBU_RB_CLOCK_MOVIE_REAL)', K)
         self.assertIn("clock_movie_real = clock_stall_sync && !(r && *r == '0');", K)   # SYNC=0: off too
 
     def test_ticks(self):
@@ -105,7 +106,7 @@ class MovieFrames(unittest.TestCase):
     """SSBU_RB_MOVIE_FRAMES (hle_rb_movie.c, default 1 with SYNC): in a fight with the fixed clock the fighter manager's
     is_prepared_movie / is_end_movie answer by the logic frames since prepare_movie / start_movie, not by the decoder."""
     def test_switch(self):
-        self.assertIn('getenv("SSBU_RB_MOVIE_FRAMES")', M)
+        self.assertIn('setting(SSBU_RB_MOVIE_FRAMES)', M)
         self.assertIn("movie_frames = !(e && *e == '0') && !(s && *s == '0');", M)   # SYNC=0 turns it off too
         self.assertIn('prep_frames = 30, end_frames = 300', M)
 
@@ -197,7 +198,7 @@ class MovieHooksMissing(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
             for name, text in (('core/host.h', READY_HOST), ('core/frame_hooks.h', READY_HOOKS), ('windows.h', READY_WINDOWS), ('main.c', READY_MAIN),
-                               ('rollback/hle_rb_movie.c', M), ('rollback/hle_rb_movie.h', MH)):
+                               ('rollback/hle_rb_movie.c', M), ('rollback/hle_rb_movie.h', MH), ('include/engine/setting.h', SETTING_H)):
                 (d / name).parent.mkdir(parents=True, exist_ok=True)
                 (d / name).write_text(text, encoding='utf-8')
             exe = d / ('t.exe' if os.name == 'nt' else 't')

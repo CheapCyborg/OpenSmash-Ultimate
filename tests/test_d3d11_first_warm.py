@@ -86,7 +86,7 @@ class WarmDeviceSourceTests(unittest.TestCase):
         src = (ROOT / "engine" / "gfx/d3d11/gpu_d3d11.c").read_text(encoding="utf-8")
         start = src.index("static DWORD WINAPI warm_worker")
         body = src[start:src.index("\n}\n", start)]
-        self.assertIn('getenv("SSBU_WARM_GAME_DEVICE")', body)
+        self.assertIn('setting(SSBU_WARM_GAME_DEVICE)', body)
         create = body.index("D3D11CreateDevice(")
         self.assertIn("flags | debug", body[create:create + 300])
         self.assertIn("D3D11_CREATE_DEVICE_BGRA_SUPPORT", body[:create])

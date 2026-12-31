@@ -21,6 +21,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/setting.h"
 #include "core/play_state.h"
 #include "core/events.h"
 #include "core/host.h"
@@ -88,7 +89,7 @@ static int was_installed(u64 addr) {
 }
 
 static const char *folder(char *buf, size_t n) {
-    const char *e = getenv("SSBU_FIGHTER_BIN");
+    const char *e = setting(SSBU_FIGHTER_BIN);
     if (e && *e) snprintf(buf, n, "%s", e);
     else snprintf(buf, n, "%s\\..\\..\\fighters_bin", rt_data_dir ? rt_data_dir : ".");
     return buf;
@@ -96,7 +97,7 @@ static const char *folder(char *buf, size_t n) {
 
 /* a script module's fighter library, if it has one */
 static void fighter_src_module_loaded(const char *module, u64 base) {
-    const char *off = getenv("SSBU_FIGHTER_SRC");
+    const char *off = setting(SSBU_FIGHTER_SRC);
     if ((off && off[0] == '0') || game_alone() || strncmp(module, "lua2cpp_", 8)) return;
     const char *name = module + 8;
     for (int i = 0; i < nmods; i++)
@@ -151,7 +152,7 @@ static void fighter_src_module_loaded(const char *module, u64 base) {
  * index, or -1. */
 int fighter_src_attach_clone(const char *name, const char *path, u64 base, u64 donor_base, u64 donor_size, GuestFn **code, GuestFn **odd,
                              u64 text_size) {
-    const char *off = getenv("SSBU_FIGHTER_SRC");
+    const char *off = setting(SSBU_FIGHTER_SRC);
     if ((off && off[0] == '0') || game_alone()) return -1;
     for (int i = 0; i < nmods; i++) if (!strcmp(mods[i]->name, name) && mods[i]->base == base) return i;
     if (nmods == MODS) { fprintf(stderr, "[fighter] more than %d fighter libraries: %s left out\n", MODS, path); return -1; }

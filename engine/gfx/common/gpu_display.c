@@ -42,6 +42,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "include/engine/setting.h"
 #include "core/play_state.h"
 #include "core/config_folder.h"
 #include "gfx/common/display.h"
@@ -308,7 +309,7 @@ static char *trim(char *s) {
 }
 
 const char *display_ini_path(void) {
-    const char *env = getenv("SSBU_DISPLAY");
+    const char *env = setting(SSBU_DISPLAY);
     return env && *env ? env : config_path(CONFIG_DISPLAY);
 }
 
@@ -316,7 +317,7 @@ const char *display_default_ini(void) { return DEFAULT_INI; }
 
 static BOOL CALLBACK load_once(PINIT_ONCE once, PVOID param, PVOID *ctx) {
     (void)once; (void)param; (void)ctx;
-    const char *env = getenv("SSBU_DISPLAY"), *path = display_ini_path();
+    const char *env = setting(SSBU_DISPLAY), *path = display_ini_path();
     FILE *f = fopen(path, "r");
     if (!f && !(env && *env)) {
         FILE *w = fopen(path, "w");
@@ -369,19 +370,19 @@ static BOOL CALLBACK load_once(PINIT_ONCE once, PVOID param, PVOID *ctx) {
                 path, renderer_menu, renderer_name(cfg.renderer));
     }
 #endif
-    if ((env = getenv("SSBU_GPU")) && *env) snprintf(cfg.gpu, sizeof cfg.gpu, "%s", env);
-    if ((env = getenv("SSBU_WINDOW")) && *env) parse_window(env);
-    if ((env = getenv("SSBU_PACING")) && *env) parse_pacing(env);
-    if ((env = getenv("SSBU_FRAME_RATE")) && *env) cfg_frame_rate = parse_frame_rate(env, "SSBU_FRAME_RATE");
-    if ((env = getenv("SSBU_MOTION")) && *env) cfg_motion = parse_motion(env, "SSBU_MOTION");
-    if ((env = getenv("SSBU_LOW_LATENCY")) && *env) cfg.low_latency = atoi(env) != 0;
-    if ((env = getenv("SSBU_WINDOW_SIZE")) && *env) sscanf(env, "%dx%d", &cfg.width, &cfg.height);
-    if ((env = getenv("SSBU_RENDER_SCALE")) && *env) parse_render_scale(env);
-    if ((env = getenv("SSBU_RENDERER")) && *env) parse_renderer(env, "SSBU_RENDERER");
-    if ((env = getenv("SSBU_ASPECT")) && *env) snprintf(cfg.aspect, sizeof cfg.aspect, "%s", env);
-    if ((env = getenv("SSBU_VIEW")) && *env) parse_view(env, "SSBU_VIEW");
-    if ((env = getenv("SSBU_TIMER")) && *env) parse_timer(env, "SSBU_TIMER");
-    if (!speed_parse(env = getenv("SSBU_SPEED"), &cfg.speed))
+    if ((env = setting(SSBU_GPU)) && *env) snprintf(cfg.gpu, sizeof cfg.gpu, "%s", env);
+    if ((env = setting(SSBU_WINDOW)) && *env) parse_window(env);
+    if ((env = setting(SSBU_PACING)) && *env) parse_pacing(env);
+    if ((env = setting(SSBU_FRAME_RATE)) && *env) cfg_frame_rate = parse_frame_rate(env, "SSBU_FRAME_RATE");
+    if ((env = setting(SSBU_MOTION)) && *env) cfg_motion = parse_motion(env, "SSBU_MOTION");
+    if ((env = setting(SSBU_LOW_LATENCY)) && *env) cfg.low_latency = atoi(env) != 0;
+    if ((env = setting(SSBU_WINDOW_SIZE)) && *env) sscanf(env, "%dx%d", &cfg.width, &cfg.height);
+    if ((env = setting(SSBU_RENDER_SCALE)) && *env) parse_render_scale(env);
+    if ((env = setting(SSBU_RENDERER)) && *env) parse_renderer(env, "SSBU_RENDERER");
+    if ((env = setting(SSBU_ASPECT)) && *env) snprintf(cfg.aspect, sizeof cfg.aspect, "%s", env);
+    if ((env = setting(SSBU_VIEW)) && *env) parse_view(env, "SSBU_VIEW");
+    if ((env = setting(SSBU_TIMER)) && *env) parse_timer(env, "SSBU_TIMER");
+    if (!speed_parse(env = setting(SSBU_SPEED), &cfg.speed))
         fprintf(stderr, "[display] SSBU_SPEED is a number of times 60 frames a second, up to %g (0: uncapped), not '%s': normal speed\n", SPEED_MAX, env);
     if (cfg.width < 320) cfg.width = 320;
     if (cfg.height < 180) cfg.height = 180;
@@ -427,7 +428,7 @@ static volatile long long movie_job_at;   /* (rt_now_ns of the last decode job; 
 void display_movie_job(void) { movie_job_at = (long long)rt_now_ns(); }
 int display_movie_playing(void) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_MOVIE_AT_60"); on = !(e && *e == '0'); }
+    if (on < 0) on = setting_on(SSBU_MOVIE_AT_60);
     long long at = movie_job_at;
     if (!on || !at) return 0;
     long long since = (long long)rt_now_ns() - at;
@@ -448,7 +449,7 @@ int display_refresh_mult(void) {
     return 1;   /* (120/240 are for Windows and Linux: net_match_now() sees no networked match on macOS, host.c) */
 #endif
     static int runahead = -1;
-    if (runahead < 0) { const char *e = getenv("SSBU_RUNAHEAD"); runahead = e && *e ? atoi(e) > 0 : 0; }
+    if (runahead < 0) { const char *e = setting(SSBU_RUNAHEAD); runahead = e && *e ? atoi(e) > 0 : 0; }
     if (cfg.speed != 1 || runahead) return 1;
     static volatile int net_fight;   /* (a networked match seen: 60 until its fight is over, even if the match flag drops mid-fight) */
     if (net_match_now()) { net_fight = 1; return 1; }
@@ -525,7 +526,7 @@ int display_aspect_take(void) {
     display_aspect();
     /* SSBU_TEST_ASPECT_CYCLE=<s> (test): 16:9, 21:9 and 32:9 asked for in turn, every s seconds */
     static double cycle = -1;
-    if (cycle < 0) { const char *e = getenv("SSBU_TEST_ASPECT_CYCLE"); cycle = e ? atof(e) : 0; }
+    if (cycle < 0) { const char *e = setting(SSBU_TEST_ASPECT_CYCLE); cycle = e ? atof(e) : 0; }
     if (cycle > 0 && !display_shape_locked()) {
         static const float SHAPES[] = {16.0f / 9, 21.0f / 9, 32.0f / 9};
         shape_want = SHAPES[(unsigned long long)((double)rt_now_ns() / (cycle * 1e9)) % 3];
@@ -577,7 +578,7 @@ int display_overlay(void) { load(); return cfg.overlay; }
 float display_overlay_scale(void) { load(); return overlay_scale; }
 int display_net_ping(void) {   /* (SSBU_NET_PING=0/1 wins over display.ini's net_ping; read once) */
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_NET_PING"); load(); on = e && *e ? e[0] != '0' : net_ping; }
+    if (on < 0) { const char *e = setting(SSBU_NET_PING); load(); on = e && *e ? e[0] != '0' : net_ping; }
     return on;
 }
 
@@ -670,7 +671,7 @@ static RECT windowed_rect(HWND h) {
  * the owner's desktop, 11-04; a monitor of another DPI sends WM_DPICHANGED with a rectangle on it) */
 static int win_headless(void) {
     static int v = -1;
-    if (v < 0) { const char *e = getenv("SSBU_HEADLESS"); v = e && !strcmp(e, "1"); }
+    if (v < 0) { const char *e = setting(SSBU_HEADLESS); v = e && !strcmp(e, "1"); }
     return v;
 }
 static void set_mode(HWND h, int mode) {
@@ -736,8 +737,8 @@ HWND display_create_window(HINSTANCE inst, const wchar_t *cls, const wchar_t *ti
     load();
     /* A plugin probe (tools/skyline.py, SSBU_SKYLINE_PROBE) only needs the plugins to load.
      * The window stays unshown and off the taskbar, and it is not sent full screen. */
-    int probe = getenv("SSBU_SKYLINE_PROBE") != NULL;
-    int headless = getenv("SSBU_HEADLESS") && !strcmp(getenv("SSBU_HEADLESS"), "1");
+    int probe = setting(SSBU_SKYLINE_PROBE) != NULL;
+    int headless = setting(SSBU_HEADLESS) && !strcmp(setting(SSBU_HEADLESS), "1");
     /* made at the system DPI first, then sized for its own monitor's */
     /* WS_EX_APPWINDOW: a top-level game window gets a taskbar button. A probe stays off the taskbar. */
     /* Shown at create (black class brush) so the taskbar button exists from boot; first Present then
@@ -769,8 +770,8 @@ HWND display_create_window(HINSTANCE inst, const wchar_t *cls, const wchar_t *ti
 void display_show_window(void) {
     /* First Present only: raise once. Posting every frame steals focus so nothing can sit above the game. */
     static LONG shown;
-    if (!game_window || getenv("SSBU_SKYLINE_PROBE")) return;
-    if (getenv("SSBU_HEADLESS") && !strcmp(getenv("SSBU_HEADLESS"), "1")) return;   /* (off screen, no taskbar button, never focused) */
+    if (!game_window || setting(SSBU_SKYLINE_PROBE)) return;
+    if (setting(SSBU_HEADLESS) && !strcmp(setting(SSBU_HEADLESS), "1")) return;   /* (off screen, no taskbar button, never focused) */
     if (InterlockedCompareExchange(&shown, 1, 0) != 0) return;
     PostMessageW(game_window, WM_DISPLAY_SHOW, 0, 0);
 }
@@ -1024,7 +1025,7 @@ static int tearfree_fifo_wanted(int on, double speed, int vrr, int windowed, int
 }
 int display_fifo_tearfree(void) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_VK_TEARFREE"); on = e && *e == '0' ? 0 : e && *e == '2' ? 2 : 1; }
+    if (on < 0) { const char *e = setting(SSBU_VK_TEARFREE); on = e && *e == '0' ? 0 : e && *e == '2' ? 2 : 1; }
     load();
 #ifdef _WIN32
     return tearfree_fifo_wanted(on, cfg.speed, cfg.pacing == PACING_VRR, current_mode == MODE_WINDOWED, (int)tf_hz, display_frame_rate());
@@ -1050,7 +1051,7 @@ static int monitor_hz(void) {
 }
 static int monitor_hz_asked(void) {   /* (SSBU_TEST_MONITOR_RATE_MS=<ms>: as slow as Windows once was, tests) */
     static int test_ms = -1;
-    if (test_ms < 0) { const char *e = getenv("SSBU_TEST_MONITOR_RATE_MS"); test_ms = e && atoi(e) > 0 ? atoi(e) : 0; }
+    if (test_ms < 0) { const char *e = setting(SSBU_TEST_MONITOR_RATE_MS); test_ms = e && atoi(e) > 0 ? atoi(e) : 0; }
     if (test_ms) Sleep((DWORD)test_ms);
     return monitor_hz();
 }
@@ -1059,7 +1060,7 @@ static int monitor_hz_asked(void) {   /* (SSBU_TEST_MONITOR_RATE_MS=<ms>: as slo
 static int rate_on(void) {
     static int on = -1;
     if (on < 0) {
-        const char *e = getenv("SSBU_MONITOR_RATE_THREAD");
+        const char *e = setting(SSBU_MONITOR_RATE_THREAD);
         if (e && *e == '0') on = 0;
         else if (!gfx_window_handle()) return 0;
         else on = monitor_rate_start(&rate, monitor_hz_asked);
@@ -1353,7 +1354,7 @@ static void wp_render(HWND h) {
         HBITMAP old = (HBITMAP)SelectObject(mdc, bm);
         memset(bits, 0, (size_t)wp_w * wp_w * 4);
         la_paint_popup(mdc, wp_w, wp_vch);
-        const char *e = getenv("SSBU_WAIT_POPUP_ALPHA"); int base = e && *e ? atoi(e) : 165;
+        const char *e = setting(SSBU_WAIT_POPUP_ALPHA); int base = e && *e ? atoi(e) : 165;
         base = base < 0 ? 0 : base > 255 ? 255 : base;
         float R = (float)wp_w / 2, ring = wp_vch / 360 < 2 ? 2.0f : (float)(wp_vch / 360);
         unsigned char *px = (unsigned char *)bits;
@@ -1416,7 +1417,7 @@ static DWORD WINAPI wp_thread(LPVOID unused) {
 #endif
 void display_wait_popup(const char *note) {
 #ifdef _WIN32
-    if (!(LA.kong && LA.arm && LA.back && LA.from_hdc) || getenv("SSBU_WAIT_POPUP_OFF")) return;
+    if (!(LA.kong && LA.arm && LA.back && LA.from_hdc) || setting(SSBU_WAIT_POPUP_OFF)) return;
     static int failed;   /* (a popup that could not be made is not tried again) */
     if (failed) return;
     if (!wp_hwnd) {

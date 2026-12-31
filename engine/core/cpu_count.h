@@ -5,6 +5,7 @@
  * graphics driver's and the C runtime's own pools, sized by the system's count before or without asking this.
  *
  * Needs <windows.h> (or the Linux port's) first. */
+#include "include/engine/setting.h"
 #ifndef SSBU_CPU_COUNT_H
 #define SSBU_CPU_COUNT_H
 #include <stdlib.h>
@@ -12,7 +13,7 @@
 static inline unsigned rt_cpu_count(void) {
     SYSTEM_INFO si;
     GetSystemInfo(&si);
-    const char *e = getenv("SSBU_CPU_LIMIT");
+    const char *e = setting(SSBU_CPU_LIMIT);
     unsigned n = e && *e ? (unsigned)strtoul(e, NULL, 10) : 0;
     return n && n < si.dwNumberOfProcessors ? n : si.dwNumberOfProcessors;
 }

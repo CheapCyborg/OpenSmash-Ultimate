@@ -18,6 +18,7 @@
  * M1 measures, per fight frame, at that point: the host stack pointer (a state that includes
  * the host stack above it needs it to be the same every frame), how long until every other
  * guest thread is asleep in kwait (kernel_rb_census), which threads were not, and the fibers. */
+#include "include/engine/setting.h"
 #include "rollback/online_step.h"
 int online_step_own_match, online_step_pads_off;
 #if !defined(_WIN32) && !defined(__linux__) && !defined(__APPLE__)
@@ -191,23 +192,23 @@ static int rb_by_default;   /* (rollback netplay on because the game was started
 int net_rollback_default(void);   /* (net.h) */
 
 __attribute__((constructor)) static void rb_init(void) {
-    const char *log = getenv("SSBU_RB_LOG"), *q = getenv("SSBU_RB_QUIET_MS");
+    const char *log = setting(SSBU_RB_LOG), *q = setting(SSBU_RB_QUIET_MS);
 #ifdef __APPLE__
     {   void mac_folder(void); mac_folder(); }   /* (host.c: the settings files' folder, before the first of them is read) */
 #endif
     /* (run-ahead, display.ini's runahead = 1-3, needs the savestates, with the write watch on from the first module;
      * SSBU_RUNAHEAD, which kernel_rb_switch reads itself, wins, 0 included) */
-    {   extern int kernel_rb_wanted; int display_runahead(void); const char *e = getenv("SSBU_RUNAHEAD");
+    {   extern int kernel_rb_wanted; int display_runahead(void); const char *e = setting(SSBU_RUNAHEAD);
         if (!(e && *e) && display_runahead() > 0) kernel_rb_wanted = 1; }
     /* (rollback netplay on by default online: started with --online and a lobby or a room to play in, SSBU_RB not set,
      * online_rollback.txt not "off"; its net mode then the game's own matches, Quickplay and Local Wireless rooms:
      * SSBU_RB_NET=online's, below) */
-    {   extern int kernel_rb_online; const char *e = getenv("SSBU_RB");
+    {   extern int kernel_rb_online; const char *e = setting(SSBU_RB);
         if (!(e && *e) && net_rollback_default()) kernel_rb_online = rb_by_default = 1; }
     rb_on = kernel_rb_switch();
 #ifdef __linux__   /* (Linux's game asked for rollback online but has it off - kernel.c's kernel_rb_auto_allowed) */
     if (!rb_on && rb_by_default) {
-        const char *l = getenv("SSBU_RB_LINUX");
+        const char *l = setting(SSBU_RB_LINUX);
         fprintf(stderr, "[rb] rollback netplay off: the game's own netcode (%s)\n", l && *l == '0' ? "SSBU_RB_LINUX=0" :
                 "this Linux kernel can't list written pages, 6.7 or newer does; SSBU_RB_LINUX=1 turns it on anyway");
         if (!(l && *l == '0')) perf_fight_left("kernel", 0, 0);   /* (a word of its own in a pre-release's data, not "off") */
@@ -217,12 +218,12 @@ __attribute__((constructor)) static void rb_init(void) {
     if (!rb_on) return;   /* (off: no hook, no line; the wraps only call the game's functions) */
     rb_log = log && *log && *log != '0';
     if (q && *q) quiet_limit_ms = atof(q);
-    const char *ck = getenv("SSBU_RB_CLOCK");
+    const char *ck = setting(SSBU_RB_CLOCK);
     if (ck && *ck == '0') clock_on = 0;
     /* the frame end and the record builder through their frame hooks (hle_each_frame.c holds the wraps) */
     frame_hook_add(FRAME_HOOK_END, FRAME_ORDER_NETPLAY, frame_end_before, frame_end_after, NULL);
     frame_hook_add(FRAME_HOOK_RECORD, FRAME_ORDER_NETPLAY, record_before, record_after, NULL);
-    if (getenv("SSBU_RB") && *getenv("SSBU_RB") && *getenv("SSBU_RB") != '0')
+    if (setting(SSBU_RB) && *setting(SSBU_RB) && *setting(SSBU_RB) != '0')
         fprintf(stderr, "[rb] rollback netplay on (SSBU_RB; savestates: F7 save, F8 load)\n");
     else if (rb_by_default)
         fprintf(stderr, "[rb] rollback netplay on (started online, Online > Rollback netcode on; off or SSBU_RB=0: the game's own netcode)\n");
@@ -556,7 +557,7 @@ static void logic_frame_loaded(void) { lf_fight = S.fights; lf_last = ld32(LOGIC
 
 static void test_input_parse(void) {
     ntin = 0;
-    const char *s = getenv("SSBU_RB_INPUT");
+    const char *s = setting(SSBU_RB_INPUT);
     if (!s || sscanf(s, "%d", &tin_period) != 1 || tin_period <= 0 || !(s = strchr(s, ';'))) return;
     static const char *const names[] = {"A", "B", "X", "Y", "LSTICK", "RSTICK", "L", "R", "ZL", "ZR"};
     static const char *const sticks[] = {"SLEFT", "SUP", "SRIGHT", "SDOWN"};
@@ -601,7 +602,7 @@ static int net_n;   /* (players in net mode: defined with the net mode's state b
  * lobbies wired differently): dropped refreshes cleared outside fights too, and the fixed clock from the match
  * set-up. Off by default from twopc13 on (to be shown unneeded). */
 static int net_early = -1;
-static int net_early_on(void) { if (net_early < 0) { const char *e = getenv("SSBU_RB_NET_EARLY"); net_early = e && *e == '1'; } return net_early; }
+static int net_early_on(void) { if (net_early < 0) net_early = setting_on(SSBU_RB_NET_EARLY); return net_early; }
 static int net_local;                 /* (this game's player: defined with the net mode's state below) */
 volatile LONG net_results;            /* (the results screen: see net_results_frame) */
 volatile LONG net_menu_mine;          /* (this game's player's A and B there, as rb_pad read them) */
@@ -645,7 +646,7 @@ void rb_pad(u32 id, u64 *buttons, i32 *lx, i32 *ly, i32 *rx, i32 *ry, i32 *lt, i
     }
     if (id == 0 && !seg_poll) seg_poll = now_ms();
     if (ntin < 0) test_input_parse();
-    if (tape_on < 0) { const char *e = getenv("SSBU_RB_TAPE"); tape_on = !(e && *e == '0'); }
+    if (tape_on < 0) tape_on = setting_on(SSBU_RB_TAPE);
     if (id == 0 && ntin > 0) {
         int f = (int)(rt_now_ns() / 16666667ull % (u64)tin_period);
         for (int i = 0; i < ntin; i++) {
@@ -864,7 +865,7 @@ static long long hash_first_bad;
 static FILE *hash_out;
 static void fight_hash(Cpu *c, long long verify_frame) {
     static int all = -1;
-    if (all < 0) { const char *e = getenv("SSBU_RB_HASH"); all = e && *e == '1'; }
+    if (all < 0) all = setting_on(SSBU_RB_HASH);
     if (!all && verify_frame <= 0) return;
     FFrame f;
     fight_frame(c, &f);
@@ -943,8 +944,8 @@ extern long long rb_fiber_refused, rb_fiber_retried_ok;   /* (hle_rb_state.c, M7
 void rb_keep_hold_next(void);
 void rb_release_held(void);
 static void ring_test(Cpu *c, u64 frame) {
-    if (fast_on < 0) { const char *e = getenv("SSBU_RB_FAST"); fast_on = !(e && *e == '0'); }
-    if (ring_rotate < 0) { const char *e = getenv("SSBU_RB_RING_ROTATE"); ring_rotate = e && *e == '1'; }
+    if (fast_on < 0) fast_on = setting_on(SSBU_RB_FAST);
+    if (ring_rotate < 0) ring_rotate = setting_on(SSBU_RB_RING_ROTATE);
     if (rb_fast > 0 && InterlockedDecrement(&rb_fast) == 0) {   /* caught up: the load and every frame since */
         rb_catchup = 0;
         double ms = now_ms() - ring_load_t0;
@@ -959,7 +960,7 @@ static void ring_test(Cpu *c, u64 frame) {
     /* (its getter calls cost some 5 ms a frame: in the middle of a catch-up only with
      * SSBU_RB_HASHALL=1; by default the last re-run frame and every normal one are checked) */
     static int hash_all = -1;
-    if (hash_all < 0) { const char *e = getenv("SSBU_RB_HASHALL"); hash_all = e && *e == '1'; }
+    if (hash_all < 0) hash_all = setting_on(SSBU_RB_HASHALL);
     int hash_now = (hash_all || rb_fast <= 0) && lf_new;
     double th = now_ms();
     if (hash_now) fight_frame(c, &f);
@@ -1004,7 +1005,7 @@ static void ring_test(Cpu *c, u64 frame) {
         }
         return;
     }
-    if (rerun_save < 0) { const char *e = getenv("SSBU_RB_RERUN_SAVE"); rerun_save = e && *e ? atoi(e) : 3; }
+    if (rerun_save < 0) rerun_save = setting_number(SSBU_RB_RERUN_SAVE);
     if (rb_fast > 0) {   /* a frame in the middle of a catch-up: saved if it is an n-th; no load */
         LONG done = catch_total - rb_fast;   /* (re-run frames finished, this one included) */
         if (rerun_save != 1 && (rerun_save == 0 || done % rerun_save)) { rb_save_ms[0] = rb_save_ms[1] = rb_save_ms[2] = 0; return; }
@@ -1013,7 +1014,7 @@ static void ring_test(Cpu *c, u64 frame) {
     rb_save_tag = key;
     /* (a load will follow this save at once if it is time and no catch-up runs: keep the hold) */
     static int keep_hold_on = -1;
-    if (keep_hold_on < 0) { const char *e = getenv("SSBU_RB_KEEPHOLD"); keep_hold_on = !(e && *e == '0'); }
+    if (keep_hold_on < 0) keep_hold_on = setting_on(SSBU_RB_KEEPHOLD);
     if (keep_hold_on && ring_since + 1 >= ring_every && rb_fast <= 0) rb_keep_hold_next();
     int r = rb_save(c, frame);
     if (r == 2) {   /* a load came back here: the state `ring_depth` frames back */
@@ -1045,7 +1046,7 @@ static void ring_test(Cpu *c, u64 frame) {
                     caught_up ? catchup_ms / caught_up : 0, catchup_max);
         ring_load_t0 = now_ms();
         fp_loaded = 1;
-        {   static int profiled; const char *e = getenv("SSBU_RB_PROFILE");
+        {   static int profiled; const char *e = setting(SSBU_RB_PROFILE);
             if (!profiled && e && atof(e) > 0) { profiled = 1; profile_start_gated(atof(e)); } }
         pending_fast = (LONG)(key - found);
         rb_catchup = fast_on;
@@ -1122,7 +1123,7 @@ static long long net_saves_after_catch;   /* (catch-ups' last frames left unsave
 static int catch_last; static u32 catch_from, catch_hash_from;
 static int rerun_keep_back(void) {   /* (SSBU_RB_RERUN_KEEP_BACK: see the catch-up's saves in net_step) */
     static int n = -1;
-    if (n < 0) { const char *e = getenv("SSBU_RB_RERUN_KEEP_BACK"); n = e && *e ? atoi(e) : 8; if (n < 1) n = 1; }
+    if (n < 0) { const char *e = setting(SSBU_RB_RERUN_KEEP_BACK); n = e && *e ? atoi(e) : 8; if (n < 1) n = 1; }
     return n;
 }   /* (this frame ends a catch-up; the logic frame it loaded) */
 /* A catch-up by part (r26: 14 ms on average, 31-36 at worst, against a 16.7 ms frame): the load, then each frame run
@@ -1177,13 +1178,13 @@ void input_seq_mark(const char *what);   /* (hle_hid.c) */
  * (0.6.4) What comes out of all that is one frame less, at least 2 (hle_rb_net.c rbn_auto_v5_delay says why): SSBU_RB_AUTO_DELAY_LESS1=0: not.
  * SSBU_RB_AUTO_DELAY_V5=0: the 0.5.x rule exactly (the cost is still measured); SSBU_RB_AUTO_COST_MS=<ms>: that cost (tests). */
 static int auto_v5_on(void) {
-    static int on = -1; if (on < 0) { const char *e = getenv("SSBU_RB_AUTO_DELAY_V5"); on = !(e && e[0] == '0'); }
+    static int on = -1; if (on < 0) on = setting_on(SSBU_RB_AUTO_DELAY_V5);
     return on;
 }
 static double auto_v5_cost_ms = -1; static int auto_v5_age, auto_v5_loaded;
-static const char *auto_cost_path(void) { const char *p = getenv("SSBU_RB_AUTO_COST_FILE"); return p && *p ? p : "build/rb_autodelay_cost.txt"; }
+static const char *auto_cost_path(void) { const char *p = setting(SSBU_RB_AUTO_COST_FILE); return p && *p ? p : "build/rb_autodelay_cost.txt"; }
 static double auto_v5_cost(void) {                      /* this PC's remembered rollback cost (ms, -1: none) */
-    const char *e = getenv("SSBU_RB_AUTO_COST_MS");
+    const char *e = setting(SSBU_RB_AUTO_COST_MS);
     if (e && *e) return atof(e);
     if (!auto_v5_loaded) {
         auto_v5_loaded = 1;
@@ -1219,7 +1220,7 @@ static void auto_cost_fight_end(void) {                 /* (a fight is over) its
 }
 static void catch_done(u32 key, double ms) {
     static double slow = -1;
-    if (slow < 0) { const char *e = getenv("SSBU_RB_CATCH_SLOW"); slow = e && *e ? atof(e) : 25; }
+    if (slow < 0) { const char *e = setting(SSBU_RB_CATCH_SLOW); slow = e && *e ? atof(e) : 25; }
     bn_catch();
     int d = catch_depth < 15 ? catch_depth : 15;
     catch_d_n[d]++; catch_d_ms[d] += ms; catch_d_load[d] += catch_load_ms;
@@ -1495,7 +1496,7 @@ static int pace_peer_behind[RBN_PLAYERS];
 static void pace_spin(void) {
     static double us = -1;
     if (us < 0) {
-        const char *e = getenv("SSBU_RB_TEST_FRAME_COST_US");
+        const char *e = setting(SSBU_RB_TEST_FRAME_COST_US);
         us = e && *e ? atof(e) : 0; if (us < 0) us = 0;
         if (us > 0) fprintf(stderr, "[rb] test: %.0f us spun at every fight frame (SSBU_RB_TEST_FRAME_COST_US)\n", us);
     }
@@ -1656,7 +1657,7 @@ static void net_wait_say(const char *what) {
  * again, so that wait ends after NET_SILENT_MS as meant ("Lost player"), not minutes later. */
 static int net_wait_note_on(void) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_RB_WAIT_NOTE"); on = !(e && *e == '0'); }
+    if (on < 0) on = setting_on(SSBU_RB_WAIT_NOTE);
     return on;
 }
 /* (0.6.4-rc.4) A wait for another player's pads of LW_MS or more gets a line once it is over, with what tells whose side it was:
@@ -1739,7 +1740,7 @@ static void path_reset(void) { path_n = path_again = 0; path_base = 0; }   /* (a
 static int double_order(const void *a, const void *b) { double x = *(const double *)a, y = *(const double *)b; return x < y ? -1 : x > y; }
 static void path_trip(int p, double rtt) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_RB_PATH_DELAY"); on = !(e && *e == '0'); }
+    if (on < 0) on = setting_on(SSBU_RB_PATH_DELAY);
     if (!on) return;
     long losses = net_rb_path_losses();
     if (losses != path_losses_seen) {
@@ -1773,7 +1774,7 @@ int rb_slot_remote(u32 id) { return net_mode == 2 && net_local >= 0 && id < (u32
 int net_match_on(void);
 int rb_net_fixed_clock(void) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_RB_FIXCLOCK"); on = !(e && !strcmp(e, "0")); }
+    if (on < 0) { const char *e = setting(SSBU_RB_FIXCLOCK); on = !(e && !strcmp(e, "0")); }
     return on && net_match_on();
 }
 /* (an Online match: Quickplay, a Local Wireless room's) this PC's controller slot its own player picked its fighter
@@ -1975,7 +1976,7 @@ static RbnPad net_pad(int who, u32 f) {
      * has no state before it to go back to, and which of the next were guessed depended on when the first state was kept:
      * two runs differed in one frame's stick. Online the first frames' pads are nobody's: the input delay's.) */
     static int det_rest = -1;
-    if (det_rest < 0) { const char *e = getenv("SSBU_DETERMINISTIC"); det_rest = e && *e && *e != '0'; }
+    if (det_rest < 0) { const char *e = setting(SSBU_DETERMINISTIC); det_rest = e && *e && *e != '0'; }
     if (det_rest && net_mode == 1 && f - net_key0 < 12) { RbnPad n = {0}; return rbn_rest(n); }
     if (bn_on_ > 0) {   /* (the rollback bench: the same pads at the same fight frame in every fight; player 1 walks off the stage at the end) */
         f -= net_key0;
@@ -1990,13 +1991,13 @@ static RbnPad net_pad(int who, u32 f) {
     /* (SSBU_RB_NET_BOT=calm: no sideways stick, so the bots stay on the stage: an Online match kicks a player who
      * self-destructs too often, and the random bot does) */
     static int calm = -1;
-    if (calm < 0) { const char *e = getenv("SSBU_RB_NET_BOT"); calm = e && !strcmp(e, "calm"); }
+    if (calm < 0) { const char *e = setting(SSBU_RB_NET_BOT); calm = e && !strcmp(e, "calm"); }
     if (calm) { p.lx = 0; if (p.ly > 0) p.ly = 0; p.buttons &= ~(1ull << 2); }   /* (no walking, no jumps: buttons where it stands) */
     /* (#181) SSBU_RB_NET_BOT_CSTICK=<player, 1..8>: that bot jumps often and pushes the right stick (the C-stick) in the
      * air: a direction held a few frames at a magnitude that moves every frame (as a thumb does: the real desyncs had
      * y -29280, -32580 .. -31527, 3336 .. 30846), then released - an analog value guessed wrong frame after frame. */
     static int cstick = -2;
-    if (cstick == -2) { const char *e = getenv("SSBU_RB_NET_BOT_CSTICK"); cstick = e && *e ? atoi(e) - 1 : -1; }
+    if (cstick == -2) { const char *e = setting(SSBU_RB_NET_BOT_CSTICK); cstick = e && *e ? atoi(e) - 1 : -1; }
     if (who == cstick) {
         u64 g = net_mix((u64)who * 104729 + 3, f / 4), k = net_mix((u64)who * 15485863 + 5, f);
         if ((g & 3) == 0) p.buttons |= 1ull << 2;   /* (X: jump) */
@@ -2034,7 +2035,7 @@ static void net_deliver(u32 now, int force) {
     while (net_low - net_key0 < 1u << 20 && net_got[net_low - net_key0]) net_low++;
 }
 unsigned rb_ring_memory(char *buf, size_t size);   /* (hle_rb_state.c; returns MB) */
-void rb_prof_report(const char *when); void rb_prof_reset(void); static int rb_prof_bench(void) { const char *e = getenv("SSBU_RB_PROF"); return e && *e == '1'; }   /* (hle_rb_state.c: every save's and load's parts, round 5) */
+void rb_prof_report(const char *when); void rb_prof_reset(void); static int rb_prof_bench(void) { return setting_on(SSBU_RB_PROF); }   /* (hle_rb_state.c: every save's and load's parts, round 5) */
 static int early_send_on(void); static long long early_sends, early_skipped;   /* (SSBU_RB_EARLY_SEND, below) */
 /* (SSBU_RB_REPORT_AT, tests) What the rollbacks cost so far in this fight: net_report's cost lines, without ending anything. */
 static void rb_cost_report(void) {
@@ -2226,7 +2227,7 @@ static struct { u32 key, h, done; } gen_peer[RBN_GENS][RBN_PLAYERS][256];   /* d
 static struct { long long n, bad; u32 first, good, newest; } gen_seen[RBN_GENS];   /* first: the first frame that differed; good: the newest alike before it; newest: the newest compared */
 static int gen_on(void) {
     static int v = -1;
-    if (v < 0) { const char *e = getenv("SSBU_RB_GEN_CHECK"); v = !(e && *e == '0'); }
+    if (v < 0) v = setting_on(SSBU_RB_GEN_CHECK);
     return v && net_mode == 2;
 }
 static void gen_reset(void) { memset(gen_own, 0, sizeof gen_own); memset(gen_peer, 0, sizeof gen_peer); memset(gen_seen, 0, sizeof gen_seen); gen_fight = 1; }
@@ -2373,12 +2374,12 @@ static void net_desync_pads(u32 f) {
  * near. It costs a save every n frames of a stretch that has none now. */
 static int resync_short(void) {
     static int v = -1;
-    if (v < 0) { const char *e = getenv("SSBU_RB_RESYNC_SHORT"); v = !(e && *e == '0'); }
+    if (v < 0) v = setting_on(SSBU_RB_RESYNC_SHORT);
     return v;
 }
 static int resync_first(void) {
     static int v = -1;
-    if (v < 0) { const char *e = getenv("SSBU_RB_RESYNC_FIRST"); v = e && *e ? atoi(e) : 60; if (v < 10) v = 10; }
+    if (v < 0) { const char *e = setting(SSBU_RB_RESYNC_FIRST); v = e && *e ? atoi(e) : 60; if (v < 10) v = 10; }
     return v;
 }
 static void net_resync(u32 f, u32 key) {
@@ -2389,14 +2390,14 @@ static void net_resync(u32 f, u32 key) {
      * their hashes cleared and are not compared, so the first one found different can lie after the wrong guess) */
     u32 seen = f;
     if (net_last_good >= net_key0 && net_last_good + 1 < f) f = net_last_good + 1;
-    if (on < 0) { const char *e = getenv("SSBU_RB_RESYNC"); on = !(e && *e == '0'); }
+    if (on < 0) on = setting_on(SSBU_RB_RESYNC);
     /* (counted by the frame found different: the target stays at the last frame alike until the games agree again) */
     if (!on || net_resyncs >= 30 || (net_resync_seen && seen < net_resync_seen + 30)) return;
-    if (tries < 0) { const char *e = getenv("SSBU_RB_RESYNC_TRIES"); tries = e && *e ? atoi(e) : 3; if (tries < 1) tries = 1; }
-    if (net_resync_deep < 0) { const char *e = getenv("SSBU_RB_RESYNC_DEPTH"); net_resync_deep = e && *e ? atoi(e) : 90; if (net_resync_deep < 10) net_resync_deep = 10; }
+    if (tries < 0) { const char *e = setting(SSBU_RB_RESYNC_TRIES); tries = e && *e ? atoi(e) : 3; if (tries < 1) tries = 1; }
+    if (net_resync_deep < 0) { const char *e = setting(SSBU_RB_RESYNC_DEPTH); net_resync_deep = e && *e ? atoi(e) : 90; if (net_resync_deep < 10) net_resync_deep = 10; }
     if (!net_resyncs || net_last_good != net_resync_good_at) net_resync_same = 0;   /* (a frame hashed alike since: the last one joined them) */
     {   static int hopeless_on = -1;
-        if (hopeless_on < 0) { const char *e = getenv("SSBU_RB_RESYNC_HOPELESS"); hopeless_on = !(e && *e == '0'); }
+        if (hopeless_on < 0) hopeless_on = setting_on(SSBU_RB_RESYNC_HOPELESS);
         if (net_resync_hopeless && net_last_good != net_resync_good_at) net_resync_hopeless = 0;   /* (alike again: try anew) */
         if (hopeless_on && net_resync_hopeless == f + 1) {
             net_resync_seen = seen;
@@ -2446,7 +2447,7 @@ static void net_resync(u32 f, u32 key) {
  * dropped before the first rollback from that frame on (no state old enough). */
 static int test_case(int k, const char *name, u32 key, int *left) {
     static int init[3]; static long at[3], n[3];
-    if (!init[k]) { init[k] = 1; const char *e = getenv(name); at[k] = e && *e ? strtol(e, NULL, 0) : -1; n[k] = 1; if (e && strchr(e, ',')) n[k] = strtol(strchr(e, ',') + 1, NULL, 0); }
+    if (!init[k]) { init[k] = 1; const char *e = setting_named(name); at[k] = e && *e ? strtol(e, NULL, 0) : -1; n[k] = 1; if (e && strchr(e, ',')) n[k] = strtol(strchr(e, ',') + 1, NULL, 0); }
     if (at[k] < 0 || (long)key < at[k] || n[k] <= 0) return 0;
     n[k]--; if (left) *left = (int)n[k];
     return 1;
@@ -2656,7 +2657,7 @@ static int early_on = -1;
 static u32 early_key;                    /* (the logic frame whose first read sent its pad; 0: none this fight) */
 static long long early_sends, early_skipped;
 static int early_send_on(void) {
-    if (early_on < 0) { const char *e = getenv("SSBU_RB_EARLY_SEND"); early_on = e && *e ? atoi(e) : 1; if (early_on < 0 || early_on > 2) early_on = 1; }
+    if (early_on < 0) { const char *e = setting(SSBU_RB_EARLY_SEND); early_on = e && *e ? atoi(e) : 1; if (early_on < 0 || early_on > 2) early_on = 1; }
     return early_on;
 }
 static void net_early_send(u32 key) {
@@ -2710,7 +2711,7 @@ static double gc_frame_ms; static volatile int gc_catch_tick;
 typedef struct { double t; const char *what; unsigned key; int fast; } BnEv;
 static BnEv bn_ev[96]; static int bn_nev, bn_trace = -1, bn_traced;
 static void bn_mark(const char *what, unsigned key) {
-    if (bn_trace < 0) { const char *e = getenv("SSBU_RB_STDBENCH_TRACE"); bn_trace = e ? atoi(e) : 0; }
+    if (bn_trace < 0) { const char *e = setting(SSBU_RB_STDBENCH_TRACE); bn_trace = e ? atoi(e) : 0; }
     if (bn_trace <= 0 || bn_on_ <= 0 || bn_state != 1) return;
     if (bn_nev < 96) bn_ev[bn_nev++] = (BnEv){now_ms(), what, key, (int)rb_fast};
 }
@@ -2725,7 +2726,7 @@ static void bn_trace_close(int k) {
 }
 static int bn_on(void) {
     if (bn_on_ < 0) {
-        const char *e = getenv("SSBU_RB_STDBENCH");
+        const char *e = setting(SSBU_RB_STDBENCH);
         bn_on_ = 0;
         if (e && *e && sscanf(e, "%d,%d,%d", &bn_warm, &bn_meas, &bn_n) == 3 && bn_meas > 0 && bn_n > 0) {
             bn_on_ = 1;
@@ -2743,7 +2744,7 @@ static int bn_on(void) {
 /* the stage of the n-th line (1-based) of SSBU_DEBUG_MATCH_LIST */
 static void bn_stage_name(int n, char *out, size_t size) {
     snprintf(out, size, "stage%d", n);
-    const char *l = getenv("SSBU_DEBUG_MATCH_LIST"); FILE *f = l ? fopen(l, "r") : NULL; char line[512]; int i = 0;
+    const char *l = setting(SSBU_DEBUG_MATCH_LIST); FILE *f = l ? fopen(l, "r") : NULL; char line[512]; int i = 0;
     while (f && fgets(line, sizeof line, f)) {
         if (line[0] == '#' || line[0] == '\n' || line[0] == '\r') continue;
         if (++i != n) continue;
@@ -2862,7 +2863,7 @@ static void bn_segment_end(u32 key) {
                  "Lua collector in real frames %.3f ms a tick (%lld steps, %lld left out), in frames run again %.1f ms in all",
                  ns_med, ns_n, sv_med, sv_n, all_mean, bn_nt, (now_ms() - bn_seg_t0) / 1000.0, bn_meas, bn_meas * 1000.0 / (now_ms() - bn_seg_t0), bn_nt ? (gc_ms[0] - bn_gc0[0]) / bn_nt : 0.0, gc_n[0] - bn_gcn0, gc_skipped - bn_gcs0, gc_ms[1] - bn_gc0[1]); }
     fprintf(stderr, "[rb] %s\n", line); printf("[bench] %s\n", line); fflush(stdout);
-    {   const char *e = getenv("SSBU_RB_STDBENCH_TICKS"); FILE *tf; char fn[600];   /* "<tick> <work> <k> <save> <load> <first> <others> <hash> <lastwait>" */
+    {   const char *e = setting(SSBU_RB_STDBENCH_TICKS); FILE *tf; char fn[600];   /* "<tick> <work> <k> <save> <load> <first> <others> <hash> <lastwait>" */
         if (e && *e) {
             snprintf(fn, sizeof fn, "%s_%d_%s.txt", e, s + 1, bn_name[s]);
             if ((tf = fopen(fn, "w"))) {
@@ -2983,7 +2984,7 @@ static void pin_apply(u64 mm, u64 mc, u64 mo) {
 
 static void rb_pin(int on) {
     if (on) {
-        const char *e = getenv("SSBU_RB_PIN");
+        const char *e = setting(SSBU_RB_PIN);
         if (!e || !*e || (e[0] == '0' && !e[1])) return;   /* (OFF unless asked for: see the note above) */
         if (!pin_on) {
             if (e[0] == '1' && !e[1]) { if (!pin_topology(pin_m)) return; }
@@ -3050,10 +3051,10 @@ static double io_wait_sum, io_wait_max;   /* (the main thread's time held for th
  * the frames up to the event: they ran on the wrong pads. Their hashes stay too, so a difference is found and said. */
 static int io_give_up = -1;
 static volatile LONG64 io_row;   /* (events gone on unguarded, whatever the reason: the fight's row) */
-static int give_up_on(void) { if (io_give_up < 0) { const char *e = getenv("SSBU_RB_GIVE_UP"); io_give_up = !(e && *e == '0'); } return io_give_up; }
+static int give_up_on(void) { if (io_give_up < 0) io_give_up = setting_on(SSBU_RB_GIVE_UP); return io_give_up; }
 static int io_enabled(void) {
     if (io_on < 0) {
-        const char *e = getenv("SSBU_RB_IO_BARRIER"), *m = getenv("SSBU_RB_IO_BARRIER_MS");
+        const char *e = setting(SSBU_RB_IO_BARRIER), *m = setting(SSBU_RB_IO_BARRIER_MS);
         io_on = !(e && *e == '0');
         if (m && atof(m) > 0) io_max_ms = atof(m);
         fprintf(stderr, "[rb] io barrier: %s (SSBU_RB_IO_BARRIER%s), waits bounded at %.0f ms\n", io_on ? "on" : "off", io_on ? "=0 turns it off" : "=0", io_max_ms);
@@ -3142,7 +3143,7 @@ static int rb_io_enter(void *kthread, const char *what) {
          * after its last safe point real and no wrong guess pending, the event goes on guarded, a state saved at the next
          * safe point; else unguarded, counted) */
         static int mw_on = -1;   /* (SSBU_RB_IO_MAINWAIT=0: not looked at - the 500 ms heartbeat alone) */
-        if (mw_on < 0) { const char *e = getenv("SSBU_RB_IO_MAINWAIT"); mw_on = !(e && *e == '0'); }
+        if (mw_on < 0) mw_on = setting_on(SSBU_RB_IO_MAINWAIT);
         int main_waits = mw_on && now - io_main_ms > 50 && kernel_rb_main_wait_ms() > 50;
         if (main_waits && io_confirmed(we_sp_key + 1)) {
             u32 sp = we_sp_key;
@@ -3240,11 +3241,11 @@ static void rb_io_leave(int token) {
 static void rb_io_tick(void) {
     io_beat(); io_live = 1;
     if (!kernel_rb_io_enter && io_enabled()) {
-        const char *e = getenv("SSBU_RB_LATE_START"), *st = getenv("SSBU_RB_IO_START");
+        const char *e = setting(SSBU_RB_LATE_START), *st = setting(SSBU_RB_IO_START);
         late_on = !(e && *e == '0') && !(st && *st == '0');
         fprintf(stderr, "[rb] late start: %s (SSBU_RB_LATE_START)\n", late_on ? "on" : "off");
         kernel_rb_late_wait = rb_late_wait; kernel_rb_io_late = rb_io_late;
-        const char *en = getenv("SSBU_RB_LATE_END");
+        const char *en = setting(SSBU_RB_LATE_END);
         end_on = !(en && *en == '0');
         fprintf(stderr, "[rb] late end: %s (SSBU_RB_LATE_END)\n", end_on ? "on" : "off");
         kernel_rb_end_late = rb_end_late;
@@ -3327,7 +3328,7 @@ static int perf_on = -1, perf_n, perf_open;
 static float *perf_ms;
 static double perf_t0;
 #define PERF_CAP 65536
-static int perf_enabled(void) { if (perf_on < 0) { const char *e = getenv("SSBU_RB_PERF"); perf_on = e && *e == '1'; } return perf_on; }
+static int perf_enabled(void) { if (perf_on < 0) perf_on = setting_on(SSBU_RB_PERF); return perf_on; }
 static void perf_frame_start(void) { if (perf_enabled()) { perf_open = 1; perf_t0 = now_ms(); } }
 static void perf_frame_point(void) {
     if (!perf_open) return;
@@ -3379,7 +3380,7 @@ static struct { long long same, diff, rs_same, rs_diff; u32 frame; int what, rs_
 static double in_ms[2]; static long long in_n[2];   /* (what it costs: a normal frame, and one run again, whose fighters are read for it alone) */
 static void in_cost(double ms, int again) { in_ms[again] += ms; in_n[again]++; }
 static const char *const IN_WHAT[] = {"nothing", "the fighters in it", "the action", "the motion", "the position", "the speed", "the damage", "the inputs remembered", "the generators", "the body area"};
-static int in_log_on(void) { static int v = -1; if (v < 0) { const char *e = getenv("SSBU_RB_SPLIT_LOG"); v = !(e && *e == '0'); } return v && (net_mode == 1 || net_mode == 2); }
+static int in_log_on(void) { static int v = -1; if (v < 0) v = setting_on(SSBU_RB_SPLIT_LOG); return v && (net_mode == 1 || net_mode == 2); }
 static void in_reset(void) { in_runs = 0; memset(in_at, 0, sizeof in_at); in_last = in_top = in_from = 0; in_chain = in_after = in_resync = 0; memset(&in_own, 0, sizeof in_own); memset(in_ms, 0, sizeof in_ms); memset(in_n, 0, sizeof in_n); }
 static u32 in_words(u32 h, u64 a, u64 e) { for (; a < e; a += 4) h = (h ^ ld32(a)) * 0x01000193u ^ h >> 15; return h; }
 static void in_inputs(InFighter *f, u64 m) {
@@ -3545,7 +3546,7 @@ static void net_step(Cpu *c, u64 frame) {
             double worst = 0;
             for (int p = 0; p < RBN_PLAYERS; p++) if (p != net_local && hs_rtt_n[p] > 0 && hs_rtt_min[p] > worst) worst = hs_rtt_min[p];
             int want = rbn_max_back() + 3 + (int)(worst / 16.6667 + 0.999) + net_delay + 4 + (net_rb_straight_now() ? 6 : 0);   /* (6: should the direct path be lost, the relay's longer trip) */
-            const char *e = getenv("SSBU_RB_RING_STATES");
+            const char *e = setting(SSBU_RB_RING_STATES);
             if (e && atoi(e) > 0) want = atoi(e);
             if (want < rbn_max_back() + 3) want = rbn_max_back() + 3;
             if (want > 60) want = 60;
@@ -3584,7 +3585,7 @@ static void net_step(Cpu *c, u64 frame) {
              * hidden frames: nobody sees them, and the GPU's queue a load or save waits for is shorter. A frame run again
              * went from 2.5 to 1.7 ms; SSBU_RB_NET_HIDE=0: drawn, as before) */
             extern volatile int gpu_hide_fast;
-            const char *e = getenv("SSBU_RB_NET_HIDE");
+            const char *e = setting(SSBU_RB_NET_HIDE);
             if (!(e && *e == '0')) gpu_hide_fast = 2;
         }
         memset(catch_d_n, 0, sizeof catch_d_n); memset(catch_d_ms, 0, sizeof catch_d_ms); memset(catch_d_load, 0, sizeof catch_d_load);
@@ -3614,7 +3615,7 @@ static void net_step(Cpu *c, u64 frame) {
         /* SSBU_RB_SEED=<n>: the 9 script random generators (4 state words and a call count each) set
          * from <n> now, so two fights can start alike (two runs differed from frame 0: loop2). A
          * stand-in for step 3's handshake, which agrees on a seed between two PCs. */
-        const char *sd = getenv("SSBU_RB_SEED"), *sf = getenv("SSBU_RB_SEED_FIGHT");
+        const char *sd = setting(SSBU_RB_SEED), *sf = setting(SSBU_RB_SEED_FIGHT);
         u64 rb = rng_base();
         if (sf && *sf == '0') sd = NULL;   /* (step 3b's test: the match seed alone, net mode's global generator, outside fights) */
         if (sd && *sd && rb) {
@@ -3629,7 +3630,7 @@ static void net_step(Cpu *c, u64 frame) {
             }
             fprintf(stderr, "[rb] loop mode: script random generators seeded from %s\n", sd);
         }
-        const char *dt = getenv("SSBU_DETERMINISTIC");
+        const char *dt = setting(SSBU_DETERMINISTIC);
         if (net_mode == 1 && dt && *dt && *dt != '0' && readable(0x71052391c0ull, 16)) {   /* (the game's global one too: the loading draws from it as well) */
             u64 z = (sd && *sd ? strtoull(sd, NULL, 0) : 1) ^ 0x5eed5eedull;
             for (int k = 0; k < 4; k++) { z = z * 0xd1342543de82ef95ull + 0x9e3779b97f4a7c15ull; st32(0x71052391c0ull + 4ull * k, (u32)(z >> 32) | (k == 0)); }
@@ -3671,7 +3672,7 @@ static void net_step(Cpu *c, u64 frame) {
     {   /* (tests: SSBU_RB_TEST_OWN=<logic frame>: on player 1's game a script generator is one bit off from that frame on, in every run of
          * it until the first resync: a fault of this PC alone, with every pad right. The split log's line for it is "OWN RUN DIFFERS") */
         static long own_at = -2;
-        if (own_at == -2) { const char *e = getenv("SSBU_RB_TEST_OWN"); own_at = e && *e ? strtol(e, NULL, 0) : -1; }
+        if (own_at == -2) { const char *e = setting(SSBU_RB_TEST_OWN); own_at = e && *e ? strtol(e, NULL, 0) : -1; }
         if (own_at >= 0 && (long)key == own_at && lf_new && net_mode == 2 && net_local == 0 && !net_resyncs && rng_base()) {
             st32(rng_base(), ld32(rng_base()) ^ 1);
             fprintf(stderr, "[rb] TEST: a generator one bit off here alone, logic frame %u\n", key);
@@ -3692,7 +3693,7 @@ static void net_step(Cpu *c, u64 frame) {
     }
     u32 i = key - net_key0;
     if (i < 1u << 20) {
-        if (net_every < 0) { const char *e = getenv("SSBU_RB_NET_CHECK_EVERY"); net_every = e && atoi(e) > 0 ? atoi(e) : 1; }   /* (v0.9.6: every frame, was 10: a desync's first frame exact) */
+        if (net_every < 0) { const char *e = setting(SSBU_RB_NET_CHECK_EVERY); net_every = e && atoi(e) > 0 ? atoi(e) : 1; }   /* (v0.9.6: every frame, was 10: a desync's first frame exact) */
         /* (#389) A frame run again in a catch-up with every pad real is final: hashed too, one in 4 and the newest such,
          * so that hashes keep reaching the other game while nearly every frame is run again. Before, only a first pass
          * was hashed and a rollback cleared it: with an analog stick moving under a high ping no frame stayed hashed,
@@ -3700,7 +3701,7 @@ static void net_step(Cpu *c, u64 frame) {
          * than any state kept) */
         u32 conf = rbn_confirmed();
         static int catch_hash = -1;
-        if (catch_hash < 0) { const char *e = getenv("SSBU_RB_CATCH_HASH"); catch_hash = !(e && *e == '0'); }   /* (0: as before, first passes only) */
+        if (catch_hash < 0) catch_hash = setting_on(SSBU_RB_CATCH_HASH);   /* (0: as before, first passes only) */
         int catch_final = catch_hash && rb_fast > 0 && key >= catch_hash_from && key <= conf && (key % 4 == 0 || key == conf);
         if ((rb_fast <= 0 || catch_final) && !net_done && key % (u32)net_every == 0 && lf_new) {
             /* the fighters and the generators, all but generator 1: something outside the fight (on Final
@@ -3737,7 +3738,7 @@ static void net_step(Cpu *c, u64 frame) {
         /* SSBU_RB_RERUN_REAL=1 (a test): the one save of a catch-up at the newest frame whose pads are all real - the
          * newest state no later wrong guess can be before - not at every n-th frame, which may be a guessed one. */
         static int rerun_real = -1;
-        if (rerun_real < 0) { const char *e = getenv("SSBU_RB_RERUN_REAL"); rerun_real = e && *e == '1'; }
+        if (rerun_real < 0) rerun_real = setting_on(SSBU_RB_RERUN_REAL);
         /* A catch-up's frames saved only where a later rollback can come back to (SSBU_RB_RERUN_LAZY, default on). A wrong
          * guess still to come is at a frame past L, the newest whose pads are all real now, and its rollback loads the
          * newest state at or before the frame before it. So no state is needed before L (none of those frames' next pads
@@ -3749,15 +3750,15 @@ static void net_step(Cpu *c, u64 frame) {
          * SSBU_RB_RERUN_LAZY=0, as before), and a save in a catch-up waits for the GPU's work of the frames before it and
          * copies what they wrote: 7-8 ms a save at 120 ms one way, a third of every frame run again. */
         static int rerun_lazy = -1;
-        if (rerun_lazy < 0) { const char *e = getenv("SSBU_RB_RERUN_LAZY"), *s = getenv("SSBU_RB_RERUN_SAVE"); rerun_lazy = !(e && *e == '0') && !(s && *s); }
+        if (rerun_lazy < 0) { const char *e = setting(SSBU_RB_RERUN_LAZY), *s = setting(SSBU_RB_RERUN_SAVE); rerun_lazy = !(e && *e == '0') && !(s && *s); }
         int keep;
         if (rerun_real && net_mode == 2) keep = key == net_remote_low();
         else if (rerun_lazy && (net_mode == 1 || net_mode == 2)) {
             u32 low = net_remote_low();
             static int every = -1;
-            if (every < 0) { const char *e = getenv("SSBU_RB_RERUN_GUESS_EVERY"); every = e && *e ? atoi(e) : 0; }
+            if (every < 0) every = setting_number(SSBU_RB_RERUN_GUESS_EVERY);
             static int anchor_left = -1;
-            if (anchor_left < 0) { const char *e = getenv("SSBU_RB_RERUN_ANCHOR_LEFT"); anchor_left = e && *e ? atoi(e) : 1 << 30; }
+            if (anchor_left < 0) { const char *e = setting(SSBU_RB_RERUN_ANCHOR_LEFT); anchor_left = e && *e ? atoi(e) : 1 << 30; }
             if (key < low) { keep = 0; net_rerun_left++; }   /* (its next pad is real) */
             else if (rb_ring_count() && rb_ring_tag(0) == key) { keep = 0; net_rerun_left++; }   /* (its logic frame's state already kept: #181's one a logic frame) */
             else if (!rb_ring_count() || rb_ring_tag(0) > key) keep = 1;
@@ -3792,7 +3793,7 @@ static void net_step(Cpu *c, u64 frame) {
      * behind never guesses and saved every frame for nothing: some 9 ms a frame on PC 2 (GTX 1660 Ti), which ran at
      * about 20 ms a frame and held PC 1 back (twopc10, twopc14). SSBU_RB_NET_LAZY=0: a save every frame. */
     static int lazy = -1;
-    if (lazy < 0) { const char *e = getenv("SSBU_RB_NET_LAZY"); lazy = !(e && *e == '0'); }
+    if (lazy < 0) lazy = setting_on(SSBU_RB_NET_LAZY);
     /* (the pads come since the last frame first: at 40 ms round trip and delay 2 the peer's pad for key + 1 came some
      * 0.2 frame after this safe point, just too late to leave the save out - 24 of 1080 left out - though no guess
      * was ever wrong) */
@@ -3802,12 +3803,12 @@ static void net_step(Cpu *c, u64 frame) {
      * tick with a rollback where a networked fight, which receives first (the line above), pays one. Now the loop
      * mode's arrivals come first too. SSBU_RB_LOOP_EARLY=0: as before, for the numbers up to round 3) */
     {   static int loop_early = -1;
-        if (loop_early < 0) { const char *e = getenv("SSBU_RB_LOOP_EARLY"); loop_early = !(e && *e == '0'); }
+        if (loop_early < 0) loop_early = setting_on(SSBU_RB_LOOP_EARLY);
         if (loop_early && lazy && rb_fast <= 0 && net_mode == 1) net_deliver(key, 0);
     }
     int skip_save = lazy && rb_fast <= 0 && net_remote_low() >= key + 1;   /* (every other player's: M7) */
     {   static int anchor = -1;   /* (SSBU_RB_RESYNC_ANCHOR, at net_resync) */
-        if (anchor < 0) { const char *e = getenv("SSBU_RB_RESYNC_ANCHOR"); anchor = e && atoi(e) > 0 ? atoi(e) : 0; }
+        if (anchor < 0) { const char *e = setting(SSBU_RB_RESYNC_ANCHOR); anchor = e && atoi(e) > 0 ? atoi(e) : 0; }
         if (anchor && skip_save && net_mode == 2 && rb_ring_count() > 0 && key >= rb_ring_tag(0) + (u32)anchor) { skip_save = 0; net_saves_anchor++; }
     }
     /* SSBU_RB_NET_SAVE_EVERY=<n> (default 2): a state at least every n-th logic frame while pads are guessed, not every
@@ -3817,7 +3818,7 @@ static void net_step(Cpu *c, u64 frame) {
      * 1: a save at every guessed frame, as before. */
     static int save_every = -1;
     if (save_every < 0) {
-        const char *e = getenv("SSBU_RB_NET_SAVE_EVERY");
+        const char *e = setting(SSBU_RB_NET_SAVE_EVERY);
         save_every = e && !strcmp(e, "auto") ? 0 : e && atoi(e) >= 1 ? atoi(e) : 2;
         if (save_every > 4) save_every = 4;
     }
@@ -3844,15 +3845,15 @@ static void net_step(Cpu *c, u64 frame) {
      * it runs the logic frame's still frames again too, and may end a frame or two behind; the next frames run as
      * usual. SSBU_RB_RING_SAME=1: a save at every safe point, as before. */
     static int ring_same = -1;
-    if (ring_same < 0) { const char *e = getenv("SSBU_RB_RING_SAME"); ring_same = e && *e == '1'; }
+    if (ring_same < 0) ring_same = setting_on(SSBU_RB_RING_SAME);
     if (!skip_save && !ring_same && rb_fast <= 0 && rb_ring_count() > 0 && rb_ring_tag(0) == key) { skip_save = 1; net_saves_same++; }
     /* (a wrong guess not rolled back yet - this frame's, or a load refused before: a state now is built on it, and saving
      * it would push out the older states the rollback needs) */
     static int pending_save = -1;
-    if (pending_save < 0) { const char *e = getenv("SSBU_RB_PENDING_SAVE"); pending_save = e && *e == '1'; }   /* (=1: saved all the same, as before) */
+    if (pending_save < 0) pending_save = setting_on(SSBU_RB_PENDING_SAVE);   /* (=1: saved all the same, as before) */
     /* (at most SSBU_RB_PENDING_MAX in a row, 8: a rollback that keeps failing must not stop the saves for good) */
     static int pending_max = -1, pending_run;
-    if (pending_max < 0) { const char *e = getenv("SSBU_RB_PENDING_MAX"); pending_max = e && *e ? atoi(e) : 8; }
+    if (pending_max < 0) pending_max = setting_number(SSBU_RB_PENDING_MAX);
     if (!skip_save && !pending_save && rb_fast <= 0 && rbn_peek_mismatch() && rbn_peek_mismatch() <= key && pending_run < pending_max) { skip_save = 1; net_saves_pending++; pending_run++; }
     else if (!skip_save) pending_run = 0;
     /* (the catch-up's last frame: not saved when the catch-up kept a state of its own past the one it loaded - the newest
@@ -3863,9 +3864,9 @@ static void net_step(Cpu *c, u64 frame) {
      * then, as before.) */
     int caught_up;
     {   static int last_save = -1;
-        if (last_save < 0) { const char *e = getenv("SSBU_RB_RERUN_LAST_SAVE"); last_save = e && *e == '1'; }
+        if (last_save < 0) last_save = setting_on(SSBU_RB_RERUN_LAST_SAVE);
         static int last_defer = -1;
-        if (last_defer < 0) { const char *e = getenv("SSBU_RB_RERUN_LAST_DEFER"); last_defer = !(e && *e == '0'); }
+        if (last_defer < 0) last_defer = setting_on(SSBU_RB_RERUN_LAST_DEFER);
         if (catch_last && !skip_save && !last_save && rb_fast <= 0 && rb_ring_count() && (last_defer ? key - rb_ring_tag(0) <= (u32)rerun_keep_back() : rb_ring_tag(0) > catch_from) && rb_ring_tag(0) < key) {
             u32 alive, waiting, sleeping, nbusy; u64 busy[1];
             kernel_rb_census(c->thread, &alive, &waiting, &sleeping, busy, 0, &nbusy);
@@ -3930,13 +3931,13 @@ static void net_step(Cpu *c, u64 frame) {
             lw_over(lw_p, &lw, key, now_ms() - w0); lw_p = -1;
             if (!rbn_can_run(key + 1)) fprintf(stderr, "[rb] net mode: no pads from the peer for 10 min (logic frame %u): going on with guesses\n", key);
         }
-        if (net_hold_sleep < 0) { const char *e = getenv("SSBU_RB_NET_HOLD"); net_hold_sleep = e && !strcmp(e, "sleep"); }
+        if (net_hold_sleep < 0) { const char *e = setting(SSBU_RB_NET_HOLD); net_hold_sleep = e && !strcmp(e, "sleep"); }
         /* The time sync (2026-11-16, after GGPO's timesync.cpp and SSBU Arena's rb_timesync.c: hle_rb_net.c
          * rbn_sync_extra_ms): the game ahead runs a few ms a frame slower until half its lead is given back, the next
          * refreshes a little later (display_tick_stretch), instead of a whole refresh left out every few frames - a frame
          * shown twice, a hitch the player saw, both games taking turns. SSBU_RB_TS=frames (or SSBU_RB_NET_HOLD=sleep):
          * whole frames, as before. */
-        if (net_ts_frames < 0) { const char *e = getenv("SSBU_RB_TS"); net_ts_frames = e && !strcmp(e, "frames"); }
+        if (net_ts_frames < 0) { const char *e = setting(SSBU_RB_TS); net_ts_frames = e && !strcmp(e, "frames"); }
         if (net_ts_frames || net_hold_sleep) {
             if (rbn_sync_wait(key + 1)) {
                 net_sync_waits++; pace_excused = 1;
@@ -3950,9 +3951,9 @@ static void net_step(Cpu *c, u64 frame) {
         if (S.frames % 60 == 1) perf_net_live();
         if (ap_nwin) ap_step(key, 0);
         {   static int odd_at = -1;   /* (SSBU_RB_TEST_FPMODE=<logic frame>[,<mode, hex>], tests: from that frame on every system call of a guest thread leaves that mode, as a driver would: kernel.c) */
-            if (odd_at < 0) { const char *e = getenv("SSBU_RB_TEST_FPMODE"); odd_at = e && atoi(e) > 0 ? atoi(e) : 0; }
+            if (odd_at < 0) { const char *e = setting(SSBU_RB_TEST_FPMODE); odd_at = e && atoi(e) > 0 ? atoi(e) : 0; }
             if (odd_at && key >= (u32)odd_at && !fp_test_mode) {
-                const char *m = strchr(getenv("SSBU_RB_TEST_FPMODE"), ',');
+                const char *m = strchr(setting(SSBU_RB_TEST_FPMODE), ',');
                 fp_test_mode = (m ? (u32)strtoul(m + 1, NULL, 16) : FP_MODE_USUAL ? 0x9FC0u : 1u << 24) & FP_MODE_MASK;
                 fprintf(stderr, "[rb] TEST: from logic frame %u on every system call leaves floating point mode %08x\n", key, fp_test_mode);
             }
@@ -3960,7 +3961,7 @@ static void net_step(Cpu *c, u64 frame) {
         fp_look(c->thread, "logic frame", key);
         if (S.frames % 60 == 0) {
             static int report_at = -1;   /* (SSBU_RB_REPORT_AT=<fight frames>, tests: the rollbacks' cost so far, once, that many frames in) */
-            if (report_at < 0) { const char *ra = getenv("SSBU_RB_REPORT_AT"); report_at = ra && atoi(ra) > 0 ? atoi(ra) : 0; }
+            if (report_at < 0) { const char *ra = setting(SSBU_RB_REPORT_AT); report_at = ra && atoi(ra) > 0 ? atoi(ra) : 0; }
             /* (">=", once: the frame itself may be a catch-up's, which never comes here - round 5's first pairs missed it so) */
             static long long reported_at = -1, prof_from = -1;
             if (report_at && S.frames >= report_at && reported_at != report_at) { reported_at = report_at; rb_cost_report(); }
@@ -4022,15 +4023,15 @@ static void net_step(Cpu *c, u64 frame) {
     u32 m = rbn_take_mismatch();
     if (!m || m > key) { rb_release_held(); return; }
     int tl = 0;
-    if (!net_resync_pending && test_case(0, "SSBU_RB_TEST_IGNORE", key, NULL)) {   /* (a resync's own rollback is never left out) */
+    if (!net_resync_pending && test_case(0, SETTING_NAME(SSBU_RB_TEST_IGNORE), key, NULL)) {   /* (a resync's own rollback is never left out) */
         fprintf(stderr, "[rb] TEST: the wrong guess at logic frame %u left as it is (this game at %u)\n", m, key);
         rb_release_held(); return;
     }
-    if (test_case(1, "SSBU_RB_TEST_REFUSE", key, &tl)) {
+    if (test_case(1, SETTING_NAME(SSBU_RB_TEST_REFUSE), key, &tl)) {
         fprintf(stderr, "[rb] TEST: the rollback for logic frame %u refused (this game at %u; %d more)\n", m, key, tl);
         rb_release_held(); rbn_put_mismatch(m); return;
     }
-    if (test_case(2, "SSBU_RB_TEST_DROP", key, NULL)) { fprintf(stderr, "[rb] TEST: every state dropped (logic frame %u)\n", key); rb_release_held(); rb_ring_drop(); }
+    if (test_case(2, SETTING_NAME(SSBU_RB_TEST_DROP), key, NULL)) { fprintf(stderr, "[rb] TEST: every state dropped (logic frame %u)\n", key); rb_release_held(); rb_ring_drop(); }
     net_rollback(c, frame, key, m);
 }
 /* The rollback for a wrong guess at logic frame m, this game at (or, from the wait for the display, about to reach) the
@@ -4106,7 +4107,7 @@ static void net_rollback(Cpu *c, u64 frame, u32 key, u32 m) {
     pending_fast = depth;
     ring_load_t0 = now_ms();
     bn_mark("load", m);
-    {   static int profiled; const char *e = getenv("SSBU_RB_PROFILE");   /* (the sampling profiler, gated to the frames run again) */
+    {   static int profiled; const char *e = setting(SSBU_RB_PROFILE);   /* (the sampling profiler, gated to the frames run again) */
         if (!profiled && e && atof(e) > 0) { profiled = 1; profile_start_gated(atof(e)); } }
     rb_hist_add(key, found, 0);
     rb_catchup = 1;
@@ -4154,10 +4155,10 @@ void rb_wait_point(Cpu *c) {
     LONG kind = InterlockedExchange(&rb_vi_point, 0);
     if (perf_on > 0 && rb_fast <= 0 && GetCurrentThreadId() == S.thread) perf_frame_point();   /* (SSBU_RB_PERF: the frame's own work ends here) */
     if (on < 0) {
-        const char *e = getenv("SSBU_RB_WAITEND"), *w = getenv("SSBU_RB_WAITRB"), *u = getenv("SSBU_RB_WAITRB_US");
+        const char *e = setting(SSBU_RB_WAITEND), *w = setting(SSBU_RB_WAITRB), *u = setting(SSBU_RB_WAITRB_US);
         on = e && *e ? atoi(e) : 1; inwait = w && *w ? atoi(w) : 0;   /* (on by default since v0.5.0, round 7) */
         if (u && atof(u) > 0) gap_ms = atof(u) / 1000.0;
-        if (getenv("SSBU_RB_TEST_IGNORE") || getenv("SSBU_RB_TEST_REFUSE") || getenv("SSBU_RB_TEST_DROP")) on = 0;   /* (those count safe points) */
+        if (setting(SSBU_RB_TEST_IGNORE) || setting(SSBU_RB_TEST_REFUSE) || setting(SSBU_RB_TEST_DROP)) on = 0;   /* (those count safe points) */
     }
     if (!on || !rb_on || !S.in_fight || !net_mode || (net_mode == 2 && !net_armed) || rb_fast > 0 || rb_catchup || !we_sp_ok || !net_got || net_done) return;
     if (GetCurrentThreadId() != S.thread || c->thread != rb_main_kthread || net_resync_pending || ra_engaged) return;
@@ -4179,7 +4180,7 @@ void rb_wait_point(Cpu *c) {
     u32 m = rbn_peek_mismatch();
     if (!m || m > we_sp_key || net_resync_pending) return;   /* (only a guess a frame already ran on) */
     {   /* SSBU_RB_WAITEND_MAXD=<n>: roll back from here only when the catch-up is at most n frames; a deeper one is left to the safe point (0: no limit) */
-        static int maxd = -1; if (maxd < 0) { const char *e = getenv("SSBU_RB_WAITEND_MAXD"); maxd = e && *e ? atoi(e) : 0; if (maxd < 0) maxd = 0; }
+        static int maxd = -1; if (maxd < 0) { const char *e = setting(SSBU_RB_WAITEND_MAXD); maxd = e && *e ? atoi(e) : 0; if (maxd < 0) maxd = 0; }
         if (maxd > 0 && (int)(we_sp_key - m + 1) > maxd) return;
     }
     m = rbn_take_mismatch();
@@ -4221,8 +4222,8 @@ static int net_pad_for(u32 id, u32 key, u64 *buttons, i32 *lx, i32 *ly, i32 *rx,
          * SSBU_RB_TEST_SPLIT_KEEP=1: in every run, resyncs' too - a cause no run again removes, as a name-tag list
          * read differently in one game was: the games split for good, and resyncs cannot join them) */
         static long split_at = -2, split_n = 12; static int split_keep;
-        if (split_at == -2) { const char *e = getenv("SSBU_RB_TEST_SPLIT"); split_at = e && *e ? strtol(e, NULL, 0) : -1; if (e && strchr(e, ',')) split_n = strtol(strchr(e, ',') + 1, NULL, 0);
-                              e = getenv("SSBU_RB_TEST_SPLIT_KEEP"); split_keep = e && *e == '1'; }
+        if (split_at == -2) { const char *e = setting(SSBU_RB_TEST_SPLIT); split_at = e && *e ? strtol(e, NULL, 0) : -1; if (e && strchr(e, ',')) split_n = strtol(strchr(e, ',') + 1, NULL, 0);
+                              e = setting(SSBU_RB_TEST_SPLIT_KEEP); split_keep = e && *e == '1'; }
         if (split_at >= 0 && net_mode == 2 && net_local == 0 && id == 0 && (!net_resyncs || split_keep) && (long)key >= split_at && (long)key < split_at + split_n) {
             static int told; if (!told++) fprintf(stderr, "[rb] TEST: player 1 played with the stick right here alone, logic frames %ld to %ld\n", split_at, split_at + split_n - 1);
             p.lx = 32767;
@@ -4292,7 +4293,7 @@ static void net_hello(int now) {
         if (p == 0) { rbl_players(net_n); fprintf(stderr, "[rb] net mode: %d players (SSBU_RB_NET_PLAYERS)\n", net_n); }
     }
     if (!hs_seed && net_local == 0) {
-        const char *sd = getenv("SSBU_RB_SEED");
+        const char *sd = setting(SSBU_RB_SEED);
         if (sd && *sd) hs_seed = strtoull(sd, NULL, 0);
         else {
             LARGE_INTEGER t; QueryPerformanceCounter(&t);
@@ -4321,7 +4322,7 @@ static void net_hello(int now) {
                 net_delay = rbn_online_delay_for_rtt(worst);
                 {   /* (SSBU_RB_DELAY_RULE=online, tests: the Online mode's rule on the direct link or the relay too - two games
                      * on one PC under SSBU_NET_SIM choose their delay as an Online match would) */
-                    const char *r = getenv("SSBU_RB_DELAY_RULE");
+                    const char *r = setting(SSBU_RB_DELAY_RULE);
                     if (r && !strcmp(r, "online")) net_delay = rbn_online_delay_for_rtt(worst);
                 }
                 char t[200] = ""; size_t k = 0;
@@ -4531,7 +4532,7 @@ static int tag_same(u64 t, u64 g) {
     return controls;
 }
 static int tag_find_fixed(void) {
-    const char *e = getenv("SSBU_RB_TAG_FIXED");
+    const char *e = setting(SSBU_RB_TAG_FIXED);
     if (e && *e == '0') return 0;
     double t0 = now_ms();
     u64 p = tag_step(tag_step(TAG_ROOT)), g = p ? tag_step(tag_step(tag_step(p + 0x58))) : 0;
@@ -4562,7 +4563,7 @@ static void tag_find(void) {
     /* (0.6.3) The search takes 0.1-20 s on players' PCs (0.6.2: in 87 of 146 freeze reports, 75 PCs, the game's thread
      * was here, the first online set-up of a session): a known wait, not a freeze - no freeze report and minidump
      * written in the middle of it. SSBU_RB_TAG_WATCHDOG=1: watched as before. */
-    int wd_paused = !(getenv("SSBU_RB_TAG_WATCHDOG") && atoi(getenv("SSBU_RB_TAG_WATCHDOG")) == 1);
+    int wd_paused = !(setting(SSBU_RB_TAG_WATCHDOG) && atoi(setting(SSBU_RB_TAG_WATCHDOG)) == 1);
     if (wd_paused) watchdog_pause(1);
     for (u32 r = 0; r < nr && nseen < 2; r++)
         for (u64 a = reg[r][0], end = reg[r][0] + reg[r][1]; a < end && nseen < 2;) {
@@ -4639,7 +4640,7 @@ static int tag_noname(u8 *head) {
     /* (the game's own list: its slot 0 is the no-name set whatever its name fields hold) */
     if (!controls || (!tag_from_game && (ld32(nn + 4) != TAG_EMPTY_HASH || ld32(nn + 8) != 0))) { fprintf(stderr, "[rb] name tags: the no-name controls aren't before the list here: not sent\n"); return 0; }
     static int test = -1;
-    if (test < 0) { const char *e = getenv("SSBU_RB_TEST_NONAME_DEFAULT"); test = e && *e == '1'; }
+    if (test < 0) test = setting_on(SSBU_RB_TEST_NONAME_DEFAULT);
     if (test) {   /* (from an empty slot's controls, the defaults; the no-name slots kept to be put back after the match) */
         for (int k = 0; k < tag_slots; k++) {
             u64 e = tag_list[0] + TAG_STRIDE * (u64)k;
@@ -4788,7 +4789,7 @@ static void net_rules_setup(u64 st) {
         {   /* (SSBU_RB_TEST_TIME=<seconds>, tests: the host's time limit set to that, before its rules go out - a short
              * Quickplay match that times out, e.g. a tie that goes to sudden death. The time limit is the rule's + 0x48,
              * in frames: hle_fight_test.c's time=) */
-            const char *e = getenv("SSBU_RB_TEST_TIME");
+            const char *e = setting(SSBU_RB_TEST_TIME);
             if (e && atoi(e) > 0) {
                 fprintf(stderr, "[rb] handshake: SSBU_RB_TEST_TIME: the time limit %u -> %d frames\n", ld32(MELEE_INFO + 0x48), atoi(e) * 60);
                 st32(MELEE_INFO + 0x48, (u32)atoi(e) * 60);
@@ -4887,7 +4888,7 @@ static void sm_pre_reset(void) {
     sm_pre_armed = 0; sm_pre_runs = 0; sm_pre_logic = 0;
 }
 static void sm_pre_step(long long pre_frame) {
-    if (sm_pre < 0) { const char *e = getenv("SSBU_RB_SM_PRE"); sm_pre = e && *e ? atoi(e) : SM_PRE_RUNS; }
+    if (sm_pre < 0) { const char *e = setting(SSBU_RB_SM_PRE); sm_pre = e && *e ? atoi(e) : SM_PRE_RUNS; }
     u32 lf = ld32(LOGIC_FRAME);
     sm_pre_count(lf);
     u32 want = sm_pre < 60 && sd_holding ? 60 : (u32)sm_pre;   /* (after a tie it runs on through TIME!: no entrances yet) */
@@ -4930,7 +4931,7 @@ static double pre_hold_max_ms = PRE_SYNC_MAX_MS;
 static int pre_left[RBN_PLAYERS];   /* (LEFT with frame <= 1 heard before this game's fight: that player gave up on this game) */
 static int pre_hold_on(void) {
     if (pre_hold < 0) {
-        const char *e = getenv("SSBU_RB_PRE_HOLD"), *m = getenv("SSBU_RB_PRE_MAX_MS");
+        const char *e = setting(SSBU_RB_PRE_HOLD), *m = setting(SSBU_RB_PRE_MAX_MS);
         pre_hold = !(e && *e == '0');
         pre_hold_max_ms = pre_hold ? PRE_HOLD_MAX_MS : PRE_SYNC_MAX_MS;
         if (m && atof(m) > 0) pre_hold_max_ms = atof(m);
@@ -4966,7 +4967,7 @@ static u32 pre_logic0, pre_logic_last;   /* (the logic frame at the set-up, and 
 static int dcd_pre_on;   /* (turned on by the set-up's copy, no fight has taken it over yet) */
 static int dcd_pre_mode(void) {
     static int v = -1;
-    if (v < 0) { const char *e = getenv("SSBU_RB_DCDEFER_PRE"); v = !(e && *e == '0'); }
+    if (v < 0) v = setting_on(SSBU_RB_DCDEFER_PRE);
     return v;
 }
 static void dcd_pre_start(void) {
@@ -5041,7 +5042,7 @@ static void net_pre_step(Cpu *c, u64 frame) {
     {   /* TEST ONLY, SSBU_RB_TEST_PRE_STALL=<s>[,quiet]: this game's thread held that long at the 5th frame since the set-up,
          * as the match's shader wait holds it; quiet: with nothing sent meanwhile (as that wait was before round 4) */
         static int stall = -1, quiet;
-        if (stall < 0) { const char *e = getenv("SSBU_RB_TEST_PRE_STALL"); stall = e ? atoi(e) : 0; quiet = e && strstr(e, "quiet"); }
+        if (stall < 0) { const char *e = setting(SSBU_RB_TEST_PRE_STALL); stall = e ? atoi(e) : 0; quiet = e && strstr(e, "quiet"); }
         if (stall > 0 && pre_frames == 5) {
             fprintf(stderr, "[rb] TEST: this game's thread held %d s before the fight (%s)\n", stall, quiet ? "nothing sent" : "saying it is there");
             for (double s0 = now_ms(); now_ms() - s0 < stall * 1000.0;) { if (!quiet) net_load_keepalive(); Sleep(10); watchdog_present(); }
@@ -5061,13 +5062,13 @@ static void net_pre_step(Cpu *c, u64 frame) {
         {   /* (the wait popup, gpu_display.c: after SSBU_WAIT_POPUP_MS of this wait, default 100; 0: at once) */
             static int popup_ms = -1;
             void display_wait_popup(const char *note);
-            if (popup_ms < 0) { const char *e = getenv("SSBU_WAIT_POPUP_MS"); popup_ms = e && *e ? atoi(e) : 100; }
+            if (popup_ms < 0) popup_ms = setting_number(SSBU_WAIT_POPUP_MS);
             if (hold_on && !popped && now_ms() - t0 >= popup_ms) { popped = 1; display_wait_popup("Waiting for the other player's game"); }
             /* (PC-24: the state map on, and a first refresh of the copy with it, inside this wait where the popup hides the
              * ~160 ms stall, not in the entrances' frame 60. This game's own loading is done: it is ahead of the others.
              * SSBU_RB_SM_WAIT=1 turns it on (off by default: it did not make the entrances measurably smoother). Not on the set-up's first frame, which takes the whole copy itself.) */
             static int sm_wait = -1;
-            if (sm_wait < 0) { const char *e = getenv("SSBU_RB_SM_WAIT"); sm_wait = e && *e == '1'; }   /* (off unless SSBU_RB_SM_WAIT=1: measured no smoother entrances, #528) */
+            if (sm_wait < 0) sm_wait = setting_on(SSBU_RB_SM_WAIT);   /* (off unless SSBU_RB_SM_WAIT=1: measured no smoother entrances, #528) */
             if (popped && sm_wait && !sm_pre_armed && pre_frames > 1 && sm_pre > 0 && now_ms() >= sm_try_at) {
                 extern double rb_park_quick_ms;
                 void rb_ring_drop(void);
@@ -5135,7 +5136,7 @@ static void net_pre_fight(Cpu *c, u64 frame) {
      * at most for the threads (a thread busy loading: that refresh left out). The barrier waits on a better sign of
      * loading done: SSBU_RB_PRE_BARRIER=1 tries it as it is.) */
     static int barrier = -1;
-    if (barrier < 0) { const char *e = getenv("SSBU_RB_PRE_BARRIER"); barrier = e && *e == '1'; }
+    if (barrier < 0) barrier = setting_on(SSBU_RB_PRE_BARRIER);
     if (!barrier) {
         void rb_ring_drop(void);
         if (pre_frames == 1) {
@@ -5284,8 +5285,8 @@ static void net_gone_reset(void) {
 static DWORD WINAPI net_gone_box(LPVOID text) {   /* (its own thread: the game goes on behind it) */
     /* (as hle_env.c's error_dialog: never in test runs - SSBU_HEADLESS=1, SSBU_SEQ - or with SSBU_ERROR_DIALOG=0: the log
      * and the report only. Two headless games on one PC put two of these on the owner's desktop, 11-04) */
-    const char *off = getenv("SSBU_ERROR_DIALOG"), *headless = getenv("SSBU_HEADLESS");
-    if ((off && off[0] == '0') || getenv("SSBU_SEQ") || (headless && headless[0] == '1')) return 0;
+    const char *off = setting(SSBU_ERROR_DIALOG), *headless = setting(SSBU_HEADLESS);
+    if ((off && off[0] == '0') || setting(SSBU_SEQ) || (headless && headless[0] == '1')) return 0;
     MessageBoxA(NULL, (const char *)text, "Smash Bros multiplayer", MB_OK | MB_ICONWARNING | MB_TOPMOST | MB_SETFOREGROUND);
     return 0;
 }
@@ -5310,7 +5311,7 @@ static void net_gone_mark(int p, u32 after, const char *why) {
      * "player N lost: they left the fight" report - most of those in the players' reports, 26-30/11. Its report is
      * written once this fight goes on past their end (net_gone_show), as the box. SSBU_RB_LEFT_REPORT_NOW=1: at once) */
     static int now_dump = -1;
-    if (now_dump < 0) { const char *e = getenv("SSBU_RB_LEFT_REPORT_NOW"); now_dump = e && *e == '1'; }
+    if (now_dump < 0) now_dump = setting_on(SSBU_RB_LEFT_REPORT_NOW);
     if (why == NET_LEFT_WHY && !now_dump) { net_gone_dump_late[p] = 1; return; }
     char why_all[160]; snprintf(why_all, sizeof why_all, "player %d lost: %s", p + 1, why);
     rb_keep_dump(why_all);
@@ -5468,7 +5469,7 @@ static u32 sd_lf0;
 static long long sd_points;
 static int sd_hold_begin(Cpu *c) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_RB_SUDDEN_DEATH"); on = !(e && *e == '0'); }
+    if (on < 0) on = setting_on(SSBU_RB_SUDDEN_DEATH);
     if (net_mode != 2 || !net_armed || !on) return 0;
     static u64 inst = 1;
     if (inst == 1) inst = rt_symbol("_ZN3lib9SingletonIN3app14FighterManagerEE9instance_E");
@@ -5575,7 +5576,7 @@ static u64 results_countdown_find(void) {
 }
 static void results_skip(long long frames) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_RB_RESULTS_SKIP"); on = !(e && *e == '0'); }
+    if (on < 0) on = setting_on(SSBU_RB_RESULTS_SKIP);
     static long long fight = -1, next; static int done, tries; static u64 part;
     if (fight != S.fights) { fight = S.fights; done = 0; tries = 0; next = 0; part = 0; }
     if (!on || done || net_n <= 0 || net_n > 8) return;
@@ -5690,19 +5691,19 @@ static void savestates(Cpu *c, u64 frame) {
     static int ready, prev_save, prev_load;
     if (!ready) {
         ready = 1;
-        const char *e = getenv("SSBU_RB_AUTO");
+        const char *e = setting(SSBU_RB_AUTO);
         if (e && sscanf(e, "%lld,%lld,%lld", &auto_at, &auto_every, &auto_left) >= 2)
             fprintf(stderr, "[rb] auto test: save at fight frame %lld, then load every %lld frames, %lld times\n", auto_at, auto_every, auto_left);
         else auto_at = -1;
-        e = getenv("SSBU_RB_VERIFY");
+        e = setting(SSBU_RB_VERIFY);
         if (e && sscanf(e, "%lld,%lld,%lld", &ver_at, &ver_k, &ver_rounds) >= 2)
             fprintf(stderr, "[rb] replay check: save at fight frame %lld, reference %lld frames later, %lld replays\n", ver_at, ver_k, ver_rounds);
         else ver_at = -1;
-        e = getenv("SSBU_RB_BENCH");
+        e = setting(SSBU_RB_BENCH);
         if (e && sscanf(e, "%lld,%lld", &bench_from, &bench_n) == 2)
             fprintf(stderr, "[rb] save benchmark: a save at every fight frame from %lld, %lld times\n", bench_from, bench_n);
         else bench_from = -1;
-        e = getenv("SSBU_RB_RING");
+        e = setting(SSBU_RB_RING);
         int size = 0;
         if (e && sscanf(e, "%lld,%lld,%lld,%lld,%d", &ring_from, &ring_every, &ring_depth, &ring_left, &size) >= 4 && ring_depth >= 1) {
             if (size <= ring_depth) size = (int)ring_depth + 2;
@@ -5711,14 +5712,14 @@ static void savestates(Cpu *c, u64 frame) {
             fprintf(stderr, "[rb] ring test: from fight frame %lld a save every frame (%d kept); every %lld frames back %lld, %lld times; "
                     "each frame's fight hash checked against its first pass\n", ring_from, size, ring_every, ring_depth, ring_left);
             {   /* (SSBU_RB_RING_HIDE=1: the catch-ups' frames but the last not drawn, as a net catch-up's: SSBU_PRESENT_HASH's test) */
-                const char *h = getenv("SSBU_RB_RING_HIDE");
+                const char *h = setting(SSBU_RB_RING_HIDE);
                 if (h && *h == '1') { extern volatile int gpu_hide_fast; gpu_hide_fast = 2; }
             }
         } else ring_from = -1;
-        e = getenv("SSBU_RB_NET");
+        e = setting(SSBU_RB_NET);
         /* (started online, net_rollback_default: SSBU_RB_NET=online's mode unless another is set - the game's own matches,
          * Quickplay and Local Wireless rooms, with rollback when both games have it; SSBU_RB_NET=off for none) */
-        {   const char *rb = getenv("SSBU_RB");
+        {   const char *rb = setting(SSBU_RB);
             if (!(e && *e) && !(rb && *rb == '0') && net_rollback_default()) {
                 e = "online";
                 fprintf(stderr, "[rb] net mode: started online: Quickplay and Local Wireless room matches with rollback (SSBU_RB_NET=online's)\n");
@@ -5732,7 +5733,7 @@ static void savestates(Cpu *c, u64 frame) {
             net_lag_hi = -2;
             /* (M7: SSBU_RB_NET_PLAYERS=<n>, the host's: how many play, 2-4; the others take it from the host's hello.
              * R7, relay,auto: every game's, the room's order waiting for that many) */
-            const char *np = getenv("SSBU_RB_NET_PLAYERS");
+            const char *np = setting(SSBU_RB_NET_PLAYERS);
             if (np && atoi(np) >= 2 && atoi(np) <= 4) net_n = atoi(np);
             int ok;
             net_delay = -1;   /* (no delay given: chosen at the handshake from the measured round trip, in every mode; a fixed 2
@@ -5763,13 +5764,13 @@ static void savestates(Cpu *c, u64 frame) {
                 else fprintf(stderr, "[rb] net mode: SSBU_RB_NET=net,<player 0-3, -1 to join>,<my port>,<peer port>[,<delay>,<frames>,<host>] not usable (%s): off\n", e);
                 net_mode = 0; net_pending = 0;
             } else {
-                if (rerun_save < 0) { const char *r = getenv("SSBU_RB_RERUN_SAVE"); rerun_save = r && *r ? atoi(r) : 3; }
+                if (rerun_save < 0) rerun_save = setting_number(SSBU_RB_RERUN_SAVE);
                 rb_ring_size(rbn_max_back() + 3);
                 rb_quiet(1);
                 if (net_frames < (1 << 19)) net_frames = 1 << 19;   /* (the whole fight: some 2.4 hours of frames) */
                 /* (#145: players play with their own controllers; the bot only when a test asks for it, SSBU_RB_NET_LIVE=0
                  * or SSBU_RB_NET_BOT=<kind>. Before, the bot was the default and a real player's controls did nothing) */
-                {   const char *l = getenv("SSBU_RB_NET_LIVE"), *b = getenv("SSBU_RB_NET_BOT");
+                {   const char *l = setting(SSBU_RB_NET_LIVE), *b = setting(SSBU_RB_NET_BOT);
                     net_live = l && *l ? *l != '0' : !(b && *b); }
                 fprintf(stderr, "[rb] net mode: this game's player plays with %s\n", net_live ? "its controllers (live)" : "its bot");
                 char dl[48];
@@ -5786,7 +5787,7 @@ static void savestates(Cpu *c, u64 frame) {
         }
         if (net_mode == 1) {
             if (e[4] == ',') sscanf(e + 5, "%d,%d,%d,%d,%d", &net_delay, &net_lag_lo, &net_lag_hi, &net_loss, &net_frames);
-            if (rerun_save < 0) { const char *r = getenv("SSBU_RB_RERUN_SAVE"); rerun_save = r && *r ? atoi(r) : 3; }
+            if (rerun_save < 0) rerun_save = setting_number(SSBU_RB_RERUN_SAVE);
             rb_ring_size(rbn_max_back() + 3);
             rb_quiet(1);
             fprintf(stderr, "[rb] loop mode (M5): player 2's pads through rb_net, delay %d, lag %d..%d frames, %d%% lost; fight hashes of the first %d frames\n",
@@ -5828,7 +5829,7 @@ static void savestates(Cpu *c, u64 frame) {
      * files are loaded, checked each frame, so the frame they began on followed each PC's disk: the slower PC
      * had Steve's entrance 90 frames later and Kazuya's a frame apart, the same in three runs (twopc2-4).) */
     static double settle_limit = -1;
-    if (settle_limit < 0) { const char *e = getenv("SSBU_RB_NET_SETTLE_MS"); settle_limit = e && *e ? atof(e) : 0; }   /* (off by default from twopc13: it made the countdown stutter and didn't help) */
+    if (settle_limit < 0) { const char *e = setting(SSBU_RB_NET_SETTLE_MS); settle_limit = e && *e ? atof(e) : 0; }   /* (off by default from twopc13: it made the countdown stutter and didn't help) */
     if (net_mode == 2 && !S.in_fight && net_countdown && settle_limit > 0) {
         double limit = settle_limit;
         static long long settled, timed_out;
@@ -5932,7 +5933,7 @@ static void frame_end_after(Cpu *c, const u64 args[8], void *ctx) {
      * refreshes undone, which the game then ran as extra logic frames: one more just before GO! on the game that had
      * waited, so its fight began at logic frame 2 and the other's at 1, and they went apart 4.5 s in, a match over the internet, 11-01) */
     if (!rb_on || !p3 || !(S.in_fight || (net_mode == 2 && (net_early_on() || net_countdown)))) return;
-    if (keep_drops < 0) { const char *e = getenv("SSBU_RB_DROPS"); keep_drops = e && *e == '1'; }
+    if (keep_drops < 0) keep_drops = setting_on(SSBU_RB_DROPS);
     u64 n = ld64(p3);
     if (!n || keep_drops) return;
     drop_reports++; drops_cleared += (long long)n;
@@ -5957,7 +5958,7 @@ static void frame_end_after(Cpu *c, const u64 args[8], void *ctx) {
 #define MAIN_LOOP_LO 0x7103747820ull
 #define MAIN_LOOP_HI 0x710374d820ull
 static void skip_flags(void) {
-    const char *e = getenv("SSBU_RB_SKIP"), *l = getenv("SSBU_RB_LITE");
+    const char *e = setting(SSBU_RB_SKIP), *l = setting(SSBU_RB_LITE);
     skip_mask = e && *e ? atoi(e) : 0;   /* (was 49, the PR's: leaving the job-group kicks out of re-run frames crashed long
                                           * fights - a null read in the job system or the game after some 4 000 - 14 000 logic
                                           * frames of rollbacks, often as the fight ended; the very same fight (stress3 / stress4,
@@ -5998,7 +5999,7 @@ static int kick_skipped(u64 lr) {
  * shown (1.4 ms against 0.55 lite); from the poll on it is the frame shown, and runs whole as before. */
 static int lite_post1 = -1; static volatile int lite_in_post;
 static int lite_skipped_now(Cpu *c, int grp) {
-    if (lite_post1 < 0) { const char *e = getenv("SSBU_RB_LITE_POST1"); lite_post1 = e && *e == '1'; }
+    if (lite_post1 < 0) lite_post1 = setting_on(SSBU_RB_LITE_POST1);
     if (rb_fast <= 0 || (rb_fast == 1 && !(lite_post1 && lite_in_post))) return 0;
     /* The game records a picture's passes a frame before it hands them to the GPU, and group 1 is where: the picture shown
      * after a catch-up (submitted with 1 frame left) is recorded with 2 left. Left out there too, all its draws went to no
@@ -6032,17 +6033,17 @@ static long long skipf_n[6];
  * it run it as always). SSBU_RB_GC_MS=<ms>: at most that much of it in any real frame of a fight (SSBU Arena's GC_MS). */
 static int gc_catch = -1; static double gc_cap_ms = -1;
 int rb_skipf(Cpu *c, int which) {
-    if (skipf_bits < 0) { const char *e = getenv("SSBU_RB_SKIPF"); skipf_bits = e && *e ? (int)strtol(e, NULL, 0) : 37; }   /* (37: bits 0, 2 and 5. Was all six, 63, since v0.5.0 round 7, then 53; 0: none. Bit 4 (7101358ef0) calls FighterAIManager::process_begin (710030c710), the computer players' step of the frame, part of the fight, and the Ice Climbers' partner is a computer player: without it the re-run frames of a fight with Ice Climbers drew none of the 6 numbers a frame that generator 4 gives there, and the two games went apart at the first rollbacks (0.5.0 to 0.6.3; SSBU Arena the same until its 0.2.85). Skipping bit 3 (7101357e20) in re-run frames made the name tag above the fighter bounce in rollback room matches; bit 1 (71022dec30) also stays running, as skipping it was the v0.5.0 stutter, see #508) */
+    if (skipf_bits < 0) { const char *e = setting(SSBU_RB_SKIPF); skipf_bits = e && *e ? (int)strtol(e, NULL, 0) : 37; }   /* (37: bits 0, 2 and 5. Was all six, 63, since v0.5.0 round 7, then 53; 0: none. Bit 4 (7101358ef0) calls FighterAIManager::process_begin (710030c710), the computer players' step of the frame, part of the fight, and the Ice Climbers' partner is a computer player: without it the re-run frames of a fight with Ice Climbers drew none of the 6 numbers a frame that generator 4 gives there, and the two games went apart at the first rollbacks (0.5.0 to 0.6.3; SSBU Arena the same until its 0.2.85). Skipping bit 3 (7101357e20) in re-run frames made the name tag above the fighter bounce in rollback room matches; bit 1 (71022dec30) also stays running, as skipping it was the v0.5.0 stutter, see #508) */
     if (!(skipf_bits >> which & 1) || rb_fast <= 0 || !S.in_fight || c->thread != rb_main_kthread) return 0;
     skipf_n[which]++;
     return 1;
 }
 void rb_gc_step(Cpu *c, GuestFn *orig) {
     if (!rb_on || !S.in_fight || c->thread != rb_main_kthread || c->x[30] != 0x71037480c0ull) { orig(c); return; }
-    if (gc_rerun < 0) { const char *e = getenv("SSBU_RB_GC_RERUN"); gc_rerun = e && *e && *e != '0'; }   /* (none by default since v0.5.0, round 7; 1: as before) */
+    if (gc_rerun < 0) { const char *e = setting(SSBU_RB_GC_RERUN); gc_rerun = e && *e && *e != '0'; }   /* (none by default since v0.5.0, round 7; 1: as before) */
     int again = rb_fast > 0;
     if (again && !gc_rerun) { gc_skipped++; c->x[20] = 0; return; }
-    if (gc_catch < 0) { const char *e = getenv("SSBU_RB_GC_CATCH"), *m = getenv("SSBU_RB_GC_MS"); gc_catch = e && *e && *e != '0'; gc_cap_ms = m && atof(m) > 0 ? atof(m) : 0; }
+    if (gc_catch < 0) { const char *e = setting(SSBU_RB_GC_CATCH), *m = setting(SSBU_RB_GC_MS); gc_catch = e && *e && *e != '0'; gc_cap_ms = m && atof(m) > 0 ? atof(m) : 0; }
     if (!again && ((!gc_catch && gc_catch_tick) || (gc_cap_ms > 0 && gc_frame_ms >= gc_cap_ms))) { gc_skipped++; c->x[20] = 0; return; }
     double t0 = now_ms();
     orig(c);
@@ -6067,7 +6068,7 @@ static void gc_skipf_summary(void) {
  * asks these. SSBU_RB_SLOT_ORDER=0: as before. */
 static int slot_order_on(void) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_RB_SLOT_ORDER"); on = !(e && *e == '0'); }
+    if (on < 0) on = setting_on(SSBU_RB_SLOT_ORDER);
     return on;
 }
 /* (a rollback's load or catch-up is under way, and the slot order is kept) */
@@ -6115,7 +6116,7 @@ static void tree_report(void) {
 }
 void rb_tree_node(Cpu *c, GuestFn *orig) {   /* (hle_rb_wraps.c, the wrap of FUN 0x7103725030) */
     if (!rb_on) { orig(c); return; }
-    if (tree_on < 0) { const char *e = getenv("SSBU_RB_TREE"); tree_on = e && *e == '1'; }
+    if (tree_on < 0) tree_on = setting_on(SSBU_RB_TREE);
     if (tree_on != 1 || !S.in_fight || c->thread != rb_main_kthread || tree_depth >= 255) { orig(c); return; }
     u64 node = c->x[0], vt = node ? ld64(node) : 0;
     int kd = rb_fast > 0, d = tree_depth;
@@ -6184,7 +6185,7 @@ static u8 su_entry[0x20];                  /* (su_own's whole stage entry, for t
 static char su_colours[80];
 static int su_test_hazards(void) {
     static int v = -2;
-    if (v == -2) { const char *e = getenv("SSBU_RB_TEST_HAZARDS"); v = e && (*e == '0' || *e == '1') ? *e - '0' : -1; }
+    if (v == -2) { const char *e = setting(SSBU_RB_TEST_HAZARDS); v = e && (*e == '0' || *e == '1') ? *e - '0' : -1; }
     return v;
 }
 static void setup_text(char *s, size_t n, const SetUp *u) {
@@ -6466,7 +6467,7 @@ static void ms_fight_end(void) {
          * ends by the clock: a player who quits early is still "left" with nobody named, as before.
          * SSBU_MASTERY_TIME_END=0: as 0.5.4) */
         static int time_end = -1;
-        if (time_end < 0) { const char *e = getenv("SSBU_MASTERY_TIME_END"); time_end = !(e && *e == '0'); }
+        if (time_end < 0) time_end = setting_on(SSBU_MASTERY_TIME_END);
         if (time_end && !timeout && gone < 0 && MS.limit > 0) {
             u32 slack = MS.limit / 16 > 600 ? MS.limit / 16 : 600;
             if (lf + slack >= MS.limit && (MS.stock_start == 0 || (read && alive >= 2))) timeout = 1;
@@ -6582,7 +6583,7 @@ static void ms_gn_end(void) {
 }
 static void ms_gn_frame(void) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_NET_GAME_OVER"); on = !(e && *e == '0'); }
+    if (on < 0) on = setting_on(SSBU_NET_GAME_OVER);
     if (!on || net_mode != 2 || !net_online) return;
     int f = !net_armed && online_step_own_match && fight_flag();
     if (f && !ms_gn) {
@@ -6701,7 +6702,7 @@ static void online_restore(void) {
      * search need the Online one. SSBU_RB_LW_RESTORE=1: a room's match too, as before (and the room's melee mode with it,
      * which the fight no longer has: #181). */
     if (online_lw) {
-        const char *e = getenv("SSBU_RB_LW_RESTORE");
+        const char *e = setting(SSBU_RB_LW_RESTORE);
         if (!(e && *e == '1')) {
             fprintf(stderr, "[rb] online: the fight is over: a Local Wireless room's: its results on rollback's set-up (every player local)\n");
             { void net_rb_counts_report(void); net_rb_counts_report(); }
@@ -6712,7 +6713,7 @@ static void online_restore(void) {
     {   /* (the header put back, but for + 9 and + 0xa where the game changed them in the match - a sudden death's: the results
          * run as without rollback. Only those: the rest - the stage the game picked for a "random" one, the time limit of
          * SSBU_RB_TEST_TIME - goes back to the set-up's, the next search's as before. SSBU_RB_RESTORE_ALL=1: all of it, as before) */
-        const char *e = getenv("SSBU_RB_RESTORE_ALL");
+        const char *e = setting(SSBU_RB_RESTORE_ALL);
         int all = (e && *e == '1') || !online_hdr_rb_have;
         int undone = 0, kept = 0;
         char said[200]; size_t n = 0;
@@ -6737,7 +6738,7 @@ static void online_restore(void) {
         }
     }
     int n = 0, keep;   /* (rbm_record_back: the fighters' numbers stay. SSBU_RB_KEEP_FIGHTER=0: the whole record back, as up to 0.6.4-rc.5) */
-    { const char *e = getenv("SSBU_RB_KEEP_FIGHTER"); keep = !(e && *e == '0'); }
+    { keep = setting_on(SSBU_RB_KEEP_FIGHTER); }
     for (int p = 0; p < RBM_PLACES; p++) {
         int from = ring_on ? ring_at[p] : p;   /* (ring_on: the fighters stay the first records for the results: ring_results) */
         if (!online_rec_have[from]) continue;
@@ -6886,7 +6887,7 @@ static int quit_notice_qp_end(int h, double now, double end, double held_at, int
 /* QUIT_NOTICE_063 end */
 double net_heard_ago(u32 ip);   /* (hle_net.c, net.h) */
 double net_link_heard_ms(void);   /* (net_relay.c, net.h) */
-static double quit_env(const char *name, double otherwise) { const char *e = getenv(name); return e && *e ? atof(e) : otherwise; }
+static double quit_env(const char *name, double otherwise) { const char *e = setting_named(name); return e && *e ? atof(e) : otherwise; }
 static volatile LONG quit_decided;   /* (the watch under way: 0 looking, 1 decided - shown or given up) */
 static volatile LONG quit_verdict;   /* (... and how: QUIT_NOTICE_SHOW or QUIT_NOTICE_STOP) */
 static double quit_end_ms, quit_gone_end;   /* (its fight's end; that end once "Opponent disconnected" was shown, else 0) */
@@ -6901,7 +6902,7 @@ static int quit_look(LONG gen, int from_error) {
     u32 ip = online_peer_ip;
     double end = quit_end_ms, now = now_ms(), a = net_heard_ago(ip), b = rbl_relay_heard_ago(ip), ago = a < b ? a : b;
     double last = ago < 1e11 ? now - ago : 0, link = net_link_heard_ms();
-    int r = quit_notice_step(end, last, now, quit_env("SSBU_QUIT_NOTICE_S", 3) * 1000, quit_env("SSBU_QUIT_NOTICE_LATE_S", quit_late_ms / 1000) * 1000, quit_before_ms, 60000, link);
+    int r = quit_notice_step(end, last, now, quit_env(SETTING_NAME(SSBU_QUIT_NOTICE_S), 3) * 1000, quit_env(SETTING_NAME(SSBU_QUIT_NOTICE_LATE_S), quit_late_ms / 1000) * 1000, quit_before_ms, 60000, link);
     if (r == QUIT_NOTICE_WAIT) return r;
     AcquireSRWLockExclusive(&quit_lock);
     int first = quit_gen == gen && !quit_decided;
@@ -6979,11 +6980,11 @@ static int quit_hold(Cpu *c, LONG gen, int code) {
 }
 static void quit_held_tick(Cpu *c) {   /* (the game's thread, each frame end) */
     if (!quit_held_n) return;
-    double now = now_ms(), quiet = quit_env("SSBU_QUIT_NOTICE_S", 3) * 1000;
+    double now = now_ms(), quiet = quit_env(SETTING_NAME(SSBU_QUIT_NOTICE_S), 3) * 1000;
     u32 ip = online_peer_ip;
     double a = net_heard_ago(ip), b = rbl_relay_heard_ago(ip), ago = a < b ? a : b, last = ago < 1e11 ? now - ago : 0;
     static int qp = -1;   /* (0.6.3 SSBU_RB_QP_END_DROP, default on; 0 = 0.6.2's hold alone) */
-    if (qp < 0) { const char *q = getenv("SSBU_RB_QP_END_DROP"); qp = !(q && *q == '0'); }
+    if (qp < 0) qp = setting_on(SSBU_RB_QP_END_DROP);
     int p = 1 - net_local;
     double left_at = qp && p >= 0 && p < RBN_PLAYERS ? net_left_heard_ms[p] : 0, link = qp ? net_link_heard_ms() : -1;
     u32 left_frame = qp && p >= 0 && p < RBN_PLAYERS ? net_left_heard_frame[p] : 0;
@@ -7020,7 +7021,7 @@ static void quit_held_tick(Cpu *c) {   /* (the game's thread, each frame end) */
 static void quit_errq_hook(Cpu *c) {
     u64 lr = c->x[30]; int code = (int)(i32)(u32)c->x[1];
     if (lr == QUIT_ARENA_STATION_LEFT) {   /* (0.6.2: a Battle Arena's session ended by the other game first, after a normal fight end) */
-        const char *e = getenv("SSBU_ARENA_END_NOERR");
+        const char *e = setting(SSBU_ARENA_END_NOERR);
         double now = now_ms(), end = quit_room_end_ms, link = net_link_heard_ms();
         if (!(e && *e == '0') && quit_notice_room_end_drop(now, end, code, 1, link)) {
             fprintf(stderr, "[rb] arena: the game's communication error (code %d, w2 %u, w3 %u) %.2f s after the Battle Arena fight's normal end not queued: "
@@ -7031,7 +7032,7 @@ static void quit_errq_hook(Cpu *c) {
     }
     int from_end = (lr >= QUIT_FIGHT_END_LO && lr < QUIT_FIGHT_END_HI) || lr == QUIT_STATION_GONE_1 || lr == QUIT_STATION_GONE_2 || lr == QUIT_STATION_GONE_3;
     if (from_end) {
-        const char *e = getenv("SSBU_QUIT_NOERR");
+        const char *e = setting(SSBU_QUIT_NOERR);
         LONG gen = quit_gen;
         if (!quit_decided && quit_end_ms > 0) quit_look(gen, 1);   /* (the error may come before the watch's next look) */
         double gone;
@@ -7049,16 +7050,16 @@ static void quit_errq_hook(Cpu *c) {
 }
 static void quit_errq_install(void) {   /* (once, at the first online match's set-up: before any fight's end) */
     static LONG done;
-    const char *e = getenv("SSBU_QUIT_NOTICE"), *k = getenv("SSBU_QUIT_NOERR");
+    const char *e = setting(SSBU_QUIT_NOTICE), *k = setting(SSBU_QUIT_NOERR);
     if ((e && *e == '0') || (k && *k == '0') || InterlockedExchange(&done, 1)) return;
     u64 o = rt_hook_function(QUIT_ERRQ, rt_native(quit_errq_hook, "the game's network error queue (SSBU_QUIT_NOERR)"));
     if (o) quit_errq_orig = rt_lookup(o);
     fprintf(stderr, "[rb] quit notice: the game's network error queue %s (SSBU_QUIT_NOERR)\n", o && quit_errq_orig ? "watched" : "NOT watched: its error stays as before");
 }
 static void quit_watch_arm(void) {
-    {   const char *t = getenv("SSBU_TEST_QUIT_AT_END");
+    {   const char *t = setting(SSBU_TEST_QUIT_AT_END);
         if (t && *t) { HANDLE h = CreateThread(NULL, 0, quit_self, (LPVOID)(INT_PTR)atoi(t), 0, NULL); if (h) CloseHandle(h); } }
-    const char *e = getenv("SSBU_QUIT_NOTICE");
+    const char *e = setting(SSBU_QUIT_NOTICE);
     if (e && *e == '0') return;
     LONG gen = InterlockedIncrement(&quit_gen);
     AcquireSRWLockExclusive(&quit_lock); quit_decided = 0; quit_gone_end = 0; quit_end_ms = 0; quit_before_ms = 10000; quit_late_ms = 20000; quit_rb_end = 0; ReleaseSRWLockExclusive(&quit_lock);
@@ -7071,7 +7072,7 @@ static void quit_watch_arm(void) {
     }
     {   /* (0.6.2) Quickplay only: in a Battle Arena or a Local Wireless room both games fall silent to each other after every
          * normal end (QUIT_NOTICE_062 quit_notice_armed_for). SSBU_QUIT_NOTICE_ROOMS=1: watched there too, as 0.6.0/0.6.1. */
-        const char *r = getenv("SSBU_QUIT_NOTICE_ROOMS");
+        const char *r = setting(SSBU_QUIT_NOTICE_ROOMS);
         if (!(r && *r == '1') && !quit_notice_armed_for(online_hdr[0], online_lw)) {
             if (!online_lw && online_hdr[0] == ARENA_MELEE) quit_room_end_ms = now_ms();   /* (its session's end error: quit_errq_hook) */
             fprintf(stderr, "[rb] quit notice: no watch: %s's match (the room's session, not the match's, goes on after the fight)\n",
@@ -7092,7 +7093,7 @@ static void quit_watch_arm(void) {
  * (Pia, through the relay: net_heard_ago), every frame while its session lives, also on the results; heard within 1.5 s before
  * the fight's end (a game gone mid-fight is not this). Its error queued during the fight is never held (only after the end). */
 static void quit_watch_arm_gn(void) {
-    const char *e = getenv("SSBU_QUIT_NOTICE");
+    const char *e = setting(SSBU_QUIT_NOTICE);
     if (e && *e == '0') return;
     u32 ips[8];
     int n = net_recent_peers(ips, 8, 3000);
@@ -7100,7 +7101,7 @@ static void quit_watch_arm_gn(void) {
     AcquireSRWLockExclusive(&quit_lock); quit_decided = 0; quit_gone_end = 0; quit_end_ms = 0; quit_before_ms = 1500; quit_late_ms = QUIT_NOTICE_LATE_GN_MS; quit_rb_end = 0; ReleaseSRWLockExclusive(&quit_lock);
     quit_room_end_ms = 0;
     if (n != 1) { fprintf(stderr, "[rb] quit notice: no watch: %d other games heard at this fight's end (the game's own netcode)\n", n); return; }
-    {   const char *r = getenv("SSBU_QUIT_NOTICE_ROOMS");   /* (0.6.2: Quickplay only, as quit_watch_arm) */
+    {   const char *r = setting(SSBU_QUIT_NOTICE_ROOMS);   /* (0.6.2: Quickplay only, as quit_watch_arm) */
         u8 mode = ld8(MELEE_INFO);
         if (!(r && *r == '1') && !quit_notice_armed_for(mode, 0)) {
             fprintf(stderr, "[rb] quit notice: no watch: a match of melee mode %u (a Battle Arena's or a room's: the room goes on after the fight)\n", mode);
@@ -7208,7 +7209,7 @@ void rb_off_note(void) {
     static int on = -1, was;
     char all[8][33], text[80];
     const char *name = net_player_name();
-    if (on < 0) { const char *e = getenv("SSBU_RB_ARENA_NOTE"); on = rbw_on() && !(e && *e == '0'); }
+    if (on < 0) { const char *e = setting(SSBU_RB_ARENA_NOTE); on = rbw_on() && !(e && *e == '0'); }
     if (!on) return;
     u32 ip;
     int show = net_recent_peers(&ip, 1, 3000) > 0 && arena_names(all, 8) > 1 && !fight_flag() && !note_fighters();   /* (in this order: this runs before the game is loaded, too) */
@@ -7222,7 +7223,7 @@ static void online_arena_note(void) {
     static double at; static int on = -1, said = -2;
     static char was[400];
     double t = now_ms();
-    if (on < 0) { const char *e = getenv("SSBU_RB_ARENA_NOTE"); on = rbw_on() && !(e && *e == '0'); }
+    if (on < 0) { const char *e = setting(SSBU_RB_ARENA_NOTE); on = rbw_on() && !(e && *e == '0'); }
     if (!on || t - at < 500) return;
     if (at > 0 && t - at > 2000) for (int j = 0; j < 8; j++) if (who[j].ip) { who[j].last += t - at; who[j].first += t - at; }   /* (this game was in a match: not looked at) */
     at = t;
@@ -7272,7 +7273,7 @@ static int online_setup_try(u64 st);
 static struct { int n, why, players; RbmPeer p[8]; RblMatch say; } online_up;
 static int online_count_on(void) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_RB_ONLINE_COUNT"); on = !(e && *e == '0'); }
+    if (on < 0) on = setting_on(SSBU_RB_ONLINE_COUNT);
     return on;
 }
 static void online_say(int state) {
@@ -7288,7 +7289,7 @@ static int online_setup(u64 st) {
     online_left.until = 0;
     memset(&online_up, 0, sizeof online_up);
     perf_fight_left("", 0, 0);
-    {   const char *e = getenv("SSBU_RB_TEST_LATE_MS"); if (e && atoi(e) > 0) Sleep((DWORD)atoi(e)); }   /* (tests: this set-up comes that much later, nothing said meanwhile) */
+    {   const char *e = setting(SSBU_RB_TEST_LATE_MS); if (e && atoi(e) > 0) Sleep((DWORD)atoi(e)); }   /* (tests: this set-up comes that much later, nothing said meanwhile) */
     int ok = online_setup_try(st);
     /* ranked plays with rollback or not at all: the game's own netcode has no rule check, no hashes and no referee's report */
     int ranked_refused = !ok && rbn_rule_hash && ld8(MELEE_INFO) == ONLINE_MELEE;
@@ -7482,7 +7483,7 @@ static int online_setup_try(u64 st) {
         what = "a Local Wireless room's match"; room = 1;
     } else {
         /* (SSBU_RB_TEST_OLD_PEERS=<n>, tests: n other games sent to a moment ago, as after another match or a search) */
-        const char *e = getenv("SSBU_RB_TEST_OLD_PEERS");
+        const char *e = setting(SSBU_RB_TEST_OLD_PEERS);
         for (int i = 0, k = e ? atoi(e) : 0; i < k && i < 6; i++) net_note_peer(0x0A0D4D01u + (u32)i);
         peers = net_recent_peers(seen, 8, 30000);
     }
@@ -7509,7 +7510,7 @@ static int online_setup_try(u64 st) {
         fprintf(stderr, "[rb] online: some of the game's memory is not watched for writes ([mem] above): the game's own netcode plays this match\n");
         return 0;
     }
-    {   const char *e = getenv("SSBU_RB_TEST_LEAVE"); if (e && *e == '1' && may == RBM_OK) may = RBM_PLAYERS; }   /* (tests: this game leaves the match, the other one hears it) */
+    {   const char *e = setting(SSBU_RB_TEST_LEAVE); if (e && *e == '1' && may == RBM_OK) may = RBM_PLAYERS; }   /* (tests: this game leaves the match, the other one hears it) */
     int others = 0;   /* (games in the arena that are not in this match, every one of which can stay out of it or watch it late) */
     if (may == RBM_WATCHER && rbw_on() && online_count_on() && key) {
         int mine;
@@ -7568,7 +7569,7 @@ static int online_setup_try(u64 st) {
      * hellos go out every 16 ms either way (a lost one is sent again at once). */
     {   /* (SSBU_RB_TEST_SETUP_DELAY_MS=<ms>, tests: this game's set-up comes that much later - a slow loading - its HERE
          * going out meanwhile, as it would from a game still loading: the other game must wait for it) */
-        const char *e = getenv("SSBU_RB_TEST_SETUP_DELAY_MS");
+        const char *e = setting(SSBU_RB_TEST_SETUP_DELAY_MS);
         if (e && atoi(e) > 0) {
             fprintf(stderr, "[rb] online: SSBU_RB_TEST_SETUP_DELAY_MS: this game's set-up held %d ms (HERE still sent)\n", atoi(e));
             double t1 = now_ms(), last = 0;
@@ -7692,7 +7693,7 @@ agreed:
      * stays in sync too (bot pairs as above, 2 matches, 1424/1303 and 2063/1962 hashes compared, 0 DIFFERENT), and
      * with the old path back (SSBU_RB_FC_LOCAL=0 SSBU_RB_STEP_RUN=1) the same pair split at logic frame 1614. Mode 0
      * stays the default: the room's results already run as a local melee's.) */
-    {   const char *e = getenv("SSBU_RB_ONLINE_MODE");
+    {   const char *e = setting(SSBU_RB_ONLINE_MODE);
         if (e && *e) st8(MELEE_INFO, (u8)atoi(e));
         else if (online_lw) st8(MELEE_INFO, LOCAL_MELEE);
     }
@@ -8039,7 +8040,7 @@ static u64 ra_last_buttons = ~0ull;
 
 static int ra_frames(void) {
     static int env = -2;
-    if (env == -2) { const char *e = getenv("SSBU_RUNAHEAD"); env = e && *e ? atoi(e) : -1; }
+    if (env == -2) env = setting_number(SSBU_RUNAHEAD);
     int display_runahead(void);
     int n = env >= 0 ? env : display_runahead();
     return n < 0 ? 0 : n > 3 ? 3 : n;
@@ -8073,7 +8074,7 @@ static void ra_report(const char *why);
 static void ra_next(Cpu *c, u32 key, int hide) {
     extern volatile int gpu_hide_fast;
     static int draw_hidden = -1;
-    if (draw_hidden < 0) { const char *e = getenv("SSBU_RA_DRAW_HIDDEN"); draw_hidden = e && *e == '1'; }
+    if (draw_hidden < 0) draw_hidden = setting_on(SSBU_RA_DRAW_HIDDEN);
     gpu_hide_fast = hide && !draw_hidden;
     InterlockedExchange(&rb_fast, hide ? 1 : 0);
     ra_seg_host = ra_shown;
@@ -8085,7 +8086,7 @@ static void ra_next(Cpu *c, u32 key, int hide) {
         /* (too slow for 60 frames a second: run-ahead off for the rest of this fight, rather than the game at half speed.
          * At normal speed only; SSBU_RA_KEEP=1 keeps it on, to measure) */
         static int keep = -1; static double win_t0; static long long win_n;
-        if (keep < 0) { const char *e = getenv("SSBU_RA_KEEP"); double display_speed(void); keep = (e && *e == '1') || display_speed() != 1; }
+        if (keep < 0) { const char *e = setting(SSBU_RA_KEEP); double display_speed(void); keep = (e && *e == '1') || display_speed() != 1; }
         if (!keep && ra.phase != RA_IDLE && !ra_slow) {
             if (!win_n++) win_t0 = t;
             else if (win_n > 120) {
@@ -8166,7 +8167,7 @@ static int ra_blocked(void) { return net_mode || ring_from >= 0 || ver_at >= 0 |
  * Run-ahead switched off as too slow (ra_slow) counts as off. */
 static int rb_idle(void) {
     static int by_hand = -1;
-    if (by_hand < 0) { const char *e = getenv("SSBU_RB"); by_hand = e && *e && *e != '0'; }
+    if (by_hand < 0) { const char *e = setting(SSBU_RB); by_hand = e && *e && *e != '0'; }
     return net_mode == 0 && !by_hand && !ra_blocked() && (ra_frames() == 0 || ra_slow);   /* (ra_slow: off as too slow, this fight) */
 }
 
@@ -8246,7 +8247,7 @@ static int ra_jobs_idle(void) {
 static int ra_jobs_on(void) {
     static int on = -1;
     if (on < 0) {
-        const char *e = getenv("SSBU_RA_JOBS");
+        const char *e = setting(SSBU_RA_JOBS);
         on = !(e && *e == '0');
         if (on) {
             u64 a = rt_hook_function(0x7103816350ull, rt_native(ra_take_hook, "run-ahead: a task worker takes a batch"));
@@ -8285,7 +8286,7 @@ int runahead_point(Cpu *c, u64 frame) {
     }
     if (blocked < 0) {
         blocked = ra_blocked();
-        const char *t = getenv("SSBU_RA_TRACE");
+        const char *t = setting(SSBU_RA_TRACE);
         if (t && *t && !blocked) { ra_tf = fopen(t, "w"); if (!ra_tf) fprintf(stderr, "[rb] SSBU_RA_TRACE: cannot write %s\n", t); }
         if (ra_frames() || ra_tf)
             fprintf(stderr, "[rb] run-ahead: %d frame(s)%s%s\n", ra_frames(), blocked ? ": OFF, another test mode has the savestates" : "",
@@ -8294,7 +8295,7 @@ int runahead_point(Cpu *c, u64 frame) {
     if (blocked) return 0;
     ra.n = ra_slow ? 0 : ra_frames();
     static int stats = -1;   /* (SSBU_RA_STATS=1: the frames shown timed without run-ahead too, to compare) */
-    if (stats < 0) { const char *e = getenv("SSBU_RA_STATS"); stats = e && *e == '1'; }
+    if (stats < 0) stats = setting_on(SSBU_RA_STATS);
     if (!ra.n && ra.phase == RA_IDLE && !ra_tf && !stats) {
         if (ra_engaged) { ra_report("off"); ra_engaged = 0; }
         return 0;
@@ -8313,7 +8314,7 @@ int runahead_point(Cpu *c, u64 frame) {
         int jobs = ra_jobs_on();
         if (jobs && !ra_jobs_idle()) {   /* (R's render jobs: let the workers finish them first) */
             static double limit = -1;
-            if (limit < 0) { const char *e = getenv("SSBU_RA_JOBS_MS"); limit = e && *e ? atof(e) : 8; }
+            if (limit < 0) { const char *e = setting(SSBU_RA_JOBS_MS); limit = e && *e ? atof(e) : 8; }
             double tw = now_ms(), w;
             while (!ra_jobs_idle() && now_ms() - tw < limit) SwitchToThread();
             w = now_ms() - tw;
@@ -8354,7 +8355,7 @@ int runahead_point(Cpu *c, u64 frame) {
              * off (with low_latency on, 23.3 without run-ahead and 26.7 with: the two do not add up yet)) */
             int vi_ra_before_load(int wait_ms, double *waited_ms);
             static int show_wait = -1;
-            if (show_wait < 0) { const char *e = getenv("SSBU_RA_SHOW_WAIT"); show_wait = e && *e ? atoi(e) : 20; }
+            if (show_wait < 0) show_wait = setting_number(SSBU_RA_SHOW_WAIT);
             double w = 0;
             if (vi_ra_before_load(show_wait, &w)) ra_unshown++;
             ra_show_wait_ms += w;

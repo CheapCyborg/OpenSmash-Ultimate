@@ -37,6 +37,7 @@
 #include <math.h>
 #include <stdio.h>
 
+#include "include/engine/setting.h"
 #include "core/config_folder.h"
 #include "input/pad.h"
 #include "input/padusb.h"
@@ -643,7 +644,7 @@ static int movement_of(const char *name) {   /* (anything else: full, as before)
     return PAD_MOVE_FULL;
 }
 int pad_keyboard_movement(void) {
-    const char *e = getenv("SSBU_KEYBOARD_MOVEMENT");
+    const char *e = setting(SSBU_KEYBOARD_MOVEMENT);
     return e && *e ? movement_of(e) : cfg.kb_movement;
 }
 const char *pad_movement_name(int m) { return MOVE_NAMES[m >= 0 && m < PAD_MOVES ? m : PAD_MOVE_FULL]; }
@@ -1069,7 +1070,7 @@ int pad_ini_convert(const char *from, const char *to) {
 
 static void config_load(void) {
     kb_defaults();
-    const char *env = getenv("SSBU_CONTROLLERS");
+    const char *env = setting(SSBU_CONTROLLERS);
     snprintf(cfg.path, sizeof cfg.path, "%s", env && *env ? env : config_path(CONFIG_CONTROLLERS));
     FILE *f = fopen(cfg.path, "r");
     if (!f && !(env && *env)) {
@@ -1332,7 +1333,7 @@ static void stick(int deadzone, int outer, i32 x, i32 y_down, i32 *ox, i32 *oy) 
  * scaled as the console does (56 and 44, see padusb_set_switch). The Wii U mode stays the exact one. */
 static int gc_switch_on(void) {
     static int env = -2;
-    if (env == -2) { const char *e = getenv("SSBU_GC_SWITCH"); env = e && !strcmp(e, "0") ? 0 : e && !strcmp(e, "1") ? 1 : -1; }
+    if (env == -2) { const char *e = setting(SSBU_GC_SWITCH); env = e && !strcmp(e, "0") ? 0 : e && !strcmp(e, "1") ? 1 : -1; }
     return env >= 0 ? env : cfg.gc_switch;
 }
 static int dev_gc_pcmode(const Dev *d) {
@@ -1825,7 +1826,7 @@ static void ble_poll(PadState fresh[PAD_SLOTS], char names[PAD_SLOTS][48], PadIn
 SDL_FUNCS(SDL_DECLARE)
 
 static int sdl_start(void) {
-    const char *backend = getenv("SSBU_PAD_BACKEND");
+    const char *backend = setting(SSBU_PAD_BACKEND);
     if (backend && !_stricmp(backend, "xinput")) return 0;
 #ifdef __APPLE__
 #define SDL_LINK(f) p_##f = f;   /* (linked: the app's own SDL3.framework) */
@@ -2153,7 +2154,7 @@ static DWORD WINAPI input_thread(LPVOID unused) {
     HANDLE timer = CreateWaitableTimerExW(NULL, NULL, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
     if (!timer) timer = CreateWaitableTimerExW(NULL, NULL, 0, TIMER_ALL_ACCESS);
     usb_ignore = padusb_start();
-    {   const char *e = getenv("SSBU_SWITCH2");   /* (over controllers.ini's switch2_bluetooth) */
+    {   const char *e = setting(SSBU_SWITCH2);   /* (over controllers.ini's switch2_bluetooth) */
         int want = e && *e ? atoi(e) : cfg.switch2;
         ble_on = want > 0 && padble_start(want >= 2);
         if (want <= 0) fprintf(stderr, "[input] Switch 2 controllers over Bluetooth: off (controllers.ini switch2_bluetooth = 0)\n"); }
@@ -2186,14 +2187,14 @@ static BOOL CALLBACK start_once(PINIT_ONCE once, PVOID param, PVOID *ctx) {
     /* (#665) SSBU_VK_WARM_ONLY=1, tools/shader_aot.py's windowless start that only fills the driver's pipeline cache: no
      * controller is opened. A GameCube adapter over WinUSB is one process's at a time, so the player's game found it
      * taken ("can't open it (error 5)") while that start ran. SSBU_WARM_STRICT=0: opened as before. */
-    {   const char *w = getenv("SSBU_VK_WARM_ONLY"), *strict = getenv("SSBU_WARM_STRICT");
+    {   const char *w = setting(SSBU_VK_WARM_ONLY), *strict = setting(SSBU_WARM_STRICT);
         if (w && *w == '1' && !(strict && *strict == '0')) {
             fprintf(stderr, "[input] warm-only start: no controller opened\n");
             return TRUE;
         } }
     /* (0.6.6) nor in the plugins' test start of a setup or an update (tools/skyline.py probe): nobody plays there, and a
      * controller or its driver must not be what stops one */
-    {   const char *p = getenv("SSBU_SKYLINE_PROBE");
+    {   const char *p = setting(SSBU_SKYLINE_PROBE);
         if (p && *p == '1') {
             fprintf(stderr, "[input] the plugins' test start: no controller opened\n");
             return TRUE;

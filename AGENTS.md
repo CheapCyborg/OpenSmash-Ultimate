@@ -54,6 +54,7 @@ Today's layout; the target is in section 6 of the architecture.
 | Get the tools, see what is missing | `dev setup`, `dev doctor` |
 | Build and run | `dev build`, `dev run`; in the desktop app: `dev app` |
 | Test what you changed | `dev test tests/<file>`; everything: `dev test` |
+| Add a switch to the engine | A row in `engine/include/engine/settings.inc`, then `python tools/repo/settings.py --write` |
 | Compare performance | `dev bench match`, `dev bench compare` |
 
 ## Before you finish

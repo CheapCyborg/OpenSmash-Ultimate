@@ -23,6 +23,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/setting.h"
 #include "core/host.h"
 #include "game/discord/net_discord.h"
 #include "game/competitive/net_results.h"
@@ -34,7 +35,7 @@
 
 static int panel_on(void) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_MASTERY_PANEL"); on = !(e && *e == '0'); }
+    if (on < 0) on = setting_on(SSBU_MASTERY_PANEL);
     return on;
 }
 

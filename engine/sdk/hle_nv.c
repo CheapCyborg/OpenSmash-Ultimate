@@ -23,6 +23,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "include/engine/setting.h"
 #include "core/host.h"
 u64 rb_gpu_ns(void);   /* (gpu.c: rt_now_ns, or the fixed clock in a rollback fight, SSBU_RB) */
 #include "gfx/common/gpu.h"
@@ -72,7 +73,7 @@ static u64 next_va = 0x100000000ull;   /* bump allocator for VA requests without
  *    and taken back from the copy, so the game goes on.
  * SSBU_NV_GUARD=0: off (as 0.5.3). */
 static int nv_guard = -1;
-static int guard_on(void) { if (nv_guard < 0) { const char *e = getenv("SSBU_NV_GUARD"); nv_guard = !(e && *e == '0'); } return nv_guard; }
+static int guard_on(void) { if (nv_guard < 0) nv_guard = setting_on(SSBU_NV_GUARD); return nv_guard; }
 static struct { void *sizes; u32 count, cap, magic; } as_keep = {NULL, 0, 0, 0x5341564Eu};   /* (initialised: .data) */
 static u64 as_repairs, syncpt_opens;
 static void as_kept(void) { if (nv_guard > 0) { as_keep.sizes = map_sizes; as_keep.count = map_count; as_keep.cap = map_cap; } }
@@ -373,7 +374,7 @@ static u32 nvmap_spare[NVMAP_MAX], nvmap_nspare;   /* reusable now */
 static u32 nvmap_new_handle(void) {
     static u32 limit;   /* (NVMAP_MAX; SSBU_NVMAP_LIMIT=<n> runs out sooner, for tests) */
     if (!limit) {
-        const char *e = getenv("SSBU_NVMAP_LIMIT");
+        const char *e = setting(SSBU_NVMAP_LIMIT);
         limit = e && atoi(e) >= 64 && atoi(e) < NVMAP_MAX ? (u32)atoi(e) : NVMAP_MAX;
     }
     if (next_handle < limit) return next_handle++;

@@ -55,7 +55,7 @@ class EliteSmashOff(unittest.TestCase):
 
     def test_off_unless_game(self):
         game = body(src('game/hle_online_elite.c'), 'static int elite_game(void) {')
-        self.assertIn('getenv("SSBU_ELITE_SMASH")', game)
+        self.assertIn('setting(SSBU_ELITE_SMASH)', game)
         self.assertIn('game = e && !strcmp(e, "game");', game, 'off by default: only "game" gives the game\'s own checks')
 
 

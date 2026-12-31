@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.join(ROOT, 'tools'))
 sys.path.insert(0, os.path.join(ROOT, 'tests'))
 import test_rom_crypt as packages  # noqa: E402
 import test_rom_crypt_lines as lines  # noqa: E402
+from setting_h import SETTING_H  # noqa: E402
 
 X86 = platform.machine().lower() in ('amd64', 'x86_64')
 MAIN = lines.MAIN[:lines.MAIN.index('int main(')] + r'''
@@ -78,7 +79,7 @@ class RomCryptPlain(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             src, exe = os.path.join(temp, 'aes.c'), os.path.join(temp, 'aes.exe')
             with open(src, 'w', encoding='utf-8') as f:
-                f.write(MAIN % s[s.index('/* ---- the RomFS ----'):s.index('static RomDir *rom_dir(u32 off)')])
+                f.write(SETTING_H + MAIN % s[s.index('/* ---- the RomFS ----'):s.index('static RomDir *rom_dir(u32 off)')])
             arch = ['--target=x86_64-pc-windows-msvc'] if lines.WIN else ['-D_GNU_SOURCE']
             subprocess.run([lines.CLANG, *arch, '-O2', '-w', src, '-o', exe], check=True)
             r = subprocess.run([exe], capture_output=True, text=True)

@@ -19,6 +19,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 
+#include "include/engine/setting.h"
 #include "game/fight_test/fight_test.h"
 #include "core/play_state.h"
 #include "core/events.h"
@@ -119,7 +120,7 @@ static void game_fight_next(void) { if (game_fight_stale()) InterlockedExchange(
 /* SSBU_FIGHT_SCENE=0: the scene is not looked at, as before. */
 static int stale_on(void) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_FIGHT_SCENE"); on = !(e && *e == '0'); }
+    if (on < 0) on = setting_on(SSBU_FIGHT_SCENE);
     return on;
 }
 static void stale_look(int on) {
@@ -554,7 +555,7 @@ static void shaders_picture(const void *what) {
     unsigned colour = p->colour, kind = p->kind;
     static int say = -1;
     if (game_fight_on() && !game_fight_stale()) return;
-    if (say < 0) { const char *e = getenv("SSBU_CSS_LOG"); say = e && *e && *e != '0'; }
+    if (say < 0) { const char *e = setting(SSBU_CSS_LOG); say = e && *e && *e != '0'; }
     if (say) fprintf(stderr, "[css] picture asked: fighter %010llx colour %u kind %u\n", (unsigned long long)chara, colour, kind);
     if (kind != 1 || !chara) return;
     LONG n = pictures_n;
@@ -568,7 +569,7 @@ static void pictures_hint(void) {   /* (the frame end) */
     LONG n = InterlockedExchange(&pictures_n, 0);
     static int on = -1;
     if (on < 0) {   /* (either 0: not told, as before) */
-        const char *e = getenv("SSBU_CSS_HINT"), *b = getenv("SSBU_SHADER_BACKGROUND");
+        const char *e = setting(SSBU_CSS_HINT), *b = setting(SSBU_SHADER_BACKGROUND);
         on = !(e && *e == '0') && !(b && *b == '0');
     }
     for (LONG i = n; on && n <= PICTURE_GRID && i-- > 0;) gfx_warm_hint(pictures[i], 0);   /* (the one asked first last: the newest choice goes first, the one left behind after it) */
@@ -606,8 +607,8 @@ static void shaders_end(Cpu *c, const u64 args[8], void *ctx) {
 /* ---- start --------------------------------------------------------------------------------- */
 /* (main, before the game runs) */
 void test_fight_start(void) {
-    const char *h = getenv("SSBU_FIGHT_HASH"), *d = getenv("SSBU_DETERMINISTIC"), *o = getenv("SSBU_DET_OFF");
-    const char *m = getenv("SSBU_DEBUG_MATCH"), *list = getenv("SSBU_DEBUG_MATCH_LIST");
+    const char *h = setting(SSBU_FIGHT_HASH), *d = setting(SSBU_DETERMINISTIC), *o = setting(SSBU_DET_OFF);
+    const char *m = setting(SSBU_DEBUG_MATCH), *list = setting(SSBU_DEBUG_MATCH_LIST);
     u64 n;
     if (m && !*m) m = NULL;   /* (set but empty: unset, as for the others) */
     if (list && !*list) list = NULL;
@@ -618,7 +619,7 @@ void test_fight_start(void) {
         hash_on = hash_out != NULL;
         if (!hash_on) fprintf(stderr, "[fight] SSBU_FIGHT_HASH: cannot write %s\n", h);
     }
-    const char *fin = getenv("SSBU_DEBUG_FINAL");
+    const char *fin = setting(SSBU_DEBUG_FINAL);
     if (fin && *fin && (final_first = strtoll(fin, NULL, 10)) > 0) {
         const char *comma = strchr(fin, ',');
         final_every = comma ? strtoll(comma + 1, NULL, 10) : 0;
@@ -637,7 +638,7 @@ void test_fight_start(void) {
     frame_hook_add(FRAME_HOOK_RECORD, FRAME_ORDER_FIGHT_TEST + 50, NULL, shaders_record, NULL);   /* (the match's pipelines, always) */
     frame_hook_add(FRAME_HOOK_END, FRAME_ORDER_FIGHT_TEST + 50, NULL, shaders_end, NULL);
     if (det && !(det_off & DET_OFF_STEPS)) input_seq_set_steps(seq_steps);
-    if (fixed_seed_parse(getenv("SSBU_FIXED_SEED"), &n)) {
+    if (fixed_seed_parse(setting(SSBU_FIXED_SEED), &n)) {
         fixed_on = 1;
         fixed_clock = test_fixed_clock;
         fixed_state = fixed_stream(n);
@@ -651,7 +652,7 @@ void test_fight_start(void) {
     match_on = m || match_list;
     if (match_on) fprintf(stderr, "[fight] debug match: %s%s%s\n", m ? m : "", m && match_list ? ", then " : "", match_list ? list : "");
     if (match_on) frame_hook_add(FRAME_HOOK_RECORD, FRAME_ORDER_FIGHT_TEST, record_before, record_after, NULL);
-    if ((end_limit = dm_end_parse(getenv("SSBU_DEBUG_END")))) {
+    if ((end_limit = dm_end_parse(setting(SSBU_DEBUG_END)))) {
         fprintf(stderr, "[fight] SSBU_DEBUG_END: the run ends after %lld fight frames\n", end_limit);
         CloseHandle(CreateThread(NULL, 0, end_watch, NULL, 0, NULL));
     }

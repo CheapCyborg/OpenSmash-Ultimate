@@ -17,6 +17,7 @@
 #include <sys/stat.h>
 #endif
 
+#include "include/engine/setting.h"
 #include "core/host.h"
 #include "rollback/mod_play.h"
 #include "rollback/hle_mod_play.h"
@@ -195,7 +196,7 @@ static DWORD WINAPI read_own(LPVOID arg) {
     free(files); files = NULL; nfiles = cap_files = 0;
     free(same); same = NULL; nsame = 0;
     {   /* (tests, two games of one install: this one's mods as if they were others) */
-        const char *t = getenv("SSBU_TEST_MOD_PLAY");
+        const char *t = setting(SSBU_TEST_MOD_PLAY);
         if (t && !strcmp(t, "game")) { m.game ^= 0x6d6f64; m.ngame++; }
         if (t && !strcmp(t, "maybe")) { m.maybe ^= 0x6d6f64; m.nmaybe++; }
         if (t && *t) fprintf(stderr, "[mods] SSBU_TEST_MOD_PLAY=%s: said as if they were others\n", t);
@@ -213,7 +214,7 @@ static DWORD WINAPI read_own(LPVOID arg) {
 }
 void mod_play_start(void) {
     static LONG done;
-    const char *e = getenv("SSBU_MOD_PLAY");
+    const char *e = setting(SSBU_MOD_PLAY);
     if ((e && *e == '0') || !rt_data_dir || InterlockedExchange(&done, 1)) return;
     HANDLE h = CreateThread(NULL, 0, read_own, NULL, 0, NULL);
     if (h) { SetThreadPriority(h, THREAD_PRIORITY_BELOW_NORMAL); CloseHandle(h); }

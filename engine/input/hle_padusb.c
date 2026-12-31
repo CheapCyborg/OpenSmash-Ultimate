@@ -25,6 +25,7 @@
 #include <math.h>
 #include <wchar.h>
 
+#include "include/engine/setting.h"
 #include "input/padusb.h"
 
 #if !defined _WIN32 && !defined __APPLE__   /* (macOS: macos/gcadapter.c) */
@@ -242,7 +243,7 @@ void padusb_set_switch(int on) {
 }
 static int gc_switch(void) {
     static int env = -2;   /* (read once: another thread's putenv would not be safe against a getenv here) */
-    if (env == -2) { const char *e = getenv("SSBU_GC_SWITCH"); env = e && !strcmp(e, "0") ? 0 : e && !strcmp(e, "1") ? 1 : -1; }
+    if (env == -2) { const char *e = setting(SSBU_GC_SWITCH); env = e && !strcmp(e, "0") ? 0 : e && !strcmp(e, "1") ? 1 : -1; }
     return env >= 0 ? env : switch_cfg;
 }
 
@@ -764,7 +765,7 @@ static DWORD WINAPI finder_thread(LPVOID unused) {
 }
 
 const char *padusb_start(void) {
-    const char *env = getenv("SSBU_GC_USB");
+    const char *env = setting(SSBU_GC_USB);
     if (env && !strcmp(env, "0")) return NULL;
     if (!load_api()) { fprintf(stderr, "[input] no setupapi/hid: GameCube adapters through SDL only\n"); return NULL; }
     HANDLE t = CreateThread(NULL, 0, finder_thread, NULL, 0, NULL);

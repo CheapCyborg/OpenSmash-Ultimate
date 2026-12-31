@@ -1,4 +1,5 @@
 /* The first draw with a pipeline this start has not loaded (gpu_vk_ask.h). The drawing thread's alone, but for the report. */
+#include "include/engine/setting.h"
 #include "gfx/vk/gpu_vk_ask.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,7 +15,7 @@ static u64 asked[VK_ASK_KINDS], found[VK_ASK_KINDS], spent[VK_ASK_KINDS], longes
 static u64 at_frame = ~0ull, in_frame;
 
 void vk_ask_open(int can) {
-    const char *e = getenv("SSBU_VK_ASK");
+    const char *e = setting(SSBU_VK_ASK);
     int wanted = !(e && *e == '0');
     on[VK_ASK_PIPELINE] = wanted && can;
     on[VK_ASK_PROGRAM] = wanted;

@@ -39,6 +39,7 @@ typedef int SOCKET;
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/setting.h"
 #include "core/host.h"
 #include "net/net.h"
 #include "net/net_backend.h"
@@ -51,7 +52,7 @@ typedef int SOCKET;
 
 /* The game server in the game: SSBU_NEX_LOCAL=1 (tests) */
 static int nex_local(void) {
-    const char *v = getenv("SSBU_NEX_LOCAL");
+    const char *v = setting(SSBU_NEX_LOCAL);
     if (v && *v) return atoi(v) != 0;
     (void)net_configured();   /* (the network started on first use, as before) */
     return 0;
@@ -60,7 +61,7 @@ static int nex_local(void) {
 /* The server to log in to: 0 when online play is off (it needs the online lobby: a private
  * room's relay in the host's game has no game server - or the one in the game, SSBU_NEX_LOCAL). */
 static int online_server(char *host, size_t n, u16 *port) {
-    const char *v = getenv("SSBU_ONLINE_SERVER");
+    const char *v = setting(SSBU_ONLINE_SERVER);
     if (v && !strcmp(v, "off")) return 0;
     if (nex_local()) {   /* (the server in the game answers as 10.13.0.1 and nncs2 as 10.13.255.254, whatever was asked) */
         if (!net_configured()) return 0;
@@ -304,7 +305,7 @@ static const char *nex_part_of(void *ctx, u32 ip) {   /* (who may meet: game bui
 /* The players' fighter records (their GSP, DataStore 82 / 84) in nex_powers.bin beside the save folder, as
  * netplay_id.txt: the game asks for them at each login and shows the GSP they hold. */
 static void nex_powers_path(char *path, size_t n) {
-    const char *root = getenv("SSBU_DATA_ROOT");
+    const char *root = setting(SSBU_DATA_ROOT);
     if (root) snprintf(path, n, "%s/nex_powers.bin", root);
     else snprintf(path, n, "%s/../../nex_powers.bin", rt_data_dir);
 }

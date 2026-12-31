@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <time.h>
 
+#include "include/engine/setting.h"
 #include "net/nex/net_nex_int.h"
 
 #define N_PARTICIPANT_JOINED 3001
@@ -337,7 +338,7 @@ static int param_head(NexIn *s, ParamHead *h) {
 int nex_local_utc_min(void) {
     static int cached = 100000;
     if (cached != 100000) return cached;
-    const char *e = getenv("SSBU_QP_UTC_MIN");
+    const char *e = setting(SSBU_QP_UTC_MIN);
     if (e && *e) return cached = atoi(e);
     time_t t = time(NULL);
     struct tm g = *gmtime(&t), l = *localtime(&t);
@@ -639,7 +640,7 @@ static uint32_t ar_arena_id(NexServer *s, NexConn *c, NexIn *in, NexOut *out) {
  * bare String (the old parse). */
 static int arena_struct_on(void) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_NEX_ARENA_STRUCT"); on = !(e && e[0] == '0'); }
+    if (on < 0) on = setting_on(SSBU_NEX_ARENA_STRUCT);
     return on;
 }
 static uint32_t ar_56(NexServer *s, NexConn *c, NexIn *in, NexOut *out) {

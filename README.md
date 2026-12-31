@@ -56,7 +56,7 @@ The new foundation is there so that **a change is quick to build, easy to test, 
 | ✅ | **B1. Engine source** | One folder per part of the engine, with rules for who may use what |
 | ✅ | **C1. Start and stop** | One way in and one way out, so nothing is lost when the game closes |
 | 🧪 | **C2. Events** | The engine says what happened and features listen. Built and tested; an online match is still to be played |
-| 🔨 | **C3. Settings** | One table for the engine, the launcher and the documentation. **Being worked on** |
+| 🔨 | **C3. Settings** | Every engine switch is in one table now. **Being worked on:** one settings file instead of several |
 | ⬜ | **C4, C5** | Clear logs and crash reports; a clean start and end for every match |
 | ⬜ | **B2 to B5** | The recompiler and tools sorted, faster tests, the older code removed |
 | ⬜ | **D, E, F** | Features as plug-ins, one contract between launcher and engine, the largest files split |

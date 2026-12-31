@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "include/engine/setting.h"
 #include "net/net.h"
 #include "rollback/hle_rb_watch.h"
 
@@ -35,13 +36,13 @@ static double clock_ms(void) {
 }
 int rbw_on(void) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_RB_SPEC"); on = !(e && *e == '0'); }
+    if (on < 0) on = setting_on(SSBU_RB_SPEC);
     return on;
 }
 /* (SSBU_RB_SPEC_LOSS=<%>, tests: that share of the stream's messages lost, both ways) */
 static int lost(void) {
     static int pc = -1; static unsigned s = 0x9E3779B9u;
-    if (pc < 0) { const char *e = getenv("SSBU_RB_SPEC_LOSS"); pc = e ? atoi(e) : 0; }
+    if (pc < 0) { const char *e = setting(SSBU_RB_SPEC_LOSS); pc = e ? atoi(e) : 0; }
     if (pc <= 0) return 0;
     s ^= s << 13; s ^= s >> 17; s ^= s << 5;
     return (int)(s % 100) < pc;
@@ -264,7 +265,7 @@ void rbw_ask(unsigned ip, unsigned key) {
 }
 void rbw_watch_begin(unsigned ip, unsigned match, int players) {
     static int hold = -1;
-    if (hold < 0) { const char *e = getenv("SSBU_RB_SPEC_HOLD"); hold = e && atoi(e) > 0 ? atoi(e) : 60; }   /* (frames buffered before it starts, and after it ran dry) */
+    if (hold < 0) { const char *e = setting(SSBU_RB_SPEC_HOLD); hold = e && atoi(e) > 0 ? atoi(e) : 60; }   /* (frames buffered before it starts, and after it ran dry) */
     AcquireSRWLockExclusive(&lock);
     if (!watching || w.match != match) {
         watching = rbs_watch_begin(&w, match, players, (uint32_t)hold);

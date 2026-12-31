@@ -18,7 +18,7 @@ class LinuxRollback(unittest.TestCase):
         allowed = k[k.index("int kernel_rb_auto_allowed(void) {"):k.index("int kernel_rb_switch(void) {")]
         self.assertRegex(allowed, r"#if defined\(_WIN32\)[^\n]*\s+return 1;", "Windows unchanged")
         linux = allowed[allowed.index("defined(__linux__)"):allowed.index("#else")]
-        self.assertIn('getenv("SSBU_RB_LINUX")', linux)
+        self.assertIn('setting(SSBU_RB_LINUX)', linux)
         self.assertIn("if (l && *l) return *l != '0';", linux, "set: 0 off, anything else on")
         self.assertIn("return rt_ww_mode()[0] == 'k';", linux, "not set: on where the kernel lists the written pages")
         w = read("engine", "platform/posix/win32.c")
@@ -26,7 +26,7 @@ class LinuxRollback(unittest.TestCase):
         self.assertRegex(allowed, r"#if[^\n]*defined\(__APPLE__\)\s+return 1;", "macOS: by default too, since 0.6.4")
         switch = k[k.index("int kernel_rb_switch(void) {"):]
         switch = switch[:switch.index("\n}\n")]
-        self.assertLess(switch.index('getenv("SSBU_RB")'), switch.index("kernel_rb_auto_allowed()"), "SSBU_RB=1 still turns it on")
+        self.assertLess(switch.index('setting(SSBU_RB)'), switch.index("kernel_rb_auto_allowed()"), "SSBU_RB=1 still turns it on")
         self.assertLess(switch.index("kernel_rb_auto_allowed()"), switch.index("kernel_rb_wanted || kernel_rb_online"))
 
     def test_log(self):

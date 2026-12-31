@@ -42,6 +42,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/setting.h"
 #include "core/play_state.h"
 #include "core/events.h"
 #include "core/host.h"
@@ -189,7 +190,7 @@ void fighter_registry_scan(void) {
     static LONG done;
     if (InterlockedExchange(&done, 1)) return;
     if (game_alone()) return;
-    const char *root = getenv("SSBU_CHARACTERS");
+    const char *root = setting(SSBU_CHARACTERS);
     if (!root || !root[0]) return;
     if (rt_main_kind_room >= 0 && rt_main_kind_room <= 0x5e) {
         nm_log("[registry] SSBU_CHARACTERS=%s: NO NEW FIGHTER: this program's main was built without room for new fighter kinds "
@@ -228,7 +229,7 @@ void fighter_registry_scan(void) {
     } while (FindNextFileA(h, &fd));
     FindClose(h);
     qsort(g_nm, (size_t)g_nm_count, sizeof g_nm[0], nm_cmp_fighter);
-    const char *bin = getenv("SSBU_FIGHTER_BIN");
+    const char *bin = setting(SSBU_FIGHTER_BIN);
     for (int i = 0; i < g_nm_count; i++) {
         NewMod *nm = &g_nm[i];
         if (nm->f.kind < 0 && i < 16) nm->f.kind = 0x5e + i;   /* "auto": the first free kind numbers, in name order; the 17th on
@@ -247,7 +248,7 @@ void fighter_registry_scan(void) {
                nm->dll_path[0] ? nm->dll_path : "(none)", nm->f.folder, nm->f.own_name);
     }
     if (g_nm_count) {
-        const char *mods = getenv("SSBU_MODS");
+        const char *mods = setting(SSBU_MODS);
         if (!(mods && mods[0])) {
             char exe[MAX_PATH * 2];
             DWORD n = GetModuleFileNameA(NULL, exe, MAX_PATH);
@@ -255,7 +256,7 @@ void fighter_registry_scan(void) {
             snprintf(exe + n, sizeof exe - n, "registry_bin");
             _putenv_s("SSBU_MODS", exe);
         }
-        nm_log("[registry] %d new fighter(s) from %s; components from %s; main's kinds: 0x%x%s", g_nm_count, root, getenv("SSBU_MODS"),
+        nm_log("[registry] %d new fighter(s) from %s; components from %s; main's kinds: 0x%x%s", g_nm_count, root, setting(SSBU_MODS),
                rt_main_kind_room, rt_main_kind_room < 0 ? " (not known: linked other than by tools/recomp.py link)" : "");
     } else nm_log("[registry] SSBU_CHARACTERS=%s: no sub-folder with a fighter.json: no new fighter", root);
 }
@@ -423,7 +424,7 @@ static void nm_h_fnhash(Ctx *c, void *user) {   /* lib::L2CAgent::sv_set_functio
     u64 agent = c->x[0], h = c->x[2] & 0xffffffffffull;
     g_nm_o_fnhash(c);
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_REG_OWNSCRIPTS"); on = !(e && e[0] == '0'); }
+    if (on < 0) on = setting_on(SSBU_REG_OWNSCRIPTS);
     if (on && nm && nm->active && t_nm_current == nm && !t_nm_weapon && t_nm_cat_agent != agent) {
         int cat = nm_cat_of_hash(nm, h);
         if (cat >= 0) {
@@ -493,7 +494,7 @@ static void nm_h_factory(Ctx *c, void *user) {
     int k = (int)(intptr_t)user;
     NewMod *nm = t_nm_current;
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_REG_FACTORY"); on = !(e && e[0] == '0'); }
+    if (on < 0) on = setting_on(SSBU_REG_FACTORY);
     if (on && nm && nm->active && nm == g_nm_fact[k].nm && nm_own_at(nm, (u32)(g_nm_fact[k].addr - nm->dbase))) {
         u64 keep[31];
         memcpy(keep, c->x, sizeof keep);
@@ -611,7 +612,7 @@ static int nm_writable(void *p) {
 static long g_nm_slot0;
 static int nm_slot0(char *buf) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_REG_SLOT0"); on = !(e && e[0] == '0'); }
+    if (on < 0) on = setting_on(SSBU_REG_SLOT0);
     if (!on) return 0;
     char out[512];
     snprintf(out, sizeof out, "%s", buf);
@@ -633,7 +634,7 @@ static void nm_owner_set(const char *name) { t_nm_owner = name ? nm_find(name) :
 static int nm_owner_path(char *buf, u64 lr) {
     NewMod *nm = t_nm_owner;
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_REG_OWNPATH"); on = !(e && e[0] == '0'); }
+    if (on < 0) on = setting_on(SSBU_REG_OWNPATH);
     if (!nm || !on || !strchr(buf, '/')) return 0;
     size_t ln = strlen(nm->f.name), ld = strlen(nm->f.donor), n = strlen(buf);
     if (n >= 250 || nm_stristr(buf, nm->f.name)) return 0;
@@ -779,7 +780,7 @@ static void nm_h_portrait(Ctx *c, void *user) {
     u32 colour = (u32)c->x[1], type = (u32)c->x[2];
     g_nm_o_portrait(c);
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_REG_PORTRAIT"); on = !(e && e[0] == '0'); }
+    if (on < 0) on = setting_on(SSBU_REG_PORTRAIT);
     for (int i = 0; i < g_nm_count; i++) {
         NewMod *nm = &g_nm[i];
         char t[320], own[320] = "";
@@ -905,7 +906,7 @@ static void nm_start(void) {
                n3 ? "installed" : "FAILED");
     }
     int fr = 0;
-    const char *ef = getenv("SSBU_REG_FRAME");
+    const char *ef = setting(SSBU_REG_FRAME);
     if (!(ef && ef[0] == '0')) fr = g_api->install_name("_ZN7lua2cpp16L2CFighterCommon31sys_line_system_control_fighterEv", nm_h_frame, NULL, &g_nm_o_frame);
     nm_log("[registry] runtime hooks: path formatter %#llx %s, sv_set_function_hash %s, sv_set_status_func %s, %d of %d other path builders, picture path %s, "
            "per-frame line %s", (unsigned long long)NM_FORMATTER, a ? "installed" : "FAILED", b ? "installed" : "FAILED", d ? "installed" : "FAILED", e,

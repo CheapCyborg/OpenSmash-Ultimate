@@ -7,6 +7,8 @@ import subprocess
 import tempfile
 import unittest
 
+from setting_h import SETTING_H
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -110,7 +112,7 @@ int main(void) {
         with tempfile.TemporaryDirectory() as tmp:
             src = Path(tmp) / 'hid_plugin.c'
             exe = Path(tmp) / ('hid_plugin.exe' if os.name == 'nt' else 'hid_plugin')
-            src.write_text(harness)
+            src.write_text(SETTING_H + harness)
             build = subprocess.run([compiler, '-std=c11', '-Wall', '-Wextra', '-Werror', '-Wno-unused-function',
                                     str(src), '-o', str(exe)], capture_output=True, text=True)
             if build.returncode:
@@ -123,7 +125,7 @@ int main(void) {
     def test_switch_off_runs_the_sdk_code(self):
         source = (ROOT / 'engine/input/hle_hid.c').read_text()
         tail = source[source.index('static int hid_plugin_on(void)'):]
-        self.assertIn('getenv("SSBU_HID_PLUGIN")', tail)
+        self.assertIn('setting(SSBU_HID_PLUGIN)', tail)
         wraps = [line for line in tail.splitlines() if line.startswith('HLE_WRAP_EXPORT(')]
         self.assertGreaterEqual(len(wraps), 10)
         for line in wraps:

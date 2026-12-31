@@ -100,6 +100,7 @@ typedef int SOCKET;
 #include <string.h>
 #include <time.h>
 
+#include "include/engine/setting.h"
 #include "core/config_folder.h"
 #include "core/host.h"
 #include "mods/mod_diff.h"
@@ -168,7 +169,7 @@ static void send_failed(int err, int n, const struct sockaddr_in *to) {
         LONG was = InterlockedCompareExchange(&said[i], key, 0);
         if (was == key) return;
         if (was) continue;
-        const char *off = getenv("SSBU_NET_SEND_ERRORS");
+        const char *off = setting(SSBU_NET_SEND_ERRORS);
         if (off && !strcmp(off, "0")) return;
 #ifdef _WIN32
         fprintf(stderr, "[net] the system did not send a packet of %d bytes to %s: error %d\n", n, to_lobby ? "the lobby" : "another player", err);
@@ -286,7 +287,7 @@ static char ticket[320];
 static u64 ticket_read_at;
 static u64 now_ms(void);
 static void ticket_refresh(void) {
-    const char *t = getenv("SSBU_ONLINE_TICKET"), *f = getenv("SSBU_ONLINE_TICKET_FILE");
+    const char *t = setting(SSBU_ONLINE_TICKET), *f = setting(SSBU_ONLINE_TICKET_FILE);
     if (t && *t) snprintf(ticket, sizeof ticket, "%s", t);
     else if (f && *f && (!ticket_read_at || now_ms() - ticket_read_at >= 5000)) {
         ticket_read_at = now_ms();
@@ -310,7 +311,7 @@ static void ticket_refresh(void) {
  * no launcher at all, and "sign in in the launcher" cannot be done there. */
 static volatile LONG no_ticket;
 static const char *no_ticket_hint(void) {
-    const char *lv = getenv("OPENSMASH_LAUNCHER_VERSION"), *f = getenv("SSBU_ONLINE_TICKET_FILE");
+    const char *lv = setting(OPENSMASH_LAUNCHER_VERSION), *f = setting(SSBU_ONLINE_TICKET_FILE);
     if ((lv && *lv) || (f && *f)) return "SIGN IN in the OpenSmash launcher, then join again";
 #ifdef _WIN32
     return "this launcher is too old to sign in: get the new OpenSmash.exe (tools\\build_launcher.ps1 with the .NET 8 SDK, or an update), then SIGN IN";
@@ -322,7 +323,7 @@ static const char *no_ticket_hint(void) {
 /* online_name.txt (one is picked and kept there when it is missing), where SSBU_NET_NAME does not say a name. */
 static void name_from_file(void) {
     char line[256];
-    if (getenv("SSBU_NET_NAME")) return;
+    if (setting(SSBU_NET_NAME)) return;
     if (!settings_line_read(config_path(CONFIG_ONLINE_NAME), line, sizeof line) || !line[0]) {
         snprintf(line, sizeof line, "Player%04u", 1000 + (unsigned)(GetTickCount64() * 2654435761u >> 7) % 9000);
         settings_line_write(config_path(CONFIG_ONLINE_NAME), line);
@@ -335,7 +336,7 @@ static void name_from_file(void) {
  * settings stay as they are. It wins over SSBU_NET_RELAY and SSBU_NET_ROOM, which the macOS and Linux scripts set from
  * those settings. 0: none of it, 1: Host, 2: Join. */
 static const char *private_target(void) {
-    const char *v = getenv("SSBU_PRIVATE_PLAY");
+    const char *v = setting(SSBU_PRIVATE_PLAY);
     return v && *v ? v : NULL;
 }
 int net_private_play(void) {
@@ -353,7 +354,7 @@ static void configure_from_files(void) {
     else if (!hosting && _stricmp(host, "lan"))   /* (2124-0300 with no reason in the log: a server typed in by hand) */
         fprintf(stderr, "[net] lobby server set by hand in online_server.txt: %s (not the official lobby; \"auto\" there is the official one)\n", host);
     snprintf(relay_text, sizeof relay_text, "%s", host);
-    if (code[0] && !getenv("SSBU_NET_ROOM")) { snprintf(room, sizeof room, "%s", code); room_named = 1; }
+    if (code[0] && !setting(SSBU_NET_ROOM)) { snprintf(room, sizeof room, "%s", code); room_named = 1; }
     name_from_file();
     /* (v0.5.0: online_direct.txt does not turn direct paths on with a lobby server: they show the player's
      * address, so they are off there unless SSBU_NET_DIRECT=1 asks for them with another lobby. It is read for private
@@ -397,10 +398,10 @@ int net_rollback_default(void) {
     static int v = -1;
     if (v >= 0) return v;
     char line[256], host[256] = "";
-    const char *h = getenv("SSBU_NET_HOST"), *r = getenv("SSBU_NET_RELAY");
+    const char *h = setting(SSBU_NET_HOST), *r = setting(SSBU_NET_RELAY);
     v = 0;
     /* This can run before backend registration (the rollback constructor). */
-    const char *backend = getenv("SSBU_NET_BACKEND");
+    const char *backend = setting(SSBU_NET_BACKEND);
     if (backend && !_stricmp(backend, "yuzu")) return v;
     /* (alpha.3's players found rollback unplayable and #201 made the game's own netcode the default) */
     /* (on again by default since 2026-11-11: catch-ups fit in a frame - over 16.7 ms in under 1 % at 40 ms one way, about
@@ -435,31 +436,31 @@ static BOOL CALLBACK configure_once(PINIT_ONCE once, void *param, void **ctx) {
     (void)once; (void)param; (void)ctx;
     if (net_backend_candidate && net_backend_candidate->selected()) {
         net_backend=net_backend_candidate; configured=1;
-        const char *log=getenv("SSBU_NET_LOG"); if(log) logging=atoi(log);
+        const char *log=setting(SSBU_NET_LOG); if(log) logging=atoi(log);
         return TRUE;
     }
-    const char *h = getenv("SSBU_NET_HOST"), *r = getenv("SSBU_NET_RELAY"), *v;
+    const char *h = setting(SSBU_NET_HOST), *r = setting(SSBU_NET_RELAY), *v;
     hosting = h && *h && strcmp(h, "0");
     if (private_target()) { r = private_target(); hosting = 0; }
     if (r && !_stricmp(r, "host")) hosting = 1;   /* (the macOS and Linux launchers pass the file's first word) */
-    if ((v = getenv("SSBU_NET_PORT")) && atoi(v) > 0 && atoi(v) < 65536) port = (u16)atoi(v);
-    if (!private_target() && (v = getenv("SSBU_NET_ROOM")) && *v) { snprintf(room, sizeof room, "%s", v); room_named = 1; }
-    if ((v = getenv("SSBU_NET_NAME")) && *v) snprintf(name, sizeof name, "%s", v);
-    if ((v = getenv("SSBU_NET_LOG"))) logging = atoi(v) > 0 ? atoi(v) : 1;
-    if ((v = getenv("SSBU_NET_DIRECT"))) direct_ok = !strcmp(v, "1");
+    if ((v = setting(SSBU_NET_PORT)) && atoi(v) > 0 && atoi(v) < 65536) port = (u16)atoi(v);
+    if (!private_target() && (v = setting(SSBU_NET_ROOM)) && *v) { snprintf(room, sizeof room, "%s", v); room_named = 1; }
+    if ((v = setting(SSBU_NET_NAME)) && *v) snprintf(name, sizeof name, "%s", v);
+    if ((v = setting(SSBU_NET_LOG))) logging = atoi(v) > 0 ? atoi(v) : 1;
+    if ((v = setting(SSBU_NET_DIRECT))) direct_ok = !strcmp(v, "1");
     /* (tests) SSBU_NET_TEST_NAT=1..4: a router of one kind between this game and the others (sim_out
      * below); SSBU_NET_TEST_BLOCK=<seconds after the game started>: drop every direct packet
      * from then on, as if a firewall closed the path (0: from the start) */
-    if ((v = getenv("SSBU_NET_TEST_NAT"))) test_nat = atoi(v) > 0 && atoi(v) <= 4 ? atoi(v) : 0;
-    if ((v = getenv("SSBU_NET_TEST_UPNP"))) sim_upnp = atoi(v) > 0;
-    if ((v = getenv("SSBU_NET_TEST_LEARN"))) learn_ok = atoi(v) != 0;
-    if ((v = getenv("SSBU_NET_TEST_BLOCK")) && *v) {
+    if ((v = setting(SSBU_NET_TEST_NAT))) test_nat = atoi(v) > 0 && atoi(v) <= 4 ? atoi(v) : 0;
+    if ((v = setting(SSBU_NET_TEST_UPNP))) sim_upnp = atoi(v) > 0;
+    if ((v = setting(SSBU_NET_TEST_LEARN))) learn_ok = atoi(v) != 0;
+    if ((v = setting(SSBU_NET_TEST_BLOCK)) && *v) {
         u64 age = process_age_ms(), at = (u64)(atof(v) * 1000);
         test_block_at = now_ms() + (at > age ? at - age : 0);
     }
     /* SSBU_NET_TEST_LOSE=<seconds>[,<seconds>]: from the first to the second after the game started (without it: for good) direct
      * packets vanish both ways and neither game is told, as when a router drops the path in a fight; =@<file>: while it exists */
-    if ((v = getenv("SSBU_NET_TEST_LOSE")) && *v == '@') snprintf(test_lose_file, sizeof test_lose_file, "%s", v + 1);
+    if ((v = setting(SSBU_NET_TEST_LOSE)) && *v == '@') snprintf(test_lose_file, sizeof test_lose_file, "%s", v + 1);
     else if (v && *v) {
         double from = 0, to = 0;
         int got = sscanf(v, "%lf,%lf", &from, &to);
@@ -469,9 +470,9 @@ static BOOL CALLBACK configure_once(PINIT_ONCE once, void *param, void **ctx) {
     }
     /* LAN discovery (below): SSBU_NET_LAN=0, no beacons when hosting; (tests) SSBU_NET_LAN_PORT, the beacons' port, and
      * SSBU_NET_LAN_TEST=1, beacons to 127.0.0.1 only (unicast, where multicast loopback is not to be counted on) */
-    if ((v = getenv("SSBU_NET_LAN")) && !strcmp(v, "0")) lan_announce = 0;
-    if ((v = getenv("SSBU_NET_LAN_PORT")) && atoi(v) > 0 && atoi(v) < 65536) lan_port = (u16)atoi(v);
-    if ((v = getenv("SSBU_NET_LAN_TEST"))) lan_test = atoi(v) > 0;
+    if ((v = setting(SSBU_NET_LAN)) && !strcmp(v, "0")) lan_announce = 0;
+    if ((v = setting(SSBU_NET_LAN_PORT)) && atoi(v) > 0 && atoi(v) < 65536) lan_port = (u16)atoi(v);
+    if ((v = setting(SSBU_NET_LAN_TEST))) lan_test = atoi(v) > 0;
     if (hosting) snprintf(relay_text, sizeof relay_text, "127.0.0.1:%u", port);
     else if (r && *r) {
         /* (the macOS and Linux launchers pass online_server.txt's first word as SSBU_NET_RELAY: "auto", "na" and "eu"
@@ -490,13 +491,13 @@ static BOOL CALLBACK configure_once(PINIT_ONCE once, void *param, void **ctx) {
     /* (the Direct connections setting, online_direct.txt, is this case's switch: "off" there and a private room goes
      * through its host's game alone and is not announced, as before 0.5.0 - the menu's row and its "Not announced: Direct
      * connections are off" say exactly that. It changes nothing with a lobby server.) */
-    if (!getenv("SSBU_NET_DIRECT") && (hosting || lan_mode)) {
+    if (!setting(SSBU_NET_DIRECT) && (hosting || lan_mode)) {
         char off[16];
         direct_ok = !(settings_line_read(config_path(CONFIG_ONLINE_DIRECT), off, sizeof off) && !_strnicmp(off, "off", 3));
     }
     configured = hosting || relay_text[0];
     proto_wanted = NET_PROTOCOL_DEFAULT;   /* SSBU_NET_PROTOCOL=2|3, else online_protocol.txt's; hosting: its own relay's, 2 */
-    if ((v = getenv("SSBU_NET_PROTOCOL")) && (atoi(v) == NET_PROTOCOL || atoi(v) == NET_PROTOCOL_V3)) proto_wanted = atoi(v);
+    if ((v = setting(SSBU_NET_PROTOCOL)) && (atoi(v) == NET_PROTOCOL || atoi(v) == NET_PROTOCOL_V3)) proto_wanted = atoi(v);
     else if (configured && !hosting) proto_wanted = protocol_from_file(proto_wanted);
     if (hosting || lan_mode) proto_wanted = NET_PROTOCOL;   /* (a private room's relay: version 2) */
     proto = proto_wanted;
@@ -506,7 +507,7 @@ static BOOL CALLBACK configure_once(PINIT_ONCE once, void *param, void **ctx) {
          * that cannot be read: all through the relay. Quickplay and Ranked always are: the lobby introduces nobody there. online_direct.txt is
          * not read here: the launchers wrote "off" in it for the official lobby, a choice nobody made) */
         char v2[16];
-        const char *e = getenv("SSBU_NET_ROOMS_RELAY");
+        const char *e = setting(SSBU_NET_ROOMS_RELAY);
         int relay = e && *e ? strcmp(e, "0") != 0
                             : !(settings_line_read(config_path(CONFIG_ONLINE_ROOMS_RELAY), v2, sizeof v2) && !_strnicmp(v2, "off", 3));
         official = 1;
@@ -771,7 +772,7 @@ static int stun_answer(const u8 *p, int n) {   /* (relay thread) a Binding succe
 }
 
 static int stun_query(void) {   /* (upnp_thread) 1: stun_ip / stun_port are the relay's outside address */
-    const char *e = getenv("SSBU_ONLINE_STUN");
+    const char *e = setting(SSBU_ONLINE_STUN);
     char server[128];
     snprintf(server, sizeof server, "%s", e && *e ? e : "stun.l.google.com:19302");
     if (!_stricmp(server, "off") || !strcmp(server, "0") || relay_sock == INVALID_SOCKET) return 0;
@@ -1940,7 +1941,7 @@ static void map_close(void) {
 static DWORD WINAPI map_thread(LPVOID unused) {
     (void)unused;
     SetThreadDescription(GetCurrentThread(), L"netplay port mapping");
-    const char *test_gw = getenv("SSBU_NET_TEST_GATEWAY");
+    const char *test_gw = setting(SSBU_NET_TEST_GATEWAY);
     int testing = test_gw && *test_gw;
     u16 lp = local_port, ext = 0;
     memset(&map_gw, 0, sizeof map_gw);
@@ -1991,7 +1992,7 @@ static DWORD WINAPI map_thread(LPVOID unused) {
 }
 static void map_start(void) {   /* (client thread: joined a lobby, local_port known) */
     if (map_state || !local_port) return;
-    const char *u = getenv("SSBU_NET_UPNP"), *gw = getenv("SSBU_NET_TEST_GATEWAY");
+    const char *u = setting(SSBU_NET_UPNP), *gw = setting(SSBU_NET_TEST_GATEWAY);
     u32 lobby_ip = ntohl(relay_at.sin_addr.s_addr);
     int testing = gw && *gw;
     int nearby = bound_loopback || (lobby_ip >> 24) == 127 || (lobby_ip >> 24) == 10 || (lobby_ip >> 20) == 0xAC1 || (lobby_ip >> 16) == 0xC0A8;
@@ -2935,7 +2936,7 @@ static SOCKET client_socket(void) {
 #define MUTE_MS 2500
 static int muted(u64 t) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_NET_RESCUE"); on = !(e && !strcmp(e, "0")); }
+    if (on < 0) { const char *e = setting(SSBU_NET_RESCUE); on = !(e && !strcmp(e, "0")); }
     if (!on || !lobby || !direct_ok || !stat_introduced || unanswered < 2 || t - last_pong < MUTE_MS) return 0;
     for (int i = 0; i < npeers; i++) if (usable(&peers[i], t)) return 0;   /* (the players hear each other: it is the lobby that is away) */
     return 1;
@@ -3236,7 +3237,7 @@ static void start(void) {
             struct sockaddr_in a = {0};
             a.sin_family = AF_INET;
             a.sin_port = htons(port);
-            const char *only = getenv("SSBU_NET_BIND");   /* (an address to listen on alone, e.g. 127.0.0.1 for tests) */
+            const char *only = setting(SSBU_NET_BIND);   /* (an address to listen on alone, e.g. 127.0.0.1 for tests) */
             if (only && *only) inet_pton(AF_INET, only, &a.sin_addr);
             if (ntohl(a.sin_addr.s_addr) >> 24 == 127) lan_test = 1;   /* (a relay on loopback: announced to this PC's loopback only) */
             if (relay_sock == INVALID_SOCKET || bind(relay_sock, (struct sockaddr *)&a, sizeof a)) {
@@ -3249,7 +3250,7 @@ static void start(void) {
                 CloseHandle(CreateThread(NULL, 0, relay_thread, NULL, 0, NULL));
                 fprintf(stderr, "[net] hosting the relay on UDP port %u, room %s\n", port, room);
                 lan_announce_start();   /* (before UPnP's share file, which says whether the room is announced) */
-                const char *upnp = getenv("SSBU_NET_UPNP");   /* 0: leave the router alone */
+                const char *upnp = setting(SSBU_NET_UPNP);   /* 0: leave the router alone */
                 if (upnp && !strcmp(upnp, "0")) { lan_address(); upnp_state = 3; }
                 else CloseHandle(CreateThread(NULL, 0, upnp_thread, NULL, 0, NULL));
             }

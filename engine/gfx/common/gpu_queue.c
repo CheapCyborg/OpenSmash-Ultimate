@@ -18,6 +18,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 
+#include "include/engine/setting.h"
 #include "gfx/common/gpu.h"
 #include "input/input_seq.h"
 
@@ -203,7 +204,7 @@ static DWORD WINAPI gpu_thread(LPVOID unused) {
 
 static BOOL CALLBACK start(PINIT_ONCE o, PVOID p, PVOID *ctx) {
     (void)o; (void)p; (void)ctx;
-    const char *env = getenv("SSBU_GPU_THREAD");
+    const char *env = setting(SSBU_GPU_THREAD);
     enabled = !(env && *env == '0');
     count_draws = input_seq_on();
     if (enabled) {

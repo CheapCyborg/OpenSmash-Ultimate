@@ -16,6 +16,7 @@
 #include <psapi.h>
 #include <tlhelp32.h>
 
+#include "include/engine/setting.h"
 #include "diag/debug_profile.h"
 
 typedef unsigned long long U64;
@@ -402,7 +403,7 @@ static void report(U64 total, U64 busy) {
     FILE *f = fopen(path, "w");
     if (!f) { fprintf(stderr, "[profile] cannot write %s (errno %d)\n", path, errno); f = stderr; }
     fprintf(f, "Sampling profile: %.0f s, %llu samples (%llu busy, %llu in system calls - mostly waiting)\n\n", duration, total, busy, total - busy);
-    if (getenv("SSBU_PROFILE_RAW")) {   /* (tests: every stack sampled, raw, for tools that name the game DLL's functions from its map) */
+    if (setting(SSBU_PROFILE_RAW)) {   /* (tests: every stack sampled, raw, for tools that name the game DLL's functions from its map) */
         char rp[MAX_PATH + 8];
         snprintf(rp, sizeof rp, "%s.raw", path);
         FILE *r = fopen(rp, "w");
@@ -459,7 +460,7 @@ static void report(U64 total, U64 busy) {
         threads[best].reported = 1;
         fprintf(f, "\nThread %lu %ls (%.1f%% busy) - its busiest code (%% of its busy samples):\n", threads[best].tid,
                 threads[best].desc, 100.0 * best_busy / threads[best].samples);
-        busiest(f, s, n, pool, e, (int)best, best_busy, getenv("SSBU_PROFILE_TOP") ? atoi(getenv("SSBU_PROFILE_TOP")) : 25);   /* (SSBU_PROFILE_TOP: more lines, OpenSmash uncapped-fps) */
+        busiest(f, s, n, pool, e, (int)best, best_busy, setting(SSBU_PROFILE_TOP) ? atoi(setting(SSBU_PROFILE_TOP)) : 25);   /* (SSBU_PROFILE_TOP: more lines, OpenSmash uncapped-fps) */
     }
     call_paths(f);
     if (f != stderr) {
@@ -555,7 +556,7 @@ void profile_start(double seconds) {
     if (InterlockedCompareExchange(&running, 1, 0)) return;   /* one at a time */
     if (!table) table = malloc(sizeof *table * SLOTS);
     if (!stacks) stacks = malloc(sizeof *stacks * MAX_STACKS);
-    {   const char *e = getenv("SSBU_PROFILE_SECONDS");   /* (tests: another length than the caller's, e.g. a boot's few seconds) */
+    {   const char *e = setting(SSBU_PROFILE_SECONDS);   /* (tests: another length than the caller's, e.g. a boot's few seconds) */
         if (!gated && e && atof(e) > 0) seconds = atof(e); }
     duration = seconds;
     fprintf(stderr, "[profile] sampling for %.0f s%s\n", seconds, gated ? ", only the frames run again" : "");
@@ -766,7 +767,7 @@ static int by_cause_ms(const void *a, const void *b) {
 /* (gpu_d3d11.c, at each present) */
 void hitch_present(void) {
     if (hitch_ms < 0) {
-        const char *v = getenv("SSBU_HITCH");
+        const char *v = setting(SSBU_HITCH);
         hitch_ms = v ? atoi(v) : 0;
         if (hitch_ms > 0) {
             fprintf(stderr, "[hitch] logging frames over %d ms\n", hitch_ms);

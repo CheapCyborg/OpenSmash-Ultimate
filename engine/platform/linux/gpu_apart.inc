@@ -17,6 +17,7 @@
  * from before it: those pages are noted (ap_note), and the ones that differ from memory at the end count as written too.
  * SSBU_RB_LOAD_APART=0: off, the load waits. =2, tests: on, and the reads whose memory had been written again counted. */
 #include <sys/mman.h>
+#include "include/engine/setting.h"
 #define AP_PAGES 4096
 #define AP_HASH 16384
 volatile int gpu_apart_ask;
@@ -78,7 +79,7 @@ const u32 *gpu_apart_list(u32 entry) { u64 o = ap_off[entry - ap_first]; return 
 int gpu_apart_hold(u64 mark) {
     static int want = -1;
     if (want < 0) {
-        const char *e = getenv("SSBU_RB_LOAD_APART");
+        const char *e = setting(SSBU_RB_LOAD_APART);
         ap_check = e && *e == '2';
         want = !(e && *e == '0') && gfx_renderer() == RENDERER_VULKAN;   /* (the other renderer's reads do not look for the copies) */
         if (want && (ap.data = mmap(NULL, (size_t)AP_PAGES << 12, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0)) == MAP_FAILED) want = 0;

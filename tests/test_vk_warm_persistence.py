@@ -8,6 +8,7 @@ import unittest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 import cc
+from setting_h import SETTING_H  # noqa: E402
 
 
 class WarmPersistenceTests(unittest.TestCase):
@@ -105,7 +106,7 @@ int main(void) {
             harness = ('#include <stdlib.h>\n#undef _WIN32\n' + ('#define _WIN32 1\n' if windows else '') +
                        'static int pc_drop_mode, limits_vendor = %d;\nstatic int load_all(void) { return %d; }\n' % (vendor, all_) +
                        'static char *test_env(const char *n) { (void)n; return %s; }\n#define getenv test_env\n' %
-                       ('NULL' if switch is None else '"%s"' % switch) + block +
+                       ('NULL' if switch is None else '"%s"' % switch) + SETTING_H + block +
                        'int main(void) { pc_mode_read(); pc_mode_read(); return 40 + pc_drop_mode; }\n')
             with self.subTest(windows=windows, vendor=vendor, switch=switch, all=all_), tempfile.TemporaryDirectory() as directory:
                 src, exe = Path(directory) / 'drop.c', Path(directory) / 'drop.exe'
@@ -352,7 +353,7 @@ int main(void) {
     def run_c(self, text):
         with tempfile.TemporaryDirectory() as directory:
             src, exe = Path(directory) / 'piece.c', Path(directory) / 'piece.exe'
-            src.write_text(text, encoding='utf-8')
+            src.write_text(SETTING_H + text, encoding='utf-8')
             built = subprocess.run(
                 [cc.CLANG, '/nologo', *cc.LINK_FLAGS, str(src), '/Fo' + directory + os.sep, '/Fe' + str(exe),
                  '/link', *cc.LINK_OPTIONS] if os.name == 'nt' else ['cc', '-std=c11', str(src), '-o', str(exe)],

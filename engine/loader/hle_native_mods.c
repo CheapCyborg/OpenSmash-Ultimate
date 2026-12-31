@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/setting.h"
 #include "core/play_state.h"
 #include "core/events.h"
 #include "core/host.h"
@@ -177,7 +178,7 @@ void native_mods_load(void) {
     if (game_alone()) { fprintf(stderr, "[mod] %s: no native mod and no new fighter is loaded\n", game_alone()); return; }
     int n = 0;
     event_raise(EV_MODS_LOADING, NULL);   /* (first: a subscriber may set SSBU_MODS) */
-    const char *dir = getenv("SSBU_MODS");
+    const char *dir = setting(SSBU_MODS);
     if (dir && *dir) n += load_folder(dir);
     static char names[256][128];
     int count = mods_enabled_names(names, 256);

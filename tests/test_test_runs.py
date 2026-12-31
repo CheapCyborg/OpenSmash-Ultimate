@@ -110,13 +110,13 @@ class DocumentedTests(unittest.TestCase):
         doc, technical = DOC.read_text(encoding='utf-8'), (ROOT / 'docs' / 'dev' / 'how-it-works.md').read_text(encoding='utf-8')
         for name, source in self.SWITCHES.items():
             with self.subTest(name):
-                self.assertIn('getenv("%s")' % name, (ROOT / 'engine' / source).read_text(encoding='utf-8'))
+                self.assertRegex((ROOT / 'engine' / source).read_text(encoding='utf-8'), r'\bsetting(_on|_number)?\(%s\)' % name)
                 self.assertIn('`%s=' % name, doc)
                 self.assertIn('`%s`' % name, technical)
 
     def test_every_fight_switch_is_listed(self):
         text = (ROOT / 'engine' / 'game/fight_test/hle_fight_test.c').read_text(encoding='utf-8')
-        read = set(re.findall(r'getenv\("(SSBU_\w+)"\)', text))
+        read = set(re.findall(r'\bsetting(?:_on|_number)?\((SSBU_\w+)\)', text))
         self.assertEqual(read - set(self.SWITCHES), set())
         self.assertEqual(len(read), 12)
 

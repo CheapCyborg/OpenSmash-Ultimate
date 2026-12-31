@@ -12,6 +12,7 @@
  * Without marks: stores at SP plus a constant. Thread stacks are outside the alias area (the system's write watch, as before); a
  * guest fiber's stack is in it, and its pages always count as marked (rb_fiber_stack). */
 #pragma once
+#include "include/engine/setting.h"
 #define MK_PAGE (0x1000u >> RT_MARK_SHIFT)     /* blocks of a page: 16 */
 static int mk_on;                              /* this save or load goes by the marks */
 static u64 *mk_stack;                          /* a bit per alias page: a guest fiber's stack */
@@ -41,7 +42,7 @@ static void ph_forget_all(void);
 static int mk_use(void) {   /* (sync's start) */
     static int want = -1;
     if (want < 0) {
-        const char *e = getenv("SSBU_RB_MARKS"), *k = getenv("SSBU_RB_MARKS_CHECK");
+        const char *e = setting(SSBU_RB_MARKS), *k = setting(SSBU_RB_MARKS_CHECK);
         want = rt_marks_on && mk_stack_there() && !(e && *e == '0');
         if (want) {
             mk_diff = VirtualAlloc(NULL, SM_PAGES * sizeof *mk_diff, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);

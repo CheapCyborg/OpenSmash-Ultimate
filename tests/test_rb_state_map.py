@@ -21,7 +21,7 @@ def src(name):
 class StateMap(unittest.TestCase):
     def test_switch_and_fight(self):
         state, core = src('rollback/hle_rb_state.c'), src('rollback/hle_rb_core.c')
-        self.assertIn('getenv("SSBU_RB_SM")', state, 'SSBU_RB_SM=0 turns it off')
+        self.assertIn('setting(SSBU_RB_SM)', state, 'SSBU_RB_SM=0 turns it off')
         self.assertIn('rb_state_map_fight(1);', core, 'on at a fight\'s start')
         self.assertIn('rb_state_map_fight(0);', core, 'off at its end')
         self.assertIn('if (sm_wanted_fight && !sm_on && sm_want > 0) sm_begin(sm_seen_before);', state,
@@ -71,14 +71,14 @@ class Cooling(unittest.TestCase):
     lately, not everything it ever wrote (a mario-donkey fight: ~15,500 hot pages a save, ~1,500 written)."""
     def test_cooling(self):
         state = src('rollback/hle_rb_state.c')
-        self.assertIn('getenv("SSBU_RB_SM_COOL")', state)
+        self.assertIn('setting(SSBU_RB_SM_COOL)', state)
         self.assertIn('else sm_streaks(clock); }', state, "after the copies, with the save's clock")
         # never the GPU's pages (its thread is not held) nor the left-out ones (the shadow does not follow them)
         self.assertIn('if (cool_on && !((gpu_word(wi) | skip_word(wi)) & m) && ++sm_idle[a] >= SM_COOL && is_present(c, w * 64 + z)) cool |= m;', state)
         # a write by a thread not held between the questions and the protection: asked again, opened again
         self.assertIn('if (chi) sm_cool_check(clo, chi, save_clock);', state)
         self.assertIn('if (sm_bit(sm_cold, k)) { sm_open_locked(k, k + 1); sm_cool_back++; }', state)
-        self.assertIn('getenv("SSBU_RB_SM_COOL_CHECK")', state, 'the test switch comparing cooled pages with the shadow')
+        self.assertIn('setting_number(SSBU_RB_SM_COOL_CHECK)', state, 'the test switch comparing cooled pages with the shadow')
 
 
 class Owners(unittest.TestCase):
@@ -89,12 +89,12 @@ class Owners(unittest.TestCase):
         for a in ('0x710392e1f0', '0x710392e290', '0x710392e330', '0x710392eb40'):
             self.assertIn(a, m, 'a jemalloc entry point (13.0.5)')
         self.assertIn('rb_map_install();', fs, 'hooked once the RomFS is mounted')
-        self.assertIn('getenv("SSBU_RB_MAP")', m, 'SSBU_RB_MAP=0: no hooks, every page in')
+        self.assertIn('setting(SSBU_RB_MAP)', m, 'SSBU_RB_MAP=0: no hooks, every page in')
         # (0.5.6) off unless SSBU_RB_MAP=1 or the census: the hooks cost offline play in a game started online
         self.assertIn("if (!rb_on || (e && *e == '0') || (!(e && *e) && !census_asked)) {", m)
         self.assertIn("int census_asked = cz && *cz && *cz != '0';", m)
-        self.assertIn('getenv("SSBU_RB_MAP_SKIP")', m)
-        self.assertIn('getenv("SSBU_RB_MAP_CENSUS")', m)
+        self.assertIn('setting(SSBU_RB_MAP_SKIP)', m)
+        self.assertIn('setting(SSBU_RB_MAP_CENSUS)', m)
         self.assertIn('{0x7103816ef4ull, 0},', m, "the graphics module's 16 MB buffers")
         self.assertIn('{0x710355a3b8ull, 0x71000a3fd8ull},', m, 'the 8 MB block')
         # only whole pages of a block are left out
@@ -144,15 +144,15 @@ class RunAhead(unittest.TestCase):
     def test_save_on_own_fibers(self):
         state, core = src('rollback/hle_rb_state.c'), src('rollback/hle_rb_core.c')
         self.assertIn('if ((rb_save_home_only || save_home) && away_from_home(c->thread)) {', state)
-        self.assertIn('getenv("SSBU_RB_SAVE_HOME")', state, 'net rollback saves wait for the jobs too (off: =0)')
-        self.assertIn('getenv("SSBU_RB_SAVE_RETRY_MS")', state)
+        self.assertIn('setting_on(SSBU_RB_SAVE_HOME)', state, 'net rollback saves wait for the jobs too (off: =0)')
+        self.assertIn('setting(SSBU_RB_SAVE_RETRY_MS)', state)
         self.assertIn('rb_save_home_only = 1;\n        if (jobs) rb_save_gate = ra_jobs_idle;\n        int r = rb_save(c, frame);\n'
                       '        rb_save_home_only = 0;\n        rb_save_gate = NULL;', core, 'run-ahead\'s saves only')
 
     def test_runahead_save_waits_for_the_task_jobs(self):
         state, core = src('rollback/hle_rb_state.c'), src('rollback/hle_rb_core.c')
         self.assertIn('rb_save_gate', state, 'checked again with every thread held')
-        self.assertIn('getenv("SSBU_RA_JOBS")', core)
+        self.assertIn('setting(SSBU_RA_JOBS)', core)
         self.assertIn('ra_jobs_mine != ra_jobs_gen + 1', core, 'a batch noted before the last load counts as none')
         self.assertIn('ra_jobs_loaded();', core, 'the counts start again after each load')
 

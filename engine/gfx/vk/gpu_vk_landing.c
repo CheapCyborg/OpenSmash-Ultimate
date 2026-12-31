@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "include/engine/setting.h"
 /* Readable memory past the top of the stacks of the threads that make Vulkan pipelines (gpu_vk.c's makers, warm
  * threads and preparation), for NVIDIA's shader compiler on GeForce RTX 50 cards (nvgpucomp64.dll, called by
  * nvoglv64.dll), which reads PAST THE TOP of the stack of the thread that asked for the pipeline.
@@ -39,13 +40,13 @@
 static int mode_v = -1, mb_v, fill_v;
 static void settings(void) {
     if (mode_v >= 0) return;
-    const char *e = getenv("SSBU_VK_STACK_LANDING");
+    const char *e = setting(SSBU_VK_STACK_LANDING);
     int m = 2;
     if (e && *e) m = *e == '0' ? 0 : *e == '1' && !e[1] ? 1 : 2;
-    const char *s = getenv("SSBU_VK_STACK_LANDING_MB");
+    const char *s = setting(SSBU_VK_STACK_LANDING_MB);
     int mb = s && *s ? atoi(s) : 16;
     mb_v = mb < 1 ? 1 : mb > 256 ? 256 : mb;
-    const char *f = getenv("SSBU_VK_STACK_LANDING_FILL");
+    const char *f = setting(SSBU_VK_STACK_LANDING_FILL);
     int fill = 0xff;
     if (f && *f) {
         if (!_stricmp(f, "zero") || !strcmp(f, "0")) fill = 0;

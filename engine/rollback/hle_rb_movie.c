@@ -24,6 +24,7 @@
  *
  * Both frames are part of a state (hle_rb_movie.h). Without that, a prepare_movie of a frame run on a wrong guess while a movie played
  * stayed after the load that took its frame back: start_at was -1 on that PC alone, and there the movie never ended by the rule. */
+#include "include/engine/setting.h"
 #include "core/host.h"
 #include "core/frame_hooks.h"
 #include "rollback/hle_rb_movie.h"
@@ -52,8 +53,8 @@ static long long said_prep, said_end, waits, waits_ms, waits_failed;
 
 static int movie_switch(void) {
     if (movie_frames < 0) {
-        const char *e = getenv("SSBU_RB_MOVIE_FRAMES"), *s = getenv("SSBU_RB_CLOCK_STALL_SYNC"), *p = getenv("SSBU_RB_MOVIE_PREP_FRAMES"),
-                   *n = getenv("SSBU_RB_MOVIE_END_FRAMES"), *w = getenv("SSBU_RB_MOVIE_WAIT_MS"), *d = getenv("SSBU_RB_MOVIE_END_2D_FRAMES");
+        const char *e = setting(SSBU_RB_MOVIE_FRAMES), *s = setting(SSBU_RB_CLOCK_STALL_SYNC), *p = setting(SSBU_RB_MOVIE_PREP_FRAMES),
+                   *n = setting(SSBU_RB_MOVIE_END_FRAMES), *w = setting(SSBU_RB_MOVIE_WAIT_MS), *d = setting(SSBU_RB_MOVIE_END_2D_FRAMES);
         movie_frames = !(e && *e == '0') && !(s && *s == '0');
         if (p && *p && atoi(p) >= 0) prep_frames = atoi(p);
         if (n && *n && atoi(n) >= 0) end_frames = atoi(n);
@@ -146,7 +147,7 @@ static void movie_frame_end(Cpu *c, const u64 args[8], void *ctx) {
                         "after prepare_movie and over %d after start_movie (Steve's: %d), the same on every PC\n", prep_frames, end_frames, end_2d_frames);
 }
 __attribute__((constructor)) static void rb_movie_init(void) {
-    const char *e = getenv("SSBU_RB_MOVIE_FRAMES"), *s = getenv("SSBU_RB_CLOCK_STALL_SYNC");
+    const char *e = setting(SSBU_RB_MOVIE_FRAMES), *s = setting(SSBU_RB_CLOCK_STALL_SYNC);
     if ((e && *e == '0') || (s && *s == '0')) return;   /* (off: nothing registered) */
     if (!frame_hook_add(FRAME_HOOK_END, FRAME_ORDER_NETPLAY + 1, movie_frame_end, NULL, NULL))
         fprintf(stderr, "[rb] movie frames: NOT on - no room at the frame end: no rollback online in this session\n");

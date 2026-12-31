@@ -32,6 +32,7 @@ typedef int SOCKET;
 #include <string.h>
 #include <time.h>
 
+#include "include/engine/setting.h"
 #include "core/host.h"
 #include "net/net.h"
 #include "core/settings.h"
@@ -104,7 +105,7 @@ typedef struct RegionBatch { volatile LONG ms[NET_REGION_COUNT], done[NET_REGION
 typedef struct RegionAsk { RegionBatch *b; int region; } RegionAsk;
 
 static int region_test_pings(int ms[NET_REGION_COUNT]) {   /* SSBU_REGION_TEST_PINGS: 1 when set */
-    const char *e = getenv("SSBU_REGION_TEST_PINGS");
+    const char *e = setting(SSBU_REGION_TEST_PINGS);
     if (!e || !*e) return 0;
     for (int i = 0; i < NET_REGION_COUNT; i++) {
         ms[i] = -1;
@@ -260,7 +261,7 @@ static void region_remeasure(void) {
 }
 
 int net_region_override(char *out, int cap) {
-    const char *e = getenv("SSBU_OFFICIAL_LOBBY");
+    const char *e = setting(SSBU_OFFICIAL_LOBBY);
     char line[256], host[256] = "";
     if (e && *e) snprintf(host, sizeof host, "%s", e);
     else if (settings_line_read("config/official_lobby.txt", line, sizeof line)) sscanf(line, "%255s", host);

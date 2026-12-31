@@ -53,8 +53,8 @@ class PluginVersion(unittest.TestCase):
     def test_wiring(self):
         sky = (ROOT / 'engine' / 'mods/hle_skyline.c').read_text(encoding='utf-8')
         host = (ROOT / 'engine' / 'core/host.c').read_text(encoding='utf-8')
-        self.assertIn('getenv("SSBU_PLUGIN_VERSION_WARN")', sky)
-        self.assertIn("on = !(e && *e == '0')", sky)
+        self.assertIn('setting_on(SSBU_PLUGIN_VERSION_WARN)', sky)
+        self.assertIn("on = setting_on(SSBU_PLUGIN_VERSION_WARN)", sky)
         hook = sky[sky.index('HLE(A64HookFunction) {'):]
         self.assertLess(hook.index('if (target != asked && plugin_version_warn())'), hook.index('\n}\n'))
         self.assertIn('if (skyline_plugin_built_for_1304(d, (size_t)(plus - d))) out(", built for game 13.0.4");', host)

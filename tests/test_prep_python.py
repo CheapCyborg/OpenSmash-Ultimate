@@ -29,7 +29,7 @@ class PrepPython(unittest.TestCase):
 
     def test_switch(self):
         body = prep_run_text()
-        self.assertEqual(len(re.findall(r'getenv\("SSBU_VK_PREP_VENV"\)', body)), 2)
+        self.assertEqual(len(re.findall(r'setting\(SSBU_VK_PREP_VENV\)', body)), 2)
         self.assertIn("*e == '0'", body)
 
     def test_logged(self):

@@ -1,4 +1,5 @@
 /* The second list of pipelines (gpu_vk_computed.h). */
+#include "include/engine/setting.h"
 #include "gfx/vk/gpu_vk_computed.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -12,7 +13,7 @@
 
 static FILE *list_file(const char *cache) {
     char path[1200];
-    const char *e = getenv("SSBU_VK_COMPUTED");
+    const char *e = setting(SSBU_VK_COMPUTED);
     if (e && *e == '0') return NULL;
     snprintf(path, sizeof path, "%s/pipelines_computed.warm", cache);
     return fopen(path, "rb");
@@ -47,7 +48,7 @@ VkComputed vk_computed_open(const char *cache, const void *head, size_t head_siz
 int vk_computed_enough(u64 before_ms) {
     static volatile LONG64 until;
     if (!until) {
-        const char *e = getenv("SSBU_VK_COMPUTED_S");
+        const char *e = setting(SSBU_VK_COMPUTED_S);
         LONG64 most = e && *e ? atoi(e) * 1000ll : before_ms > COMPUTED_MS ? (LONG64)before_ms : COMPUTED_MS;
         InterlockedCompareExchange64(&until, (LONG64)GetTickCount64() + most, 0);
     }

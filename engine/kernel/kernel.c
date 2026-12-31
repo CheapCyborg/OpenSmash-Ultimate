@@ -17,6 +17,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "include/engine/setting.h"
 #include "kernel/kernel_sleep.h"
 #include "core/exit.h"
 #include "core/host.h"
@@ -690,7 +691,7 @@ int kernel_rb_auto_allowed(void) {
 #if defined(_WIN32) || defined(__APPLE__)
     return 1;
 #elif defined(__linux__)
-    const char *l = getenv("SSBU_RB_LINUX");
+    const char *l = setting(SSBU_RB_LINUX);
     if (l && *l) return *l != '0';
     const char *rt_ww_mode(void);   /* (linux/win32.c: "kernel (...)", or "page protection (fallback)") */
     return rt_ww_mode()[0] == 'k';
@@ -699,14 +700,14 @@ int kernel_rb_auto_allowed(void) {
 #endif
 }
 int kernel_rb_switch(void) {
-    const char *v = getenv("SSBU_RB");
+    const char *v = setting(SSBU_RB);
     if (v && *v && *v != '0') return 1;
 #if defined(_WIN32) || defined(__linux__)
     if (!kernel_rb_auto_allowed()) return 0;   /* (Linux with SSBU_RB_LINUX=0, or a kernel before 6.7: the game's own netcode) */
     /* (Linux too: the launcher/Online setting and --online's rollback-by-default need the savestates and
      * the write watch, as run-ahead does) */
     if (kernel_rb_wanted || kernel_rb_online) return 1;
-    v = getenv("SSBU_RUNAHEAD");   /* (run-ahead needs the savestates) */
+    v = setting(SSBU_RUNAHEAD);   /* (run-ahead needs the savestates) */
     return v && atoi(v) > 0;
 #else
     return kernel_rb_online;   /* (macOS: run-ahead, which nobody's settings turn on, was never tried there) */
@@ -714,7 +715,7 @@ int kernel_rb_switch(void) {
 }
 
 int kernel_ring_frames(void) {
-    const char *v = getenv("SSBU_ROLLBACK_RING");
+    const char *v = setting(SSBU_ROLLBACK_RING);
     if (!v || !*v || kernel_rb_switch()) return 0;   /* (SSBU_RB has the write watch to itself: kernel_watch.h) */
     if (!strcmp(v, "1")) return 8;
     for (const char *d = v; *d; d++)
@@ -969,7 +970,7 @@ static DcDefer dcd = {.lo = ~0ull};   /* (the bits: rb_dcdefer.h) */
 static SRWLOCK dcd_lock = SRWLOCK_INIT;
 #define DCD_PAGES (ALIAS_SIZE >> 12)
 static int dcd_mode_now(void) {
-    if (dcd_mode < 0) { const char *e = getenv("SSBU_RB_DCDEFER"); dcd_mode = e && *e ? atoi(e) : 1; if (dcd_mode < 0 || dcd_mode > 2) dcd_mode = 1; }
+    if (dcd_mode < 0) { const char *e = setting(SSBU_RB_DCDEFER); dcd_mode = e && *e ? atoi(e) : 1; if (dcd_mode < 0 || dcd_mode > 2) dcd_mode = 1; }
     return dcd_mode;
 }
 /* The alias pages [*i0, *i1) of [at, at + size), whole pages of the alias area only. */
@@ -1007,7 +1008,7 @@ static long long dcd_st_maps, dcd_st_map_pages, dcd_st_unmaps, dcd_st_unmap_page
 static long long dcd_st_kept, dcd_st_kept_pages, dcd_st_capped, dcd_st_cleared, dcd_st_clear_runs, dcd_st_clear_ns;
 static int dcd_all_now(void) {
     if (dcd_all < 0) {
-        const char *e = getenv("SSBU_DCDEFER_ALL"), *m = getenv("SSBU_DCDEFER_ALL_MB");
+        const char *e = setting(SSBU_DCDEFER_ALL), *m = setting(SSBU_DCDEFER_ALL_MB);
         long long mb = m && *m ? atoll(m) : 256;
         if (mb < 0) mb = 0;
         dcd_all_cap = mb << 8;
@@ -1276,7 +1277,7 @@ static KThread *new_thread(u64 entry, u64 arg, u64 stack_top, i32 priority, i32 
     {   /* (SSBU_RB_IO_TRACE=1, test aid: the guest threads made and ended, to name the one behind a rollback's "LOAD
          * refused: another number of guest threads than at the save"; hle_fs.c traces the files) */
         static int trace = -1;
-        if (trace < 0) { const char *e = getenv("SSBU_RB_IO_TRACE"); trace = e && *e == '1'; }
+        if (trace < 0) trace = setting_on(SSBU_RB_IO_TRACE);
         if (trace) fprintf(stderr, "[rb-io] guest thread %u made: entry %#llx, priority %d, core %d (%u threads)\n", (unsigned)t->id,
                            (unsigned long long)entry, (int)priority, (int)core, (unsigned)nthreads);
     }
@@ -1316,7 +1317,7 @@ static void thread_test(void) {
     static int done;
     if (done) return;
     done = 1;
-    const char *e = getenv("SSBU_THREAD_TEST_EVERY");
+    const char *e = setting(SSBU_THREAD_TEST_EVERY);
     if (e && atoi(e) > 0) {
         EnterCriticalSection(&klock);
         KThread *m = new_thread(TEST_MAKER, 0, 0, 44, -1);
@@ -1325,7 +1326,7 @@ static void thread_test(void) {
         LeaveCriticalSection(&klock);
         fprintf(stderr, "[kernel] SSBU_THREAD_TEST_EVERY=%s: guest threads made and ended all along (a test)\n", e);
     }
-    e = getenv("SSBU_THREAD_TEST");
+    e = setting(SSBU_THREAD_TEST);
     int n = e ? atoi(e) : 0;
     if (n <= 0) return;
     fprintf(stderr, "[kernel] SSBU_THREAD_TEST=%d: that many guest threads made and ended now (a test)\n", n);
@@ -1397,7 +1398,7 @@ static _Noreturn void exit_thread(KThread *t) {
     int late = kernel_rb_end_late && kernel_rb_end_late();   /* ("late ends") */
     int io = !late && kernel_rb_io_enter ? kernel_rb_io_enter(t, "a guest thread ending") : 0;   /* (SSBU_RB_IO_BARRIER) */
     {   static int trace = -1;   /* (SSBU_RB_IO_TRACE=1: see new_thread) */
-        if (trace < 0) { const char *e = getenv("SSBU_RB_IO_TRACE"); trace = e && *e == '1'; }
+        if (trace < 0) trace = setting_on(SSBU_RB_IO_TRACE);
         if (trace) fprintf(stderr, "[rb-io] guest thread %u ends (entry %#llx)\n", (unsigned)t->id, (unsigned long long)t->entry);
     }
     void *scratch = late ? NULL : rb_thread_ended();
@@ -1426,7 +1427,7 @@ static _Noreturn void exit_thread(KThread *t) {
 }
 
 static void thread_test_maker(Cpu *c) {
-    const char *e = getenv("SSBU_THREAD_TEST_EVERY"), *comma = strchr(e, ',');
+    const char *e = setting(SSBU_THREAD_TEST_EVERY), *comma = strchr(e, ',');
     i64 ms = atoi(e);
     int n = comma ? atoi(comma + 1) : 2000;
     if (comma) comma = strchr(comma + 1, ',');
@@ -1554,7 +1555,7 @@ static u32 get_info(Cpu *c, u32 id, u64 sub, u64 *out) {
     case 11: {   /* entropy; with SSBU_FIXED_SEED a function of the seed (docs/dev/test-runs.md) */
         static int fixed = -1;
         static u64 seed;
-        if (fixed < 0) fixed = fixed_seed_parse(getenv("SSBU_FIXED_SEED"), &seed);
+        if (fixed < 0) fixed = fixed_seed_parse(setting(SSBU_FIXED_SEED), &seed);
         *out = fixed ? fixed_entropy(seed, sub) : 0x9E3779B97F4A7C15ull * (sub + 1) ^ now_ns();
         break;
     }
@@ -1996,7 +1997,7 @@ static volatile LONG fp_odd_n; static u64 fp_odd_id; static u32 fp_odd_mode; sta
 static int fp_repair = -1;
 volatile u32 fp_test_mode;   /* (SSBU_RB_TEST_FPMODE: hle_rb_core.c) */
 void fp_look(void *kthread, const char *where, u32 n) {
-    if (fp_repair < 0) { const char *e = getenv("SSBU_FP_GUARD"); fp_repair = !(e && *e == '0'); }
+    if (fp_repair < 0) fp_repair = setting_on(SSBU_FP_GUARD);
     u32 v = fp_mode_check(fp_repair);
     if (__builtin_expect(!v, 1)) return;
     KThread *t = kthread;
@@ -2027,7 +2028,7 @@ void rt_svc(Cpu *c, u32 n) {
     }
     /* (a thread made, 0x08, or started, 0x09: review of #498 - a start changes what a state holds of the threads too) */
     static int start_on = -1;   /* (SSBU_RB_IO_START=0: a start not waited for, as before) */
-    if (start_on < 0 && kernel_rb_io_enter) { const char *e = getenv("SSBU_RB_IO_START"); start_on = !(e && *e == '0'); }
+    if (start_on < 0 && kernel_rb_io_enter) start_on = setting_on(SSBU_RB_IO_START);
     if (n == 0x09) thread_test();   /* (SSBU_THREAD_TEST) */
     int late = (n == 0x08 || n == 0x09) && kernel_rb_io_late && start_on != 0 && kernel_rb_io_late(c->thread, n == 0x09);
     if (late && n == 0x09) late_now = 1;
@@ -2189,7 +2190,7 @@ static u64 rb_wait_key(const KThread *t) {
     return t->queue ? t->queue->key : 0;
 }
 int kernel_rb_strict(void) {
-    if (rb_strict < 0) { const char *e = getenv("SSBU_RB_STRICT"); rb_strict = e && *e == '1'; }
+    if (rb_strict < 0) rb_strict = setting_on(SSBU_RB_STRICT);
     return rb_strict;
 }
 
@@ -2201,7 +2202,7 @@ static KSnap *kpool[KPOOL_MAX];
 static int kpool_n, kpool_want = -1;
 void *kernel_rb_save(void) {
     if (kpool_want < 0) {
-        const char *e = getenv("SSBU_RB_KPOOL");
+        const char *e = setting(SSBU_RB_KPOOL);
         kpool_want = !(e && *e == '0');   /* (test/os-opt: SSBU_RB_KPOOL on by default; =0 off) */
         fprintf(stderr, "[rb] kernel snapshot: %llu KB a state%s\n", (unsigned long long)(sizeof(KSnap) >> 10), kpool_want ? " (SSBU_RB_KPOOL: reused)" : "");
     }
@@ -2342,7 +2343,7 @@ void kernel_rb_load(const void *p) {
     rb_clock_gen++;   /* (every thread's per-read count starts again, as after the save's safe point) */
     /* (the queues now point into the stacks as at the save, which come back at the load's end: signals wait for it) */
     if (rb_sig_defer < 0) {
-        const char *e = getenv("SSBU_RB_LOAD_SIGNALS");
+        const char *e = setting(SSBU_RB_LOAD_SIGNALS);
         rb_sig_defer = !(e && *e == '0');
         if (!rb_sig_defer) fprintf(stderr, "[kernel] SSBU_RB_LOAD_SIGNALS=0: a signal in the middle of a load wakes its waiters at once, as before\n");
     }
@@ -2461,9 +2462,9 @@ u32 rt_attach_system_event(Cpu *c, u64 system_event, int auto_clear) {
 
 void kernel_init(void) {
     InitializeCriticalSection(&klock);
-    recycle = getenv("SSBU_THREAD_RECYCLING") && !strcmp(getenv("SSBU_THREAD_RECYCLING"), "1");
+    recycle = setting(SSBU_THREAD_RECYCLING) && !strcmp(setting(SSBU_THREAD_RECYCLING), "1");
     if (recycle) fprintf(stderr, "[kernel] exited threads and their handles recycled (SSBU_THREAD_RECYCLING=1)\n");
-    {   const char *e = getenv("SSBU_THREAD_LIMIT");
+    {   const char *e = setting(SSBU_THREAD_LIMIT);
         int n = e ? atoi(e) : 0;
         if (n > 0 && n < (int)(sizeof threads / sizeof *threads)) {
             thread_limit = (u32)n;
@@ -2485,7 +2486,7 @@ void kernel_init(void) {
 #ifdef __APPLE__
     rt_query_exact = rb_switch;   /* (the savestates ask VirtualQuery which pages are there, and which are read-only: macos/memory.c) */
 #endif
-    if (rb_switch && getenv("SSBU_ROLLBACK_RING") && *getenv("SSBU_ROLLBACK_RING"))
+    if (rb_switch && setting(SSBU_ROLLBACK_RING) && *setting(SSBU_ROLLBACK_RING))
         fprintf(stderr, "[kernel] SSBU_ROLLBACK_RING left off: SSBU_RB's savestates use the write watch\n");
     for (u32 i = 0; i < sizeof areas / sizeof *areas; i++) {
         DWORD watch = areas[i].renderer || ring || rb_switch ? MEM_WRITE_WATCH : 0;
@@ -2495,7 +2496,7 @@ void kernel_init(void) {
     }
     if (ring)
         fprintf(stderr, "[kernel] the heap, stack and thread-local areas' writes watched too, and the write watch shared by the renderer and the rollback ring (SSBU_ROLLBACK_RING)\n");
-    map_guard = getenv("SSBU_MAP_GUARD") && !strcmp(getenv("SSBU_MAP_GUARD"), "1");
+    map_guard = setting(SSBU_MAP_GUARD) && !strcmp(setting(SSBU_MAP_GUARD), "1");
     if (map_guard && rb_switch) {   /* (a savestate copies every mapped page, and puts the memory map back as it was) */
         map_guard = 0;
         fprintf(stderr, "[kernel] SSBU_MAP_GUARD=1 left off: rollback's savestates read every mapped page (SSBU_RB)\n");
@@ -2505,11 +2506,11 @@ void kernel_init(void) {
         fprintf(stderr, "[kernel] SSBU_MAP_GUARD=1 left off: the rollback ring reads every mapped page (SSBU_ROLLBACK_RING)\n");
     }
     if (map_guard) fprintf(stderr, "[kernel] a memory mapping's source is inaccessible while it is mapped (SSBU_MAP_GUARD=1)\n");
-    priority_queues = getenv("SSBU_PRIORITY_QUEUES") && !strcmp(getenv("SSBU_PRIORITY_QUEUES"), "1");
+    priority_queues = setting(SSBU_PRIORITY_QUEUES) && !strcmp(setting(SSBU_PRIORITY_QUEUES), "1");
     if (priority_queues) fprintf(stderr, "[kernel] mutex, condition variable and address waiters queued by priority, then arrival (SSBU_PRIORITY_QUEUES=1)\n");
-    core_masks = getenv("SSBU_CORE_MASKS") && !strcmp(getenv("SSBU_CORE_MASKS"), "1");
+    core_masks = setting(SSBU_CORE_MASKS) && !strcmp(setting(SSBU_CORE_MASKS), "1");
     if (core_masks) fprintf(stderr, "[kernel] thread priorities and core masks checked and kept as on the console (SSBU_CORE_MASKS=1)\n");
-    host_priorities = getenv("SSBU_HOST_PRIORITIES") && !strcmp(getenv("SSBU_HOST_PRIORITIES"), "1");
+    host_priorities = setting(SSBU_HOST_PRIORITIES) && !strcmp(setting(SSBU_HOST_PRIORITIES), "1");
     if (host_priorities && !nice_reversible()) {
         host_priorities = 0;
         fprintf(stderr, "[kernel] SSBU_HOST_PRIORITIES=1 left off: a thread lowered could not be raised again (RLIMIT_NICE below 20)\n");
@@ -2593,12 +2594,12 @@ static volatile LONG64 rb_stall_inframe;       /* (SYNC: ticks, the most handed 
 static long long rb_stalls_inframe, rb_stall_inframe_all;
 static int clock_stall_now(void) {
     if (clock_stall_ms < 0) {
-        const char *e = getenv("SSBU_RB_CLOCK_STALL"), *m = getenv("SSBU_RB_CLOCK_STALL_MOVIE"), *y = getenv("SSBU_RB_CLOCK_STALL_SYNC");
+        const char *e = setting(SSBU_RB_CLOCK_STALL), *m = setting(SSBU_RB_CLOCK_STALL_MOVIE), *y = setting(SSBU_RB_CLOCK_STALL_SYNC);
         clock_stall_ms = e && *e ? atoi(e) : 100; if (clock_stall_ms < 0) clock_stall_ms = 0;
         if (m && *m) clock_stall_movie_ms = atoi(m);
         if (clock_stall_movie_ms <= 0 || clock_stall_movie_ms > clock_stall_ms) clock_stall_movie_ms = clock_stall_ms;
         clock_stall_sync = !(y && *y == '0');
-        { const char *r = getenv("SSBU_RB_CLOCK_MOVIE_REAL"); clock_movie_real = clock_stall_sync && !(r && *r == '0'); }
+        { const char *r = setting(SSBU_RB_CLOCK_MOVIE_REAL); clock_movie_real = clock_stall_sync && !(r && *r == '0'); }
     }
     return clock_stall_ms;
 }

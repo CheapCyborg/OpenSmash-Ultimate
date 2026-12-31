@@ -35,6 +35,7 @@
 #include <stdlib.h>
 #include <time.h>
 
+#include "include/engine/setting.h"
 #include "gfx/common/display.h"
 #include "ui/gpu_menu.h"
 
@@ -259,7 +260,7 @@ int rt_window_init(void) {
     SDL_SetWindowMinimumSize(window, 640, 360);
     SDL_SetWindowAspectRatio(window, 16.0f / 9, 16.0f / 9);   /* (a window keeps the picture's shape while resized) */
     SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
-    if (!getenv("SSBU_MAKES_SAVE")) {   /* (the launcher's first save, FirstSave.cs: never seen) */
+    if (!setting(SSBU_MAKES_SAVE)) {   /* (the launcher's first save, FirstSave.cs: never seen) */
         if (display_window_mode() != DISPLAY_WINDOWED) set_full(1);
         SDL_ShowWindow(window);
         [NSApp activate];   /* (started from a terminal, the game comes to the front all the same) */

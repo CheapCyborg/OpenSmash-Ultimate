@@ -16,8 +16,8 @@ def body(name):
 
 class WaitNote(unittest.TestCase):
     def test_switch(self):
-        self.assertIn('getenv("SSBU_RB_WAIT_NOTE")', C)
-        self.assertIn("on = !(e && *e == '0')", body('static int net_wait_note_on(void) {'))   # default on, 0 off
+        self.assertIn('setting_on(SSBU_RB_WAIT_NOTE)', C)
+        self.assertIn("on = setting_on(SSBU_RB_WAIT_NOTE)", body('static int net_wait_note_on(void) {'))   # default on, 0 off
 
     def test_stall_clock(self):
         g = body('static void net_gone_check(u32 key, double waited_ms) {')

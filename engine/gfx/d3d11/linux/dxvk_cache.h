@@ -17,6 +17,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include "include/engine/setting.h"
 
 #define DXVK_CACHE_VERSION "v3.1.1"   /* (the pinned DXVK's, tools/linux/toolchain.py: the format read below) */
 
@@ -125,7 +126,7 @@ static int dxvk_cache_open(int wait_ms) {
     static int done, mine;
     if (done) return mine;
     done = 1;
-    const char *on = getenv("SSBU_DXVK_CACHE_GUARD"), *cache = getenv("DXVK_SHADER_CACHE");
+    const char *on = setting(SSBU_DXVK_CACHE_GUARD), *cache = getenv("DXVK_SHADER_CACHE");
     char base[4160], path[4200];
     if ((on && !strcmp(on, "0")) || (cache && !strcmp(cache, "0")) || !dxvk_cache_base(base, sizeof base)) return mine = 1;
     snprintf(path, sizeof path, "%s.ssbu.lock", base);
@@ -159,7 +160,7 @@ static int dxvk_cache_open(int wait_ms) {
  * who has not run Prepare Shaders again keeps what Mesa's folder has. A MESA_SHADER_CACHE_DIR of the player's own
  * stays, and SSBU_MESA_CACHE=0 turns this off. Other drivers ignore the variables. */
 static void mesa_cache_setup(int make) {
-    const char *on = getenv("SSBU_MESA_CACHE"), *off = getenv("MESA_SHADER_CACHE_DISABLE");
+    const char *on = setting(SSBU_MESA_CACHE), *off = getenv("MESA_SHADER_CACHE_DISABLE");
     const char *set = getenv("MESA_SHADER_CACHE_DIR"), *old = getenv("MESA_GLSL_CACHE_DIR");
     const char *xdg = getenv("XDG_CACHE_HOME"), *home = getenv("HOME");
     if ((on && !strcmp(on, "0")) || (off && (!strcmp(off, "1") || !strcmp(off, "true")))) return;
@@ -178,7 +179,7 @@ static void mesa_cache_setup(int make) {
     setenv("MESA_SHADER_CACHE_DIR", dir, 1);
     unsetenv("MESA_GLSL_CACHE_DIR");
     unsetenv("MESA_DISK_CACHE_SINGLE_FILE");   /* (Steam's: another format than the warm pass's) */
-    const char *gb = getenv("SSBU_MESA_CACHE_GB"), *size = getenv("MESA_SHADER_CACHE_MAX_SIZE");
+    const char *gb = setting(SSBU_MESA_CACHE_GB), *size = getenv("MESA_SHADER_CACHE_MAX_SIZE");
     unsigned long long most = gb && *gb ? strtoull(gb, NULL, 10) : 4;
     if (most && (!size || !*size)) {
         char text[32];

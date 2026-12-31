@@ -20,6 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include "include/engine/setting.h"
 
 typedef struct DBusConnection DBusConnection;
 typedef struct DBusMessage DBusMessage;
@@ -158,7 +159,7 @@ static void *hold(void *forced) {
 
 /* (window.c, once the game's window is open) */
 void rt_power_profile_hold(void) {
-    const char *v = getenv("SSBU_POWER_PROFILE");
+    const char *v = setting(SSBU_POWER_PROFILE);
     if (v && *v == '0') return;
     pthread_t t;
     if (!pthread_create(&t, NULL, hold, v && *v ? (void *)1 : NULL)) pthread_detach(t);

@@ -27,6 +27,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/setting.h"
 #include "game/competitive/competitive_rule.h"
 #include "core/play_state.h"
 #include "core/events.h"
@@ -213,7 +214,7 @@ int competitive_rule_last(uint32_t *hash) {
 
 int competitive_on(void) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_COMPETITIVE"); on = e && e[0] == '1'; }
+    if (on < 0) on = setting_on(SSBU_COMPETITIVE);
     return on;
 }
 /* With the profile on, the mod and plugin loaders load nothing, for they all ask game_alone: the game's own files only, the player's mod

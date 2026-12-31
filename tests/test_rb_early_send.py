@@ -14,7 +14,7 @@ def core():
 class EarlySend(unittest.TestCase):
     def test_switch(self):
         c = core()
-        self.assertIn('getenv("SSBU_RB_EARLY_SEND")', c)
+        self.assertIn('setting(SSBU_RB_EARLY_SEND)', c)
         self.assertIn('early_on = e && *e ? atoi(e) : 1;', c, 'on by default; 0 = as 0.5.3')
 
     def test_same_pad_as_the_safe_point(self):

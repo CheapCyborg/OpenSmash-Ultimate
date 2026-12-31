@@ -23,6 +23,7 @@
  * milliseconds, as the shim's Sleep() is), to compare with or to go back to.
  *
  * Needs <windows.h> (or the Linux port's) first. */
+#include "include/engine/setting.h"
 #ifndef SSBU_SLEEP_H
 #define SSBU_SLEEP_H
 #include <stdint.h>
@@ -36,7 +37,7 @@ static int sleep_whole_ms(void) {
     static int whole = -1;
     int w = __atomic_load_n(&whole, __ATOMIC_RELAXED);
     if (w < 0) {
-        const char *e = getenv("SSBU_SLEEP");
+        const char *e = setting(SSBU_SLEEP);
         __atomic_store_n(&whole, w = e && !strcmp(e, "ms"), __ATOMIC_RELAXED);
     }
     return w;

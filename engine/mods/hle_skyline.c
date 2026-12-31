@@ -19,6 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/setting.h"
 #include "core/play_state.h"
 #include "core/events.h"
 #include "core/exit.h"
@@ -110,7 +111,7 @@ static PluginVersions plugin_versions;
 static SRWLOCK plugin_versions_lock = SRWLOCK_INIT;
 static int plugin_version_warn(void) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_PLUGIN_VERSION_WARN"); on = !(e && *e == '0'); }
+    if (on < 0) on = setting_on(SSBU_PLUGIN_VERSION_WARN);
     return on;
 }
 /* The plugin module guest address `at` is in: its name in buf, its length returned (0: not a plugin's). */
@@ -245,7 +246,7 @@ static void debug_at(Cpu *c, u64 at) {
     static char points[16][96];
     static int count = -1;
     if (count < 0) {
-        const char *e = getenv("SSBU_DEBUG_AT");
+        const char *e = setting(SSBU_DEBUG_AT);
         count = 0;
         while (e && *e && count < 16) {
             size_t len = strcspn(e, ",");
@@ -276,7 +277,7 @@ static void csk_record_added(Cpu *c);   /* (the entry's color_start_index: the m
 static void csk_add_traced(Cpu *c) {
     char who[96];
     static int delay = -1;
-    if (delay < 0) delay = env_int("SSBU_CSK_ADD_DELAY", 0);
+    if (delay < 0) delay = env_int(SETTING_NAME(SSBU_CSK_ADD_DELAY), 0);
     if (delay) Sleep((DWORD)delay);
     csk_adding();
     fprintf(stderr, "[skyline] t=%.3f thread %lu: a character added to the CSK Collection by %s\n", rt_now_ns() / 1e9,
@@ -338,10 +339,10 @@ static void csk_adding(void) {   /* (csk_add_traced: a character, on the callbac
 static struct { unsigned long tid; u64 last_ns; int run, after; } ev[EV_MAX];   /* (20 ms sleepers; after: sleeps begun since the gate's wait began) */
 static SRWLOCK ev_lock = SRWLOCK_INIT;
 static volatile u64 gate_wait_ns;   /* (when a hook began waiting: 0 none yet) */
-static int gate_fast(void) { static int v = -1; if (v < 0) { const char *e = getenv("SSBU_MODS_GATE_FAST"); v = !(e && *e == '0'); }   /* (test/os-opt: on by default; =0 off) */ return v; }
+static int gate_fast(void) { static int v = -1; if (v < 0) v = setting_on(SSBU_MODS_GATE_FAST);   /* (test/os-opt: on by default; =0 off) */ return v; }
 void skyline_note_sleep(unsigned long long ns) {   /* (kernel.c: SleepThread) - the callbacks' round over */
     static int trace = -1, traced;
-    if (trace < 0) { const char *e = getenv("SSBU_MODS_GATE_TRACE"); trace = e && *e == '1'; }
+    if (trace < 0) trace = setting_on(SSBU_MODS_GATE_TRACE);
     if (trace && traced < 400) {
         u64 now = rt_now_ns();
         if (!mount_ns || (now > mount_ns ? now - mount_ns < 4000000000ull : 1)) {
@@ -370,10 +371,10 @@ void skyline_note_sleep(unsigned long long ns) {   /* (kernel.c: SleepThread) - 
 }
 /* (for testing: SSBU_CSK_ADD_DELAY=<ms> makes each character that much slower to add - a slow
  * PC - and SSBU_MODS_GATE=0 leaves the wait out) */
-static int env_int(const char *name, int otherwise) { const char *v = getenv(name); return v && *v ? atoi(v) : otherwise; }
+static int env_int(const char *name, int otherwise) { return setting_int(setting_named(name), otherwise); }
 void skyline_mods_gate(const char *what) {
     static int on = -1;
-    if (on < 0) on = env_int("SSBU_MODS_GATE", 1);
+    if (on < 0) on = env_int(SETTING_NAME(SSBU_MODS_GATE), 1);
     if (!on || __atomic_load_n(&mods_gate, __ATOMIC_ACQUIRE) != 1 || GetCurrentThreadId() == csk_thread) return;
     u64 start = rt_now_ns();
     int fast_done = 0;
@@ -496,7 +497,7 @@ HLE(skyline_tcp_send_raw) {   /* (data, size): the plugin's println! */
      * whose text is hidden there - it may say a player's name. Any other start: written as it comes) */
     static int mark = -1;
     static volatile char last = '\n';
-    if (mark < 0) { const char *e = getenv("SSBU_PERF_FIGHTS"); mark = e && !strcmp(e, "1"); }
+    if (mark < 0) { const char *e = setting(SSBU_PERF_FIGHTS); mark = e && !strcmp(e, "1"); }
     if (mark && n) {
         for (size_t i = 0, end; i < n; i = end) {
             for (end = i; end < n && s[end] != '\n'; end++) {}
@@ -1536,7 +1537,7 @@ static DWORD WINAPI probe_timer(void *unused) {   /* (SSBU_SKYLINE_PROBE with th
      * (mods_gate 2: ARCropolis mounted the mods, chainloaded what it found and wrote its caches; the CSK Collection's
      * hook read the characters), ~8 s into the boot instead of 60 s - the 60 s were two thirds of a first install's
      * plugin check. The wait never goes past SSBU_SKYLINE_PROBE_WAIT_MS either way. */
-    const char *w = getenv("SSBU_SKYLINE_PROBE_WAIT_MS"), *e = getenv("SSBU_SKYLINE_PROBE_EARLY");
+    const char *w = setting(SSBU_SKYLINE_PROBE_WAIT_MS), *e = setting(SSBU_SKYLINE_PROBE_EARLY);
     long wait = 60000;
     if (w && *w) { char *end; long v = strtol(w, &end, 10); if (end != w && v >= 0 && v <= 600000) wait = v; }
     u64 t0 = rt_now_ns(), limit = (u64)wait * 1000000ull;
@@ -1775,7 +1776,7 @@ static void pre_battle(Cpu *c) {
     if (!redirect_n || !setup) return;
     u64 list = *P(u64, setup + 0x1010);
     int n = list ? *P(i32, list) : 0;
-    if (getenv("SSBU_REDIRECT_PROBE")) {
+    if (setting(SSBU_REDIRECT_PROBE)) {
         scan_for("setup", setup, 0x1100);
         if (list) scan_for("list", list, 8 * 0x1d8 + 0x100);
     }
@@ -1948,7 +1949,7 @@ static void fighter_setup(Cpu *c) {
         LOG("redirect: entry %d (%#llx): costume c%02u -> c%02u", entry, (unsigned long long)r->ui_chara,
             *P(u8, rec + 0x19), *P(u8, rec + 0x19) + r->start);
         *PW(u8, rec + 0x19) += (u8)r->start;
-    } else if (getenv("SSBU_REDIRECT_PROBE")) {
+    } else if (setting(SSBU_REDIRECT_PROBE)) {
         LOG("fighter set-up: entry %d kind %d costume %u: no redirect", entry, *P(i8, rec + 8), *P(u8, rec + 0x19));
     }
     rt_call(c, fighter_setup_original);
@@ -1978,7 +1979,7 @@ void skyline_load_plugins(Cpu *c) {
         ui_path_original = rt_hook_function(MAIN_BASE + UI_PATH, rt_native(ui_path, "csk portrait paths"));
         return;
     }
-    const char *q = getenv("SSBU_SKYLINE_LOG");
+    const char *q = setting(SSBU_SKYLINE_LOG);
     quiet = q && *q == '0';
     u64 saved[31];
     memcpy(saved, c->x, sizeof saved);
@@ -2060,7 +2061,7 @@ void skyline_load_plugins(Cpu *c) {
         bases[count++] = base;
     }
     fclose(f);
-    if (missing && getenv("SSBU_SKYLINE_PROBE")) {
+    if (missing && setting(SSBU_SKYLINE_PROBE)) {
         fprintf(stderr, "[skyline] probe failed: %d plugins could not load\n", missing);
         rt_exit(RT_EXIT_PROBE_FAILED, "the plugins' check failed");
     }
@@ -2082,7 +2083,7 @@ void skyline_load_plugins(Cpu *c) {
         csk_hi[csk_copies++] = base + size;
     }
     if (csk_copies) {   /* (in front of its hook: image_load) */
-        const char *g = getenv("SSBU_CSK_GUARD"), *gl = getenv("SSBU_CSK_GUARD_LOG");
+        const char *g = setting(SSBU_CSK_GUARD), *gl = setting(SSBU_CSK_GUARD_LOG);
         csk_guard = !(g && *g == '0');
         csk_guard_log = gl && *gl && *gl != '0';
         image_load_original = rt_hook_function(MAIN_BASE + IMAGE_LOAD, rt_native(image_load, "csk guard: picture load"));
@@ -2101,7 +2102,7 @@ void skyline_load_plugins(Cpu *c) {
     if (file_callback_n) run_file_callbacks(c);
     csk_publish();   /* (a change means the mods need applying again: tools/skyline.py probe does) */
     csk_loaded = 1;
-    if (getenv("SSBU_SKYLINE_PROBE")) {
+    if (setting(SSBU_SKYLINE_PROBE)) {
         if (rt_symbol("arcrop_register_callback") && rt_module_export(rt_symbol("arcrop_register_callback") & ~0xFFFFFFull, "main"))
             CloseHandle(CreateThread(NULL, 0, probe_timer, NULL, 0, NULL));   /* (the real ARCropolis: the mods' plugins run later, as it mounts the mods) */
         else { fprintf(stderr, "[skyline] probe done\n"); rt_exit(RT_EXIT_OK, "the plugins' check is over"); }

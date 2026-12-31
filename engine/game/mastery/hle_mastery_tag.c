@@ -21,6 +21,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/setting.h"
 #include "core/events.h"
 #include "core/host.h"
 #include "game/mastery/mastery_tag.h"
@@ -35,7 +36,7 @@
 
 int mastery_tag_on(void) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_MASTERY_TAG"); on = !(e && *e == '0'); }
+    if (on < 0) on = setting_on(SSBU_MASTERY_TAG);
     return on;
 }
 

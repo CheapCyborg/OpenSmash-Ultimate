@@ -20,6 +20,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 
+#include "include/engine/setting.h"
 #include "core/events.h"
 #include "core/host.h"
 #include "input/input_seq.h"
@@ -97,7 +98,7 @@ static void movie_test_start(const void *none) {
         {EXT_READ, "_ZN5movie9Extractor4ReadE", read_sample},
         {EXT_SOURCE_STREAM, "_ZN5movie9Extractor13SetDataSourceE", source_stream},
     };
-    const char *v = getenv("SSBU_SKIP_MOVIES");
+    const char *v = setting(SSBU_SKIP_MOVIES);
     long keep;
     int seq = input_seq_on();   /* (main's call: a sequence that does not parse stops the program now) */
     if (!skip_movies_parse(v, &keep)) fprintf(stderr, "[movie] SSBU_SKIP_MOVIES is a number of samples (1: 12), not '%s': movies play\n", v);

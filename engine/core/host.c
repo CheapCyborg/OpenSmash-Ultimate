@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "include/engine/setting.h"
 #include "core/play_state.h"
 #include "core/events.h"
 #include "core/exit.h"
@@ -259,7 +260,7 @@ int rt_write_dump(const char *path, DWORD tid, EXCEPTION_POINTERS *e, DWORD wait
 }
 
 static void dump_helper_start(void) {
-    const char *m = getenv("SSBU_MINIDUMP");
+    const char *m = setting(SSBU_MINIDUMP);
     if (m && !strcmp(m, "0")) return;
     dumper.request = CreateEventW(NULL, FALSE, FALSE, NULL);
     dumper.done = CreateEventW(NULL, TRUE, FALSE, NULL);
@@ -279,7 +280,7 @@ static int write_dump_main(char **argv) {
     if (!proc || !write) return 2;
     HANDLE f = CreateFileA(argv[5], GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
     if (f == INVALID_HANDLE_VALUE) return 3;
-    const char *m = getenv("SSBU_MINIDUMP");
+    const char *m = setting(SSBU_MINIDUMP);
     MINIDUMP_TYPE type = m && !_stricmp(m, "full")
                              ? (MINIDUMP_TYPE)(MiniDumpWithFullMemory | MiniDumpWithHandleData | MiniDumpWithThreadInfo | MiniDumpWithUnloadedModules)
                              : (MINIDUMP_TYPE)(MiniDumpWithThreadInfo | MiniDumpWithUnloadedModules | MiniDumpWithIndirectlyReferencedMemory);
@@ -307,7 +308,7 @@ static void print_frames(void **frames, int n, int from_pc) {
         if (!guest) {   /* runtime code: its offset in the executable (see the linker map) */
             static u64 image;
             if (!image) image = (u64)GetModuleHandleW(NULL);
-            if (rt_trace || getenv("SSBU_HOST_FRAMES")) out("  [host +%#llx]\n", (u64)frames[i] - image);
+            if (rt_trace || setting(SSBU_HOST_FRAMES)) out("  [host +%#llx]\n", (u64)frames[i] - image);
             continue;
         }
         out("  %s\n", rt_describe(guest, name, sizeof name));
@@ -336,10 +337,10 @@ static const char *loaded_copy(const char *plugin) {   /* (known_crash: the plug
  * game's code seen only with one plugin loaded (the CSK Collection's, 0.5.4's most common crash) ends the line
  * " - with plugin X (a known crash with it loaded: main+0x...)". near_null: the fault is a read below 0x1000. */
 static void crash_blame(void **frames, int n, int from_pc, int near_null) {
-    const char *e = getenv("SSBU_CRASH_BLAME");
+    const char *e = setting(SSBU_CRASH_BLAME);
     if (e && e[0] == '0') return;
     char name[96];
-    const char *k = getenv("SSBU_CRASH_BLAME_KNOWN");
+    const char *k = setting(SSBU_CRASH_BLAME_KNOWN);
     if (near_null && !(k && k[0] == '0')) {
         char described[KNOWN_DEPTH][96];
         const char *list[KNOWN_DEPTH];
@@ -476,7 +477,7 @@ static void cam_trace(Cpu *c, const u64 args[8], void *ctx) {
     (void)c; (void)args; (void)ctx;
     static long long last = -1;
     static int every = -1;
-    if (every < 0) { every = atoi(getenv("SSBU_DEBUG_CAM_TRACE")); if (every < 1) every = 10; }
+    if (every < 0) { every = atoi(setting(SSBU_DEBUG_CAM_TRACE)); if (every < 1) every = 10; }
     long long f = game_first_fighter_frame;
     if (f <= 0 || f == last || f % every) return;
     last = f;
@@ -501,7 +502,7 @@ static void cam_trace(Cpu *c, const u64 args[8], void *ctx) {
         for (int k = 0; k < 12; k++) n += snprintf(line + n, sizeof line - n, " %ld", (long)InterlockedExchange(&hud_calls[k], 0));
         printf("%s\n", line);
     }
-    if (getenv("SSBU_DEBUG_CAM_TRACE_OBJ"))   /* (the render camera's start: its inputs) */
+    if (setting(SSBU_DEBUG_CAM_TRACE_OBJ))   /* (the render camera's start: its inputs) */
         for (u32 o = 0; o < 0x140; o += 0x20) {
             const float *v = P(float, cam + o);
             printf("[camobj] F %lld +%03x: %g %g %g %g  %g %g %g %g\n", f, o, v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
@@ -518,7 +519,7 @@ static volatile float wide_goal_offset[3];   /* (the view's goal: its look-at mi
 static void framing_dump(Cpu *c) {
     static long long last = -1;
     static int every = -1;
-    if (every < 0) { const char *e = getenv("SSBU_DEBUG_FRAMING_DUMP"); every = e ? atoi(e) : 0; if (e && every < 1) every = 30; }
+    if (every < 0) { const char *e = setting(SSBU_DEBUG_FRAMING_DUMP); every = e ? atoi(e) : 0; if (e && every < 1) every = 30; }
     long long f = game_first_fighter_frame;
     if (every > 0 && f > 0 && f != last && f % every == 0) {
         last = f;
@@ -536,7 +537,7 @@ static void framing_dump(Cpu *c) {
         fflush(stdout);
     }
     static int game_wide = -1;   /* (SSBU_DEBUG_REFERENCE_VIEW: the game's own framing widened - changes the fight) */
-    if (game_wide < 0) game_wide = getenv("SSBU_DEBUG_REFERENCE_VIEW") != NULL;
+    if (game_wide < 0) game_wide = setting(SSBU_DEBUG_REFERENCE_VIEW) != NULL;
     if (game_wide) {
         u64 cam = c->x[0], src = *P(u64, cam + 0x8);
         float a = display_aspect(), *own = PW(float, cam + 0x134), *from = src ? PW(float, src + 0x128) : NULL;
@@ -651,7 +652,7 @@ static void wide_copy(Cpu *c) {
                                                 * was cleared each frame and a pause, which stops the shadow camera, kept 1) */
     if (!in_fight() || !view_on()) { wide_now[0] = wide_now[1] = wide_now[2] = 0; shadow_k = 1; return; }
     static int cycle = -1;   /* SSBU_TEST_VIEW_CYCLE=<n> (test): the next view every n fight frames, as the menu would */
-    if (cycle < 0) { const char *e = getenv("SSBU_TEST_VIEW_CYCLE"); cycle = e ? atoi(e) : 0; }
+    if (cycle < 0) { const char *e = setting(SSBU_TEST_VIEW_CYCLE); cycle = e ? atoi(e) : 0; }
     if (cycle > 0) { long long f = game_first_fighter_frame; if (f > 0) display_set_view((int)(f / cycle % 3)); }
     if (wide_style_stage()) stage_fit(dst);   /* (sets wide_goal_offset and shadow_k) */
     else if (!wide_style_shadow()) {   /* the wide view: the game's own camera, the side areas added */
@@ -767,7 +768,7 @@ static int wide_style_stage(void) { return display_view() == VIEW_HYBRID; }
  * sat at 12% of it: owner, 2026-11-12, the game's own framing instead.) */
 static void framing_hook(Cpu *c) {
     static int dump = -1;
-    if (dump < 0) dump = getenv("SSBU_DEBUG_FRAMING_DUMP") != NULL;
+    if (dump < 0) dump = setting(SSBU_DEBUG_FRAMING_DUMP) != NULL;
     if (rec_cam) rec_call(&rec_frame, c, frame_fn_orig);
     else if (dump) framing_dump(c);
     else frame_fn_orig(c);
@@ -791,7 +792,7 @@ int aspect_native(void);
  * SSBU_DEBUG_REFERENCE_VIEW, the reference view, which tells the game itself the picture's shape. */
 static int view_on(void) {
     static int ref = -1;
-    if (ref < 0) ref = getenv("SSBU_DEBUG_REFERENCE_VIEW") != NULL;
+    if (ref < 0) ref = setting(SSBU_DEBUG_REFERENCE_VIEW) != NULL;
     return aspect_native() && !ref;
 }
 /* (the shape as drawn now: it changes between fights, display_aspect_take) */
@@ -1084,7 +1085,7 @@ static void pane_place(Cpu *c) {
         }
     }
     static int moved_log = -1;   /* SSBU_DEBUG_PANES_MOVED=1 (HUD research): each pane name the side, arrow or TIME! rules move, once, with its parents */
-    if (moved_log < 0) moved_log = getenv("SSBU_DEBUG_PANES_MOVED") != NULL;
+    if (moved_log < 0) moved_log = setting(SSBU_DEBUG_PANES_MOVED) != NULL;
     if (moved_log && x && *x != x0) {
         static char seen[4096];
         char key[40];
@@ -1100,7 +1101,7 @@ static void pane_place(Cpu *c) {
         }
     }
     static const char *want = (const char *)-1;   /* SSBU_DEBUG_PANES=<text> (HUD research): the panes whose name, or a parent's, holds it */
-    if (want == (const char *)-1) want = getenv("SSBU_DEBUG_PANES");   /* (read once: this runs for every pane, every game, every frame) */
+    if (want == (const char *)-1) want = setting(SSBU_DEBUG_PANES);   /* (read once: this runs for every pane, every game, every frame) */
     if (want) {
         u64 q = pane; int under = 0;
         for (int d = 0; q && d < 10; d++, q = *P(u64, q + 0x18)) if (strstr(P(char, q + 0xb0), want)) under = 1;
@@ -1205,7 +1206,7 @@ void rt_backtrace_thread(HANDLE thread, int max_frames) {
     int n = GetThreadContext(thread, &ctx) ? unwind(ctx, frames, 96) : 0;
     ResumeThread(thread);
     static int host_frames = -1;
-    if (host_frames < 0) host_frames = getenv("SSBU_HOST_FRAMES") != NULL;
+    if (host_frames < 0) host_frames = setting(SSBU_HOST_FRAMES) != NULL;
     u64 image = (u64)GetModuleHandleW(NULL);
     for (int i = 0, shown = 0; i < n && shown < max_frames; i++) {
         u64 guest = guest_of_frame((u64)frames[i], i == 0);   /* (frames[0]: its context's pc) */
@@ -1243,7 +1244,7 @@ int profile_dump_threads(void (*line)(const char *text));      /* (debug_profile
 #define CRASH_OUT out
 #include "diag/crash_address.h"   /* (crash_unknown_address: an address no loaded module holds, under "host pc") */
 static int unknown_address_on(void) {   /* SSBU_CRASH_UNLOADED=0: not, as before */
-    const char *v = getenv("SSBU_CRASH_UNLOADED");
+    const char *v = setting(SSBU_CRASH_UNLOADED);
     return !(v && v[0] == '0');
 }
 
@@ -1384,9 +1385,9 @@ static LONG WINAPI marks_fault(EXCEPTION_POINTERS *e) {
 static int marks_second;   /* (this start is the second one: marks_again) */
 static void marks_reserve(void) {
     void *at = (void *)(uintptr_t)RT_MARK_TABLE;
-    char v[8];
+    const char *second = setting(SSBU_MARKS_SECOND);
     MEMORY_BASIC_INFORMATION m;
-    marks_second = GetEnvironmentVariableA("SSBU_MARKS_SECOND", v, sizeof v) > 0;
+    marks_second = second && *second;
     if (marks_second) SetEnvironmentVariableA("SSBU_MARKS_SECOND", NULL);   /* (this start's only, not of what it starts) */
     if (marks_second && VirtualQuery(at, &m, sizeof m) && m.State == MEM_RESERVE && m.Type == MEM_PRIVATE && m.AllocationBase == at &&
         m.RegionSize == RT_MARK_TABLE_BYTES) marks_there = 1;   /* (kept free by the first start) */
@@ -1414,7 +1415,7 @@ static void marks_taken(char *out, size_t n) {   /* (why not: what lies there no
  * the new one waiting for this one's end. `check` (--game-library): waits for it, and gives its exit code. SSBU_MARKS_AGAIN=0: off.
  * Returns only when there is no second start. */
 static void marks_again(int check, const char *why) {
-    const char *e = getenv("SSBU_MARKS_AGAIN");
+    const char *e = setting(SSBU_MARKS_AGAIN);
     if (marks_second || (e && *e == '0')) return;
     wchar_t exe[MAX_PATH], *cmd = _wcsdup(GetCommandLineW());
     DWORD n = GetModuleFileNameW(NULL, exe, MAX_PATH);
@@ -1494,7 +1495,7 @@ static LONG WINAPI on_fault(EXCEPTION_POINTERS *e) {
  *     system's out-of-memory end, a power loss. Only the launcher's exit-code report sees those.
  * OPENSMASH_EXIT_REPORT=0: none of this (nor play.log's flush once a second: host_main), as before. */
 static int exit_report_on(void) {
-    const char *v = getenv("OPENSMASH_EXIT_REPORT");
+    const char *v = setting(OPENSMASH_EXIT_REPORT);
     return !(v && (!strcmp(v, "0") || !_stricmp(v, "off")));
 }
 static void last_chance_line(EXCEPTION_POINTERS *e, const char *how) {
@@ -1661,7 +1662,7 @@ void rt_backtrace_thread(HANDLE thread, int max_frames) {
         n--;
     }
     static int host_frames = -1;
-    if (host_frames < 0) host_frames = getenv("SSBU_HOST_FRAMES") != NULL;
+    if (host_frames < 0) host_frames = setting(SSBU_HOST_FRAMES) != NULL;
     char name[96];
     for (int i = 0, shown = 0; i < n && shown < max_frames; i++) {
         u64 guest = guest_of_frame((u64)frames[i], i == 0 && !self);
@@ -1698,7 +1699,7 @@ void rt_backtrace_thread(HANDLE thread, int max_frames) {
     if (until.tv_nsec >= 1000000000L) { until.tv_sec++; until.tv_nsec -= 1000000000L; }
     if (syscall(SYS_tgkill, getpid(), tid, SIG_BACKTRACE) == 0 && sem_timedwait(&bt_done, &until) == 0) {
         static int host_frames = -1;
-        if (host_frames < 0) host_frames = getenv("SSBU_HOST_FRAMES") != NULL;
+        if (host_frames < 0) host_frames = setting(SSBU_HOST_FRAMES) != NULL;
         char name[96];
         for (int i = 2, shown = 0; i < bt_count && shown < max_frames; i++) {   /* (past the handler and the signal frame) */
             u64 guest = guest_of_frame((u64)bt_frames[i], i == 2);   /* (bt_frames[2]: where the signal stopped it) */
@@ -1978,7 +1979,7 @@ static void ics_flush(void) {
         __atomic_store_n(&k->key, (u64)RT_SITE_TAG, __ATOMIC_SEQ_CST);
         __atomic_store_n(&k->fn, (GuestFn *)NULL, __ATOMIC_SEQ_CST);
     }
-    if (n && getenv("SSBU_ICACHE_LOG")) fprintf(stderr, "[icache] a hook or a module: %u call sites emptied\n", n);   /* (tests) */
+    if (n && setting(SSBU_ICACHE_LOG)) fprintf(stderr, "[icache] a hook or a module: %u call sites emptied\n", n);   /* (tests) */
 }
 
 GuestFn *rt_lookup_cached(u64 addr, RtCache *cache) {
@@ -1987,7 +1988,7 @@ GuestFn *rt_lookup_cached(u64 addr, RtCache *cache) {
     /* (tests, round 6) SSBU_ICACHE_FILL=0: no call site's cache is filled (import stubs' and, in a game DLL built with
      * tools/lift.py's SSBU_ICACHE, every blr's): each call looks its target up, as a DLL built without them does */
     static int fill = -1;
-    if (fill < 0) fill = !(getenv("SSBU_ICACHE_FILL") && !strcmp(getenv("SSBU_ICACHE_FILL"), "0"));
+    if (fill < 0) fill = !(setting(SSBU_ICACHE_FILL) && !strcmp(setting(SSBU_ICACHE_FILL), "0"));
     if (fn != unresolved && addr && fill) {   /* (that one finds its symbol from the lookup itself) */
         if (cache->key == RT_SITE_TAG && !cache->fn) {   /* (an SSBU_ICACHE site, not filled since the last flush) */
             if (!ics_record(cache)) return fn;
@@ -2595,8 +2596,8 @@ static DWORD WINAPI guest_main(LPVOID unused) {
 #ifndef __APPLE__   /* (ultrawide: Windows and Linux) */
     if (!display_shape_locked()) hook_hud_projection();
     hook_hud_anchors();   /* (the timer's place is a setting at any shape; the widening parts wait for a wider picture) */   /* (the shape can change between fights: in from the start, passing through at 16:9) */
-    int views = !display_shape_locked() && !getenv("SSBU_DEBUG_REFERENCE_VIEW");   /* (every view's hooks: view and shape can change) */
-    if (!views && (getenv("SSBU_DEBUG_FRAMING_DUMP") || getenv("SSBU_DEBUG_REFERENCE_VIEW"))) hook_framing_dump();
+    int views = !display_shape_locked() && !setting(SSBU_DEBUG_REFERENCE_VIEW);   /* (every view's hooks: view and shape can change) */
+    if (!views && (setting(SSBU_DEBUG_FRAMING_DUMP) || setting(SSBU_DEBUG_REFERENCE_VIEW))) hook_framing_dump();
     if (views) {
         u64 orig = rt_hook_function(0x71004fdc10ull, rt_native(shadow_update, "ultrawide shadow camera"));
         if (orig) upd_orig = rt_lookup(orig);
@@ -2689,7 +2690,7 @@ void mac_folder(void) {
     static int done;
     if (done) return;
     done = 1;
-    const char *log = getenv("SSBU_LOG"), *cwd = getenv("SSBU_CWD");
+    const char *log = setting(SSBU_LOG), *cwd = setting(SSBU_CWD);
     if (log && *log) {
         int fd = open(log, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
         if (fd >= 0) { dup2(fd, 1); dup2(fd, 2); close(fd); }
@@ -2741,7 +2742,7 @@ static void mac_start(const char **dir, int *options) {
         fprintf(stderr, "cannot reserve the guest's memory (512 GiB of address space at %#llx): see above\n", RT_MEMBASE);
         rt_exit(RT_EXIT_USAGE, "no address space for the guest's memory");
     }
-    if (mac_log_failed) fprintf(stderr, "[boot] cannot write the log %s (errno %d)\n", getenv("SSBU_LOG"), mac_log_failed);
+    if (mac_log_failed) fprintf(stderr, "[boot] cannot write the log %s (errno %d)\n", setting(SSBU_LOG), mac_log_failed);
     int max_files = 0;
     size_t len = sizeof max_files;
     struct rlimit rl;
@@ -2778,7 +2779,7 @@ static int game_id_fits(int quiet, const char *path, const char *id) {
     char detail[160];
     snprintf(detail, sizeof detail, "it was made for another recompiler or interface (its id %.32s, this runtime's %s): build the game library again",
              id, rt_game_id);
-    const char *check = getenv("SSBU_GAME_ID_CHECK");
+    const char *check = setting(SSBU_GAME_ID_CHECK);
     if (!check || strcmp(check, "0")) return game_refused(quiet, path, detail);
     fprintf(stderr, "[boot] game library %s: %s (SSBU_GAME_ID_CHECK=0: used all the same)\n", path, detail);
     return 1;
@@ -2963,7 +2964,7 @@ static int game_version_ok(void) {
  * Linux, "stack" for the address: a fault with its frame pointer ruined, which the report itself falls over (crash_torn.h). */
 static DWORD WINAPI crash_test(void *seconds) {
     Sleep((DWORD)(uintptr_t)seconds * 1000);
-    const char *e = getenv("SSBU_CRASH_TEST"), *comma = e ? strchr(e, ',') : NULL;
+    const char *e = setting(SSBU_CRASH_TEST), *comma = e ? strchr(e, ',') : NULL;
 #ifdef __linux__
     if (comma && !strcmp(comma + 1, "stack")) { fprintf(stderr, "[test] SSBU_CRASH_TEST: a fault with a ruined stack\n"); torn_test(); }
 #endif
@@ -2987,6 +2988,7 @@ static int exit_report;   /* (exit_report_on, once) */
 
 /* The process itself: which build this is, how many processors it may use, and the game before it (a restart) waited for. */
 static int start_process(void) {
+    settings_say_unknown();
     display_dpi_aware();
 #ifdef _WIN32
     _setmaxstdio(2048);   /* (fopen's files open at once: 512 without this, mods and logs included) */
@@ -3003,7 +3005,7 @@ static int start_process(void) {
         fprintf(stderr, "[boot] %ls, built %04u-%02u-%02u %02u:%02u\n", exe, st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute);
     }
     {   /* (SSBU_CPU_LIMIT=<n>[@<first>], tests: cpu_count.h) a smaller PC: the process on n logical processors */
-        const char *e = getenv("SSBU_CPU_LIMIT");
+        const char *e = setting(SSBU_CPU_LIMIT);
         unsigned n = e && *e ? (unsigned)strtoul(e, NULL, 10) : 0, first = e && strchr(e, '@') ? (unsigned)strtoul(strchr(e, '@') + 1, NULL, 10) : 0;
         if (n && n + first <= 64) {
             DWORD_PTR m = (n >= 64 ? ~(DWORD_PTR)0 : (((DWORD_PTR)1 << n) - 1)) << first;
@@ -3014,7 +3016,7 @@ static int start_process(void) {
     {   /* started again from the settings (hle_settings.c settings_restart): the game before is
          * still letting go of its memory (with the shader prewarm, gigabytes) - wait for it, so the
          * two never hold theirs at once (a PC with little memory ran out on a restart) */
-        const char *from = getenv("SSBU_RESTART_FROM");
+        const char *from = setting(SSBU_RESTART_FROM);
         if (from && *from) {
             HANDLE before = OpenProcess(SYNCHRONIZE, FALSE, (DWORD)strtoul(from, NULL, 10));
             if (before) {
@@ -3087,14 +3089,14 @@ static int start_crash_reports(void) {
         AddVectoredExceptionHandler(0, last_chance_first); SetUnhandledExceptionFilter(last_chance_unhandled);
         signal(SIGABRT, on_abort); _set_invalid_parameter_handler(on_invalid_parameter);
     }
-    if (getenv("SSBU_DEBUG_CAMERA_HUNT")) { AddVectoredExceptionHandler(1, hunt_fault); frame_hook_add(FRAME_HOOK_END, 300, NULL, hunt_scan, NULL); }
+    if (setting(SSBU_DEBUG_CAMERA_HUNT)) { AddVectoredExceptionHandler(1, hunt_fault); frame_hook_add(FRAME_HOOK_END, 300, NULL, hunt_scan, NULL); }
     dump_helper_start();
 #else
     install_signals();
     setvbuf(stdout, NULL, _IOLBF, 0);
     fprintf(stderr, "[mem] write watch: %s\n", rt_ww_mode());
 #endif
-    if (getenv("SSBU_CRASH_TEST")) CloseHandle(CreateThread(NULL, 0, crash_test, (void *)(uintptr_t)atoi(getenv("SSBU_CRASH_TEST")), 0, NULL));
+    if (setting(SSBU_CRASH_TEST)) CloseHandle(CreateThread(NULL, 0, crash_test, (void *)(uintptr_t)atoi(setting(SSBU_CRASH_TEST)), 0, NULL));
     return 0;
 }
 
@@ -3125,8 +3127,8 @@ static int start_modules(void) {
 
 static int start_movies(void) {
     void h264_open_ahead(const char *folder);   /* (gpu_h264.c: a movie's decoder, whose first opening is slow) */
-    const char *warm_only = getenv("SSBU_VK_WARM_ONLY"), *shaders = getenv("SSBU_SHADER_CACHE");
-    if (!(warm_only && *warm_only == '1') && !getenv("SSBU_SKYLINE_PROBE")) {   /* (Prepare Shaders' pass, the plugins' test: no movies) */
+    const char *warm_only = setting(SSBU_VK_WARM_ONLY), *shaders = setting(SSBU_SHADER_CACHE);
+    if (!(warm_only && *warm_only == '1') && !setting(SSBU_SKYLINE_PROBE)) {   /* (Prepare Shaders' pass, the plugins' test: no movies) */
         char folder[1024];
         if (shaders) snprintf(folder, sizeof folder, "%s", shaders);   /* (the shader cache's folder, as gpu_vk.c's cache_dir) */
         else snprintf(folder, sizeof folder, "%s/../shadercache", rt_data_dir);
@@ -3161,7 +3163,7 @@ static int start_picture(void) {
         frame_hook_add(FRAME_HOOK_END, 300, NULL, net_match_watch, NULL);
         printf("[aspect] native: the fight camera and its framing told %.4g\n", display_aspect());
     }
-    if (getenv("SSBU_DEBUG_CAM_TRACE")) frame_hook_add(FRAME_HOOK_END, 300, NULL, cam_trace, NULL);
+    if (setting(SSBU_DEBUG_CAM_TRACE)) frame_hook_add(FRAME_HOOK_END, 300, NULL, cam_trace, NULL);
 #endif
     return 0;
 }

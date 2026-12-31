@@ -16,6 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/setting.h"
 #include "gfx/common/display.h"
 #include "gfx/vk/gpu_vulkan.h"
 
@@ -60,7 +61,7 @@ static PFN_vkGetInstanceProcAddr load_loader(char *why, size_t size) {
         return get_instance_proc;
     }
     tried = 1;
-    const char *name = getenv("SSBU_VULKAN_LOADER");
+    const char *name = setting(SSBU_VULKAN_LOADER);
     if (!name || !*name) name = LOADER_NAME;
 #ifdef _WIN32
     HMODULE lib = LoadLibraryA(name);

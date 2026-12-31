@@ -24,6 +24,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/setting.h"
 #include "core/events.h"
 #include "core/play_state.h"
 #include "core/exit.h"
@@ -543,7 +544,7 @@ static void load_version(void)
                 snprintf(source_version, sizeof source_version, "git, %.40s", line + 16);
         }
     }
-    const char *lv = getenv("OPENSMASH_LAUNCHER_VERSION");   /* (the launchers set it at Play: OpenSmash.Core.VersionInfo.EnvName) */
+    const char *lv = setting(OPENSMASH_LAUNCHER_VERSION);   /* (the launchers set it at Play: OpenSmash.Core.VersionInfo.EnvName) */
     snprintf(launcher_version, sizeof launcher_version, "%s", lv && *lv ? lv : "");
 }
 
@@ -684,7 +685,7 @@ static const char *language_name(const char *code) /* (SettingDefaults.LanguageL
 
 static void note_env(Row *r, const char *var)
 {
-    const char *v = getenv(var);
+    const char *v = setting_named(var);
     if (v && *v)
         snprintf(r->note, sizeof r->note, "%s set", var);
 }
@@ -771,7 +772,7 @@ static void add_protocol_row(void)
         snprintf(r->note, sizeof r->note, "this network: 2");
     else if (net_configured() && !net_relay_address())
         snprintf(r->note, sizeof r->note, "hosting: 2");
-    note_env(r, "SSBU_NET_PROTOCOL");
+    note_env(r, SETTING_NAME(SSBU_NET_PROTOCOL));
 }
 
 enum
@@ -1223,24 +1224,24 @@ static void build(void)
 #endif
         snprintf(r->value, sizeof r->value, "%s", ds.mode == DISPLAY_BORDERLESS ? "Borderless" : ds.mode == DISPLAY_FULLSCREEN ? "Fullscreen"
                                                                                                                                : "Windowed");
-        note_env(r, "SSBU_WINDOW");
+        note_env(r, SETTING_NAME(SSBU_WINDOW));
         r = add(R_PACING, K_CHOICE, W_NOW, "Frame pacing",
                 "Steady 60: always 60 frames a second. G-Sync / FreeSync: for those monitors, smoothest with borderless (tears on other monitors). Match monitor refresh: follow a 60/120/240 Hz monitor's own refresh.");
         snprintf(r->value, sizeof r->value, "%s", ds.pacing == PACING_VRR ? "G-Sync / FreeSync" : ds.pacing == PACING_DISPLAY ? "Match monitor refresh"
                                                                                                                               : "Steady 60");
-        note_env(r, "SSBU_PACING");
+        note_env(r, SETTING_NAME(SSBU_PACING));
 #ifndef __APPLE__   /* (macOS draws 60 whatever is chosen: gpu_display.c display_refresh_mult) */
         r = add(R_FRAMERATE, K_CHOICE, W_NOW, "Frame rate",
                 "How many frames a second the game draws during offline fights: 60, 120 or 240. Its logic stays at 60, so it plays at "
                 "its normal speed (240 keeps Steve's NIL timing as at 60). Menus and online matches run at 60. The PC must keep up: a missed frame is a slowdown.");
         snprintf(r->value, sizeof r->value, "%d", display_frame_rate());
-        note_env(r, "SSBU_FRAME_RATE");
+        note_env(r, SETTING_NAME(SSBU_FRAME_RATE));
         r = add(R_MOTION, K_CHOICE, W_NOW, "Motion between frames",
                 "With 120 or 240 frames a second: the pictures between two game frames show the characters and the camera moving "
                 "instead of standing still. The game and its timing are the same. Interpolate: smooth, as delayed as 60 frames a "
                 "second at most. Extrapolate: no delay, may overshoot a little when something turns at once. Off: as the game draws it.");
         { int mo = display_motion(); snprintf(r->value, sizeof r->value, "%s", mo == 2 ? "extrapolate" : mo == 1 ? "interpolate" : "off"); }
-        note_env(r, "SSBU_MOTION");
+        note_env(r, SETTING_NAME(SSBU_MOTION));
 #endif
         r = add(R_LATENCY, K_CHOICE, W_NOW, "Frames queued ahead", "How many frames the graphics card may work ahead: 1 is the most responsive, 3 the smoothest on a busy PC. "
                 "Vulkan keeps 2 at least (with 1 the processor and the card wait for each other every frame).");
@@ -1257,7 +1258,7 @@ static void build(void)
                 snprintf(r->value, sizeof r->value, ui_text(n == 1 ? "%d frame" : "%d frames"), n);
             else
                 snprintf(r->value, sizeof r->value, "off");
-            note_env(r, "SSBU_RUNAHEAD");
+            note_env(r, SETTING_NAME(SSBU_RUNAHEAD));
         }
 #endif
         r = add(R_CURSOR, K_CHOICE, W_NOW, "Hide mouse cursor", "Hides the cursor over the game after 2 seconds without moving it.");
@@ -1267,7 +1268,7 @@ static void build(void)
             int level = overlay_on ? (*overlay_on ? (overlay_details && *overlay_details ? 2 : 1) : 0) : ds.overlay;
             snprintf(r->value, sizeof r->value, "%s", ui_text(level == 2 ? "Details" : level ? "FPS" : "Off"));
         }
-        note_env(r, "SSBU_OVERLAY");
+        note_env(r, SETTING_NAME(SSBU_OVERLAY));
 #ifdef __APPLE__
         r = add(R_SIZE, K_CHOICE, W_RESTART, "Window size", "The size of the game's window when it is not full screen, in points (on a Retina display, a point is 2 x 2 pixels).");
         snprintf(r->value, sizeof r->value, "%d x %d", ds.width, ds.height);
@@ -1278,7 +1279,7 @@ static void build(void)
         snprintf(r->value, sizeof r->value, "%d x %d", (int)((float)ds.height * display_aspect() + 0.5f), ds.height);
         if (ds.mode != DISPLAY_WINDOWED) snprintf(r->note, sizeof r->note, "windowed only");
 #endif
-        note_env(r, "SSBU_WINDOW_SIZE");
+        note_env(r, SETTING_NAME(SSBU_WINDOW_SIZE));
 #ifdef __APPLE__
         int scale_when = W_RESTART;
 #else
@@ -1291,7 +1292,7 @@ static void build(void)
         else /* (x, not the launchers' ×: the menu's font has only the characters its catalogs use) */
             snprintf(r->value, sizeof r->value, "%gx%s", ds.render_scale, ds.render_scale == 1 ? " (1080p)" : ds.render_scale == 1.5f ? " (1620p)"
                                                                            : ds.render_scale == 2 ? " (4K)" : ds.render_scale == 3 ? " (6K)" : "");
-        note_env(r, "SSBU_RENDER_SCALE");
+        note_env(r, SETTING_NAME(SSBU_RENDER_SCALE));
         int original = !_stricmp(display_aspect_setting(), "16:9"), locked = display_shape_locked();
         r = add(R_ASPECT, K_CHOICE, W_NOW, "Aspect ratio",
                 "16:9 (original) is the game as it was made. A wider aspect ratio shows more of the stage at the sides without stretching "
@@ -1300,7 +1301,7 @@ static void build(void)
                 "Not on macOS yet.");
         snprintf(r->value, sizeof r->value, "%s", !_stricmp(display_aspect_setting(), "auto") ? "Auto (match monitor)" : display_aspect_setting());
         if (locked && !original) snprintf(r->note, sizeof r->note, "not on macOS yet");
-        note_env(r, "SSBU_ASPECT");
+        note_env(r, SETTING_NAME(SSBU_ASPECT));
         r = add(R_VIEW, original || locked ? K_INFO : K_CHOICE, W_NOW, "Viewtype",
                 "wide: the game's own camera with the sides added (it can show past the stage). zoomed: the fight framed for the wider "
                 "picture, closer and kept on the stage. hybrid: wide, zoomed in just enough to keep the picture on the stage.");
@@ -1309,7 +1310,7 @@ static void build(void)
             snprintf(r->value, sizeof r->value, "%s", v == VIEW_WIDE ? "wide" : v == VIEW_ZOOMED ? "zoomed" : "hybrid");
         }
         if (original || locked) snprintf(r->note, sizeof r->note, "only wider than 16:9");
-        note_env(r, "SSBU_VIEW");
+        note_env(r, SETTING_NAME(SSBU_VIEW));
         r = add(R_TIMER, K_CHOICE, W_NOW, "Timer position",
                 "Where the timer sits in a fight. Right is the game's own place, in the top-right corner of the picture. "
                 "Center and left move it along the top; hidden takes it away.");
@@ -1317,11 +1318,11 @@ static void build(void)
             static const char *const TIMERS[] = {"right", "center", "left", "hidden"};
             snprintf(r->value, sizeof r->value, "%s", TIMERS[display_timer() & 3]);
         }
-        note_env(r, "SSBU_TIMER");
+        note_env(r, SETTING_NAME(SSBU_TIMER));
 #ifdef _WIN32
         r = add(R_GPU, K_CHOICE, W_RESTART, "Graphics card", "Auto picks the fastest card (on a laptop, the NVIDIA or AMD one). Pick another to use it instead.");
         snprintf(r->value, sizeof r->value, "%s", !_stricmp(ds.gpu, "auto") ? "Auto (fastest)" : !_stricmp(ds.gpu, "warp") ? "WARP (no card, slow)" : ds.gpu);
-        note_env(r, "SSBU_GPU");
+        note_env(r, SETTING_NAME(SSBU_GPU));
 #endif
 #ifndef __APPLE__   /* (Linux too: since 0.6.4 it draws with Vulkan, and DXVK is the other choice) */
         r = add(R_RENDERER, K_CHOICE, W_RESTART, "Renderer",
@@ -1344,7 +1345,7 @@ static void build(void)
         if (ds.renderer == RENDERER_DEFAULT && display_renderer() == RENDERER_DEFAULT)
             snprintf(r->value, sizeof r->value, "Auto (%s)", gfx_renderer() == RENDERER_VULKAN ? "Vulkan" : D3D11_WORDS);
 #endif
-        note_env(r, "SSBU_RENDERER");
+        note_env(r, SETTING_NAME(SSBU_RENDERER));
 #endif
         break;
     case P_PADS:
@@ -1372,7 +1373,7 @@ static void build(void)
             static const char *const MOVES[PAD_MOVES] = {"Standard", "Smash Flash 2", "Leverless (WASD)"};
             snprintf(r->value, sizeof r->value, "%s", ui_text(MOVES[pad_keyboard_movement()]));
         }
-        note_env(r, "SSBU_KEYBOARD_MOVEMENT");
+        note_env(r, SETTING_NAME(SSBU_KEYBOARD_MOVEMENT));
         add(R_KEYS, K_ACTION, W_NONE, "Keyboard keys...", "Which key is each of the game's buttons and stick directions ([keyboard] in controllers.ini; [leverless] for the Leverless controls).");
         r = add(R_BACKGROUND, K_CHOICE, W_NOW, "Controllers in background", "On: controllers work while another window is in front. Off: only while the game's window is.");
         snprintf(r->value, sizeof r->value, "%s", on_off(pad_background()));
@@ -1481,7 +1482,7 @@ static void build(void)
                     have_ua ? "1:1 Switch: the same numbers a Switch console uses for this adapter, no dead zone. OpenSmash original: the earlier scaling, with a dead zone and a reach that adjusts to your stick. Applies to all GameCube adapters."
                             : "1:1 Switch: an estimate of the numbers a Switch console uses (this adapter in PC mode scales the sticks itself; the Wii U mode is exact), no dead zone. OpenSmash original: the earlier scaling, with a dead zone. Applies to all GameCube adapters.");
             snprintf(r->value, sizeof r->value, "%s", pad_gc_switch() ? "1:1 Switch" : "OpenSmash original");
-            note_env(r, "SSBU_GC_SWITCH");
+            note_env(r, SETTING_NAME(SSBU_GC_SWITCH));
             if (have_ua)
                 add(R_PAD_RECAL, K_ACTION, W_NOW, "Recalibrate sticks",
                     "Measures the sticks' centre and reach again: let go of the sticks and triggers, then A or Enter. "
@@ -1621,7 +1622,7 @@ static void build(void)
     }
     case P_ONLINE:
     {
-        const char *launcher = net_private_play() ? "Host / Join (this start)" : getenv("SSBU_NET_RELAY") && *getenv("SSBU_NET_RELAY") ? "SSBU_NET_RELAY set" : getenv("SSBU_NET_HOST") && *getenv("SSBU_NET_HOST") ? "hosting (launcher)"
+        const char *launcher = net_private_play() ? "Host / Join (this start)" : setting(SSBU_NET_RELAY) && *setting(SSBU_NET_RELAY) ? "SSBU_NET_RELAY set" : setting(SSBU_NET_HOST) && *setting(SSBU_NET_HOST) ? "hosting (launcher)"
                                                                                                                                                                   : NULL;
         r = add(R_NET_STATUS, K_INFO, W_NONE, "Now", "What the game is connected to.");
         char status[512];
@@ -1791,16 +1792,16 @@ static void build(void)
         r = add(R_UI_LANGUAGE, K_CHOICE, W_NOW, "Interface language",
                 "The launcher and external menu share this language. The game language is set separately.");
         snprintf(r->value, sizeof r->value, "%s", ui_locale_match(ui_locale_preference, "auto") ? ui_text("System language") : ui_catalogs[ui_locale_pick(ui_locale_preference)].name);
-        note_env(r, "SSBU_UI_LANGUAGE");
+        note_env(r, SETTING_NAME(SSBU_UI_LANGUAGE));
         r = add(R_LANGUAGE, K_CHOICE, W_RESTART, "Game language",
                 "System language: the language Windows shows its menus in. Chinese, Japanese and Korean text needs your console's firmware fonts.");
         if (!settings_ini_get(display_ini_path(), NULL, "language", lang, sizeof lang) || !lang[0])
             snprintf(lang, sizeof lang, "auto");
         snprintf(r->value, sizeof r->value, "%s", _stricmp(lang, "auto") ? language_name(language_pick(lang)) : "System language");
-        note_env(r, "SSBU_LANGUAGE");
+        note_env(r, SETTING_NAME(SSBU_LANGUAGE));
         r = add(R_VOLUME, K_CHOICE, W_NOW, "Volume", "The game's whole sound, over the game's own sound settings; 0% is silent.");
         snprintf(r->value, sizeof r->value, "%d%%", audio_master_volume());
-        note_env(r, "SSBU_VOLUME");
+        note_env(r, SETTING_NAME(SSBU_VOLUME));
     }
         add(R_RESTART, K_ACTION, W_NONE, "Restart the game", "Starts the game again (for the settings with an amber square). A match in progress is lost.");
         add(R_QUIT, K_ACTION, W_NONE, "Quit the game", "Closes the game. A match in progress is lost.");
@@ -3278,9 +3279,9 @@ static int script_events(void)
     if (nsteps < 0)
     {
         nsteps = 0;
-        const char *a = getenv("SSBU_MENU_AT");
+        const char *a = setting(SSBU_MENU_AT);
         open_at = a && *a ? atof(a) : -1;
-        const char *s = getenv("SSBU_MENU_KEYS");
+        const char *s = setting(SSBU_MENU_KEYS);
         static const struct
         {
             const char *name;
@@ -3319,7 +3320,7 @@ static int script_events(void)
     static double osk_at = -2;
     if (osk_at == -2)
     {
-        const char *o = getenv("SSBU_MENU_OSK");
+        const char *o = setting(SSBU_MENU_OSK);
         int n = 0;
         osk_at = o && *o && sscanf(o, "%lf%n", &osk_at, &n) == 1 ? osk_at : -1;
         if (osk_at >= 0)

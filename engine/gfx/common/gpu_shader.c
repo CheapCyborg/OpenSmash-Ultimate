@@ -30,6 +30,7 @@
 #include <pthread.h>
 #endif
 
+#include "include/engine/setting.h"
 #include "gfx/common/gpu_shader.h"
 
 /* The Linux build compiles HLSL with vkd3d-shader, which lacks a few things fxc has
@@ -258,7 +259,7 @@ static void line(Ctx *c, const char *fmt, ...) {
 /* The instruction a line comes from, beside it: not in Metal's, whose compiler is given 14,000 of these texts at the set-up (SSBU_SHADER_NOTES=1: there too). */
 static int notes(const Ctx *c) {
     static volatile int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_SHADER_NOTES"); on = e && *e == '1'; }
+    if (on < 0) on = setting_on(SSBU_SHADER_NOTES);
     return !c->msl_new || on;
 }
 #define note(c, ...) do { if (notes(c)) line(c, __VA_ARGS__); } while (0)
@@ -1793,7 +1794,7 @@ static void ifs_write(Ctx *c, const Ifs *k, u32 b, u32 stop) {
 /* The whole body written so: 1; or 0 with nothing written. After resolve_stacks: where each SYNC and BRK goes is known. */
 static int emit_ifs(Ctx *c) {
     static volatile int off = -1;
-    if (off < 0) { const char *e = getenv("SSBU_SHADER_IFS"); off = e && *e == '0'; }   /* =0: the dispatch loop always, to compare */
+    if (off < 0) { const char *e = setting(SSBU_SHADER_IFS); off = e && *e == '0'; }   /* =0: the dispatch loop always, to compare */
     if (off || !c->stack_to) return 0;
     u32 n = 0, words = 0;
     for (u32 i = 0; i < c->n; i++) { n += c->leader[i]; if (c->ins[i].op == OP_BRX) return 0; }
@@ -2083,13 +2084,13 @@ static const char F32TOF16_HLSL[] =
 
 static int exact_f16 = -1;   /* -1: not decided yet (SSBU_EXACT_F16, else off) */
 void shader_set_exact_f16(int on) {
-    const char *e = getenv("SSBU_EXACT_F16");
+    const char *e = setting(SSBU_EXACT_F16);
     __atomic_store_n(&exact_f16, e && *e ? atoi(e) != 0 : on, __ATOMIC_RELEASE);
 }
 int shader_exact_f16(void) {
     int v = __atomic_load_n(&exact_f16, __ATOMIC_ACQUIRE);
     if (v < 0) {   /* (not set yet: SSBU_EXACT_F16, else off - unless a set comes first) */
-        const char *e = getenv("SSBU_EXACT_F16");
+        const char *e = setting(SSBU_EXACT_F16);
         int want = e && *e && atoi(e) != 0, none = -1;
         __atomic_compare_exchange_n(&exact_f16, &none, want, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
         v = __atomic_load_n(&exact_f16, __ATOMIC_ACQUIRE);
@@ -2102,7 +2103,7 @@ void shader_set_vertex_input(int on) { __atomic_store_n(&vertex_input, on != 0, 
 int shader_vertex_input(void) {
     int v = __atomic_load_n(&vertex_input, __ATOMIC_ACQUIRE);
     if (v < 0) {
-        const char *e = getenv("SSBU_VK_VERTEX_INPUT");
+        const char *e = setting(SSBU_VK_VERTEX_INPUT);
         int want = e && *e && atoi(e) != 0, none = -1;
         __atomic_compare_exchange_n(&vertex_input, &none, want, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
         v = __atomic_load_n(&vertex_input, __ATOMIC_ACQUIRE);
@@ -2402,7 +2403,7 @@ static void hlsl_out(Ctx *c, Str *out) {
 /* ---- Metal Shading Language ------------------------------------------------------------- */
 int shader_msl_old(void) {
     static volatile int old = -1;
-    if (old < 0) { const char *e = getenv("SSBU_MSL_OLD"); old = e && *e == '1'; }
+    if (old < 0) old = setting_on(SSBU_MSL_OLD);
     return old;
 }
 static const char MSL_HEAD[] = "#include <metal_stdlib>\nusing namespace metal;\n";

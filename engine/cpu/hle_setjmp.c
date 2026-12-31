@@ -6,6 +6,7 @@
  * rt_setjmp records the guest registers that setjmp preserves: x19-x29, sp and the low
  * halves of v8-v15 (here: all of them). The native longjmp puts those back, sets the return
  * value and longjmps the host to the recorded frame. Records are keyed by the guest buffer. */
+#include "include/engine/setting.h"
 #include "core/host.h"
 
 typedef struct Record {
@@ -72,7 +73,7 @@ static SRWLOCK sj_pool_lock = SRWLOCK_INIT;
 
 void *setjmp_rb_save(u32 *count) {
     u32 n = 0;
-    if (sj_pool_want < 0) { const char *e = getenv("SSBU_RB_KPOOL"); sj_pool_want = !(e && *e == '0'); }   /* (test/os-opt: on by default) */
+    if (sj_pool_want < 0) sj_pool_want = setting_on(SSBU_RB_KPOOL);   /* (test/os-opt: on by default) */
     AcquireSRWLockShared(&lock);
     for (u32 b = 0; b < BUCKETS; b++) for (Record *r = table[b]; r; r = r->next) n++;
     SjHead *h = NULL;

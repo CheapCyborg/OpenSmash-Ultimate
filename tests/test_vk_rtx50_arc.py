@@ -11,6 +11,7 @@ import unittest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 import cc
+from setting_h import SETTING_H  # noqa: E402
 
 SOURCE = (ROOT / 'engine/gfx/vk/gpu_vk.c').read_text(encoding='utf-8')
 NV, AMD, INTEL = 0x10de, 0x1002, 0x8086
@@ -36,7 +37,7 @@ class Card(unittest.TestCase):
     def run_program(self, code, **env):
         with tempfile.TemporaryDirectory() as d:
             src, exe = Path(d) / 't.c', Path(d) / ('t.exe' if os.name == 'nt' else 't')
-            src.write_text('#define _CRT_SECURE_NO_WARNINGS\n#include <stdio.h>\n#include <stdlib.h>\ntypedef unsigned int u32;\ntypedef unsigned long long u64;\n' + code)
+            src.write_text(SETTING_H + '#define _CRT_SECURE_NO_WARNINGS\n#include <stdio.h>\n#include <stdlib.h>\ntypedef unsigned int u32;\ntypedef unsigned long long u64;\n' + code)
             line = [cc.CLANG, '/nologo', '/O2', *cc.LINK_FLAGS, str(src), '/Fo' + d + os.sep, '/Fe' + str(exe), '/link', *cc.LINK_OPTIONS] if os.name == 'nt' else ['cc', '-O2', str(src), '-o', str(exe)]
             made = subprocess.run(line, capture_output=True, text=True)
             self.assertEqual(made.returncode, 0, made.stdout + made.stderr)

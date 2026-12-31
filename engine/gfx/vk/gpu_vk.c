@@ -24,6 +24,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/setting.h"
 #include "gfx/vk/gpu_vk.h"
 
 #if defined(SSBU_HAVE_VULKAN) && (defined(_WIN32) || defined(__linux__))
@@ -211,7 +212,7 @@ static int memory_window(int type) {
  * the same type as before there. SSBU_VK_WINDOW=1: the first one listed, whatever it is. */
 static int memory_type(uint32_t bits, VkMemoryPropertyFlags want) {
     static int any = -1;
-    if (any < 0) { const char *e = getenv("SSBU_VK_WINDOW"); any = e && *e == '1'; }
+    if (any < 0) any = setting_on(SSBU_VK_WINDOW);
     int type = memory_type_but(bits, want, 0);
     if (any || type < 0 || !(want & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) || (want & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) || !memory_window(type)) return type;
     int system = memory_type_but(bits, want, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
@@ -285,7 +286,7 @@ static int spare_type = -1;         /* (the images' memory type) */
 static Chunk spare;
 static int spare_on(void) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_VK_SPARE"); on = !(e && *e == '0'); }
+    if (on < 0) on = setting_on(SSBU_VK_SPARE);
     return on;
 }
 static DWORD WINAPI chunk_spare_make(void *unused) {
@@ -575,7 +576,7 @@ static u64 gpu_more[2];   /* (the next point's details: a draw's vertex program,
 #define GPU_DESC 240
 static char (*gpu_point_desc)[GPU_POINTS][GPU_DESC], gpu_desc[GPU_DESC];
 static int gpu_time_on(void) {
-    if (gpu_time_ms < 0) { const char *v = getenv("SSBU_VK_GPU_TIME"); gpu_time_ms = v && *v ? atof(v) : 0; }
+    if (gpu_time_ms < 0) { const char *v = setting(SSBU_VK_GPU_TIME); gpu_time_ms = v && *v ? atof(v) : 0; }
     return gpu_time_ms > 0 && gpu_time_pool;
 }
 static void gpu_time_mark(Frame *f, VkCommandBuffer c, u32 which) {
@@ -819,7 +820,7 @@ static int block_make(Block *b, VkDeviceSize bs) {
      * stage and its background black while the fighters, whose vertices stay on the card, drew (#353; the old
      * renderer's same fault and fix: ssbu-recomp#127, SSBU_VK_BUFMEM=0)) */
     static int sysmem = -1;
-    const char *sysmem_env = getenv("SSBU_VK_SYSMEM");
+    const char *sysmem_env = setting(SSBU_VK_SYSMEM);
     if (sysmem < 0) sysmem = sysmem_env && *sysmem_env ? atoi(sysmem_env) != 0 : limits_vendor == 0x1002;
     VkMemoryPropertyFlags host = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
     int local = sysmem ? -1 : memory_type(mr.memoryTypeBits, host | VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
@@ -938,7 +939,7 @@ static u64 vk_stat_blocks_back, vk_stat_blocks_back_bytes;
 static int game_fight_on_vk(void);
 static void blocks_give_back(Frame *f) {
     static double idle = -1;
-    if (idle < 0) { const char *e = getenv("SSBU_VK_BLOCK_IDLE"); idle = e && *e ? atof(e) : 5; }
+    if (idle < 0) { const char *e = setting(SSBU_VK_BLOCK_IDLE); idle = e && *e ? atof(e) : 5; }
     if (idle <= 0 || !f->nblocks) return;
     u64 now = rt_clock_ns();
     static u64 fight_at;   /* (0: none yet) */
@@ -987,7 +988,7 @@ static Slab (*slabs)[SLAB_CLASSES];   /* [MAX_FRAMES][class] */
 static u64 vk_stat_slab_slots, vk_stat_slab_views;
 static int slabs_on(void) {
     static int on = -1;
-    if (on < 0) { const char *v = getenv("SSBU_VK_SLABS"); on = !(v && *v == '0'); }
+    if (on < 0) on = setting_on(SSBU_VK_SLABS);
     return on;
 }
 static void slabs_rewind(u32 frame) {   /* (the frame's slots free again: the GPU is done with them) */
@@ -1165,7 +1166,7 @@ static VkFormat depth_format(u32 f) {
     case 0x13: return VK_FORMAT_D16_UNORM;
     case 0x14: case 0x15: case 0x16: {
         static int no_d24 = -1;   /* SSBU_VK_NO_D24=1 (a test): as on a card without D24S8 (AMD) */
-        if (no_d24 < 0) { const char *e = getenv("SSBU_VK_NO_D24"); no_d24 = e && *e == '1'; }
+        if (no_d24 < 0) no_d24 = setting_on(SSBU_VK_NO_D24);
         return !no_d24 && features_of(VK_FORMAT_D24_UNORM_S8_UINT) & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT ? VK_FORMAT_D24_UNORM_S8_UINT
                                                                                                                    : VK_FORMAT_D32_SFLOAT_S8_UINT;
     }
@@ -1356,7 +1357,7 @@ static void vk_clear(const u32 *regs, u32 arg) {
         u64 va = (u64)RT(rt, 0) << 32 | RT(rt, 1);
         Surface *s = surface(gpu_va_to_guest(va), RT(rt, 2), RT(rt, 3), RT(rt, 4), 0);
         static int drawn_clears = -1;   /* SSBU_VK_DRAWN_CLEARS=1 (testing): every colour clear drawn as the masked ones are */
-        if (drawn_clears < 0) drawn_clears = getenv("SSBU_VK_DRAWN_CLEARS") && atoi(getenv("SSBU_VK_DRAWN_CLEARS")) != 0;
+        if (drawn_clears < 0) drawn_clears = setting(SSBU_VK_DRAWN_CLEARS) && atoi(setting(SSBU_VK_DRAWN_CLEARS)) != 0;
         if (s && ((arg >> 2) & 0xF) == 0xF && !(drawn_clears && s->klass == CLASS_FLOAT)) {
             float c[4] = {f32_of(regs[0x360]), f32_of(regs[0x361]), f32_of(regs[0x362]), f32_of(regs[0x363])};
             VkClearColorValue v;
@@ -1504,7 +1505,7 @@ static int present_slow_add(PresentSlow *s, const u64 t[1 + PS_PARTS], u64 waite
 static u64 ps_t[1 + PS_PARTS];   /* (this frame's; [0] 0: no frame shown in it) */
 static u32 present_test_ms(void) {
     static int ms = -1;
-    if (ms < 0) { const char *e = getenv("SSBU_VK_PRESENT_TEST_MS"); ms = e && atoi(e) > 0 ? atoi(e) : 0; if (ms > 200) ms = 200; }
+    if (ms < 0) { const char *e = setting(SSBU_VK_PRESENT_TEST_MS); ms = e && atoi(e) > 0 ? atoi(e) : 0; if (ms > 200) ms = 200; }
     return (u32)ms;
 }
 static void present_slow(u64 waited);   /* (after vk_present_) */
@@ -1679,11 +1680,11 @@ static const char *capture_path(char *path, size_t size) {
     static u64 last, every = 3000000000ull;
     static long long from, to;
     if (!checked++) {
-        dir = getenv("SSBU_CAPTURE");
-        if (getenv("SSBU_CAPTURE_MAX")) most = atoi(getenv("SSBU_CAPTURE_MAX"));
-        if (getenv("SSBU_CAPTURE_EVERY")) every = (u64)(atof(getenv("SSBU_CAPTURE_EVERY")) * 1e9);
-        if (getenv("SSBU_CAPTURE_FROM")) from = atoll(getenv("SSBU_CAPTURE_FROM"));
-        if (getenv("SSBU_CAPTURE_TO")) to = atoll(getenv("SSBU_CAPTURE_TO"));
+        dir = setting(SSBU_CAPTURE);
+        if (setting(SSBU_CAPTURE_MAX)) most = atoi(setting(SSBU_CAPTURE_MAX));
+        if (setting(SSBU_CAPTURE_EVERY)) every = (u64)(atof(setting(SSBU_CAPTURE_EVERY)) * 1e9);
+        if (setting(SSBU_CAPTURE_FROM)) from = atoll(setting(SSBU_CAPTURE_FROM));
+        if (setting(SSBU_CAPTURE_TO)) to = atoll(setting(SSBU_CAPTURE_TO));
     }
     if (!dir || !*dir || count >= most || rt_now_ns() - last < every) return NULL;
     static long long fought;   /* (the fight's last frame: the span goes on after it ends - TIME!, GAME!) */
@@ -1710,7 +1711,7 @@ static void submit(VkSemaphore wait, VkSemaphore signal) {
     VkSubmitInfo si = {VK_STRUCTURE_TYPE_SUBMIT_INFO, NULL, wait ? 1u : 0u, &wait, &stage, 1, &f->cmd, signal ? 1u : 0u, &signal};
     VkResult r = vkQueueSubmit(queue, 1, &si, f->done);
     static long long lose = -1;
-    if (lose < 0) { const char *e = getenv("SSBU_VK_TEST_LOST"); lose = e ? atoll(e) : 0; }
+    if (lose < 0) { const char *e = setting(SSBU_VK_TEST_LOST); lose = e ? atoll(e) : 0; }
     if (lose > 0 && (long long)f->serial >= lose) r = VK_ERROR_DEVICE_LOST;   /* (a test: as if the device was lost here) */
     check(r, "submitting a frame");
     f->submitted = 1;
@@ -1803,7 +1804,7 @@ static void vk_present_(u64 guest, u32 width, u32 height) {
     /* the overlay (F1, F2 its details) and the settings menu (Esc), as gpu_d3d11.c has them */
     static int overlay = -1, details;
     if (overlay < 0) {
-        overlay = getenv("SSBU_OVERLAY") ? atoi(getenv("SSBU_OVERLAY")) != 0 : display_overlay();
+        overlay = setting(SSBU_OVERLAY) ? atoi(setting(SSBU_OVERLAY)) != 0 : display_overlay();
         details = overlay == 2;
     }
     if (keys & 1) overlay = !overlay;
@@ -1812,20 +1813,20 @@ static void vk_present_(u64 guest, u32 width, u32 height) {
     int menu_shot = menu_frame(&overlay, (keys & 4) != 0) & MENU_SHOT;
     if (menu_shot) keys &= ~4;
     if (keys & 16) {   /* F5: depth buffers sampled as textures, or not */
-        if (depth_sampling < 0) depth_sampling = !getenv("SSBU_NO_DEPTH_SAMPLING");
+        if (depth_sampling < 0) depth_sampling = !setting(SSBU_NO_DEPTH_SAMPLING);
         depth_sampling = !depth_sampling;
         tex_gen++;
         fprintf(stderr, "[gfx] depth sampling %s (F5)\n", depth_sampling ? "on" : "off");
     }
     static double profile_at = -1;   /* SSBU_PROFILE_AT: the second to start one at (debug runs), as gpu_d3d11.c */
-    if (profile_at == -1) profile_at = getenv("SSBU_PROFILE_AT") ? atof(getenv("SSBU_PROFILE_AT")) : -2;
+    if (profile_at == -1) profile_at = setting(SSBU_PROFILE_AT) ? atof(setting(SSBU_PROFILE_AT)) : -2;
     if (profile_at >= 0 && rt_now_ns() > (u64)(profile_at * 1e9)) { profile_at = -2; keys |= 32; }
     if (keys & 32) profile_start(10.0);   /* F6: the sampling profiler */
     match_out_tick();
     if (keys & 256) aspect_pick_next();   /* F9: the next kind of 2D draw left unsqueezed (gpu_aspect.c) */
     if (src && capture_path(path, sizeof path) && readback(src, &shot[nshots], path)) {
         nshots++;
-        if (getenv("SSBU_CAPTURE_WINDOW")) {   /* (the window's picture too, overlay and menu included) */
+        if (setting(SSBU_CAPTURE_WINDOW)) {   /* (the window's picture too, overlay and menu included) */
             snprintf(window_path, sizeof window_path, "%s", path);
             char *f = strstr(window_path, "vk_frame_");
             if (f) memcpy(f, "vk_windw_", 9);
@@ -1969,7 +1970,7 @@ static volatile LONG pc_makes, pc_hold, pc_ending;   /* (pc_ending: the game is 
 static volatile LONG64 pc_made;   /* (pipelines made into our cache, of any kind) */
 static int save_apart(void) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_VK_SAVE_APART"); on = !(e && *e == '0'); }
+    if (on < 0) on = setting_on(SSBU_VK_SAVE_APART);
     return on;
 }
 static VkPipelineCache pc_make_begin(int who) {
@@ -2553,7 +2554,7 @@ static int still_make(Still *e) {   /* the bytes compared all along, onto the ca
 /* The kept buffer of a vertex stream, or NULL: uploaded with the rest. */
 static VkBufferView still_stream(u64 va, u32 size) {
     static int on = -1;
-    if (on < 0) { const char *v = getenv("SSBU_VK_STILL"); on = v && *v ? atoi(v) : 1; }
+    if (on < 0) on = setting_number(SSBU_VK_STILL);
     if (!on || size < 0x4000 || size > (8u << 20) || size / 4 > limits.maxTexelBufferElements) return VK_NULL_HANDLE;
     u64 g = gpu_va_contig(va, size), now = gfx_stat_presented;
     if (!g || !watched(g, size) || gone_in(P(void, g), size)) return VK_NULL_HANDLE;
@@ -2708,7 +2709,7 @@ static int rtx50_card(u32 vendor, u32 id) {
 static int arc_out;                     /* (left out on this card: set at the start, before anything is made) */
 static u64 arc_asked, arc_asked_at;     /* (the drawing thread's: the draws left out, and the last one's frame) */
 static void arc_out_set(u32 vendor, u32 id) {
-    const char *e = getenv("SSBU_VK_ZELDA_ARC");
+    const char *e = setting(SSBU_VK_ZELDA_ARC);
     arc_out = e && *e ? *e == '0' : rtx50_card(vendor, id);
     if (arc_out)
         fprintf(stderr, "[vulkan] left out on this card (%04x:%04x): the arc of Zelda's down smash, pipeline 77f31e8d: %s (SSBU_VK_ZELDA_ARC=1 draws it)\n", vendor, id,
@@ -2774,7 +2775,7 @@ static volatile LONG64 vk_stat_skip_listed;
 static int pipe_skip_listed(u32 sum, u64 vs, u64 ps) {
     if (nskip_pipes < 0) {
         int n = 0;
-        const char *e = getenv("SSBU_VK_SKIP_PIPE");
+        const char *e = setting(SSBU_VK_SKIP_PIPE);
         for (const char *p = e; p && *p && n < 64;) {
             char *end;
             if (*p == ',' || *p == ' ' || *p == ';') { p++; continue; }
@@ -2784,10 +2785,10 @@ static int pipe_skip_listed(u32 sum, u64 vs, u64 ps) {
             p = end;
         }
         if (n) fprintf(stderr, "[vulkan] SSBU_VK_SKIP_PIPE: %d pipelines or programs are not given to the driver (draws that need them are skipped)\n", n);
-        const char *off = getenv("SSBU_VK_AUTO_SKIP");
+        const char *off = setting(SSBU_VK_AUTO_SKIP);
         auto_skip_off = off && !strcmp(off, "0");
         if (!auto_skip_off) {
-            const char *all = getenv("SSBU_VK_LOAD_ALL");   /* (not load_all(): the menus' own pass is one of its steps) */
+            const char *all = setting(SSBU_VK_LOAD_ALL);   /* (not load_all(): the menus' own pass is one of its steps) */
             if (all && *all == '0') snprintf(auto_skip_path, sizeof auto_skip_path, "%s/vulkan_skip_auto.txt", cache_dir());
             else {
                 static volatile LONG said;
@@ -2868,7 +2869,7 @@ static void makers_start(void) {
  * compare with Direct3D 11's, which waits the same way with SSBU_SHADER_WAIT... when it has it). */
 static int wait_makes(void) {
     static int v = -1;
-    if (v < 0) v = getenv("SSBU_VK_WAIT") && atoi(getenv("SSBU_VK_WAIT")) != 0;
+    if (v < 0) v = setting(SSBU_VK_WAIT) && atoi(setting(SSBU_VK_WAIT)) != 0;
     return v;
 }
 static void wait_for(volatile LONG *state) {
@@ -2884,7 +2885,7 @@ static u64 vk_stat_memo_checked, vk_stat_memo_wrong[3];   /* (constant buffers, 
 static int memo_on(void) {   /* 0 off, 1 on, 2 checked */
     static int on = -1;
     if (on < 0) {
-        const char *v = getenv("SSBU_VK_MEMO");
+        const char *v = setting(SSBU_VK_MEMO);
         on = v && !strcmp(v, "check") ? 2 : !(v && *v == '0');
     }
     return on;
@@ -3077,7 +3078,7 @@ static unsigned spv_version(void) { return SHADER_CACHE_SPV_VERSION + (shader_ex
 static const char *cache_dir(void) {
     static char dir[1024];
     if (!dir[0]) {   /* (gpu_d3d11.c's: SSBU_SHADER_CACHE, else beside the modules) */
-        if (getenv("SSBU_SHADER_CACHE")) snprintf(dir, sizeof dir, "%s", getenv("SSBU_SHADER_CACHE"));
+        if (setting(SSBU_SHADER_CACHE)) snprintf(dir, sizeof dir, "%s", setting(SSBU_SHADER_CACHE));
         else snprintf(dir, sizeof dir, "%s/../shadercache", rt_data_dir);
         CreateDirectoryA(dir, NULL);
     }
@@ -3090,7 +3091,7 @@ static const char *cache_dir(void) {
 static int use_glslang(void) {
     static int v = -1;
     if (v < 0) {
-        const char *want = getenv("SSBU_VK_SPIRV");
+        const char *want = setting(SSBU_VK_SPIRV);
         char why[300] = "";
         int glslang = spirv_have_glslang(why, sizeof why), vkd3d = spirv_have_vkd3d();
         v = glslang && (!vkd3d || !want || _stricmp(want, "vkd3d") != 0);
@@ -3104,7 +3105,7 @@ static int use_glslang(void) {
  * 2 compute; debugging, with both translators in the build) gives the others to vkd3d-shader. */
 static int glslang_for(int stage) {
     static int mask = -1;
-    if (mask < 0) mask = getenv("SSBU_VK_GLSLANG_STAGES") ? atoi(getenv("SSBU_VK_GLSLANG_STAGES")) & 7 : 7;
+    if (mask < 0) mask = setting(SSBU_VK_GLSLANG_STAGES) ? atoi(setting(SSBU_VK_GLSLANG_STAGES)) & 7 : 7;
     return use_glslang() && (spirv_have_vkd3d() ? mask >> stage & 1 : 1);
 }
 
@@ -3167,7 +3168,7 @@ static VkShaderModule mod_remake(const WarmKey *k);   /* (below warm_load: the p
 static volatile LONG mod_made, mod_given;
 static int mods_kept(void) {
     static int v = -1;
-    if (v < 0) { const char *e = getenv("SSBU_VK_MOD_DROP"); v = e && *e == '0'; }
+    if (v < 0) { const char *e = setting(SSBU_VK_MOD_DROP); v = e && *e == '0'; }
     return v;
 }
 static VkShaderModule prog_take(Prog *p) {
@@ -3195,7 +3196,7 @@ static void prog_give(Prog *p, int taken) {   /* (taken 0: only looked at - give
 static int driver_keeps(void) {
 #ifdef _WIN32
     static int ours = -1;   /* (SSBU_VK_TEST_OUR_CACHE=1, tests: as on another maker's card) */
-    if (ours < 0) { const char *e = getenv("SSBU_VK_TEST_OUR_CACHE"); ours = e && *e == '1'; }
+    if (ours < 0) ours = setting_on(SSBU_VK_TEST_OUR_CACHE);
     return (limits_vendor == 0x1002 || limits_vendor == 0x10DE) && !ours;
 #else
     return 0;
@@ -3212,7 +3213,7 @@ static int vk_warm_only(void);   /* (SSBU_VK_WARM_ONLY: below, with the shader l
 static int warm_background(void);
 static int rest_mode(void) {   /* (-1: by the card) */
     static int v = -2;
-    if (v == -2) { const char *e = getenv("SSBU_VK_REST_OUTSIDE"); v = e && *e ? *e != '0' : -1; }
+    if (v == -2) { const char *e = setting(SSBU_VK_REST_OUTSIDE); v = e && *e ? *e != '0' : -1; }
     return v;
 }
 /* Every listed pipeline and program is made ahead (tools/shader_aot.py, the windowless pass) and loaded at every start before the
@@ -3224,7 +3225,7 @@ static int load_safe;   /* (only the menus' are loaded: load_safe_path) */
 static int load_all(void) {
     static int v = -1;
     if (v < 0) {
-        const char *e = getenv("SSBU_VK_LOAD_ALL"), *first = getenv("SSBU_VK_WARM_FIRST");
+        const char *e = setting(SSBU_VK_LOAD_ALL), *first = setting(SSBU_VK_WARM_FIRST);
         v = !(e && *e == '0') && !(vk_warm_only() && first && *first && *first != '0');
     }
     return v;
@@ -3471,7 +3472,7 @@ static void infos_places(size_t size) {
     info_each(infos, size, spv_version(), spirv_glslang_version(), info_place, NULL);
 }
 static void infos_open(void) {   /* (warm_start: the list is read, its threads not started) */
-    const char *e = getenv("SSBU_VK_INFOS"), *k = getenv("SSBU_VK_INFO_CHECK");
+    const char *e = setting(SSBU_VK_INFOS), *k = setting(SSBU_VK_INFO_CHECK);
     if ((e && *e == '0') || !glslang_for(SHADER_VERTEX)) return;
     u64 t0 = rt_clock_ns();
     size_t size = 0;
@@ -3600,7 +3601,7 @@ static void shader_job(Job *j) {
     }
     if (s->glslang && !hit) translation_save(s, hlsl);
     if (s->glslang) info_note(s);
-    const char *dump = getenv("SSBU_DUMP_HLSL");
+    const char *dump = setting(SSBU_DUMP_HLSL);
     if (dump) {
         char path[1024];
         snprintf(path, sizeof path, "%s/%s%s.hlsl", dump, s->name, s->glslang ? "_glslang" : "");
@@ -3864,10 +3865,7 @@ int tex_decode_block_rgba8(int nvn_format, const uint8_t *blk, uint8_t *out, int
  * Decoding a whole 1024x1024 texture to find out held the renderer 26-36 ms in a fight (i5-7400). */
 static int tex_scan(void) {
     static int on = -1;
-    if (on < 0) {
-        const char *e = getenv("SSBU_TEX_SCAN");
-        on = !(e && *e == '0');
-    }
+    if (on < 0) on = setting_on(SSBU_TEX_SCAN);
     return on;
 }
 static u32 block_bits(const u8 *b, u32 at, u32 n) {   /* (n <= 8) */
@@ -4032,7 +4030,7 @@ typedef struct Crop { u64 guest; u32 w, h, srgb; VkFormat storage; VkImage src, 
 static Crop crops[8];
 static VkImageView crop_view(Surface *rt, const TextureDesc *d, int srgb) {
     static int off = -1;
-    if (off < 0) off = getenv("SSBU_VK_NO_CROP") && atoi(getenv("SSBU_VK_NO_CROP"));
+    if (off < 0) off = setting(SSBU_VK_NO_CROP) && atoi(setting(SSBU_VK_NO_CROP));
     if (off || rt->depth || !d->width || !d->height || d->width > rt->width || d->height > rt->height) return VK_NULL_HANDLE;
     if (d->width == rt->width && d->height == rt->height) return VK_NULL_HANDLE;
     u32 w = (u32)((u64)d->width * rt->hw / rt->width), h = (u32)((u64)d->height * rt->hh / rt->height);
@@ -4100,7 +4098,7 @@ static VkImageView get_texture(const u32 *tic, u32 shader_type, float *scale, Su
     int ok = tic_decode(tic, &d);
     u64 g = gpu_va_to_guest(d.address);
     if (!g) return VK_NULL_HANDLE;
-    if (depth_sampling < 0) depth_sampling = !getenv("SSBU_NO_DEPTH_SAMPLING");
+    if (depth_sampling < 0) depth_sampling = !setting(SSBU_NO_DEPTH_SAMPLING);
     int depth_tic = d.format == 0x29 || d.format == 0x2A || d.format == 0x2B || d.format == 0x2F || d.format == 0x30 || d.format == 0x3A;
     Surface *rt = NULL;
     for (u32 i = 0; i < nsurfaces; i++) {
@@ -4514,7 +4512,7 @@ static void warm_crash_note(const char *module);
 static void pass_test_crash(u32 sum) {   /* (tests: SSBU_VK_TEST_CRASH, SSBU_VK_TEST_HANG=<sum> or all) */
     static LONG64 at = -1, hang;
     if (at < 0) {
-        const char *e = getenv("SSBU_VK_TEST_CRASH"), *h = getenv("SSBU_VK_TEST_HANG");
+        const char *e = setting(SSBU_VK_TEST_CRASH), *h = setting(SSBU_VK_TEST_HANG);
         hang = !e && h && *h;
         if (hang) e = h;
         at = !e || !*e ? 0 : !strcmp(e, "all") ? 1ll << 32 : (LONG64)strtoull(e, NULL, 16);
@@ -4630,7 +4628,7 @@ static int pipe_ask(Pipe *e) {
  * all. SSBU_VK_MAKE_LOG=0: no lines; =<n>: the first n; the first 300 otherwise. */
 static int make_log_left(void) {
     static volatile LONG left = -1;
-    if (left == -1) { const char *v = getenv("SSBU_VK_MAKE_LOG"); InterlockedExchange(&left, v && *v ? atoi(v) > 1 ? atoi(v) : *v == '0' ? 0 : 300 : 300); }
+    if (left == -1) { const char *v = setting(SSBU_VK_MAKE_LOG); InterlockedExchange(&left, v && *v ? atoi(v) > 1 ? atoi(v) : *v == '0' ? 0 : 300 : 300); }
     if (left <= 0) return 0;
     return InterlockedDecrement(&left) >= 0;
 }
@@ -5180,7 +5178,7 @@ static void warm_groups_open(void) {
     char *slash = k && k < MAX_PATH ? strrchr(path, DIR_SEP) : NULL;
     if (slash) { strcpy(slash + 1, "vulkan_pipelines.groups"); text = (char *)read_file(path, &size); }
     if (!text) { snprintf(path, sizeof path, "media/vulkan_pipelines.groups"); text = (char *)read_file(path, &size); }
-    const char *off = getenv("SSBU_VK_WARM_GROUPS");
+    const char *off = setting(SSBU_VK_WARM_GROUPS);
     if (text && ((load_all() && !load_safe) || (off && *off == '0'))) { free(text); text = NULL; }   /* (all in the one group the first frame waits for) */
     if (text) {   /* (a NUL after it: read_file's has none) */
         char *t = realloc(text, size + 1);
@@ -5287,7 +5285,7 @@ static void warm_groups_open(void) {
             w->idx[w->ncompute++] = i;
         }
     }
-    const char *only = getenv("SSBU_VK_WARM_ONLY"), *first = getenv("SSBU_VK_WARM_FIRST");
+    const char *only = setting(SSBU_VK_WARM_ONLY), *first = setting(SSBU_VK_WARM_FIRST);
     if (rest != WG_BOOT && only && *only == '1' && first && (*first == '1' || *first == '2')) {   /* (vk_warm_only_run: these two groups and no more) */
         warm_first_only = 1;
         for (u32 g = *first == '2' ? 1 : 2; g < warm_ngroups; g++)
@@ -5339,7 +5337,7 @@ static u32 warm_threads_wait;   /* those that work while something waits for the
  * screen's choice (nor is it told, hle_fight_test.c), no wait for a match's "perhaps" ones. */
 static int warm_background(void) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_SHADER_BACKGROUND"); on = !(e && *e == '0'); }
+    if (on < 0) on = setting_on(SSBU_SHADER_BACKGROUND);
     return on;
 }
 static int warm_give_back;
@@ -5367,7 +5365,7 @@ static volatile LONG64 match_since;
  * a slow disk one took 2-12 s, inside a match's loading. SSBU_VK_SAVE_MATCH=0: only not in its fight, as before. */
 static int match_no_save(void) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_VK_SAVE_MATCH"); on = !(e && *e == '0'); }
+    if (on < 0) on = setting_on(SSBU_VK_SAVE_MATCH);
     return on && match_on;
 }
 static int match_under_way(void) { return match_on; }   /* (from its set-up until it is over) */
@@ -5440,7 +5438,7 @@ void watchdog_pause(int on);   /* (debug_watchdog.c) */
  * - a run this game starts makes the SPIR-V only; the driver's pipelines and Direct3D 11's are the launcher's. */
 static int prep_shared(void) {
     static int v = -1;
-    if (v < 0) { const char *e = getenv("SSBU_SHADER_SHARE"); v = !(e && *e == '0'); }
+    if (v < 0) v = setting_on(SSBU_SHADER_SHARE);
     return v;
 }
 
@@ -5697,7 +5695,7 @@ static int prep_run(const char *root) {
      * preparation itself, for the exact-f32tof16 SPIR-V (#353) the launcher's Prepare Shaders does not make - every
      * program was translated in play, match after match (#510: "the tool ended with code 1"). */
     int have_py = 0;
-    {   const char *e = getenv("SSBU_VK_PREP_VENV");
+    {   const char *e = setting(SSBU_VK_PREP_VENV);
         if (!(e && *e == '0')) {
             snprintf(py, sizeof py, "%s\\deps\\venv\\Scripts\\python.exe", root);
             have_py = GetFileAttributesA(py) != INVALID_FILE_ATTRIBUTES;
@@ -5708,7 +5706,7 @@ static int prep_run(const char *root) {
         have_py = GetFileAttributesA(py) != INVALID_FILE_ATTRIBUTES;
     }
     {   /* (SSBU_VK_PREP_VENV) then the Python the installer chose, build\python_path.txt, as hle_mod_switch.c (#173) */
-        const char *e = getenv("SSBU_VK_PREP_VENV");
+        const char *e = setting(SSBU_VK_PREP_VENV);
         char file[1300], line[1100];
         snprintf(file, sizeof file, "%s\\build\\python_path.txt", root);
         FILE *pf = !have_py && !(e && *e == '0') ? fopen(file, "rb") : NULL;
@@ -5816,7 +5814,7 @@ static u64 pc_file_size(void);
 static void load_safe_write(void);
 static int passed_before = -1;   /* (this start is the second one, after the game's own preparation: start_again) */
 static int pass_wanted(void) {
-    const char *e = getenv("SSBU_VK_PASS_FIRST");
+    const char *e = setting(SSBU_VK_PASS_FIRST);
     return load_all() && !load_safe && !vk_warm_only() && !(e && *e == '0') && warm_nrecords && passed_before != 1 && !ready_read(NULL);
 }
 #define PASS_LOST 3          /* (rounds in a row that ended before the pass could note anything: tools/shader_aot.py PASS_LOST) */
@@ -5867,7 +5865,7 @@ static void pass_line(const char *line, PassRound *round) {
         prep_tell_count(a, (long)of);
         if (a != round->at) { round->at = a; round->still = 0; }
         static int echo = -1;   /* (SSBU_VK_PASS_ECHO=1, tests) */
-        if (echo < 0) { const char *e = getenv("SSBU_VK_PASS_ECHO"); echo = e && *e == '1'; }
+        if (echo < 0) echo = setting_on(SSBU_VK_PASS_ECHO);
         if (echo) { fprintf(stderr, "  (the preparation) %ld of %u\n", a, of); fflush(stderr); }
         if (pct == last) return;
         last = pct;
@@ -5893,7 +5891,7 @@ static int pass_stuck(PassRound *round, u64 *last) {
     *last = now;
     round->still += (u32)(gone < 1000 ? gone : 1000);
     static u32 most;
-    if (!most) { const char *e = getenv("SSBU_VK_TEST_STILL_MS"); most = e && atoi(e) > 0 ? (u32)atoi(e) : PASS_STILL_MS; }
+    if (!most) { const char *e = setting(SSBU_VK_TEST_STILL_MS); most = e && atoi(e) > 0 ? (u32)atoi(e) : PASS_STILL_MS; }
     return round->still >= most;
 }
 typedef struct PassText { char line[600]; size_t used; } PassText;
@@ -6092,7 +6090,7 @@ static int prep_tries(int add);
  * either). So the game starts itself again, as from its settings, and has them all in a second. Once: that start does not do it again, whatever the driver says.
  * Not on Mesa, which looks each up on the disk. SSBU_VK_START_AGAIN=0: off. */
 static void passed_before_read(void) {
-    const char *e = getenv("SSBU_SHADERS_PREPARED");
+    const char *e = setting(SSBU_SHADERS_PREPARED);
     passed_before = e && *e == '1';
 #ifdef _WIN32
     SetEnvironmentVariableA("SSBU_SHADERS_PREPARED", NULL);   /* (this start's only) */
@@ -6104,7 +6102,7 @@ static char warm_marker[1200];
 static SRWLOCK warm_marker_lock;
 static int marker_write(void);
 static void start_again(void) {
-    const char *e = getenv("SSBU_VK_START_AGAIN");
+    const char *e = setting(SSBU_VK_START_AGAIN);
     if (e && *e == '0') return;
 #ifdef _WIN32
     SetEnvironmentVariableA("SSBU_SHADERS_PREPARED", "1");
@@ -6172,7 +6170,7 @@ static int prep_tries(int add) {
 /* Starts the preparation (once), unless it is off or the cache says it is done. */
 static void prepare_begin(void) {
     if (prep_state || InterlockedCompareExchange(&prep_state, 1, 0) != 0) return;   /* (already running or done) */
-    const char *set = getenv("SSBU_PREPARE_SHADERS");
+    const char *set = setting(SSBU_PREPARE_SHADERS);
     passed_before_read();
     ready_lost();
     int force = set && *set && atoi(set) != 0, off = set && *set && !atoi(set), pass = pass_wanted();
@@ -6182,9 +6180,9 @@ static void prepare_begin(void) {
         return;
     }
     /* (test runs, and a cache of its own: the tool prepares the repository's dump/shadercache, not that folder) */
-    const char *headless = getenv("SSBU_HEADLESS");
-    const char *first = getenv("SSBU_VK_PASS_FIRST");
-    if (!force && !(first && *first == '1') && ((headless && !strcmp(headless, "1")) || getenv("SSBU_SHADER_CACHE"))) {
+    const char *headless = setting(SSBU_HEADLESS);
+    const char *first = setting(SSBU_VK_PASS_FIRST);
+    if (!force && !(first && *first == '1') && ((headless && !strcmp(headless, "1")) || setting(SSBU_SHADER_CACHE))) {
         InterlockedExchange(&prep_state, 2);
         return;
     }
@@ -6312,7 +6310,7 @@ static volatile LONG64 warm_made_ms;   /* (when a warm thread last began or ende
 static int warm_tries;   /* (what the marker says while the warm threads run) */
 static int marker_always(void) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_VK_WARM_MARKER"); on = e && *e == '1'; }
+    if (on < 0) on = setting_on(SSBU_VK_WARM_MARKER);
     return on;
 }
 static int warm_at_driver(void) {   /* (the crash handler too: no lock) */
@@ -6364,7 +6362,7 @@ static void at_driver_over(void) { if (at_driver) at_driver->ended = 1; }   /* (
 static char load_safe_path[1200];
 static int load_tries;
 static int shaders_anyway(void) {
-    const char *e = getenv("OPENSMASH_SHADERS_ANYWAY");
+    const char *e = setting(OPENSMASH_SHADERS_ANYWAY);
     return e && (!strcmp(e, "1") || !strcmp(e, "nostart"));
 }
 static void load_safe_write(void) {
@@ -6419,7 +6417,7 @@ static volatile LONG load_no_room;
 #define LOAD_ROOM_MB 1536   /* (a match's own textures and buffers) */
 static int load_room(void) {
     static u64 need;
-    if (!need) { const char *e = getenv("SSBU_VK_LOAD_ROOM_MB"); need = (e && atoi(e) > 0 ? (u64)atoi(e) : LOAD_ROOM_MB) << 20; }
+    if (!need) { const char *e = setting(SSBU_VK_LOAD_ROOM_MB); need = (e && atoi(e) > 0 ? (u64)atoi(e) : LOAD_ROOM_MB) << 20; }
     u64 left = 0;
 #ifdef _WIN32
     /* (The page file grows when it is asked for more than there is: so asked for, and given back untouched.) */
@@ -6710,7 +6708,7 @@ static void pass_give_up(void) {
 }
 /* (warm_start, before the threads) */
 static void suspects_open(void) {
-    const char *e = getenv("SSBU_VK_PASS_DIED"), *c = getenv("SSBU_VK_PASS_CLEAN");
+    const char *e = setting(SSBU_VK_PASS_DIED), *c = setting(SSBU_VK_PASS_CLEAN);
     int pass = vk_warm_only(), died = pass && e && *e == '1', clean = pass && c && *c == '1';
     if (clean) { DeleteFileA(pass_over_path); load_safe_over(); }
     pass_over_read();
@@ -7358,7 +7356,7 @@ static int game_locked(void) {   /* (a game runs now: it cannot be taken exclusi
 /* (the pass) A game runs now. */
 static int game_started(void) {
     static int for_game = -1;   /* (the game that waits for this pass: pass_run) */
-    if (for_game < 0) { const char *e = getenv("SSBU_VK_WARM_FOR_GAME"); for_game = e && *e == '1'; }
+    if (for_game < 0) for_game = setting_on(SSBU_VK_WARM_FOR_GAME);
     if (for_game) return 0;
 #ifndef _WIN32
     return game_locked();
@@ -7370,7 +7368,7 @@ static int game_started(void) {
 }
 static int vk_warm_only(void) {
     static int v = -1;
-    if (v < 0) { const char *e = getenv("SSBU_VK_WARM_ONLY"); v = e && *e == '1'; }
+    if (v < 0) v = setting_on(SSBU_VK_WARM_ONLY);
     return v;
 }
 static void vk_warm_only_run(void) {
@@ -7380,7 +7378,7 @@ static void vk_warm_only_run(void) {
     u32 of = 0;
     for (u32 g = 0; g < warm_ngroups && warm_first_only; g++) of += warm_groups[g].n;
     if (!of) of = warm_nrecords;
-    const char *fs = getenv("SSBU_VK_WARM_FIRST_S");
+    const char *fs = setting(SSBU_VK_WARM_FIRST_S);
     double first_s = warm_first_only && fs && *fs ? atof(fs) : 0;
     watchdog_pause(1);
     LONG64 saved_made = pc_made;
@@ -7466,13 +7464,13 @@ static void gate_give_up(const WarmGroup *b, u32 still) {
 }
 static void vk_warm_gate(void) {
     if (vk_warm_only()) vk_warm_only_run();
-    const char *set = getenv("SSBU_SHADER_PREWARM_WAIT");
+    const char *set = setting(SSBU_SHADER_PREWARM_WAIT);
     double limit_s = set && *set ? atof(set) : 0;
     prepare_wait();   /* (the loading screen shows "Preparing shaders N%" while a cold cache is made) */
     warm_note_end();
 #ifndef _WIN32
     u32 after = rt_cpu_count() > 3 ? rt_cpu_count() - 2 : 1;
-    if (getenv("SSBU_VK_WARM_THREADS") || after > warm_threads_all) after = warm_threads_all;
+    if (setting(SSBU_VK_WARM_THREADS) || after > warm_threads_all) after = warm_threads_all;
 #else
     u32 after = warm_threads_all;
 #endif
@@ -7544,7 +7542,7 @@ static void warm_picks_path(char *path, size_t size) { snprintf(path, size, "%s/
 static int warm_picks_on;   /* (the file read, or found missing: a match's picks are counted on top of it) */
 static void warm_picks_read(void) {
     char path[1200], line[128];
-    const char *headless = getenv("SSBU_HEADLESS");
+    const char *headless = setting(SSBU_HEADLESS);
     warm_picks_on = !(headless && !strcmp(headless, "1"));   /* (test runs read it, but count nothing: they share a player's cache) */
     warm_picks_path(path, sizeof path);
     FILE *f = fopen(path, "r");
@@ -7760,7 +7758,7 @@ static void match_out_tick(void) {
     if (now != last) { frames++; last = now; }
     int f = fight_now(), start = f && !fight, over = fight && (!f || ++n == 3600);
     if (!start && !over) return;
-    if (over && getenv("SSBU_VK_MAKE_LOG")) match_out_tell();
+    if (over && setting(SSBU_VK_MAKE_LOG)) match_out_tell();
     fprintf(stderr, "[vulkan] match shaders: %llu draws left out for a pipeline not made yet and %llu for a program being translated, in %u frames, from the set-up to %s\n",
             (unsigned long long)(vk_stat_skip_pipeline - pipes), (unsigned long long)(vk_stat_skip_shader - programs), frames,
             start ? "the fight's start" : f ? "the fight's first minute" : "its end");
@@ -7788,7 +7786,7 @@ static void match_pipelines_wait(void) {
 }
 static void match_pipelines_wait_(void) {
     warm_wake();
-    const char *set = getenv("SSBU_SHADER_MATCH_WAIT"), *more = getenv("SSBU_SHADER_MATCH_PERHAPS");
+    const char *set = setting(SSBU_SHADER_MATCH_WAIT), *more = setting(SSBU_SHADER_MATCH_PERHAPS);
     double limit_s = set && *set ? atof(set) : 30, perhaps_s = more && *more ? atof(more) : warm_background() ? MATCH_WAIT_PERHAPS_S : 0;
     if (limit_s <= 0 || !warm_running) return;
     if (gate_still == 2 && limit_s > 3) limit_s = 3;   /* (one never comes: not half a minute for it at each match) */
@@ -7839,7 +7837,7 @@ static void memory_cleanup_start(void);   /* (below, with the pipeline cache's d
  * compiling held up the set-up, which the other game waits for. SSBU_VK_NET_PARK=0: they stop at the loading only, as before. */
 void vk_match_setup(void) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_VK_NET_PARK"); on = !(e && *e == '0'); }
+    if (on < 0) on = setting_on(SSBU_VK_NET_PARK);
     InterlockedExchange(&match_net, 1);
     match_begin("a networked one is being set up");
     if (on && warm_background()) InterlockedExchange(&warm_parked, 2);
@@ -7936,7 +7934,7 @@ static void warm_start(void) {
         warm_shader_slots = 0;   /* (no draw looks its programs up: each makes its own, as without a list) */
         return;
     }
-    if (getenv("SSBU_VK_WARM") && !atoi(getenv("SSBU_VK_WARM"))) {
+    if (setting(SSBU_VK_WARM) && !atoi(setting(SSBU_VK_WARM))) {
         fprintf(stderr, "[vulkan] warm start: off (SSBU_VK_WARM=0), %u pipelines and programs listed\n", warm_nrecords);
         warm_shader_slots = 0;   /* (no draw looks its programs up) */
         return;
@@ -7957,7 +7955,7 @@ static void warm_start(void) {
     warm_budget = 1024ull << 20;
     if (GlobalMemoryStatusEx(&m) && m.ullTotalPhys / 3 > warm_budget) warm_budget = m.ullTotalPhys / 3;
     if (capped) warm_budget = (u64)WARM_CAPPED_MB << 20;
-    if (getenv("SSBU_SHADER_PREWARM_MB")) warm_budget = strtoull(getenv("SSBU_SHADER_PREWARM_MB"), NULL, 10) << 20;
+    if (setting(SSBU_SHADER_PREWARM_MB)) warm_budget = strtoull(setting(SSBU_SHADER_PREWARM_MB), NULL, 10) << 20;
     if (capped) fprintf(stderr, "[vulkan] warm start: this card's driver crashed in a warm start before (%s): at most %llu MB of pipelines\n",
                         warm_capped, (unsigned long long)(warm_budget >> 20));
     rt_crash_module_hook = warm_crash_note;
@@ -7973,22 +7971,22 @@ static void warm_start(void) {
      * in 19 s where two took 40. After it, as on Windows: vk_warm_gate.) */
     warm_threads_all = cpus;
 #endif
-    if (getenv("SSBU_VK_WARM_THREADS") && atoi(getenv("SSBU_VK_WARM_THREADS")) > 0) warm_threads_all = (u32)atoi(getenv("SSBU_VK_WARM_THREADS"));
+    if (setting(SSBU_VK_WARM_THREADS) && atoi(setting(SSBU_VK_WARM_THREADS)) > 0) warm_threads_all = (u32)atoi(setting(SSBU_VK_WARM_THREADS));
     if (warm_threads_all > 32) warm_threads_all = 32;
     warm_threads_bg = cpus / 4 ? cpus / 4 : 1;
     /* (Integrated graphics share the processor's power budget: the menus' compiles take the GPU's clocks with them. A
      * Radeon 760M's character select ran at 30 fps with the whole list warming behind it, #428 (the likeliest cause, not
      * yet confirmed): one thread there.) SSBU_VK_WARM_BG=<n>: that many threads behind the menus. */
     if (limits_integrated) warm_threads_bg = 1;
-    if (getenv("SSBU_VK_WARM_BG") && atoi(getenv("SSBU_VK_WARM_BG")) > 0) warm_threads_bg = (u32)atoi(getenv("SSBU_VK_WARM_BG"));
+    if (setting(SSBU_VK_WARM_BG) && atoi(setting(SSBU_VK_WARM_BG)) > 0) warm_threads_bg = (u32)atoi(setting(SSBU_VK_WARM_BG));
     if (warm_threads_bg > warm_threads_all) warm_threads_bg = warm_threads_all;
     warm_threads_wait = warm_threads_all;
     warm_threads_pick = limits_integrated ? warm_threads_bg : warm_threads_bg + (warm_threads_all - warm_threads_bg + 1) / 2;
     if (warm_threads_pick > (cpus > 3 ? cpus - 2 : 1)) warm_threads_pick = cpus > 3 ? cpus - 2 : 1;   /* (Linux: warm_threads_all is every processor) */
     if (!warm_background()) warm_threads_pick = 0;
-    if (getenv("SSBU_VK_WARM_PICK")) warm_threads_pick = (u32)atoi(getenv("SSBU_VK_WARM_PICK"));   /* (0: as behind the menus) */
+    if (setting(SSBU_VK_WARM_PICK)) warm_threads_pick = (u32)atoi(setting(SSBU_VK_WARM_PICK));   /* (0: as behind the menus) */
     if (warm_threads_pick > warm_threads_all) warm_threads_pick = warm_threads_all;
-    const char *keep = getenv("SSBU_VK_WARM_KEEP");
+    const char *keep = setting(SSBU_VK_WARM_KEEP);
     warm_keep_max = keep && atoi(keep) > 0 ? (u32)atoi(keep) : WARM_KEEP;
     warm_give_back = !load_all() && !capped && warm_background() && !(keep && !strcmp(keep, "all"));
     if (warm_give_back && (careful || !vk_warm_only())) warm_noted(careful);
@@ -8007,7 +8005,7 @@ static void warm_start(void) {
 static u32 vk_debug(void) {   /* (SSBU_GFX_DEBUG, as gpu_d3d11.c reads it) */
     static int checked;
     static u32 v;
-    if (!checked++ && getenv("SSBU_GFX_DEBUG")) v = (u32)strtoul(getenv("SSBU_GFX_DEBUG"), NULL, 0);
+    if (!checked++ && setting(SSBU_GFX_DEBUG)) v = (u32)strtoul(setting(SSBU_GFX_DEBUG), NULL, 0);
     return v;
 }
 /* Two-sided stencil whose back faces have their own reference or masks, with WINDOW_ORIGIN.FLIP_Y:
@@ -8016,7 +8014,7 @@ static u32 vk_debug(void) {   /* (SSBU_GFX_DEBUG, as gpu_d3d11.c reads it) */
  * zooms' effects, whose two faces have different tests, need the test to go with its reference). */
 static int stencil_faces_swapped(const u32 *regs) {
     static int force_swap = -2;   /* debug: SSBU_STENCIL_SWAP=0/1 overrides */
-    if (force_swap == -2) force_swap = getenv("SSBU_STENCIL_SWAP") ? atoi(getenv("SSBU_STENCIL_SWAP")) != 0 : -1;
+    if (force_swap == -2) force_swap = setting(SSBU_STENCIL_SWAP) ? atoi(setting(SSBU_STENCIL_SWAP)) != 0 : -1;
     if (!(regs[M_TWO_SIDED_STENCIL] & 1)) return 0;
     if ((regs[M_BACK_STENCIL_REF] & 0xFF) == (regs[M_STENCIL_REF] & 0xFF) && (regs[M_BACK_STENCIL_MASK] & 0xFF) == (regs[M_STENCIL_MASK] & 0xFF) &&
         (regs[M_BACK_STENCIL_FUNC_MASK] & 0xFF) == (regs[M_STENCIL_FUNC_MASK] & 0xFF))
@@ -8625,7 +8623,7 @@ static void vk_draw_(const u32 *regs, const CbBinding cb[STAGES][18], int indexe
              * GPUs do; SSBU_VK_AMD_DEPTH_SELF=0 puts the workaround back (to try if a stage is still black with
              * SSBU_VK_SYSMEM on). */
             static int amd_self = -1;
-            if (amd_self < 0) amd_self = limits_vendor != 0x1002 || !(getenv("SSBU_VK_AMD_DEPTH_SELF") && !strcmp(getenv("SSBU_VK_AMD_DEPTH_SELF"), "0"));
+            if (amd_self < 0) amd_self = limits_vendor != 0x1002 || !(setting(SSBU_VK_AMD_DEPTH_SELF) && !strcmp(setting(SSBU_VK_AMD_DEPTH_SELF), "0"));
             if (s == zs && !own && !amd_self) {
                 static int told_amd;
                 if (!told_amd++) fprintf(stderr, "[gfx] vulkan: AMD: a draw's own depth target reads as nothing (SSBU_VK_AMD_DEPTH_SELF=0)\n");
@@ -8971,7 +8969,7 @@ static void vk_dispatch_(const u32 *regs, const u32 *q) {
      * memory, the results read back, written to guest memory, and the buffers that changed noted; from then
      * on what it writes is a resident region, what it only reads an input buffer (or the region's data) */
     static int no_resident = -1;
-    if (no_resident < 0) no_resident = getenv("SSBU_NO_RESIDENT") != NULL;
+    if (no_resident < 0) no_resident = setting(SSBU_NO_RESIDENT) != NULL;
     int learned = (cs->learn_runs >= 8 || !cs->info.stores) && !no_resident;
     u8 *learn_at[16] = {0}, *before[16] = {0};
     u64 learn_va[16] = {0};
@@ -9877,7 +9875,7 @@ static int pipeline_cache_save(u32 wait_ms, int firm, int changed) {
         FILE *f = fopen(tmp, "wb");
         if (f) {
             int ok = 1, left = 0;
-            const char *slow = getenv("SSBU_VK_TEST_SLOW_SAVE");   /* (tests: ms a piece, a slow disk) */
+            const char *slow = setting(SSBU_VK_TEST_SLOW_SAVE);   /* (tests: ms a piece, a slow disk) */
             for (size_t at = 0; ok && !left && at < size;) {   /* (a match set up meanwhile: the rest is not written, the file stays as it was) */
                 size_t n = size - at < (4u << 20) ? size - at : 4u << 20;
                 ok = fwrite((char *)data + at, 1, n, f) == n;
@@ -9919,7 +9917,7 @@ static DWORD WINAPI leftovers_thread(void *arg) {
     return 0;
 }
 static void leftovers_start(void) {
-    const char *e = getenv("SSBU_VK_TMP_CLEAN");
+    const char *e = setting(SSBU_VK_TMP_CLEAN);
     if (e && *e == '0') return;
     HANDLE t = CreateThread(NULL, 0, leftovers_thread, NULL, 0, NULL);
     if (t) CloseHandle(t);
@@ -9942,7 +9940,7 @@ static const char *pipeline_cache_not_ours(const void *data, size_t size) {
  * written again after each match. SSBU_VK_SAVE_SAME=1: written all the same, as before.) */
 static void save_job(Job *j) {
     (void)j;
-    const char *same = getenv("SSBU_VK_SAVE_SAME");
+    const char *same = setting(SSBU_VK_SAVE_SAME);
     if (!pipeline_cache_save(SAVE_WAIT_MS, 0, !(same && *same == '1'))) InterlockedExchange(&save_again, 1);
     InterlockedExchange(&saving, 0);
 }
@@ -9991,7 +9989,7 @@ static double pc_drop_mb;         /* (one drop at a time) */
  * match that brought something new leaves the cache in memory (it is saved after it), and the next one lets it go. *made: how many were
  * made by then. Asked like a save, with no pipeline being made; nobody waits for it but the warm threads, which are parked. */
 static int pc_all_saved(u64 *made) {
-    const char *e = getenv("SSBU_VK_DROP_UNSAVED");
+    const char *e = setting(SSBU_VK_DROP_UNSAVED);
     *made = ~0ull;
     if (e && *e == '1') return 1;
     int room = 0;
@@ -10065,7 +10063,7 @@ static void pc_restore(int closing) {
         long n = ftell(f);
         fseek(f, 0, SEEK_SET);
         if (n > 0 && (initial = malloc((size_t)n))) {
-            const char *slow = getenv("SSBU_VK_TEST_SLOW_READ");   /* (tests: ms a piece, a slow disk) */
+            const char *slow = setting(SSBU_VK_TEST_SLOW_READ);   /* (tests: ms a piece, a slow disk) */
             size_t at = 0, piece = 4u << 20;
             while (at < (size_t)n && (closing || !pc_restore_stops())) {
                 size_t want = (size_t)n - at < piece ? (size_t)n - at : piece;
@@ -10179,7 +10177,7 @@ static int pipeline_cache_back(void) {   /* (1: nothing to save - dropped with n
 static void pc_mode_read(void) {
     static int read;
     if (read) return;
-    const char *e = getenv("SSBU_VK_CACHE_DROP");
+    const char *e = setting(SSBU_VK_CACHE_DROP);
     pc_drop_mode = e && *e ? (*e == '1' || *e == '2' ? *e - '0' : 0) : driver_keeps() || load_all() ? 2 : 1;   /* (1: a match's pipelines given back are made again from it) */
     read = 1;
 }
@@ -10236,14 +10234,14 @@ static u64 clean_began;   /* (memory_cleanup_start: when this match began to loa
 static void heap_give_back(int dropped) {   /* (dropped: the cache was let go just before; what comes back here is counted with it) */
     (void)dropped;
 #ifdef __GLIBC__
-    const char *e = getenv("SSBU_HEAP_TRIM");
+    const char *e = setting(SSBU_HEAP_TRIM);
     if (e && *e == '0') return;
     const char *why = NULL;
     for (;; Sleep(10)) {
         u64 since = (rt_clock_ns() - clean_began) / 1000000;
         if (game_fight_on_vk()) why = "the fight is on";
         else if (clean_idle) { if (match_under_way()) why = "a match is being set up"; break; }
-        else if (net_match_now() && !getenv("SSBU_VK_CLEAN_NET")) why = "a networked match";
+        else if (net_match_now() && !setting(SSBU_VK_CLEAN_NET)) why = "a networked match";
         else if (since > HEAP_TRIM_WITHIN_MS) why = "the fight may start soon";
         if (why || !evict_pending || since > HEAP_TRIM_WITHIN_MS - 500) break;   /* (some pipelines still going: without them) */
     }
@@ -10278,11 +10276,11 @@ static void memory_cleanup_start(void) {   /* (the game's thread, as the match s
     InterlockedIncrement(&pc_matches);
     if (pc_state == 2) InterlockedIncrement(&pc_still);
     pc_fought = pc_clear = 0;
-    if (net_match_now() && !getenv("SSBU_VK_CLEAN_NET")) { fprintf(stderr, "[vulkan] memory clean-up before the fight: left out, a networked match\n"); return; }
+    if (net_match_now() && !setting(SSBU_VK_CLEAN_NET)) { fprintf(stderr, "[vulkan] memory clean-up before the fight: left out, a networked match\n"); return; }
     /* (A first install's first match: no file yet, so nothing to read the cache back from. Dropped all the same, every pipeline in it
      * was lost, nothing was saved for the rest of the session, and the fight's new ones were made from an empty cache. A file that
      * has not all of it: pc_all_saved, on the thread. SSBU_VK_DROP_UNSAVED=1: dropped in both cases, as before.) */
-    const char *unsaved = getenv("SSBU_VK_DROP_UNSAVED");
+    const char *unsaved = setting(SSBU_VK_DROP_UNSAVED);
     if (!pipeline_cache_kept && !(unsaved && *unsaved == '1')) { fprintf(stderr, "[vulkan] memory clean-up before the fight: left out, the pipeline cache has no file yet\n"); return; }
     if (!warm_background() && warm_running) { fprintf(stderr, "[vulkan] memory clean-up before the fight: left out, the warm start still makes pipelines\n"); return; }
     if (InterlockedCompareExchange(&memory_cleaning, 1, 0)) return;   /* (the last match's still runs) */
@@ -10323,7 +10321,7 @@ static int clean_idle_due(int busy) {   /* (1: now; busy: something still loads,
 }
 static void clean_idle_tick(void) {   /* (each frame, the drawing thread) */
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_VK_CLEAN_IDLE"); on = !(e && *e == '0'); }
+    if (on < 0) on = setting_on(SSBU_VK_CLEAN_IDLE);
     pc_mode_read();
     if (!on || !pc_drop_mode || pc_ending || !load_all_done || !load_all() || load_safe || warm_left_budget || !pipeline_cache_kept) return;
     if (!clean_idle_due(warm_running || warm_busy || saving || memory_cleaning || pc_state == 1 || pc_state == 3)) return;
@@ -10367,7 +10365,7 @@ static void vk_closing(void) {
     /* (Closed while it warms: the threads make no more, and the marker goes - a close is not a warm start that died.) */
     if (warm_running) { InterlockedExchange(&warm_stopped, 1); DeleteFileA(warm_marker); }
     if (!stood) at_driver_over();   /* (closed because the loading stood still: the next start is told at what) */
-    const char *v = getenv("SSBU_VK_CACHE_QUIT");
+    const char *v = setting(SSBU_VK_CACHE_QUIT);
     if (v && *v == '0') { if (!saving) pipeline_cache_save(SAVE_CLOSE_MS, 1, 0); return; }
     static volatile LONG closing;   /* (1: a close is saving, 2: done) */
     if (InterlockedCompareExchange(&closing, 1, 0)) { for (int i = 0; i < 1800 && closing != 2; i++) Sleep(50); return; }
@@ -10767,7 +10765,7 @@ const GfxBackend *vk_backend_start(char *why, size_t size, int automatic) {
         }
         if (trial_count(trial_path) < 0 && trial_count(trial_old) >= TRIAL_STRIKES)
             fprintf(stderr, "[vulkan] renderer = auto: an earlier version gave Vulkan up on this PC, and it counted starts that had not failed: its count is set to zero, Vulkan is tried again\n");
-        if (vk_warm_only() || getenv("SSBU_SKYLINE_PROBE") || getenv("SSBU_MAKES_SAVE")) {}   /* (Prepare Shaders' pass, the plugins' test, the launcher's
+        if (vk_warm_only() || setting(SSBU_SKYLINE_PROBE) || setting(SSBU_MAKES_SAVE)) {}   /* (Prepare Shaders' pass, the plugins' test, the launcher's
                                                                                                * first save, FirstSave.cs: no start that failed) */
         else if (trial_write(trial_before + 1)) trial_open = 1;
         else fprintf(stderr, "[vulkan] renderer = auto: %s could not be written: a crash of the Vulkan renderer will not be noticed next time\n", trial_path);
@@ -10803,7 +10801,7 @@ static const GfxBackend *start_backend(char *why, size_t size, int automatic) {
      * game holds this. The Vulkan start never made it, so with Vulkan drawing - the default - the compile went on at
      * full pace on every core through the player's matches. Kept for the process's life. SSBU_VK_GAME_MUTEX=0: as before.
      * Not the warm-only pass: it is no game, and ends when one starts.) */
-    { const char *off = getenv("SSBU_VK_GAME_MUTEX"); if (!(off && *off == '0') && !vk_warm_only()) CreateMutexA(NULL, FALSE, GAME_RUNNING); }
+    { const char *off = setting(SSBU_VK_GAME_MUTEX); if (!(off && *off == '0') && !vk_warm_only()) CreateMutexA(NULL, FALSE, GAME_RUNNING); }
 #else
     if (!vk_warm_only()) game_lock_hold();   /* (the same for Linux) */
 #endif
@@ -10842,7 +10840,7 @@ static const GfxBackend *start_backend(char *why, size_t size, int automatic) {
     snprintf(card, sizeof card, "%s", props.deviceName);
     /* (auto: Vulkan on AMD's, NVIDIA's and Intel's cards - gpu_backend.c asked Direct3D 11's choice of card first; this is Vulkan's;
      * SSBU_VK_AUTO_VENDOR=<hex PCI vendor> names another, to test auto elsewhere) */
-    unsigned auto_vendor = getenv("SSBU_VK_AUTO_VENDOR") ? (unsigned)strtoul(getenv("SSBU_VK_AUTO_VENDOR"), NULL, 16) : 0x1002;
+    unsigned auto_vendor = setting(SSBU_VK_AUTO_VENDOR) ? (unsigned)strtoul(setting(SSBU_VK_AUTO_VENDOR), NULL, 16) : 0x1002;
     if (automatic && props.vendorID != auto_vendor && props.vendorID != 0x10de && props.vendorID != 0x8086) {
         snprintf(why, size, "%s is not an AMD, NVIDIA or Intel card, Direct3D 11 is the default for it (renderer = vulkan to draw with Vulkan)", card);
         return start_undo();
@@ -10853,7 +10851,7 @@ static const GfxBackend *start_backend(char *why, size_t size, int automatic) {
     lost_auto = automatic;
     lost_t0 = rt_clock_ns();
 #ifdef _WIN32
-    {   const char *t = getenv("SSBU_VK_LOST_KEEPS");
+    {   const char *t = setting(SSBU_VK_LOST_KEEPS);
         lost_keeps = !(t && *t == '0');
         lost_intel = props.vendorID == 0x8086 || (t && *t == '2'); }   /* (2, a test: this card taken for an Intel one) */
 #endif
@@ -10911,7 +10909,7 @@ static const GfxBackend *start_backend(char *why, size_t size, int automatic) {
     VkPhysicalDeviceDynamicRenderingFeaturesKHR dynamic = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES_KHR, &drawp};
     /* (what the driver knows of a lost device: lost_report) */
     VkPhysicalDeviceFaultFeaturesEXT fault = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FAULT_FEATURES_EXT};
-    const char *fault_env = getenv("SSBU_VK_FAULT");
+    const char *fault_env = setting(SSBU_VK_FAULT);
     if (has_ext(dext, ndext, VK_EXT_DEVICE_FAULT_EXTENSION_NAME) && !(fault_env && *fault_env == '0')) drawp.pNext = &fault;
     /* (a pipeline asked for "only if you have it": gpu_vk_ask.h) */
     VkPhysicalDevicePipelineCreationCacheControlFeaturesEXT ask = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_CREATION_CACHE_CONTROL_FEATURES_EXT, &dynamic};
@@ -11068,7 +11066,7 @@ static const GfxBackend *start_backend(char *why, size_t size, int automatic) {
         fprintf(stderr, "[vulkan] GPU time per frame: %s (%.2f ns a tick, %u bits)%s\n", ft_pool ? "timestamps on" : "no query pool", ft_period,
                 timestamp_bits, ft_calibrate ? ", its end on the performance counter's clock" : ", its end not on the CPU's clock");
     }
-    if (gpu_time_ms != 0 && getenv("SSBU_VK_GPU_TIME") && limits.timestampPeriod > 0) {
+    if (gpu_time_ms != 0 && setting(SSBU_VK_GPU_TIME) && limits.timestampPeriod > 0) {
         VkQueryPoolCreateInfo qi = {VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO, NULL, 0, VK_QUERY_TYPE_TIMESTAMP, MAX_FRAMES * GPU_QS, 0};
         if (vkCreateQueryPool(device, &qi, NULL, &gpu_time_pool) != VK_SUCCESS) gpu_time_pool = VK_NULL_HANDLE;
         gpu_time_period = limits.timestampPeriod;

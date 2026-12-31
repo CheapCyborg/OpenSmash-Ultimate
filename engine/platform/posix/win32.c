@@ -44,6 +44,7 @@
 #endif
 
 #include <windows.h>
+#include "include/engine/setting.h"
 
 typedef uint8_t u8;
 typedef uint16_t u16;
@@ -1187,7 +1188,7 @@ static int scan_works(void) {
 static void ww_init(void) {
     if (ww_mode >= 0) return;
     ww_mode = WW_PROTECT;
-    const char *force = getenv("SSBU_WRITE_WATCH");   /* "protect": the fallback, for testing */
+    const char *force = setting(SSBU_WRITE_WATCH);   /* "protect": the fallback, for testing */
     if (force && !strcmp(force, "protect")) return;
     uffd = (int)syscall(SYS_userfaultfd, O_CLOEXEC | O_NONBLOCK | UFFD_USER_MODE_ONLY);
     if (uffd < 0) uffd = (int)syscall(SYS_userfaultfd, O_CLOEXEC | O_NONBLOCK);

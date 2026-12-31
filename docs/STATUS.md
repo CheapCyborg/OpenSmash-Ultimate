@@ -11,8 +11,12 @@ Where the project stands. This file says what is true now; history is in git, fi
 ## Phase
 
 **Phases A (build), A2 (shaders), B1 (engine source organisation) and C1 (start and stop of the engine) are finished. The owner played C1 and accepted
-it on 2026-12-31. C2 (events) is built and checked; no online match was played on it yet. C3 (settings) is approved and begun.** Phase C has five parts, in section 21 of the
+it on 2026-12-31. C2 (events) is built and checked; no online match was played on it yet. The first half of C3 (settings) is built and checked; the second, one settings file, is not begun.** Phase C has five parts, in section 21 of the
 architecture; C4 and C5 are not approved. A2 has not been run on other cards yet.
+
+C3, first half: every switch and saved setting of the engine is in one table (`engine/include/engine/settings.inc`, 713 rows), and a switch without a row
+does not compile. A switch that is written wrong is said in the log. The page [`reference/settings.md`](reference/settings.md) is made from it. Players still have the
+same settings files as before. What differs from the plan and what is left: "Phase C3 as built" in the architecture.
 
 C2: core systems say what happened (`engine/core/events.h`), and the features under `engine/game/` listen, each in its own file. No file outside `game/`
 names a feature any more; `tools/repo/events.py`, run by the tests, keeps it so, and run by hand lists who listens to what. What was left and why: "Phase C2
@@ -78,6 +82,15 @@ Phase C2, on the same PC, 2026-12-31:
 - The engine's test files pass, and the app's `tests/core`. `tests/desktop` was not run.
 - Linux, in a container: the changed sources compile (four that need Direct3D's or SDL's headers were not tried), and the tests of what changed pass, with those that Windows skips.
 
+Phase C3, first half, on the same PC, 2026-12-31:
+
+- The benchmark fight is the same, line for line, as before (1,634 lines). The game id is unchanged: no game library is built again.
+- Each read was compared with the one it replaces, by script: the same names in the same order, and the same defaults.
+- `dev bench compare` against `be4b0a2d`: match and startup within the thresholds, no late frame. Startup is 2.53 s, as in the runs just before C3 (2.4 to 2.6 s).
+- 228 engine test files: 202 pass, 24 skip themselves. The other two (`test_installer.py`, `test_compile_ladder.py`) failed one test each beside many others, and
+  that test passes alone. Five of the 202 passed only when run again beside fewer. The app's tests were not run; its code did not change.
+- Linux, in a container: 121 of 125 sources compile. The other four fail before C3 too, and 52 test files give the same results before and after.
+
 What `dev` shows while it runs ([`dev/building.md`](dev/building.md)), on the same PC, 2026-12-31:
 
 - In a terminal: `dev run` with the real game (hidden, Vulkan), `dev log` beside it, `--console`, `dev test`, `dev bench startup`, and `dev app` with lines added to its log by hand. No line was lost.
@@ -92,6 +105,7 @@ A new person's start, on the same PC, 2026-12-31: a fresh clone and a plain Pyth
 
 ## Not verified
 
+- **C3:** only the benchmark match was played; the menus and an online match were not. macOS was converted by script and not compiled. Nothing was run on Linux but tests.
 - **C2:** no online match was played on it. A match's end, its report, the mastery tag, the arena's note and Discord's room are events now, and only
   tests have seen them. macOS (Metal, its Discord) was not compiled, and nothing was linked or run on Linux.
 - **C1:** a real lobby told goodbye and a real router's port given back (only against a made-up lobby); a fatal error in the middle of a match; a save of shaders that takes
@@ -134,6 +148,6 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
 
 ## Next action
 
-C3 (settings). Beside it, an online match between two PCs with C2, away from the official servers. Then the owner chooses: C4 (logs) or C5 (lifetimes, which C2
+The second half of C3: one `settings.ini`. Beside it, an online match between two PCs with C2, away from the official servers. Then the owner chooses: C4 (logs) or C5 (lifetimes, which C2
 opened); B2 to B5 are independent of one another, but B4 needs B3. Still open
 from A2: runs on an AMD card, a two-card laptop and a Steam Deck.

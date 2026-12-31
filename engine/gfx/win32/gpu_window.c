@@ -7,6 +7,7 @@
  * (display_message). Linux: the window is SDL's, made and run by the main thread
  * (linux/window.c), which passes the debug keys on here; DXVK takes the SDL_Window as the swap
  * chain's HWND. */
+#include "include/engine/setting.h"
 #ifndef __APPLE__
 #include <stdio.h>
 #include <stdlib.h>
@@ -125,7 +126,7 @@ static DWORD WINAPI window_thread(LPVOID done) {
     /* Keep the screen saver and display sleep away while the game runs, as a game or a video player
      * does (#101). ES_CONTINUOUS holds for this thread's life, which is the window's: set once, no
      * per-frame cost. (Linux/macOS: SDL turns the screen saver off when it makes the window.) */
-    if (window && !getenv("SSBU_SKYLINE_PROBE")) SetThreadExecutionState(ES_CONTINUOUS | ES_DISPLAY_REQUIRED);
+    if (window && !setting(SSBU_SKYLINE_PROBE)) SetThreadExecutionState(ES_CONTINUOUS | ES_DISPLAY_REQUIRED);
     SetEvent((HANDLE)done);
     MSG m;
     while (GetMessageW(&m, NULL, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageW(&m); }

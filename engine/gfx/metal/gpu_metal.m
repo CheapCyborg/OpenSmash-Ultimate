@@ -23,6 +23,7 @@
  * game's threads (hle_nv.c), frames from the display's vsync thread. Nothing here is tied to the
  * thread that calls (but the command stream's pending writes, below: kept_flush). */
 #define _CRT_SECURE_NO_WARNINGS
+#include "include/engine/setting.h"
 #include "gfx/metal/gpu_metal.h"
 #include "kernel/kernel_watch.h"   /* (kernel_write_watch) */
 #include "ui/gpu_menu.h"
@@ -612,7 +613,7 @@ static int scale_skipped(u32 w, u32 h) {
     static int loaded;
     static u32 sizes[32][2], nsizes, squares;
     if (!loaded) {
-        const char *e = getenv("SSBU_SCALE_SKIP");
+        const char *e = setting(SSBU_SCALE_SKIP);
         for (const char *p = e; p && *p;) {
             u32 a, b;
             if (!_strnicmp(p, "square", 6)) squares = 1;
@@ -841,7 +842,7 @@ static MTLCompileOptions *msl_options(void) {
         /* The language of macOS 13, which is all the translator writes. Without it Metal takes its newest, whose header has
          * far more in it for textures: 105 ms for a program of one texture line on macOS 27, 33 ms with 3.0 (and the game's
          * own programs 144 -> 58 ms, measured on an M4). SSBU_MSL_VERSION=0: Metal's own choice; 31: 3.1. */
-        const char *e = getenv("SSBU_MSL_VERSION");
+        const char *e = setting(SSBU_MSL_VERSION);
         int v = e ? atoi(e) : 30;
         if (v) n.languageVersion = (MTLLanguageVersion)((NSUInteger)(v / 10) << 16 | (NSUInteger)(v % 10));
 #if __MAC_OS_X_VERSION_MAX_ALLOWED >= 150000
@@ -927,7 +928,7 @@ static u32 ncompilers;
 static const char *cache_dir(void) {
     static char dir[1024];
     if (!dir[0]) {   /* SSBU_SHADER_CACHE: another directory (an empty one: a first run's compiles) */
-        if (getenv("SSBU_SHADER_CACHE")) snprintf(dir, sizeof dir, "%s", getenv("SSBU_SHADER_CACHE"));
+        if (setting(SSBU_SHADER_CACHE)) snprintf(dir, sizeof dir, "%s", setting(SSBU_SHADER_CACHE));
         else snprintf(dir, sizeof dir, "%s/../shadercache", rt_data_dir);
         mkdir(dir, 0755);
     }
@@ -1174,7 +1175,7 @@ static DWORD WINAPI compiler_main(void *arg) {
 static void start_compilers(void) {
     SYSTEM_INFO si;
     GetSystemInfo(&si);
-    const char *env = getenv("SSBU_COMPILE_THREADS");
+    const char *env = setting(SSBU_COMPILE_THREADS);
     u32 n = env ? (u32)atoi(env) : si.dwNumberOfProcessors / 3;
     n = n < 2 ? 2 : n > COMPILERS_MAX ? COMPILERS_MAX : n;
     /* outside a fight, all but two of the processors' worth (Metal's compiler: 48 programs a second with 3 threads, 76 with 8, on
@@ -1182,7 +1183,7 @@ static void start_compilers(void) {
     warm_thread_base = n;
     u32 all = si.dwNumberOfProcessors > n + 2 ? si.dwNumberOfProcessors - 2 : n;
     warm_thread_bg = all > n + 2 ? all - 2 : n;
-    if (getenv("SSBU_WARM_THREADS")) warm_thread_bg = (u32)atoi(getenv("SSBU_WARM_THREADS"));
+    if (setting(SSBU_WARM_THREADS)) warm_thread_bg = (u32)atoi(setting(SSBU_WARM_THREADS));
     if (prewarm_on) n = all > COMPILERS_MAX ? COMPILERS_MAX : all;
     for (u32 i = 0; i < n; i++) {
         HANDLE t = CreateThread(NULL, COMPILER_STACK, compiler_main, &compilers[i], STACK_SIZE_PARAM_IS_A_RESERVATION, NULL);
@@ -1398,7 +1399,7 @@ static Shader *find_shader_ex(u64 g, int stage, u32 vs_outputs, const CbBinding 
              alpha_tested ? "_alphatest" : "");
     s->msl = alpha_tested ? shader_translate_alpha_tested(SHADER_MSL, p, size, vs_outputs, &s->info, read_cbuf_word, &src)
                           : shader_translate(SHADER_MSL, p, size, stage, vs_outputs, stage == SHADER_COMPUTE ? local : NULL, shared, &s->info, read_cbuf_word, &src);
-    const char *cdump = getenv("SSBU_DUMP_SHADERS");
+    const char *cdump = setting(SSBU_DUMP_SHADERS);
     if (cdump && stage == SHADER_COMPUTE) {   /* C_<hash>_<local x>x<y>x<z>_<shared>.bin, behind 0x50 zero bytes */
         char path[1024];
         snprintf(path, sizeof path, "%s/C_%016llx_%ux%ux%u_%u.bin", cdump, h, local[0], local[1], local[2], shared);
@@ -1407,11 +1408,11 @@ static Shader *find_shader_ex(u64 g, int stage, u32 vs_outputs, const CbBinding 
     }
     s->table_hash = table_hash(&s->info, &src);
     if (s->info.unsupported[0]) fprintf(stderr, "[gfx] %s: %s\n", s->name, s->info.unsupported);
-    const char *find = getenv("SSBU_GFX_FIND");   /* debug: other copies of this program in guest memory */
+    const char *find = setting(SSBU_GFX_FIND);   /* debug: other copies of this program in guest memory */
     if (find && strstr(s->name, find) && size > 0x90) find_copies(s, g, p, size);
     static const char *dump;
     static int checked;
-    if (!checked++) dump = getenv("SSBU_DUMP_MSL") ? getenv("SSBU_DUMP_MSL") : getenv("SSBU_DUMP_HLSL");   /* (the program as compiled) */
+    if (!checked++) dump = setting(SSBU_DUMP_MSL) ? setting(SSBU_DUMP_MSL) : setting(SSBU_DUMP_HLSL);   /* (the program as compiled) */
     if (dump) {
         char path[1024];
         snprintf(path, sizeof path, "%s/%s.metal", dump, s->name);
@@ -1872,7 +1873,7 @@ static void resident_watch_reset(Resident *r) {
  * (gpu_d3d11.c: players' games crashed in the graphics driver after 20-40 minutes). */
 static void resident_sync(Resident *r, int every_frame) {
     static int no_pages = -1;   /* debug: leave resident regions alone */
-    if (no_pages < 0) no_pages = getenv("SSBU_NO_RESIDENT_PAGES") != NULL;
+    if (no_pages < 0) no_pages = setting(SSBU_NO_RESIDENT_PAGES) != NULL;
     if (no_pages || (!every_frame && r->checked == gpu_stat_batches) || !r->edge || !watched(r->guest, r->size)) return;
     r->checked = gpu_stat_batches;
     if (!resident_take_edge(r, r->guest, r->edge, r->head) || !resident_take_edge(r, r->guest + r->size - r->tail, r->edge + r->head, r->tail))
@@ -2323,7 +2324,7 @@ static View kept_cb(u64 va, u32 size) {
     if (!watched(g, mapped)) return (View){0};
     if (!e) e = lru;
     kept_drop(e);
-    if (kept_verify < 0) kept_verify = getenv("SSBU_KEPT_VERIFY") != NULL;
+    if (kept_verify < 0) kept_verify = setting(SSBU_KEPT_VERIFY) != NULL;
     u32 cap = (size + 15) & ~15u;
     if (!(e->buf = pool_get(cap, 0))) return (View){0};
     memset(e->buf->cpu, 0, e->buf->size);
@@ -2677,7 +2678,7 @@ static Bound get_texture(const u32 *tic, int type, int shadow) {
     /* A render target at this address: use it directly, read as the texture header says (sRGB
      * or not) - the latest one, as memory is reused. A depth buffer only for a depth format of
      * its size (shadow maps): the same memory may hold a colour image by now. */
-    if (depth_sampling < 0) depth_sampling = !getenv("SSBU_NO_DEPTH_SAMPLING");
+    if (depth_sampling < 0) depth_sampling = !setting(SSBU_NO_DEPTH_SAMPLING);
     int depth_tic = d.format == 0x29 || d.format == 0x2A || d.format == 0x2B || d.format == 0x2F || d.format == 0x30 || d.format == 0x3A;
     Surface *rt = NULL;
     for (u32 i = 0; i < nsurfaces; i++) {
@@ -3006,7 +3007,7 @@ u64 gfx_stat_drawn, gfx_stat_skipped, gfx_skip_shader, gfx_skip_topology, gfx_sk
 static u32 gfx_debug(void) {
     static int checked;
     static u32 v;
-    if (!checked++ && getenv("SSBU_GFX_DEBUG")) v = (u32)strtoul(getenv("SSBU_GFX_DEBUG"), NULL, 0);
+    if (!checked++ && setting(SSBU_GFX_DEBUG)) v = (u32)strtoul(setting(SSBU_GFX_DEBUG), NULL, 0);
     return v;
 }
 static u32 instance_counter;
@@ -3124,7 +3125,7 @@ static void bind_resources(const u32 *regs, const CbBinding cb[STAGES][18], int 
             fprintf(stderr, "[draw]   %s cb%u: va %#llx size %#x guest %#llx: %g %g %g %g | %g %g %g %g\n",
                     stage == SHADER_VERTEX ? "vs" : "ps", b, cb[mstage][b].address, cb[mstage][b].size,
                     gpu_va_to_guest(cb[mstage][b].address), f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7]);
-            const char *more = getenv("SSBU_GFX_LOG_CB");   /* this bank in full (first 64 words) */
+            const char *more = setting(SSBU_GFX_LOG_CB);   /* this bank in full (first 64 words) */
             if (more && strtoul(more, NULL, 0) == b) {
                 u32 before[64];
                 read_gpu(cb[mstage][b].address - 0x100, 0x100, before);
@@ -3252,8 +3253,8 @@ static int gpu_times_state;   /* 0: not asked for, 1: waiting for the second, 2:
 static u32 gpu_times_draws;
 
 static void gpu_times_frame(void) {   /* (at each present, before its command buffer is committed) */
-    if (gpu_times_state == 0) gpu_times_state = getenv("SSBU_GPU_TIMES") ? 1 : 3;
-    if (gpu_times_state == 1 && rt_now_ns() > (u64)(atof(getenv("SSBU_GPU_TIMES")) * 1e9)) {
+    if (gpu_times_state == 0) gpu_times_state = setting(SSBU_GPU_TIMES) ? 1 : 3;
+    if (gpu_times_state == 1 && rt_now_ns() > (u64)(atof(setting(SSBU_GPU_TIMES)) * 1e9)) {
         gpu_times_cmds = [NSMutableArray new];
         gpu_times_draws = 0;
         gpu_times_state = 2;
@@ -3321,8 +3322,8 @@ static Shader *debug_pixel_shader(Shader *ps) {
     static const char *ps_for = (const char *)1;
     static Shader *ps_override;
     if (ps_for == (const char *)1) {
-        ps_for = getenv("SSBU_GFX_PS_FOR");
-        char *src = ps_for && getenv("SSBU_GFX_PS_FILE") ? read_text(getenv("SSBU_GFX_PS_FILE")) : NULL;
+        ps_for = setting(SSBU_GFX_PS_FOR);
+        char *src = ps_for && setting(SSBU_GFX_PS_FILE) ? read_text(setting(SSBU_GFX_PS_FILE)) : NULL;
         if (src) { ps_override = debug_shader(src, "ps_override"); free(src); }
     }
     if (ps_override && ps && strstr(ps->name, ps_for)) {
@@ -3330,7 +3331,7 @@ static Shader *debug_pixel_shader(Shader *ps) {
         return ps_override;
     }
     static const char *magenta_only = (const char *)1;
-    if (magenta_only == (const char *)1) magenta_only = getenv("SSBU_GFX_MAGENTA");   /* only draws with this pixel shader */
+    if (magenta_only == (const char *)1) magenta_only = setting(SSBU_GFX_MAGENTA);   /* only draws with this pixel shader */
     if ((gfx_debug() & 32) && ps && (!magenta_only || strstr(ps->name, magenta_only))) {   /* debug: every pixel magenta, to see what geometry lands where */
         static Shader *magenta;
         if (!magenta)
@@ -3540,7 +3541,7 @@ void gfx_draw(const u32 *regs, const CbBinding cb[STAGES][18], int indexed) {
     dk.write[0] = dk.write[1] = (u8)regs[M_STENCIL_MASK];
     if (two_sided) {
         static int force_swap = -2;   /* debug: SSBU_STENCIL_SWAP=0/1 overrides */
-        if (force_swap == -2) force_swap = getenv("SSBU_STENCIL_SWAP") ? atoi(getenv("SSBU_STENCIL_SWAP")) != 0 : -1;
+        if (force_swap == -2) force_swap = setting(SSBU_STENCIL_SWAP) ? atoi(setting(SSBU_STENCIL_SWAP)) != 0 : -1;
         int swap_faces = force_swap >= 0 ? force_swap : (int)((regs[M_WINDOW_ORIGIN] >> 4) & 1);
         int b = !swap_faces;   /* (the face that gets the hardware's back reference and masks) */
         ref[b] = regs[M_BACK_STENCIL_REF] & 0xFF;
@@ -3903,7 +3904,7 @@ static void dump_shaders(const u32 *regs) {
     static int checked;
     static u64 seen[8192];
     static u32 nseen;
-    if (!checked++) dir = getenv("SSBU_DUMP_SHADERS");
+    if (!checked++) dir = setting(SSBU_DUMP_SHADERS);
     if (!dir) return;
     u64 region = (u64)regs[M_PROGRAM_REGION] << 32 | regs[M_PROGRAM_REGION + 1];
     for (u32 j = 0; j < 6; j++) {
@@ -4026,7 +4027,7 @@ static void capture_surfaces(const char *dir, int frame) {
  * (tex_<frame>_<guest address>_fmt<format>.bmp). */
 static void capture_textures(const char *dir, int frame) {
     u32 saved = 0;
-    const char *only = getenv("SSBU_CAPTURE_TEX_FMT");   /* just this texture format */
+    const char *only = setting(SSBU_CAPTURE_TEX_FMT);   /* just this texture format */
     for (u32 i = 0; i < ntextures && saved < 40; i++) {
         Texture *t = &textures[i];
         if (!t->tex || t->tex.textureType != MTLTextureType2D) continue;
@@ -4096,16 +4097,16 @@ static void capture(void) {
     static int most = 40;   /* SSBU_CAPTURE_MAX: how many (6 MB each at 1920x1080, 4 times that at render scale 2) */
     static u64 every = 3000000000ull;   /* SSBU_CAPTURE_EVERY: seconds apart */
     if (!checked++) {
-        dir = getenv("SSBU_CAPTURE");
-        if (getenv("SSBU_CAPTURE_MAX")) most = atoi(getenv("SSBU_CAPTURE_MAX"));
-        if (getenv("SSBU_CAPTURE_EVERY")) every = (u64)(atof(getenv("SSBU_CAPTURE_EVERY")) * 1e9);
+        dir = setting(SSBU_CAPTURE);
+        if (setting(SSBU_CAPTURE_MAX)) most = atoi(setting(SSBU_CAPTURE_MAX));
+        if (setting(SSBU_CAPTURE_EVERY)) every = (u64)(atof(setting(SSBU_CAPTURE_EVERY)) * 1e9);
     }
     /* SSBU_CAPTURE_AT=<fight frame>,...: one at each of these frames of a test fight, as gpu_d3d11.c has it */
     static long long at[32];
     static int nat = -1, next_at;
     if (nat < 0) {
         nat = 0;
-        for (const char *e = getenv("SSBU_CAPTURE_AT"); e && *e && nat < 32;) {
+        for (const char *e = setting(SSBU_CAPTURE_AT); e && *e && nat < 32;) {
             at[nat++] = atoll(e);
             e = strchr(e, ',');
             if (e) e++;
@@ -4120,8 +4121,8 @@ static void capture(void) {
     char path[1024];
     snprintf(path, sizeof path, "%s/frame_%03d.bmp", dir, count);
     save_bmp(final_tex, NULL, path);
-    if (getenv("SSBU_CAPTURE_WINDOW")) snprintf(capture_window, sizeof capture_window, "%s/window_%03d.bmp", dir, count);
-    if (getenv("SSBU_CAPTURE_SURFACES")) capture_surfaces(dir, count);
+    if (setting(SSBU_CAPTURE_WINDOW)) snprintf(capture_window, sizeof capture_window, "%s/window_%03d.bmp", dir, count);
+    if (setting(SSBU_CAPTURE_SURFACES)) capture_surfaces(dir, count);
     count++;
 }
 
@@ -4230,7 +4231,7 @@ static void input_drop(InputBuf *b) {
 
 static View input_view(u64 va, u32 size) {
     static int verify = -1;   /* SSBU_INPUT_VERIFY (debugging): keep a copy of what each holds, and report uses that find memory different */
-    if (verify < 0) verify = getenv("SSBU_INPUT_VERIFY") != NULL;
+    if (verify < 0) verify = setting(SSBU_INPUT_VERIFY) != NULL;
     u64 g = gpu_va_to_guest(va);
     if (!g || !size || !watched(g, size) || gpu_va_to_guest(va + size - 1) != g + size - 1) return (View){0};   /* one watched piece only */
     InputBuf *b = NULL, *lru = &inputs[0];
@@ -4380,10 +4381,10 @@ void gfx_dispatch(const u32 *regs, const u32 *q) {
     static u8 *gdata;
     static u32 gcap;
     static int no_resident = -1;   /* debug: always read results back to guest memory */
-    if (no_resident < 0) no_resident = getenv("SSBU_NO_RESIDENT") != NULL;
+    if (no_resident < 0) no_resident = setting(SSBU_NO_RESIDENT) != NULL;
     int learned = cs->learn_runs >= 8 && !no_resident;   /* until then, what it writes is read back and noted */
     static int log_left = -1;
-    if (log_left < 0) log_left = getenv("SSBU_LOG_DISPATCH") ? atoi(getenv("SSBU_LOG_DISPATCH")) : 0;
+    if (log_left < 0) log_left = setting(SSBU_LOG_DISPATCH) ? atoi(setting(SSBU_LOG_DISPATCH)) : 0;
     int logging = learned && log_left > 0 && log_left--;
     u64 sb_va[16] = {0};
     u32 sb_size[16] = {0};
@@ -4534,17 +4535,17 @@ void gfx_present(u64 guest, u32 width, u32 height) {
     note_writes();
     static int logged, frames_logged, frames_to_log;
     static const char *after_compute = (const char *)1;
-    if (after_compute == (const char *)1) after_compute = getenv("SSBU_GFX_LOG_AFTER_COMPUTE");
+    if (after_compute == (const char *)1) after_compute = setting(SSBU_GFX_LOG_AFTER_COMPUTE);
     if (draw_logging) {
         fprintf(stderr, "[draw] -- frame presented from %#llx\n", guest);
-        const char *n = getenv("SSBU_GFX_LOG_FRAMES");   /* how many frames to log (1; F4: 2) */
+        const char *n = setting(SSBU_GFX_LOG_FRAMES);   /* how many frames to log (1; F4: 2) */
         if (++frames_logged >= (n ? atoi(n) : frames_to_log ? frames_to_log : 1)) { draw_logging = 0; logged = 1; frames_to_log = 0; }
     }
     else if (gfx_debug() & 16) {   /* SSBU_GFX_LOG_AT: the seconds to log a frame at (comma-separated; 10) */
         static double at[16];
         static int nat = -1, next;
         if (nat < 0) {
-            const char *s = getenv("SSBU_GFX_LOG_AT");
+            const char *s = setting(SSBU_GFX_LOG_AT);
             nat = 0;
             for (char *e; s && *s && nat < 16; s = *e ? e + 1 : e) { at[nat++] = strtod(s, &e); if (e == s) break; }
             if (!nat) at[nat++] = 10;
@@ -4596,11 +4597,11 @@ void gfx_present(u64 guest, u32 width, u32 height) {
     /* debug keys */
     LONG keys = InterlockedExchange(&hotkeys, 0);
     static double f4_at = -1;   /* SSBU_F4_AT: the second to press F4 at (debug runs) */
-    if (f4_at == -1) f4_at = getenv("SSBU_F4_AT") ? atof(getenv("SSBU_F4_AT")) : -2;
+    if (f4_at == -1) f4_at = setting(SSBU_F4_AT) ? atof(setting(SSBU_F4_AT)) : -2;
     if (f4_at >= 0 && rt_now_ns() > (u64)(f4_at * 1e9)) { f4_at = -2; keys |= 8; }
     static int overlay = -1, details;
     if (overlay < 0) {
-        overlay = getenv("SSBU_OVERLAY") ? atoi(getenv("SSBU_OVERLAY")) != 0 : display_overlay();
+        overlay = setting(SSBU_OVERLAY) ? atoi(setting(SSBU_OVERLAY)) != 0 : display_overlay();
         details = overlay == 2;
     }
     if (keys & 1) overlay = !overlay;
@@ -4645,12 +4646,12 @@ void gfx_present(u64 guest, u32 width, u32 height) {
         fprintf(stderr, "[draw] -- frame start (F4)\n");
     }
     if (keys & 16) {   /* F5: depth buffers sampled as textures, or not */
-        if (depth_sampling < 0) depth_sampling = !getenv("SSBU_NO_DEPTH_SAMPLING");
+        if (depth_sampling < 0) depth_sampling = !setting(SSBU_NO_DEPTH_SAMPLING);
         depth_sampling = !depth_sampling;
         fprintf(stderr, "[gfx] depth sampling %s (F5)\n", depth_sampling ? "on" : "off");
     }
     static double profile_at = -1;   /* SSBU_PROFILE_AT: the second to start one at (debug runs) */
-    if (profile_at == -1) profile_at = getenv("SSBU_PROFILE_AT") ? atof(getenv("SSBU_PROFILE_AT")) : -2;
+    if (profile_at == -1) profile_at = setting(SSBU_PROFILE_AT) ? atof(setting(SSBU_PROFILE_AT)) : -2;
     if (profile_at >= 0 && rt_now_ns() > (u64)(profile_at * 1e9)) { profile_at = -2; keys |= 32; }
     if (keys & 32) profile_start(10.0);   /* F6 */
     static char detail[1800], hint[640];
@@ -4697,7 +4698,7 @@ void gfx_present(u64 guest, u32 width, u32 height) {
         pad_describe(pads, sizeof pads);
         { size_t l = strlen(detail); snprintf(detail + l, sizeof detail - l, "\npads: %s", pads[0] ? pads : "none (keyboard only)"); }
         static int log_stats = -1, stat_tick;   /* SSBU_LOG_STATS: the details to the log too, every 5 s */
-        if (log_stats < 0) log_stats = getenv("SSBU_LOG_STATS") != NULL;
+        if (log_stats < 0) log_stats = setting(SSBU_LOG_STATS) != NULL;
         if (log_stats && ++stat_tick % 10 == 0) {
             char line[1024];
             snprintf(line, sizeof line, "%s", detail);
@@ -4907,7 +4908,7 @@ static WINDOWS_BOOL CALLBACK init(PINIT_ONCE o, PVOID p, PVOID *c) {
             [CATransaction commit];
         }
         display_set_tearing(1);   /* (displaySyncEnabled off: frames shown as soon as they are done) */
-        const char *prewarm = getenv("SSBU_SHADER_PREWARM");
+        const char *prewarm = setting(SSBU_SHADER_PREWARM);
         prewarm_on = !prewarm || atoi(prewarm) != 0;
         start_compilers();
         if (prewarm_on) CloseHandle(CreateThread(NULL, 0, prewarm_main, NULL, 0, NULL));

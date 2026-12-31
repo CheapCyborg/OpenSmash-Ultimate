@@ -17,6 +17,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "include/engine/setting.h"
 #include "core/play_state.h"
 #include "core/events.h"
 #include "core/host.h"
@@ -307,7 +308,7 @@ static void rom_aes_plain_ctr(const RomCrypt *c, u64 pos, u8 *p, u64 n) {
     }
 }
 static void rom_crypt_choose(void) {
-    const char *e = getenv("SSBU_ROM_AES");   /* (0: as if the processor had no AES instructions, to test it on one that has) */
+    const char *e = setting(SSBU_ROM_AES);   /* (0: as if the processor had no AES instructions, to test it on one that has) */
     int has = rom_aes_ok();
     if (has && !(e && !strcmp(e, "0"))) return;
     rom_aes_plain_tables();
@@ -871,7 +872,7 @@ static int rb_fs_on(void) { if (rb_fs < 0) rb_fs = kernel_rb_switch(); return rb
 static int rb_io_trace = -1;
 static __declspec(thread) const char *rb_trace_path;   /* (the path the open being made names) */
 static int rb_io_tracing(void) {
-    if (rb_io_trace < 0) { const char *e = getenv("SSBU_RB_IO_TRACE"); rb_io_trace = e && *e == '1'; }
+    if (rb_io_trace < 0) rb_io_trace = setting_on(SSBU_RB_IO_TRACE);
     return rb_io_trace;
 }
 /* (2026-11-20) SSBU_RB_FS_ROM (default on; =0: off, every close refuses as before): a read-only file of the game's RomFS
@@ -883,7 +884,7 @@ static int rb_io_tracing(void) {
  * state it could load (the Local Wireless room desync of 2026-11-19). Other handles (save files, the host's files) keep the
  * rule above. */
 static int rb_fs_rom = -1;
-static int rb_fs_rom_on(void) { if (rb_fs_rom < 0) { const char *e = getenv("SSBU_RB_FS_ROM"); rb_fs_rom = !(e && *e == '0'); } return rb_fs_rom; }
+static int rb_fs_rom_on(void) { if (rb_fs_rom < 0) rb_fs_rom = setting_on(SSBU_RB_FS_ROM); return rb_fs_rom; }
 static int rb_rom_handle(const Handle *h) {   /* (the lock held) */
     if (!rb_fs_rom_on() || !h->used || h->kind != FILE_ENTRY || h->host || (h->mode & OPEN_WRITE) || h->system_save || h->names) return 0;
     for (int m = 0; m < 16; m++) if (mounts[m].id == h->mount) return mounts[m].kind == M_ROM;
@@ -996,7 +997,7 @@ static Handle *get_handle(u64 value) {
 }
 
 static const char *data_root(char *out, size_t n, const char *leaf) {   /* native-port/<leaf>, or under SSBU_DATA_ROOT (test runs) */
-    const char *root = getenv("SSBU_DATA_ROOT");
+    const char *root = setting(SSBU_DATA_ROOT);
     if (root) snprintf(out, n, "%s/%s", root, leaf);
     else snprintf(out, n, "%s/../../%s", rt_data_dir, leaf);
     return out;
@@ -1120,7 +1121,7 @@ static int flush_dir(const char *path) {
 static int saves_go_on(SaveLock l, const char *root, const char *refused) {
     if (saves_locked(l)) return 1;
     DWORD err = GetLastError();
-    const char *e = getenv("SSBU_FS_LOCK_STRICT");
+    const char *e = setting(SSBU_FS_LOCK_STRICT);
     int strict = e && !strcmp(e, "1");
     fprintf(stderr, "[fs] %s: the save lock could not be taken (error %lu): %s\n", root, (unsigned long)err,
             strict ? refused : "going on without it (SSBU_FS_LOCK_STRICT=1 refuses)");
@@ -1131,7 +1132,7 @@ static int saves_go_on(SaveLock l, const char *root, const char *refused) {
 /* tools/dev/fstest.c: SSBU_FS_CRASH_AT=n ends the process at the n-th of these, as a crash would */
 static void crash_point(void) {
     static int at = -1, count;
-    if (at < 0) { const char *s = getenv("SSBU_FS_CRASH_AT"); at = s ? atoi(s) : 0; }
+    if (at < 0) { const char *s = setting(SSBU_FS_CRASH_AT); at = s ? atoi(s) : 0; }
     if (++count != at) return;
 #ifdef _WIN32
     TerminateProcess(GetCurrentProcess(), 99);
@@ -1699,7 +1700,7 @@ int save_language_new(const char **code);   /* (hle_env.c) */
 static int new_save_language(Cpu *c, const char *rest) {
     char from[128];
     if (!language_asked_by_arcropolis(rt_describe(c->x[30], from, sizeof from), rest)) return -1;
-    const char *e = getenv("SSBU_ARC_NEW_SAVE_LANGUAGE"), *code;
+    const char *e = setting(SSBU_ARC_NEW_SAVE_LANGUAGE), *code;
     if (e && *e == '0') return -1;
     int v = save_language_new(&code);
     static volatile LONG logged;

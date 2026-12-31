@@ -1,6 +1,7 @@
 /* The write watch's stamps (gpu_watch.h): shared by the back end behind gpu_backend.h and by
  * rollback's savestates. Moved here from gpu_d3d11.c unchanged, so a second back end has them.
  * (macOS: macos/gpu_metal.m keeps its own; this file is left out of the Mac program.) */
+#include "include/engine/setting.h"
 #ifndef __APPLE__
 #include <stdio.h>
 #include <stdlib.h>
@@ -34,7 +35,7 @@ static int watch_cold = -1;
 static int cold_slot(u64 lo, u64 hi) { return (int)(((lo >> 12) * 0x9E3779B97F4A7C15ull ^ (hi >> 12) * 0xC2B2AE3D27D4EB4Full) >> 52); }
 static void watch_ask_locked(u64 lo, u64 hi);
 static void watch_take_locked(u64 lo, u64 hi) {
-    if (watch_cold < 0) { const char *e = getenv("SSBU_WATCH_COLD"); watch_cold = e && *e ? atoi(e) : 1; }
+    if (watch_cold < 0) watch_cold = setting_number(SSBU_WATCH_COLD);
     u64 key = watch_cold ? rb_cold_key(lo, hi) : 0;
     if (!key) { watch_ask_locked(lo, hi); return; }
     int k = cold_slot(lo, hi), known = cold_asked[k].lo == lo && cold_asked[k].hi == hi && cold_asked[k].key == key;

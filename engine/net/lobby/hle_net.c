@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/setting.h"
 #include "core/events.h"
 #include "core/host.h"
 #include "net/net.h"
@@ -167,7 +168,7 @@ static void make_mac(u8 *mac, u32 ip) { mac[0] = 0x02; mac[1] = 0x00; put_u32(ma
 static void test_room_save(void) {
     static const char *path;
     static int read;
-    if (!read) { read = 1; path = getenv("SSBU_NET_TEST_SAVE_ROOM"); }
+    if (!read) { read = 1; path = setting(SSBU_NET_TEST_SAVE_ROOM); }
     if (!path || !*path) return;
     FILE *f = fopen(path, "wb");
     if (f) { fwrite(L.net, 1, NI_SIZE, f); fclose(f); }
@@ -565,7 +566,7 @@ static void test_rooms_load(void) {
     static int loaded;
     if (loaded) return;
     loaded = 1;
-    const char *v = getenv("SSBU_NET_TEST_ROOMS");
+    const char *v = setting(SSBU_NET_TEST_ROOMS);
     if (!v || !*v) return;
     char path[512];
     snprintf(path, sizeof path, "%s", v);

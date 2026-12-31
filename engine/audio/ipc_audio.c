@@ -30,6 +30,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/setting.h"
 #include "services/ipc.h"
 #include "audio/audio.h"
 #include "gfx/common/display.h"    /* (display_ini_path) */
@@ -76,7 +77,7 @@ int audio_master_volume(void) {
     LONG m = master;
     if (m >= 0) return (int)m;
     char v[16] = "";
-    const char *env = getenv("SSBU_VOLUME");
+    const char *env = setting(SSBU_VOLUME);
     if (env && *env) snprintf(v, sizeof v, "%s", env);
     else settings_ini_get(display_ini_path(), NULL, "volume", v, sizeof v);
     m = v[0] && strspn(v, "0123456789") == strlen(v) ? atoi(v) : 100;
@@ -134,7 +135,7 @@ static void feed(u8 *out, u32 len) {
 static int test_dropped(void) {
     static double from = -1, to;
     if (from < 0) {
-        const char *e = getenv("SSBU_AUDIO_TEST_DROP");
+        const char *e = setting(SSBU_AUDIO_TEST_DROP);
         double a = 0, b = 0;
         if (e && *e) sscanf(e, "%lf,%lf", &a, &b);
         to = b; from = a;
@@ -161,10 +162,7 @@ static DWORD WINAPI null_thread(void *arg) {
     return 0;
 }
 
-static int null_clock_wanted(void) {
-    const char *e = getenv("SSBU_AUDIO_NULLCLOCK");
-    return !(e && *e == '0');
-}
+static int null_clock_wanted(void) { return setting_on(SSBU_AUDIO_NULLCLOCK); }
 
 static DWORD WINAPI reaper(void *arg) {
     (void)arg;
@@ -338,7 +336,7 @@ static DWORD WINAPI waveout_thread(void *arg) {
 }
 
 static int start_output(void) {
-    const char *want = getenv("SSBU_AUDIO");
+    const char *want = setting(SSBU_AUDIO);
     HANDLE opened = CreateEventA(NULL, FALSE, FALSE, NULL);
     if (!opened) return 0;
     int ok = 0, none = want && !_stricmp(want, "none");   /* (none: TEST ONLY, as a PC with no device) */
@@ -475,18 +473,18 @@ static void open_device(void) {
     static int opened;
     if (opened++) return;
     InitializeCriticalSection(&audio.lock);
-    const char *v = getenv("SSBU_AUDIO_LATENCY_MS");
+    const char *v = setting(SSBU_AUDIO_LATENCY_MS);
     int ms = v ? atoi(v) : DEFAULT_LEAD_MS;
     if (ms < 5) ms = 5;
     if (ms > 1000) ms = 1000;
     audio.lead = (u32)ms * (RATE / 1000) * FRAME;
     audio.dry = 1;   /* (the device starts once half the lead is there) */
-    audio_log = (v = getenv("SSBU_AUDIO_LOG")) && *v && *v != '0';
+    audio_log = (v = setting(SSBU_AUDIO_LOG)) && *v && *v != '0';
     audio.event = kernel_create_event();
     /* Build plugins starts the game once, with no window, to read the select screen. That start
      * sets SSBU_SKYLINE_PROBE. Windows plays through WASAPI, so SDL_AUDIO_DRIVER=dummy never
      * reaches it: leave the device closed and the buffers go straight back. */
-    if (getenv("SSBU_SKYLINE_PROBE")) {
+    if (setting(SSBU_SKYLINE_PROBE)) {
         fprintf(stderr, "[audio] plugin probe: sound is off\n");
         return;
     }
@@ -531,7 +529,7 @@ static void test_tap(const u8 *pcm, u64 size) {
     static u64 wav_bytes, index;
     if (!tried) {
         tried = 1;
-        const char *w = getenv("SSBU_WAV"), *h = getenv("SSBU_AUDIO_HASH");
+        const char *w = setting(SSBU_WAV), *h = setting(SSBU_AUDIO_HASH);
         if (w && *w && (wav = fopen(w, "wb"))) {
             static const u8 header[44] = {'R','I','F','F', 0,0,0,0, 'W','A','V','E', 'f','m','t',' ', 16,0,0,0, 1,0, CHANNELS,0,
                                           RATE & 0xFF, (RATE >> 8) & 0xFF, RATE >> 16, 0, (RATE * FRAME) & 0xFF, ((RATE * FRAME) >> 8) & 0xFF,
@@ -767,7 +765,7 @@ void audio_rb_load(const void *p) {
     const AudioSave *s = p;
     if (!audio.event) return;
     static int splice = -1;
-    if (splice < 0) { const char *e = getenv("SSBU_RB_AUDIO_SPLICE"); splice = e && (*e == '0' || *e == '1') ? *e - '0' : 2; }
+    if (splice < 0) { const char *e = setting(SSBU_RB_AUDIO_SPLICE); splice = e && (*e == '0' || *e == '1') ? *e - '0' : 2; }
     EnterCriticalSection(&audio.lock);
     memcpy(audio.held, s->held, sizeof s->held);
     audio.head = s->head; audio.count = s->count;

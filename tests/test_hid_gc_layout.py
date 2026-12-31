@@ -10,6 +10,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import cc  # noqa: E402
+from setting_h import SETTING_H  # noqa: E402
 
 
 class GcStateLayoutTests(unittest.TestCase):
@@ -98,7 +99,7 @@ int main(void) {
         with tempfile.TemporaryDirectory() as tmp:
             src = Path(tmp) / 'gc_layout.c'
             exe = Path(tmp) / ('gc_layout.exe' if os.name == 'nt' else 'gc_layout')
-            src.write_text(harness)
+            src.write_text(SETTING_H + harness)
             command = [compiler, '-std=c11', '-Wall', '-Wextra', '-Werror', str(src), '-o', str(exe)]
             if ours:
                 command = [cc.CLANG, *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, str(src), '/Fe' + str(exe), '/Fo' + str(exe) + '.obj',

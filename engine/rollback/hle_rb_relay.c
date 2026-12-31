@@ -22,6 +22,7 @@
  * the order is the lobby's (it hands addresses out in turn). Players of a lobby code who share no
  * room give their numbers instead (relay,0 / relay,1 ...; relay,-1: the host gives one, as the UDP
  * link's Host/Join). */
+#include "include/engine/setting.h"
 #if 0
 typedef int hle_rb_relay_unused;   /* (rollback netplay is written for Windows: hle_rb_core.c) */
 #else
@@ -194,7 +195,7 @@ static unsigned sim_rand(void) { sim_seed ^= sim_seed << 13; sim_seed ^= sim_see
 static int rbr_recv(void *buf, int cap) {
     if (!open_now) return 0;
     if (link_delay_ms < 0) {
-        const char *e = getenv("SSBU_RB_LINK_DELAY_MS"), *sim = getenv("SSBU_NET_SIM");
+        const char *e = setting(SSBU_RB_LINK_DELAY_MS), *sim = setting(SSBU_NET_SIM);
         link_delay_ms = e && atof(e) > 0 ? atof(e) : 0;
         if (sim && *sim) {
             double ms = 0, loss = 0, jitter = 0;

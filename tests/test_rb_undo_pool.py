@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from setting_h import SETTING_H  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
@@ -161,7 +162,7 @@ class Blocks(unittest.TestCase):
         code = BEFORE + part('#define UNDO_SPAN', '/* An entry for the page in undo_to') + part('#define UNDO_WINDOW', '/* (hle_rb_core.c: a line now and then)') + AFTER
         with tempfile.TemporaryDirectory(prefix='undo pool ') as tmp:
             src, exe = os.path.join(tmp, 'pool.c'), os.path.join(tmp, 'pool.exe')
-            Path(src).write_text(code, encoding='utf-8')
+            Path(src).write_text(SETTING_H + code, encoding='utf-8')
             r = subprocess.run([cc.CLANG, '/nologo', '/O2', *cc.LINK_FLAGS, src, '/Fe' + exe, '/Fo' + tmp + os.sep, '/link', *cc.LINK_OPTIONS], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, (r.stdout + r.stderr)[-3000:])
             r = subprocess.run([exe], capture_output=True, text=True, timeout=120)

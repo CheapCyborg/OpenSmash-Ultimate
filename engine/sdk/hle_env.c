@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <time.h>
 
+#include "include/engine/setting.h"
 #include "core/events.h"
 #include "core/host.h"
 #include "net/net.h"
@@ -41,7 +42,7 @@ static const char *chosen_language;   /* the pick when SSBU_LANGUAGE or display.
 static BOOL CALLBACK find_language(PINIT_ONCE once, PVOID param, PVOID *ctx) {
     (void)once; (void)param; (void)ctx;
     char name[96] = "", from[32] = "SSBU_LANGUAGE";
-    const char *env = getenv("SSBU_LANGUAGE");
+    const char *env = setting(SSBU_LANGUAGE);
     int chosen = 1;
     if (env && *env && _stricmp(env, "auto")) snprintf(name, sizeof name, "%s", env);
     else if (settings_ini_get(display_ini_path(), NULL, "language", name, sizeof name) && name[0] && _stricmp(name, "auto"))
@@ -231,7 +232,7 @@ static const u64 *user_id(void) {
     id[1] = SAVE_USER[1];
     if (net_configured()) {
         char path[600];
-        const char *root = getenv("SSBU_DATA_ROOT");
+        const char *root = setting(SSBU_DATA_ROOT);
         if (root) snprintf(path, sizeof path, "%s/netplay_id.txt", root);
         else snprintf(path, sizeof path, "%s/../../netplay_id.txt", rt_data_dir);
         FILE *f = fopen(path, "r");
@@ -324,7 +325,7 @@ HLE(_ZN2nn7account26GetNetworkServiceAccountIdEPNS0_23NetworkServiceAccountIdERK
 HLE(_ZN2nn7account29LoadCachedNintendoAccountInfoEPNS0_25CachedNintendoAccountInfoERKNS0_10UserHandleEPvm) {
     if (!net_configured()) { c->x[0] = R_UNAVAILABLE; return; }
     char *info = G2W(c->x[0], 36);
-    const char *country = getenv("SSBU_ONLINE_COUNTRY");
+    const char *country = setting(SSBU_ONLINE_COUNTRY);
     memset(info, 0, 36);
     memcpy(info, "1990-01-01", 10);
     memcpy(info + 16, "unknown", 7);
@@ -425,8 +426,8 @@ static void error_dialog(u32 category, u32 number) {
     }
 #ifdef _WIN32
     static LONG shown;
-    const char *off = getenv("SSBU_ERROR_DIALOG"), *headless = getenv("SSBU_HEADLESS");
-    if ((off && off[0] == '0') || getenv("SSBU_SEQ") || (headless && headless[0] == '1')) return;
+    const char *off = setting(SSBU_ERROR_DIALOG), *headless = setting(SSBU_HEADLESS);
+    if ((off && off[0] == '0') || setting(SSBU_SEQ) || (headless && headless[0] == '1')) return;
     if (InterlockedIncrement(&shown) > 3) return;
     wchar_t text[200];
     _snwprintf(text, 200, L"Error Code: %04u-%04u\n\nAn error has occurred.", category, number);

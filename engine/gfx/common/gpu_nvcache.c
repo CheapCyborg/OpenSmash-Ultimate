@@ -25,6 +25,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/setting.h"
 #include "gfx/common/gpu_nvcache.h"
 
 void nv_cache_setting_words(int found, uint32_t mb, char *out, size_t size) {
@@ -156,7 +157,7 @@ static int taken;
 int nv_cache_taken(void) { return taken; }
 
 void nv_cache_vulkan_setup(const char *shader_cache_dir) {
-    const char *on = getenv("SSBU_NV_CACHE");
+    const char *on = setting(SSBU_NV_CACHE);
     if (on && !strcmp(on, "0")) {
         fprintf(stderr, "[vulkan] NVIDIA's shader cache: left in %%LOCALAPPDATA%%\\NVIDIA\\GLCache (SSBU_NV_CACHE=0)\n");
         return;
@@ -171,14 +172,14 @@ void nv_cache_vulkan_setup(const char *shader_cache_dir) {
     DWORD set = GetEnvironmentVariableA("__GL_SHADER_DISK_CACHE_PATH", have, sizeof have);
     if ((set && (set >= sizeof have || _stricmp(have, dir))) || GetEnvironmentVariableA("__GL_SHADER_DISK_CACHE", have, sizeof have)) return;
     if (!CreateDirectoryA(dir, NULL) && GetLastError() != ERROR_ALREADY_EXISTS) return;
-    const char *pass = getenv("SSBU_VK_WARM_ONLY");   /* (the preparation: it may run beside the game that asked for it, and fills a set of its own) */
+    const char *pass = setting(SSBU_VK_WARM_ONLY);   /* (the preparation: it may run beside the game that asked for it, and fills a set of its own) */
     if (!(pass && *pass == '1'))
         for (int ms = 0; (taken = nv_cache_in_use(dir)) && ms < NV_CACHE_WAIT_MS; ms += 50) Sleep(50);
     if (taken) fprintf(stderr, "[vulkan] NVIDIA's shader cache: another game has it open, so this one begins with an empty one\n");
-    const char *prepared = getenv("SSBU_SHADERS_PREPARED");   /* (gpu_vk.c start_again) */
+    const char *prepared = setting(SSBU_SHADERS_PREPARED);   /* (gpu_vk.c start_again) */
     if (nv_cache_first(dir, prepared && *prepared == '1')) fprintf(stderr, "[vulkan] NVIDIA's shader cache: what was prepared while another game was open is put where this one looks for it\n");
     uint64_t cap = 3072ull << 20;
-    const char *mb = getenv("SSBU_NV_CACHE_MB");
+    const char *mb = setting(SSBU_NV_CACHE_MB);
     if (mb && *mb) cap = strtoull(mb, NULL, 10) << 20;
     uint32_t removed = 0;
     uint64_t removed_bytes = 0, left = cap ? nv_cache_trim(dir, cap, NV_CACHE_KEEP_MS, &removed, &removed_bytes) : dir_bytes(dir);
@@ -284,7 +285,7 @@ static DWORD WINAPI check_main(void *arg) {
 }
 
 void nv_cache_check(int vulkan) {
-    const char *on = getenv("SSBU_NV_CACHE_CHECK");
+    const char *on = setting(SSBU_NV_CACHE_CHECK);
     if (on && !strcmp(on, "0")) return;
     HANDLE t = CreateThread(NULL, 0, check_main, (void *)(intptr_t)vulkan, 0, NULL);
     if (t) CloseHandle(t);
@@ -308,7 +309,7 @@ int nv_cache_taken(void) { return 0; }
  * player's own choice, or a call before this one: the game, then the warm pass) or SSBU_NV_CACHE=0; another
  * driver ignores these variables. Call it before DXVK or the Vulkan loader loads the driver. */
 void nv_cache_vulkan_setup(const char *shader_cache_dir) {
-    const char *on = getenv("SSBU_NV_CACHE");
+    const char *on = setting(SSBU_NV_CACHE);
     if (on && !strcmp(on, "0")) return;
     if (getenv("__GL_SHADER_DISK_CACHE_PATH") || !shader_cache_dir || !*shader_cache_dir) return;
     const char *disk = getenv("__GL_SHADER_DISK_CACHE");
@@ -327,7 +328,7 @@ void nv_cache_vulkan_setup(const char *shader_cache_dir) {
     if (size && *size) snprintf(said, sizeof said, "at most __GL_SHADER_DISK_CACHE_SIZE = %s bytes", size);
     else {
         setenv("__GL_SHADER_DISK_CACHE_SKIP_CLEANUP", "1", 0);
-        const char *gb = getenv("SSBU_NV_CACHE_GB");
+        const char *gb = setting(SSBU_NV_CACHE_GB);
         unsigned long long n = gb && *gb ? strtoull(gb, NULL, 10) : 8;
         if (n) {
             char bytes[32];

@@ -61,8 +61,8 @@ class TagWrap(unittest.TestCase):
 
     def test_switch(self):
         on = body(src('game/mastery/hle_mastery_tag.c'), 'int mastery_tag_on(void) {')
-        self.assertIn('getenv("SSBU_MASTERY_TAG")', on)
-        self.assertIn("on = !(e && *e == '0');", on, 'on by default, 0 the game\'s own numbers')
+        self.assertIn('setting_on(SSBU_MASTERY_TAG)', on)
+        self.assertIn("on = setting_on(SSBU_MASTERY_TAG);", on, 'on by default, 0 the game\'s own numbers')
 
     def test_match_hooks(self):
         core = src('rollback/hle_rb_core.c')
@@ -94,7 +94,7 @@ class SelectPanel(unittest.TestCase):
         self.assertIn('st32(copy + 4ull * (u64)i, mine[i])', w)
 
     def test_switch(self):
-        self.assertIn('getenv("SSBU_MASTERY_PANEL")', src('game/mastery/hle_mastery_panel.c'))
+        self.assertIn('setting_on(SSBU_MASTERY_PANEL)', src('game/mastery/hle_mastery_panel.c'))
 
     def test_results_after_kept(self):
         w = body(src('game/mastery/hle_mastery_tag.c'), 'HLE_WRAP(71017d1480) {')

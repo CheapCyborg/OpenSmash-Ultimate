@@ -23,6 +23,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "include/engine/setting.h"
 #include "core/events.h"
 #include "game/competitive/net_results.h"
 #include "game/discord/net_discord_core.h"
@@ -50,7 +51,7 @@ uint64_t results_match_id_addresses(const uint32_t *ips, int n, int mode) {
 }
 int results_mastery_on(void) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_MASTERY_REPORT"); on = !(e && *e == '0'); }
+    if (on < 0) on = setting_on(SSBU_MASTERY_REPORT);
     return on;
 }
 static uint64_t hash40(const char *s) {   /* (the game's hash40: CRC-32 of the text, its length above) */
@@ -267,7 +268,7 @@ static void send_matches(const char *nsa, const char *player, uint64_t now, uint
         ReleaseSRWLockExclusive(&match_lock);
         if (!have || now < *match_at) return;
         if (lobby_fixed) {   /* (SSBU_RESULTS_LOBBY: the ticket only when that lobby is the official one - a test's override) */
-            const char *v = getenv("SSBU_RESULTS_LOBBY");
+            const char *v = setting(SSBU_RESULTS_LOBBY);
             lobby_official = v && net_means_official_lobby(v);
         }
         int done = (!lobby_fixed && !official_target()) || send_match(nsa, player, &m) || ++*tries >= MATCH_TRIES;
@@ -303,7 +304,7 @@ static int thread_start(void) {
     BOOL pending;
     if (!InitOnceBeginInitialize(&once, 0, &pending, NULL)) return 0;
     if (!pending) return running;
-    const char *v = getenv("SSBU_RESULTS_LOBBY");
+    const char *v = setting(SSBU_RESULTS_LOBBY);
     int start = 1;   /* (unset or "auto": the official lobby the game plays on - see the top of this file) */
     if (v && *v && !_stricmp(v, "off")) start = 0;
     else if (v && *v && _stricmp(v, "auto") && !(lobby_fixed = set_lobby(v, 0))) {

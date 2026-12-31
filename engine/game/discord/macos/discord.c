@@ -15,6 +15,7 @@
  * fighter's battle object (app::sv_battle_object::kind) - on that guest thread, its registers
  * kept, then makes the call it wrapped. Calls into the game made here go to the functions
  * themselves, not the wrappers. */
+#include "include/engine/setting.h"
 #include "core/events.h"
 #include "core/host.h"
 #include <errno.h>
@@ -228,7 +229,7 @@ static void *presence(void *unused) {
             if (strcmp(kinds, lineup)) { fprintf(stderr, "[discord] match: %s (kinds%s)\n", details, kinds); snprintf(lineup, sizeof lineup, "%s", kinds); }
         } else {
             snprintf(details, sizeof details, "In the menus");
-            snprintf(state, sizeof state, "%s", getenv("SSBU_NET_RELAY") && *getenv("SSBU_NET_RELAY") ? "Online" : "Offline");
+            snprintf(state, sizeof state, "%s", setting(SSBU_NET_RELAY) && *setting(SSBU_NET_RELAY) ? "Online" : "Offline");
             if (was_fighting) since = session;
             lineup[0] = 0;
         }
@@ -253,7 +254,7 @@ static void *presence(void *unused) {
 /* (the loader, before the modules are linked) on, if discord.txt or SSBU_DISCORD names an app */
 static void discord_init(const void *none) {
     (void)none;
-    const char *env = getenv("SSBU_DISCORD");
+    const char *env = setting(SSBU_DISCORD);
     char line[128] = "";
     if (env) snprintf(line, sizeof line, "%s", env);
     else {

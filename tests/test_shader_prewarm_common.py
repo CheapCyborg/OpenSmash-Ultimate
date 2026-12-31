@@ -61,7 +61,7 @@ class CommonList(unittest.TestCase):
 class Runtime(unittest.TestCase):
     def test_order_and_switch(self):
         src = (ROOT / "engine" / "gfx/d3d11/gpu_d3d11.c").read_text(encoding="utf-8")
-        self.assertIn('getenv("SSBU_SHADER_PREWARM_COMMON")', src)
+        self.assertIn('setting(SSBU_SHADER_PREWARM_COMMON)', src)
         self.assertIn('prewarm_queue_named("shader_prewarm_common.txt", prewarm_list_total()', src,
                       "within the shipped lists' total (SSBU_SHADER_PREWARM_LIST)")
         main = src[src.index("static DWORD WINAPI prewarm_main("):src.index("static int prewarm_status(")]

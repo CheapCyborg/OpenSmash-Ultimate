@@ -23,6 +23,12 @@ app keeps a second one by hand, and an unknown or misspelt name is silently noth
 - A setting that changes the fight says so, and both players must have the same.
 - Secrets are not settings (0011).
 
+## As built so far (2026-12-31)
+
+The table is `engine/include/engine/settings.inc`: C reads it without a generator, and the app does not read it yet. The environment names are the old
+`SSBU_*` ones, not derived from a key. The single `settings.ini` and the refusal of `dev` settings in a release build are not built. More:
+"Phase C3 as built" in the architecture.
+
 ## Considered
 
 - **A list written by hand in each language:** what we have, and what one reference project has.

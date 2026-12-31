@@ -11,6 +11,7 @@
  * frame), never with an online match set up or under way. At most TEX_KEEP_DROPS a frame.
  * One needed again is made from the game's memory before the draw that wants it, as at its first use: no draw is left out.
  * The clock is the cache's own use counter, noted every so many frames: the draws do nothing for this. */
+#include "include/engine/setting.h"
 #ifndef GPU_TEXTURE_KEEP_H
 #define GPU_TEXTURE_KEEP_H
 #include <stdlib.h>
@@ -38,7 +39,7 @@ typedef struct TexKeep {
 } TexKeep;
 
 static void tex_keep_start(TexKeep *k, TexKeepU64 card_bytes) {
-    const char *e = getenv("SSBU_TEXTURE_KEEP"), *b = getenv("SSBU_TEXTURE_BUDGET");
+    const char *e = setting(SSBU_TEXTURE_KEEP), *b = setting(SSBU_TEXTURE_BUDGET);
     long long keep = e && *e ? atoll(e) : 3600;
     memset(k, 0, sizeof *k);
     k->on = keep > 0 ? 1 : -1;

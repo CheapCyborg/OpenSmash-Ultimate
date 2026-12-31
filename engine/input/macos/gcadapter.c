@@ -26,6 +26,7 @@
 #include <sys/types.h>
 #include <unistd.h>
 
+#include "include/engine/setting.h"
 #include "input/padusb.h"
 
 enum { VID = 0x057e, PID = 0x0337, REPORT = 37, EP_IN = 0x81, EP_OUT = 0x02 };   /* (the adapter's two endpoints) */
@@ -211,7 +212,7 @@ static void *adapter_thread(void *unused) {
 }
 
 const char *padusb_start(void) {
-    const char *env = getenv("SSBU_GC_USB");
+    const char *env = setting(SSBU_GC_USB);
     if (env && !strcmp(env, "0")) return NULL;
     static const char *const PATHS[] = {"@executable_path/../Frameworks/libusb-1.0.0.dylib", "/opt/homebrew/lib/libusb-1.0.0.dylib",
                                         "/usr/local/lib/libusb-1.0.0.dylib", "libusb-1.0.0.dylib"};

@@ -19,12 +19,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "include/engine/setting.h"
 #include "core/host.h"
 
 static int frame_index_shift(void) {
     static int v = -1;
     if (v < 0) {
-        const char *e = getenv("SSBU_FRAME_INDEX");
+        const char *e = setting(SSBU_FRAME_INDEX);
         int n = e && *e ? atoi(e) : 1;
         if (n < 0 || n > 2) n = 1;
         v = 2 - n;   /* (how far the count is moved back: the game adds 2) */

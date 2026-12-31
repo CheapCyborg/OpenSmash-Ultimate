@@ -26,6 +26,7 @@
  *
  * Host state left out (M2 watches what that costs): GPU objects (caches follow the guest memory
  * through write-watch), audio queues, open files, nvmap handles, IPC sessions, the clock. */
+#include "include/engine/setting.h"
 /* macOS (arm64, 16 KB pages): the registers are macos/fiber_arm64.S's, guest addresses are RT_MEMBASE below the host's
  * (G2H, H2G), and memory is protected a host page - four guest pages - at a time (SM_HP, below). */
 #if defined(_WIN32) || defined(__linux__) || defined(__APPLE__)
@@ -416,15 +417,15 @@ static int hold(void *self, u32 *n) {
     if (!made) {
         made = 1;
         park_events();
-        const char *e = getenv("SSBU_RB_PARK_MS");
+        const char *e = setting(SSBU_RB_PARK_MS);
         if (e && *e) park_limit_ms = atof(e);
-        e = getenv("SSBU_RB_HOLD_REPORT");
+        e = setting(SSBU_RB_HOLD_REPORT);
         if (e && atoi(e) > 0) { hold_reports_max = atoi(e); hold_report_short = 1; }
-        e = getenv("SSBU_RB_HOLD_SLOW");
+        e = setting(SSBU_RB_HOLD_SLOW);
         if (e) hold_slow_ms = atof(e);
         kernel_rb_park = rb_park_thread;   /* (kernel.c's kwait parks here while rb_hold is set) */
 #ifdef __linux__
-        e = getenv("SSBU_RB_ASLEEP");
+        e = setting(SSBU_RB_ASLEEP);
         asleep_want = !(e && *e == '0');
         kernel_rb_resumed = rb_resumed_asleep;
         if (asleep_want) kernel_rb_presleep = rb_presleep;
@@ -550,7 +551,7 @@ static int lazy1_want = -1;
 static int lazy_want = -1;
 static int lazy_on(void) {
     if (lazy_want < 0) {
-        const char *e = getenv("SSBU_RB_LAZY_SHADOW");
+        const char *e = setting(SSBU_RB_LAZY_SHADOW);
 #if defined(_WIN32) || defined(__APPLE__)
         lazy_want = !(e && *e == '0');
 #elif defined __linux__
@@ -578,10 +579,10 @@ static double lazy1_ms;
 static int lazy1_on(void) {
     if (lazy1_want < 0) {
 #if defined(_WIN32) || defined(__APPLE__)
-        const char *e = getenv("SSBU_RB_LAZY_FIRST");
+        const char *e = setting(SSBU_RB_LAZY_FIRST);
         lazy1_want = !(e && *e == '0');   /* (test/os-opt: on by default; =0 off) */
 #elif defined __linux__
-        const char *e = getenv("SSBU_RB_LAZY_FIRST");
+        const char *e = setting(SSBU_RB_LAZY_FIRST);
         lazy1_want = lazy_on() && !(e && *e == '0');   /* (only with the shared shadow) */
 #else
         lazy1_want = 0;
@@ -1025,7 +1026,7 @@ static SRWLOCK undo_lock = SRWLOCK_INIT;                     /* (the GPU's threa
 static long long undo_committed;   /* pages committed, for the ring's memory line */
 static int undo_pool(void) {
     static int v = -1;
-    if (v < 0) { const char *e = getenv("SSBU_RB_UNDO_POOL"); v = !(e && *e == '0'); }
+    if (v < 0) v = setting_on(SSBU_RB_UNDO_POOL);
     return v;
 }
 static u8 *undo_page(const Undo *u, u32 i) { u32 at = u->at[i]; return undo_mem + (((size_t)u->blk[at / (UNDO_STEP * 16)] * (UNDO_STEP * 16) + at % (UNDO_STEP * 16)) << 8); }
@@ -1090,7 +1091,7 @@ static void undo_note(Chunk *c, u32 k, u32 part) {
 static int undo_parts(void) {
 #ifdef SSBU_STORE_MARKS
     static int v = -1;
-    if (v < 0) { const char *e = getenv("SSBU_RB_UNDO_BLOCKS"); v = !(e && *e == '0'); }
+    if (v < 0) v = setting_on(SSBU_RB_UNDO_BLOCKS);
     return v;
 #else
     return 0;
@@ -1281,7 +1282,7 @@ static int jobs_nt;   /* (set around a load's memory_load) */
 static int undo_nt = -1;
 static int loadnt_on(void) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_RB_LOADNT"); on = e && !strcmp(e, "1"); }
+    if (on < 0) { const char *e = setting(SSBU_RB_LOADNT); on = e && !strcmp(e, "1"); }
     return on;
 }
 /* ---- THE STEADY PAGES' HASHES (round 6, SSBU_RB_PHASH=1; after SSBU Arena's LOADHASH) --------------------------------
@@ -1332,7 +1333,7 @@ static u64 page_hash(const u8 *p) {
 }
 static int ph_init(void) {
     if (ph_on < 0) {
-        const char *e = getenv("SSBU_RB_PHASH");
+        const char *e = setting(SSBU_RB_PHASH);
         int info[4];
         __cpuid(info, 1);
         int want = !e || !*e ? 2 : *e == '1' || *e == '2' ? *e - '0' : 0;   /* (2 by default since v0.5.0, round 7; 0: off) */
@@ -1388,9 +1389,9 @@ static void page_copy_as(u8 *d, const u8 *s, int nt) {
  * 2 (tests): on and off in turn, every load and the frames up to the next one, so that one game measures both. */
 static u64 once_seen;   /* (pages the last load put back once each) */
 static int undo_once = -1, copy_early, load_merge, once_now, early_now, merge_now, put_side = -1;   /* (put_side: the side under way, -1: no turns) */
-static int put_flag(const char *name) { const char *e = getenv(name); return e && *e >= '0' && *e <= '2' ? *e - '0' : 1; }
+static int put_flag(const char *name) { const char *e = setting_named(name); return e && *e >= '0' && *e <= '2' ? *e - '0' : 1; }
 static void put_flags(int turn) {   /* (turn: at the start of each load's memory) */
-    if (undo_once < 0) { undo_once = put_flag("SSBU_RB_UNDO_ONCE"); copy_early = put_flag("SSBU_RB_COPY_EARLY"); load_merge = put_flag("SSBU_RB_LOAD_MERGE"); }
+    if (undo_once < 0) { undo_once = put_flag(SETTING_NAME(SSBU_RB_UNDO_ONCE)); copy_early = put_flag(SETTING_NAME(SSBU_RB_COPY_EARLY)); load_merge = put_flag(SETTING_NAME(SSBU_RB_LOAD_MERGE)); }
     if (turn && (undo_once == 2 || copy_early == 2 || load_merge == 2)) put_side = put_side != 1;
     int side = put_side > 0;
     once_now = undo_once == 2 ? side : undo_once; early_now = copy_early == 2 ? side : copy_early; merge_now = load_merge == 2 ? side : load_merge;
@@ -1530,7 +1531,7 @@ static int jobs_all;   /* (this time every one of them is waited for: the gate o
 static void jobs_call(int helpers) {
 #ifdef COPY_GATE
     if (jobs_gate_on < 0) {
-        const char *e = getenv("SSBU_RB_COPY_GATE"), *f = getenv("SSBU_RB_COPY_GATE_FLIP");
+        const char *e = setting(SSBU_RB_COPY_GATE), *f = setting(SSBU_RB_COPY_GATE_FLIP);
         jobs_gate_flip = f && atoi(f) > 0 ? atoi(f) : 0;
         jobs_gate_on = !(e && *e == '0');
     }
@@ -1574,9 +1575,9 @@ void rb_copy_wait_report(void) {   /* (at the fight's end, and with hle_rb_core.
  * instead of 7.04 with two games; a save 3.64 instead of 3.71, 5.02 instead of 5.26; the longest wait for them 12.0 ms instead of 23.5. */
 static int copy_threads_for(int n) { return n <= 4 ? 2 : n < 8 ? 4 : n > 16 ? 8 : n / 2; }
 static void jobs_workers(void) {
-    if (undo_nt < 0) { const char *e = getenv("SSBU_RB_UNDO_NT"); undo_nt = !(e && *e == '0'); }   /* (test/os-opt: on by default) */
+    if (undo_nt < 0) undo_nt = setting_on(SSBU_RB_UNDO_NT);   /* (test/os-opt: on by default) */
     if (nworkers < 0) {
-        const char *e = getenv("SSBU_RB_COPY_THREADS");
+        const char *e = setting(SSBU_RB_COPY_THREADS);
         nworkers = e && *e ? atoi(e) : copy_threads_for((int)rt_cpu_count());
         if (nworkers > 16) nworkers = 16;
         for (int i = 0; i < nworkers; i++) {
@@ -1796,7 +1797,7 @@ static void settle_page(u8 *p, int now, int to_shadow) {
 static int settle_runs(void) {
     static int on = -1;
     if (on < 0) {
-        const char *e = getenv("SSBU_RB_SETTLE_RUNS");
+        const char *e = setting(SSBU_RB_SETTLE_RUNS);
 #ifndef __APPLE__
         on = !(e && *e == '0');
 #else
@@ -2022,7 +2023,7 @@ static int cool_check = -1;
 static long long cool_checks, cool_checked, cool_bad;
 static void sm_cool_verify(void) {
     static long long n;
-    if (cool_check < 0) { const char *e = getenv("SSBU_RB_SM_COOL_CHECK"); cool_check = e && *e ? atoi(e) : 0; }
+    if (cool_check < 0) cool_check = setting_number(SSBU_RB_SM_COOL_CHECK);
     if (cool_check <= 0) return;
     if (!sm_cmap) sm_cmap = VirtualAlloc(NULL, SM_PAGES / 8, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
     if (!sm_cmap || ++n % cool_check) return;
@@ -2045,7 +2046,7 @@ static void sm_cool_verify(void) {
 }
 /* (a save's sync, after its copies) Steady pages in and out (see SM_STEADY), and the cooling above. */
 static void sm_streaks(u64 save_clock) {
-    if (SM_COOL < 0) { const char *e = getenv("SSBU_RB_SM_COOL"); SM_COOL = e && *e ? atoi(e) : 30; if (SM_COOL > 250) SM_COOL = 250; }
+    if (SM_COOL < 0) { const char *e = setting(SSBU_RB_SM_COOL); SM_COOL = e && *e ? atoi(e) : 30; if (SM_COOL > 250) SM_COOL = 250; }
     if (SM_COOL > 0 && !sm_idle) sm_idle = VirtualAlloc(NULL, SM_PAGES, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
     int cool_on = SM_COOL > 0 && sm_idle && save_clock;
     sm_cool_verify();
@@ -2147,7 +2148,7 @@ static long long skip_left;   /* (pages that left the left-out set: copied into 
 static void gpu_set_refresh(int to_shadow) {
     static int skip_env = -1;
     if (skip_env < 0) {
-        const char *e = getenv("SSBU_RB_SKIP_GPU"), *w = getenv("SSBU_RB_GPU_WARMUP"), *r = getenv("SSBU_RB_GPU_REPROTECT");
+        const char *e = setting(SSBU_RB_SKIP_GPU), *w = setting(SSBU_RB_GPU_WARMUP), *r = setting(SSBU_RB_GPU_REPROTECT);
         skip_env = e && (*e == '1' || *e == '2') ? *e - '0' : 0;
         if (w && *w) gpu_warmup = atoi(w);
         if (r && atoi(r) > 0) gpu_reprotect = atoi(r);
@@ -2216,7 +2217,7 @@ static void gpu_set_refresh(int to_shadow) {
                 }
             }
     }
-    const char *r = getenv("SSBU_RB_SKIP");
+    const char *r = setting(SSBU_RB_SKIP);
     while (r && *r) {
         char *e;
         u64 lo = strtoull(r, &e, 16), hi = *e == '-' ? strtoull(e + 1, &e, 16) : lo;
@@ -2248,8 +2249,8 @@ static void gpu_set_refresh(int to_shadow) {
         }
     static int told;
     if (!told && rb_map_active()) fprintf(stderr, "[rb] state map: left out: the presentation sites' allocations (%llu pages now)\n", (unsigned long long)map_pages);
-    if (!told++ && (skip_gpu > 0 || getenv("SSBU_RB_SKIP"))) fprintf(stderr, "[rb] state map: left out: %s%s%s\n", skip_gpu > 0 ? "GPU memory (nvmap allocations) " : "",
-                                                                 getenv("SSBU_RB_SKIP") ? "ranges " : "", getenv("SSBU_RB_SKIP") ? getenv("SSBU_RB_SKIP") : "");
+    if (!told++ && (skip_gpu > 0 || setting(SSBU_RB_SKIP))) fprintf(stderr, "[rb] state map: left out: %s%s%s\n", skip_gpu > 0 ? "GPU memory (nvmap allocations) " : "",
+                                                                 setting(SSBU_RB_SKIP) ? "ranges " : "", setting(SSBU_RB_SKIP) ? setting(SSBU_RB_SKIP) : "");
 }
 static int is_gpu_page(const void *p) {
     if (sm_alias(p)) return sm_gpu && sm_bit(sm_gpu, sm_ap(p));
@@ -2353,7 +2354,7 @@ static u64 cmp_word(u64 i) { return (sm_cmp > 0 ? sm_hot[i] : sm_steady[i]) & ~s
  * not it and its shadow copy; else byte for byte as before. */
 static int cool_hash = -1;
 static void sm_cool(void) {
-    if (cool_hash < 0) { const char *e = getenv("SSBU_RB_COOL_HASH"); cool_hash = !(e && *e == '0'); }   /* (test/os-opt: on by default) */
+    if (cool_hash < 0) cool_hash = setting_on(SSBU_RB_COOL_HASH);   /* (test/os-opt: on by default) */
     AcquireSRWLockExclusive(&sm_lock);
     for (u32 i = 0; i < nchunks; i++) {
         Chunk *c = chunk_map[chunk_ids[i]];
@@ -2441,7 +2442,7 @@ static void sm_run(int reset, u64 lo, u64 hi, u64 *clock, u32 *calls) {
 }
 static void sm_ask(int reset, u64 *clock, u32 *calls) {
     u64 lo = 0, hi = 0;
-    if (sm_par < 0) { const char *e = getenv("SSBU_RB_SM_PAR"); sm_par = !(e && *e == '0'); }
+    if (sm_par < 0) sm_par = setting_on(SSBU_RB_SM_PAR);
     if (sm_cmp > 0) { if (reset) { *clock = watch_rb_begin(); watch_rb_end(); } mstat.calls = 0; return; }   /* (nothing asked: SSBU_RB_SM_CMP) */
     for (u32 i = 0; i < nchunks; i++) {
         Chunk *c = chunk_map[chunk_ids[i]];
@@ -2705,7 +2706,7 @@ static u64 sync_other(Chunk *c, int to_shadow) {
 static long long ovf_by_bits, ovf_pages, ovf_walks;   /* (syncs settled so, their pages, and the whole walks left) */
 static int ovf_on(void) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_RB_LIST_BITS"); on = !(e && *e == '0'); }
+    if (on < 0) on = setting_on(SSBU_RB_LIST_BITS);
     return on;
 }
 static void settle_overflow(int to_shadow) {
@@ -2764,10 +2765,10 @@ static void sync(int to_shadow) {
     if (ph_init()) ph_seq++;
     put_flags(0);
     if (sm_cmp < 0) {
-        const char *e = getenv("SSBU_RB_SM_CMP"), *k = getenv("SSBU_RB_SM_COLD");
+        const char *e = setting(SSBU_RB_SM_CMP), *k = setting(SSBU_RB_SM_COLD);
         sm_cmp = !(e && *e == '0');   /* (on by default since v0.5.0, round 7; 0: the write watch asked, as before) */
         if (k && atoi(k) > 0) sm_cold_after = atoi(k);
-        const char *g = getenv("SSBU_RB_SM_COOL_GPU");
+        const char *g = setting(SSBU_RB_SM_COOL_GPU);
         sm_cool_gpu = !(g && *g == '0');   /* (on by default since v0.5.0, round 7) */
     }
 #ifdef SSBU_STORE_MARKS
@@ -2791,7 +2792,7 @@ static void sync(int to_shadow) {
      * holes too: the alias area is one reservation), 0 the two in turn, each timed. Default 1:
      * the stamps cost goes with the range scanned (stamps run: 1.27 ms a save against 13.6). */
     static int stamp_mode = -1, turn;
-    if (stamp_mode < 0) { const char *e = getenv("SSBU_RB_STAMPS"); stamp_mode = e && *e ? atoi(e) : 1; }   /* (measured: 2 costs ten times 1) */
+    if (stamp_mode < 0) stamp_mode = setting_number(SSBU_RB_STAMPS);   /* (measured: 2 costs ten times 1) */
     int mode = stamp_mode ? stamp_mode : (turn++ & 1) ? 3 : 1;   /* (0: 1 and 3 in turn) */
     u32 calls = 0;
     if (sm_on) {   /* the state map: the hot pages' runs only (see "the fight's state map") */
@@ -3058,7 +3059,7 @@ static u64 shadow_mismatches(u64 *first, u64 *layout_bad) {
 }
 
 static void flags_once(void) {
-    if (check_after < 0) { const char *e = getenv("SSBU_RB_CHECKLOAD"); check_after = e ? atoi(e) : 0;   /* 1: after saves and loads, 2: after loads only */ }
+    if (check_after < 0) { const char *e = setting(SSBU_RB_CHECKLOAD); check_after = e ? atoi(e) : 0;   /* 1: after saves and loads, 2: after loads only */ }
 }
 
 /* ---- the state map: on and off (see "the fight's state map" above) ---- */
@@ -3077,7 +3078,7 @@ static int sm_alloc(void) {
         sm_dirty = VirtualAlloc(NULL, SM_PAGES / 8, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
         sm_streak = VirtualAlloc(NULL, SM_PAGES * 2, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
         sm_same = VirtualAlloc(NULL, SM_PAGES, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
-        if (sm_hash_want < 0) { const char *e = getenv("SSBU_RB_SM_HASH"); sm_hash_want = e && *e == '1'; }   /* (off by default: see sm_hash) */
+        if (sm_hash_want < 0) sm_hash_want = setting_on(SSBU_RB_SM_HASH);   /* (off by default: see sm_hash) */
         if (sm_hash_want) {   /* (touched only where steady pages are: some MB of the 128 MB reserved) */
             sm_hash = VirtualAlloc(NULL, SM_PAGES * 8, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
             sm_hv = sm_hash ? VirtualAlloc(NULL, SM_PAGES, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE) : NULL;
@@ -3088,19 +3089,19 @@ static int sm_alloc(void) {
             sm_unc = VirtualAlloc(NULL, SM_PAGES / 8, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
             sm_lazy = sm_unc ? VirtualAlloc(NULL, SM_PAGES / 8, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE) : NULL;
         }
-        const char *gp = getenv("SSBU_RB_SM_GAP"), *sp = getenv("SSBU_RB_SM_SPLIT");
+        const char *gp = setting(SSBU_RB_SM_GAP), *sp = setting(SSBU_RB_SM_SPLIT);
         if (gp && *gp) SM_GAP = strtoull(gp, NULL, 0);
         if (sp && *sp) sm_split = atoi(sp);
-        const char *qg = getenv("SSBU_RB_SM_QGAP"), *st = getenv("SSBU_RB_SM_STEADY"), *id = getenv("SSBU_RB_SM_IDLE");
+        const char *qg = setting(SSBU_RB_SM_QGAP), *st = setting(SSBU_RB_SM_STEADY), *id = setting(SSBU_RB_SM_IDLE);
         if (qg && *qg) SM_QGAP = strtoull(qg, NULL, 0);
-        const char *cc = getenv("SSBU_RB_SM_CALL"), *sc = getenv("SSBU_RB_SM_SCOST");
+        const char *cc = setting(SSBU_RB_SM_CALL), *sc = setting(SSBU_RB_SM_SCOST);
         if (cc && *cc) SM_CALL_COST = strtoull(cc, NULL, 0);
         if (sc && *sc) SM_STEADY_COST = strtoull(sc, NULL, 0);
         if (st && *st) SM_STEADY = atoi(st);
         if (id && *id) SM_IDLE = atoi(id);
-        const char *g = getenv("SSBU_RB_SM_GROUP");
+        const char *g = setting(SSBU_RB_SM_GROUP);
         if (g && *g) { int v = atoi(g); sm_group = v >= 1 && v <= 512 && !(v & (v - 1)) ? v : SM_GROUP_DEF; }
-        const char *nr = getenv("SSBU_RB_SM_COLD_NEAR");
+        const char *nr = setting(SSBU_RB_SM_COLD_NEAR);
         sm_cold_near = !nr || !*nr ? SM_NEAR_DEF : atoi(nr) > 0 ? atoi(nr) : 0;   /* (test/os-opt: 2 by default, Linux 30; =0 off) */
         if (sm_cold_near > 250) sm_cold_near = 250;
         if (sm_cold_near) sm_near = VirtualAlloc(NULL, SM_PAGES / 8, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
@@ -3276,9 +3277,9 @@ void rb_state_map_fight(int on) {
 #if !defined(_WIN32) && !defined(__APPLE__)
     /* (Linux: the faults reach sm_fault through host.c's signal handler, rt_veh_fault. Never with the write watch that
      * protects pages itself: a page opened here would be written without that watch seeing it) */
-    if (sm_want < 0) { const char *e = getenv("SSBU_RB_SM"); sm_want = !(e && *e == '0') && !strncmp(rt_ww_mode(), "kernel", 6); }
+    if (sm_want < 0) { const char *e = setting(SSBU_RB_SM); sm_want = !(e && *e == '0') && !strncmp(rt_ww_mode(), "kernel", 6); }
 #else
-    if (sm_want < 0) { const char *e = getenv("SSBU_RB_SM"); sm_want = !(e && *e == '0'); }
+    if (sm_want < 0) sm_want = setting_on(SSBU_RB_SM);
 #endif
     sm_wanted_fight = on && sm_want;
     if (!on) sm_end();
@@ -3295,7 +3296,7 @@ static int lazy1_vp_calls;
 static int lazy_first(u64 *clock) {
     if (!lazy1_on()) return 0;
     lazy1_vp_ms = lazy1_ch_ms = 0; lazy1_vp_calls = 0;
-    if (sm_want < 0) { const char *e = getenv("SSBU_RB_SM"); sm_want = !(e && *e == '0'); }
+    if (sm_want < 0) sm_want = setting_on(SSBU_RB_SM);
     if (!sm_want || !lazy_on() || !sm_alloc() || !sm_lazy || !sm_unc) { lazy1_want = 0; fprintf(stderr, "[rb] SSBU_RB_LAZY_FIRST: off (needs the state map and the lazy shadow)\n"); return 0; }
     double t0 = now_ms();
     static u64 guest[16384][2];
@@ -3648,7 +3649,7 @@ static long long ld_beside, ld_beside_overrun, ld_beside_again;
 static double ld_gpu_wait_ms;   /* (the last load beside the queue: how long it still waited for it) */
 static int load_beside_gpu_ok(void) {
     static int want = -1;
-    if (want < 0) { const char *e = getenv("SSBU_RB_LOAD_BESIDE_GPU"); want = !(e && *e == '0'); }
+    if (want < 0) want = setting_on(SSBU_RB_LOAD_BESIDE_GPU);
     if (!want || memory_untouched || !gpu_threaded() || skip_gpu > 0 || !sm_on || !sm_gpu || !gpu_rng || gpu_gen_seen != nv_rb_gen || rb_mem_nchanged) return 0;
     static u64 guest[16384][2];
     u32 ng;
@@ -3730,7 +3731,7 @@ static void memory_load(int beside, u64 gmark, u64 glog, int age) {
     /* (SSBU_RB_LOAD_GPU_DONE; 0: as before) The GPU's queue has run all that was given to it, and nothing more comes, every guest thread held:
      * its pages need no list of their own after it. What its thread wrote since glog, all of it before this look, is copied again below */
     static int gpu_done_on = -1;
-    if (gpu_done_on < 0) { const char *e = getenv("SSBU_RB_LOAD_GPU_DONE"); gpu_done_on = !(e && *e == '0'); }
+    if (gpu_done_on < 0) gpu_done_on = setting_on(SSBU_RB_LOAD_GPU_DONE);
     if (beside && gpu_done_on && mk_use() && gpu_queue_done_count() >= gmark) { ld_defer = 0; ld_gpu_done++; }
 #endif
     put_flags(1);
@@ -3738,10 +3739,10 @@ static void memory_load(int beside, u64 gmark, u64 glog, int age) {
     ld_marks = beside && merge_now && once_now && sm_on && sm_near && undo_content_only(age) ? age : 0;
 #ifdef SSBU_STORE_MARKS
     static int host_on = -1;
-    if (host_on < 0) { const char *e = getenv("SSBU_RB_LOAD_HOST"); host_on = !(e && *e == '0'); }
+    if (host_on < 0) host_on = setting_on(SSBU_RB_LOAD_HOST);
     ld_host = host_on && beside && !ld_defer && (!age || ld_marks);
 #endif
-    if (load_uskip < 0) { const char *e = getenv("SSBU_RB_LOAD_UNDO_SKIP"); load_uskip = !(e && *e == '0'); }   /* (test/os-opt: on by default) */
+    if (load_uskip < 0) load_uskip = setting_on(SSBU_RB_LOAD_UNDO_SKIP);   /* (test/os-opt: on by default) */
     if (load_uskip > 0 && age > 0 && sm_on && sm_cmp > 0 && !sm_uskip) sm_uskip = VirtualAlloc(NULL, SM_PAGES / 8, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
     uskip_now = load_uskip > 0 && age > 0 && sm_on && sm_cmp > 0 && sm_uskip;
     if (ld_marks) uskip_now = 0;   /* (the records' own marks) */
@@ -3758,7 +3759,7 @@ static void memory_load(int beside, u64 gmark, u64 glog, int age) {
         /* (the GPU's steady pages compared while its queue still runs - read only; those that differ are copied after it, and
          * what its thread writes meanwhile is in its log, copied again below. SSBU_RB_LOAD_GPU_EARLY=0: compared after it) */
         static int early = -1;
-        if (early < 0) { const char *e = getenv("SSBU_RB_LOAD_GPU_EARLY"); early = !(e && *e == '0'); }
+        if (early < 0) early = setting_on(SSBU_RB_LOAD_GPU_EARLY);
         if (early && gpu_queue_done_count() < gmark) {
             for (u32 i = 0; i < ndjobs; i++) {
                 if (!djobs[i].same) continue;
@@ -3933,7 +3934,7 @@ static void undo_uskip_marks(int age, int on) {
  * stack) took 0.16 to 0.29 ms a save between them, by how the process's heap was left by then. */
 static int stk_keep(void) {
     static int v = -1;
-    if (v < 0) { const char *e = getenv("SSBU_RB_STACK_KEEP"); v = !(e && *e == '0'); }
+    if (v < 0) v = setting_on(SSBU_RB_STACK_KEEP);
     return v;
 }
 
@@ -4050,7 +4051,7 @@ const char *kernel_rb_never(const void *p);
 const char *rb_ring_never(int age) {
     if (age < 0 || age >= ring_count) return "no such state";
     const Slot *s = slot_at(age);
-    const char *why = kernel_rb_never(s->kernel), *e = why ? NULL : getenv("SSBU_RB_FS_LOAD");
+    const char *why = kernel_rb_never(s->kernel), *e = why ? NULL : setting(SSBU_RB_FS_LOAD);
     if (!why && !(e && *e == '1') && fs_rb_closed_since(s->fs_mark, s->fs)) why = "a game file open at the save was closed since";
     return why;
 }
@@ -4108,7 +4109,7 @@ static int sdrop_want = -1, sdrop_run;
 static u32 sdrop_chunk;
 static struct { u64 opened, copies; long long undo; int steps; double ms, worst; } sdrop;
 int rb_shadow_drop_on(void) {
-    if (sdrop_want < 0) { const char *e = getenv("SSBU_RB_SHADOW_DROP"); sdrop_want = !e || !*e ? 1 : *e == '0' ? 0 : *e == '2' ? 2 : 1; }
+    if (sdrop_want < 0) { const char *e = setting(SSBU_RB_SHADOW_DROP); sdrop_want = !e || !*e ? 1 : *e == '0' ? 0 : *e == '2' ? 2 : 1; }
     return sdrop_want;
 }
 /* One alias chunk: no page of it present, every copy of it given back; =2: none cold or shared either. (sm_lock: a thread that
@@ -4172,7 +4173,7 @@ void rb_shadow_drop_step(void) {
     if (__atomic_load_n(&gpu_apart_on, __ATOMIC_ACQUIRE)) return;   /* (a frame drawn apart asks which pages are in the states: its writes would go into memory) */
 #endif
     static double most = -1;   /* (SSBU_RB_SHADOW_DROP_MS: ms a step, 1.5; 0: 16 MB of blocks and SDROP_STEP chunks whatever they take, up to 30 ms) */
-    if (most < 0) { const char *e = getenv("SSBU_RB_SHADOW_DROP_MS"); most = e && *e ? atof(e) : 1.5; if (!(most >= 0)) most = 1.5; }
+    if (most < 0) { const char *e = setting(SSBU_RB_SHADOW_DROP_MS); most = e && *e ? atof(e) : 1.5; if (!(most >= 0)) most = 1.5; }
     double t = now_ms();
     long long had = undo_committed;
     if (most > 0) {   /* (2 MB at a time: two blocks, or a chunk) */
@@ -4301,10 +4302,10 @@ __declspec(noinline) int rb_save(Cpu *c, u64 frame) {
      * was over - "thread 2 was on a job's fiber at the save" - and at a fight's start (link-pikachu, logic frame 11)
      * every state kept was such a one: 10 loads refused, then a wrong guess with no state before it, a desync.) */
     static int save_home = -1;
-    if (save_home < 0) { const char *e = getenv("SSBU_RB_SAVE_HOME"); save_home = !(e && *e == '0'); }
+    if (save_home < 0) save_home = setting_on(SSBU_RB_SAVE_HOME);
     if ((rb_save_home_only || save_home) && away_from_home(c->thread)) {
         static double retry_ms = -1;
-        if (retry_ms < 0) { const char *e = getenv("SSBU_RB_SAVE_RETRY_MS"); retry_ms = e && *e ? atof(e) : 4; }
+        if (retry_ms < 0) { const char *e = setting(SSBU_RB_SAVE_RETRY_MS); retry_ms = e && *e ? atof(e) : 4; }
         rb_save_away_waits++;
         double tr = now_ms();
         int away = 1;
@@ -4330,7 +4331,7 @@ __declspec(noinline) int rb_save(Cpu *c, u64 frame) {
      * first save (the whole layout), the one that turns the state map on (pages made read-only under the GPU's
      * writes), and with SSBU_RB_SAVE_DRAIN=1. */
     static int drain_first = -1;
-    if (drain_first < 0) { const char *e = getenv("SSBU_RB_SAVE_DRAIN"); drain_first = e && *e == '1'; }
+    if (drain_first < 0) drain_first = setting_on(SSBU_RB_SAVE_DRAIN);
     int drain_now = drain_first || !gpu_threaded() || !shadow_ok || (sm_wanted_fight && !sm_on && sm_want > 0);
     double tp = now_ms();
     u64 gpu_mark = gpu_queue_mark(), gpu_log = gpu_rb_written_count();   /* (nothing more is queued: every guest thread is held) */
@@ -4370,7 +4371,7 @@ __declspec(noinline) int rb_save(Cpu *c, u64 frame) {
     /* (the fight's state map with the GPU's memory left out, SSBU_RB_SKIP_GPU: the GPU writes nothing the state holds,
      * so the save neither waits for it nor copies anything again) */
     int gpu_free = 0;   /* (the GPU's written pages are in the state: waited for, as when every page was in) */
-    if (gdef_want < 0) { const char *e = getenv("SSBU_RB_SAVE_GPU"); gdef_want = !(e && !strcmp(e, "wait")); }
+    if (gdef_want < 0) { const char *e = setting(SSBU_RB_SAVE_GPU); gdef_want = !(e && !strcmp(e, "wait")); }
     if (prev) undo_window(undo_used(&prev->undo));   /* (before the GPU's bytes go in: their undo entries are the new state's) */
     int reprot_now = sm_on && gpu_reprotect > 0 && fight_saves > 0 && fight_saves % gpu_reprotect == 0 && !drain_now;
     if (!drain_now && !gpu_free && gdef_want && !reprot_now) {   /* (the GPU's bytes later, on its thread; not while the
@@ -4542,7 +4543,7 @@ static const char *check(Cpu *c, u64 frame, u32 n, const Slot *s) {
      * state is tried, as for a fiber); SSBU_RB_FS_LOAD=1: loaded anyway, counted and logged, as before */
     if (fs_rb_closed_since(s->fs_mark, s->fs)) {
         static int loose = -1;
-        if (loose < 0) { const char *e = getenv("SSBU_RB_FS_LOAD"); loose = e && *e == '1'; }
+        if (loose < 0) loose = setting_on(SSBU_RB_FS_LOAD);
         ++rb_fs_closed_loads;
         if (kernel_rb_strict() || !loose) return "a game file open at the save was closed since";
         if (rb_fs_closed_loads <= 10) fprintf(stderr, "[rb] load: a game file open at the save was closed since; loading anyway (SSBU_RB_FS_LOAD=1)\n");
@@ -4606,7 +4607,7 @@ void rb_load_age(Cpu *c, u64 frame, int age) {
     }
     if (why == FIBER_MISMATCH) {
         static double retry_ms = -1;
-        if (retry_ms < 0) { const char *e = getenv("SSBU_RB_LOAD_RETRY_MS"); retry_ms = e && *e ? atof(e) : 20; }
+        if (retry_ms < 0) { const char *e = setting(SSBU_RB_LOAD_RETRY_MS); retry_ms = e && *e ? atof(e) : 20; }
         double tr = now_ms();
         char first[200];
         snprintf(first, sizeof first, "%s", fiber_why);

@@ -20,6 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/setting.h"
 #include "core/play_state.h"
 #include "core/events.h"
 #include "core/exit.h"
@@ -44,7 +45,7 @@ static DWORD WINAPI bench_watch(void *unused);
 
 static int bench_on(void) {
     if (on >= 0) return on;
-    const char *s = getenv("SSBU_BENCH");
+    const char *s = setting(SSBU_BENCH);
     on = s && *s;
     if (!on) return 0;
     for (int k = 0; k < 2 && *s; k++) {
@@ -56,9 +57,9 @@ static int bench_on(void) {
         if (*s == ':') { want[k].costume = atoi(s + 1); s++; while (*s >= '0' && *s <= '9') s++; }
         if (*s == ',') s++;
     }
-    if (getenv("SSBU_BENCH_SECONDS")) seconds = atof(getenv("SSBU_BENCH_SECONDS"));
-    play = getenv("SSBU_BENCH_PLAY") && atoi(getenv("SSBU_BENCH_PLAY"));
-    if (getenv("SSBU_BENCH_MENU_TIMEOUT")) menu_timeout = atof(getenv("SSBU_BENCH_MENU_TIMEOUT"));
+    if (setting(SSBU_BENCH_SECONDS)) seconds = atof(setting(SSBU_BENCH_SECONDS));
+    play = setting(SSBU_BENCH_PLAY) && atoi(setting(SSBU_BENCH_PLAY));
+    if (setting(SSBU_BENCH_MENU_TIMEOUT)) menu_timeout = atof(setting(SSBU_BENCH_MENU_TIMEOUT));
     fprintf(stderr, "[bench] %s c%02d vs %s c%02d, %.0f s of play\n", want[0].name, want[0].costume, want[1].name, want[1].costume, seconds);
     CloseHandle(CreateThread(NULL, 0, bench_watch, NULL, 0, NULL));
     return 1;

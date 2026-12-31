@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/setting.h"
 #include "gfx/common/gpu_h264.h"
 
 /* ---- the parameter sets ----------------------------------------------------------------- */
@@ -309,7 +310,7 @@ static DWORD WINAPI open_ahead(void *arg) {
     return 0;
 }
 void h264_open_ahead(const char *folder) {
-    const char *v = getenv("SSBU_H264_AHEAD");
+    const char *v = setting(SSBU_H264_AHEAD);
     if (v && *v == '0') return;
     char path[sizeof ahead_note];
     CreateDirectoryA(folder, NULL);   /* (gpu_vk.c makes it too, later) */

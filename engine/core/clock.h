@@ -16,6 +16,7 @@
  * is always the one, and only x64 builds have the time stamp counter's part.
  *
  * Needs <windows.h> (or the Linux port's) first. */
+#include "include/engine/setting.h"
 #ifndef SSBU_CLOCK_H
 #define SSBU_CLOCK_H
 #include <stdint.h>
@@ -126,7 +127,7 @@ static BOOL CALLBACK clock_setup(PINIT_ONCE once, PVOID param, PVOID *context) {
     for (int i = 0; i < 256; i++) QueryPerformanceCounter(&t);
     QueryPerformanceCounter(&b);
     clock_read_ns = (double)(b.QuadPart - a.QuadPart) * 1e9 / (double)qpc_hz / 257;
-    const char *want = getenv("SSBU_CLOCK");
+    const char *want = setting(SSBU_CLOCK);
     int slow = clock_read_ns > 250;
 #if CLOCK_TSC
     clock_steady = cpuid_ext_edx(0x80000007) >> 8 & 1;    /* invariant TSC */

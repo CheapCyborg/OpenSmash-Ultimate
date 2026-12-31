@@ -4,6 +4,7 @@
  * else a text box (Windows' own dialog; an alert on macOS, zenity's on Linux); the others
  * don't exist, so each behaves as if the player opened it and immediately backed out. */
 #define _CRT_SECURE_NO_WARNINGS
+#include "include/engine/setting.h"
 #include "core/host.h"
 #include "gfx/common/gpu_backend.h"
 #include "core/frame_hooks.h"
@@ -250,7 +251,7 @@ void web_modes_pad(u32 id, u64 *buttons) {
 HLE(_ZN2nn3web19ShowOfflineHtmlPageEPNS0_26OfflineHtmlPageReturnValueERKNS0_22ShowOfflineHtmlPageArgE) {
     u64 ret = c->x[0], arg = c->x[1];
     c->x[0] = 0;
-    const char *fixed = getenv("SSBU_WEB");
+    const char *fixed = setting(SSBU_WEB);
     if (fixed && *fixed) {
         fprintf(stderr, "[web] offline page answered with SSBU_WEB: %s\n", fixed);
         web_answer(ret, fixed);
@@ -423,7 +424,7 @@ HLE(_ZN2nn5swkbd12ShowKeyboardEPNS0_6StringERKNS0_15ShowKeyboardArgE) {
      * header as its title, the guide greyed in the empty box), unless SSBU_SWKBD=dialog or the renderer
      * can't show a frame again (none shown yet). Several lines allowed: typed on one. */
     int ok = -1;
-    const char *how = getenv("SSBU_SWKBD");
+    const char *how = setting(SSBU_SWKBD);
     if (how && !_strnicmp(how, "text:", 5)) {
         /* (tests: headless runs walked by SSBU_SEQ) answered at once: that text, or the game's own when empty */
         if (how[5]) MultiByteToWideChar(CP_UTF8, 0, how + 5, -1, k.text, 1024);
@@ -628,7 +629,7 @@ HLE(_ZN2nn5swkbd12ShowKeyboardEPNS0_6StringERKNS0_15ShowKeyboardArgE) {
     utf8_of(initial, ni, init8, sizeof init8);
     int ok;
     size_t n;
-    const char *how = getenv("SSBU_SWKBD");
+    const char *how = setting(SSBU_SWKBD);
     for (;;) {
         if (how && !strncasecmp(how, "text:", 5)) {   /* (tests: answered at once, as on Windows) */
             snprintf(text8, sizeof text8, "%s", how[5] ? how + 5 : init8);

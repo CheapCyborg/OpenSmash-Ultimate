@@ -220,8 +220,7 @@ foundation decision.
 │   └── App.slnx
 │
 ├── contracts/                   what products agree on; mostly generated, all checked in
-│   ├── settings.def             THE table of settings (source of truth)
-│   ├── settings.schema.json     generated
+│   ├── settings.schema.json     generated from engine/include/engine/settings.inc, THE table of settings
 │   ├── launch.schema.json  status.schema.json  result.schema.json
 │   ├── endpoints.schema.json
 │   └── INTERFACE.md             app ↔ engine: launch file, status file, exit codes, probes. Versioned
@@ -676,7 +675,7 @@ a DLL's variables. Not decided yet.
 
 ## 11. Configuration architecture
 
-One table, `contracts/settings.def`:
+One table. Its engine part exists: `engine/include/engine/settings.inc` ("Phase C3 as built" says how it differs from this section). As planned:
 
 ```
 #  key                 type   default  range/values   scope    apply    doc
@@ -930,7 +929,7 @@ What happens when…
 - **…the recompiler changes:** the generator's fingerprint changes → the game id changes; `dev game` regenerates;
   unchanged output files are not rewritten, so only chunks whose C really changed are recompiled;
   `dev impact` shows the count before starting.
-- **…a setting is added:** one line in `contracts/settings.def`; the accessor, the app's page entry and the
+- **…a setting is added:** one line in `engine/include/engine/settings.inc`; the accessor, the app's page entry and the
   documentation are generated.
 
 ---
@@ -977,7 +976,7 @@ flowchart TB
   end
   recomp -- "generated C + objects" --> gamelib[Game library + id]
   engine --> exe[Engine program]
-  contracts -- "settings.def → settings.h" --> engine
+  contracts -- "settings.inc" --> engine
   contracts -- "schemas" --> app
   app --> desk[Desktop app]
   desk -- "launch file" --> exe
@@ -1011,7 +1010,7 @@ Build:
 ```mermaid
 flowchart LR
   inv[tools/source_inventory.py] --> nj[build.ninja]
-  def[contracts/settings.def] --> gen[gen/*.c,h]
+  def[engine/include/engine/settings.inc] --> gen[gen/*.c,h]
   gen --> nj
   tc[toolchain.toml] --> nj
   nj --> ninja((ninja)) --> objs[obj/ mirrored paths] --> exe[engine]
@@ -1027,7 +1026,7 @@ flowchart LR
 | `recomp.py`'s compile/link path, `build_linux.py`, `build_mac.py`, `runtime_compile_check.py`, `wintest.py`'s source rule | `dev build` → Ninja |
 | The file-name source rule | Source inventory by place (exists) |
 | The one-program (no game library) build | Always-separate game library with id |
-| `getenv` settings, `SettingCatalog.cs`, `SettingDefaults.cs`, the `config/*.txt` files | `contracts/settings.def` and generated code |
+| `getenv` settings, `SettingCatalog.cs`, `SettingDefaults.cs`, the `config/*.txt` files | `engine/include/engine/settings.inc` and what is generated from it |
 | Environment variables and log scraping between app and engine | Launch, status and result files per `INTERFACE.md` |
 | `printf` logging | `log.h` |
 | Scattered exits and start-by-name | Stages, events, `rt_exit` |
@@ -1152,6 +1151,18 @@ C5 needs C2: a match's end is an event. It is likely the largest part: `rollback
 - **Moved for it:** `net_nex_ranked.c` to `net/nex/` (it is the game's own online protocol, no feature), `perf_fight.h` and `fixed_seed.h` to `core/`.
 - **Left:** rollback's handshake still says "competitive" in its messages and in the name of one field. It compares a number and knows no rule.
 - **Changed in the log:** two lines about a match's start and its report begin with `[results]`, not `[rb]`.
+
+### Phase C3 as built (its first half)
+
+- **Exists:** the table, with 671 switches and 42 saved settings; `engine/include/engine/setting.h`, through which the engine reads the switches; the check
+  `tools/repo/settings.py`, run by the tests; the generated page [`../reference/settings.md`](../reference/settings.md). A switch without a row does not compile.
+- **The table is in the engine, not in `contracts/`.** C reads it as it is, so no step generates code, and nothing else reads it yet. `platform/` asks
+  too, which is why it is in `include/`. The app's schema comes from it in phase E.
+- **Names are as they were** (`SSBU_RENDERER`, not `video.renderer`). Tests, scripts and the app keep working, and a merge from upstream is converted by `--convert`.
+- **Changed for players:** nothing but one line in the log, when a `SSBU_` name is set that the game does not know.
+- **Left, the second half:** the one `settings.ini` that replaces `display.ini`, `online_*.txt`, `server_region*.txt` and `launcher.ini`'s engine part. The
+  table's 42 saved rows list what it must take over, by file and key (0018). The menu, the app and the Linux and macOS scripts write those files too.
+- **Left, small:** `dev` switches still work in a release build; the 229 names that nothing outside the engine mentions are kept.
 
 ### Decided by the owner (2026-12-30)
 

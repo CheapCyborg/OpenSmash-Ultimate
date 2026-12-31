@@ -38,6 +38,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "include/engine/setting.h"
 #include "core/events.h"
 #include "game/discord/net_discord.h"
 
@@ -156,7 +157,7 @@ static uint64_t mastery_at;                     /* GetTickCount64 of the last an
 /* (OpenSmash mastery points) SSBU_MASTERY_PRESENCE=0: the GSP and the leaderboard position as before */
 static int mastery_presence_on(void) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_MASTERY_PRESENCE"); on = !(e && *e == '0'); }
+    if (on < 0) on = setting_on(SSBU_MASTERY_PRESENCE);
     return on;
 }
 
@@ -548,7 +549,7 @@ static DWORD WINAPI discord_thread(LPVOID dll) {
     p_Discord_Client_SetTokenExpirationCallback(&client, on_expiring, NULL, NULL);
     register_launch();
     CreateDirectoryA("config", NULL);
-    const char *si = getenv("SSBU_DISCORD_SIGNIN");
+    const char *si = setting(SSBU_DISCORD_SIGNIN);
     if (discord_token_load(TOKEN_PATH, &tok) && discord_token_fresh(&tok, now_s(), 120)) use_token();
     else if (tok.refresh[0]) refresh_token();
     else if (si && *si == '1') sign_in();
@@ -568,9 +569,9 @@ static DWORD WINAPI discord_thread(LPVOID dll) {
 void discord_start(void) {
     static LONG once;
     if (InterlockedExchange(&once, 1)) return;
-    const char *e = getenv("SSBU_DISCORD");
+    const char *e = setting(SSBU_DISCORD);
     if (e && *e == '0') return;
-    const char *headless = getenv("SSBU_HEADLESS");   /* (test runs never show up on the owner's Discord) */
+    const char *headless = setting(SSBU_HEADLESS);   /* (test runs never show up on the owner's Discord) */
     if (headless && *headless == '1' && !(e && *e == '1')) return;
     char dir[MAX_PATH], path[MAX_PATH + 40];
     DWORD n = GetModuleFileNameA(NULL, dir, sizeof dir);

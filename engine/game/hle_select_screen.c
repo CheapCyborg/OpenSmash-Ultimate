@@ -34,6 +34,7 @@
 #include <windows.h>
 #endif
 
+#include "include/engine/setting.h"
 #include "core/events.h"
 #include "core/host.h"
 
@@ -57,7 +58,7 @@ static void say(const char *fmt, ...) {
 
 static int ss_log(void) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_CSS_LOG"); on = e && *e && *e != '0'; }
+    if (on < 0) { const char *e = setting(SSBU_CSS_LOG); on = e && *e && *e != '0'; }
     return on;
 }
 
@@ -129,7 +130,7 @@ static void select_screen_install(const void *guest) {
     static int done;
     if (done) return;
     done = 1;
-    const char *off = getenv("SSBU_CSS_FIT");
+    const char *off = setting(SSBU_CSS_FIT);
     if (off && *off == '0') return;
     orig_grid = rt_hook_function(GRID, rt_native(grid, "select screen: grid"));
     if (!orig_grid) {

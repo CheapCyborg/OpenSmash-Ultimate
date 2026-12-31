@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/setting.h"
 #include "gfx/common/gpu_spirv.h"
 
 #ifdef SSBU_HAVE_VKD3D
@@ -304,7 +305,7 @@ static int spirv_the_long_way(const char *hlsl, int stage, SpirvCode *out, char 
 
 int spirv_from_hlsl(const char *hlsl, int stage, SpirvCode *out, char *err, size_t err_size) {
     static int by = -1;
-    if (by < 0) { const char *e = getenv("SSBU_HLSL"); by = e && !strcmp(e, "vkd3d") ? 2 : e && !strcmp(e, "own") ? 1 : 0; }
+    if (by < 0) { const char *e = setting(SSBU_HLSL); by = e && !strcmp(e, "vkd3d") ? 2 : e && !strcmp(e, "own") ? 1 : 0; }
     uint32_t *words = NULL;
     size_t count = 0;
     char why[300] = "";

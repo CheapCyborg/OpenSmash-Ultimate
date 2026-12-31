@@ -9,6 +9,7 @@
  * Exact build ID, names, old values of edited vectors, bounded structures, and unambiguous
  * watched-file ownership are required before calling the guest setter.
  */
+#include "include/engine/setting.h"
 #include "core/host.h"
 #include "mods/mod_material.h"
 #include <stdio.h>
@@ -155,7 +156,7 @@ static void material_destruct(Cpu *c) {
 }
 void mod_material_init(void) {
     /* host.c calls this after modules are mapped, BEFORE any guest thread starts. */
-    material_trace = getenv("SSBU_MOD_REFRESH_TRACE") != NULL;
+    material_trace = setting(SSBU_MOD_REFRESH_TRACE) != NULL;
     if (!rt_module_main.build_id || strcmp(rt_module_main.build_id, "21450C647B8C5940ED5B68218EA128FD3C5D597D")) return;
     u64 destructor = rt_hook_function(rt_module_main.base + 0x3857e00, rt_native(material_destruct, "material lifetime end"));
     if (!destructor) return;

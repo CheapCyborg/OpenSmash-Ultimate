@@ -16,6 +16,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 
+#include "include/engine/setting.h"
 #include "gfx/common/gpu_backend.h"
 
 enum { CLASS_FIFO = 0xB06F, CLASS_3D = 0xB197, CLASS_COMPUTE = 0xB1C0, CLASS_DMA = 0xB0B5, CLASS_I2M = 0xA140,
@@ -142,7 +143,7 @@ static void fifo_method(Channel *ch, u32 method, u32 arg) {
 static u64 gpu_watch(void) {
     static int checked;
     static u64 v;
-    if (!checked++ && getenv("SSBU_GPU_WATCH")) v = strtoull(getenv("SSBU_GPU_WATCH"), NULL, 0);
+    if (!checked++ && setting(SSBU_GPU_WATCH)) v = strtoull(setting(SSBU_GPU_WATCH), NULL, 0);
     return v;
 }
 
@@ -210,7 +211,7 @@ static void blit_forget(u64 g) {
 }
 static int readback_wanted(u64 g) {
     static int off = -1;
-    if (off < 0) { const char *v = getenv("SSBU_NO_PICTURE_READBACK"); off = v && atoi(v) != 0; }
+    if (off < 0) { const char *v = setting(SSBU_NO_PICTURE_READBACK); off = v && atoi(v) != 0; }
     if (off) return 0;
     for (u32 i = 0; i < 8; i++) if (blit_dst[i] == g) return 1;
     return 0;
@@ -441,7 +442,7 @@ static void engine_method(Channel *ch, Engine *e, u32 method, u32 arg) {
         {
             static int stencil_left = -1;   /* debug: SSBU_LOG_STENCIL=n logs the first n writes to the stencil registers */
             if (__builtin_expect(stencil_left != 0, 0)) {
-                if (stencil_left < 0) stencil_left = getenv("SSBU_LOG_STENCIL") ? atoi(getenv("SSBU_LOG_STENCIL")) : 0;
+                if (stencil_left < 0) stencil_left = setting(SSBU_LOG_STENCIL) ? atoi(setting(SSBU_LOG_STENCIL)) : 0;
                 if (stencil_left > 0 &&
                     ((method >= 0x4E0 && method <= 0x4E7) || (method >= 0x3D5 && method <= 0x3D7) || (method >= 0x565 && method <= 0x569))) {
                     stencil_left--;

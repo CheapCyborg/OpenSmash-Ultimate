@@ -122,7 +122,7 @@ class NetPingWiring(unittest.TestCase):
     def test_switch(self):
         """SSBU_NET_PING wins over display.ini's net_ping; on unless either says 0; the default display.ini has it."""
         display = read('engine/gfx/common/gpu_display.c')
-        self.assertIn('getenv("SSBU_NET_PING")', display)
+        self.assertIn('setting(SSBU_NET_PING)', display)
         self.assertRegex(display, r'"net_ping = 1\\n"')
         self.assertIn('!_stricmp(key, "net_ping")', display)
         self.assertIn('int display_net_ping(void);', read('engine/gfx/common/display.h'))

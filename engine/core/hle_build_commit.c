@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "include/engine/setting.h"
 #ifdef _WIN32
 #include <windows.h>
 #endif
@@ -53,7 +54,7 @@ const char *rt_game_library_commit(void) {
 }
 
 static int build_commit_on(void) {
-    const char *v = getenv("SSBU_BUILD_COMMIT_CHECK");
+    const char *v = setting(SSBU_BUILD_COMMIT_CHECK);
     return !(v && v[0] == '0' && !v[1]);
 }
 

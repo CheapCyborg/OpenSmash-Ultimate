@@ -18,6 +18,7 @@
  * are out (a page at most). With a memory change since the last save there is no look, and what one had put into the record goes.
  * SSBU_RB_LOOK=0: off. SSBU_RB_LOOK_THREADS=<n>: 1 to 4 (default 2, with 4 processors or fewer 1). */
 #pragma once
+#include "include/engine/setting.h"
 #define LK_OPEN 0x10000
 #define LK_MAX 4
 static int lk_threads = -1;
@@ -127,7 +128,7 @@ static DWORD WINAPI lk_thread(void *go) {
 void rb_look_start(void) {
     if (!lk_threads || !mk_on || rt_marks_refused || !sm_on || !shadow_ok || !ring_count || held) return;
     if (lk_threads < 0) {
-        const char *e = getenv("SSBU_RB_LOOK"), *n = getenv("SSBU_RB_LOOK_THREADS");
+        const char *e = setting(SSBU_RB_LOOK), *n = setting(SSBU_RB_LOOK_THREADS);
         lk_threads = e && *e == '0' ? 0 : n && atoi(n) > 0 ? atoi(n) : rt_cpu_count() <= 4 ? 1 : 2;
         if (lk_threads > LK_MAX) lk_threads = LK_MAX;
         for (int i = 0; i < lk_threads; i++) {

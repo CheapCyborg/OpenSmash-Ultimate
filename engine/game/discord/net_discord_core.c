@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/setting.h"
 #include "game/discord/net_discord_core.h"
 
 #ifdef _WIN32
@@ -512,7 +513,7 @@ int discord_rank_in_leaderboard(const char *json, const char *player_id) {
 
 /* ---- the lobby ticket ----------------------------------------------------------------------------------------- */
 int discord_lobby_ticket(char *out, size_t cap) {
-    const char *t = getenv("SSBU_ONLINE_TICKET"), *f = getenv("SSBU_ONLINE_TICKET_FILE");
+    const char *t = setting(SSBU_ONLINE_TICKET), *f = setting(SSBU_ONLINE_TICKET_FILE);
     size_t n = 0;
     if (!cap) return 0;
     out[0] = 0;

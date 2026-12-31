@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/setting.h"
 #include "core/events.h"
 #include "game/competitive/net_ranked.h"
 
@@ -128,7 +129,7 @@ static DWORD WINAPI hello_thread(LPVOID arg) {
 static void ranked_start(const void *none) {
     (void)none;
     if (!competitive_on()) return;
-    const char *e = getenv("SSBU_RANKED_REFEREE");
+    const char *e = setting(SSBU_RANKED_REFEREE);
     if (!e || !*e) { fprintf(stderr, "[ranked] no referee (SSBU_RANKED_REFEREE): matches are played, not rated\n"); return; }
     if (!(port = ranked_referee_port(e))) { fprintf(stderr, "[ranked] SSBU_RANKED_REFEREE=%s refused: only a referee on this PC, 127.0.0.1:<port>\n", e); return; }
     HANDLE th = CreateThread(NULL, 0, hello_thread, NULL, 0, NULL);

@@ -39,9 +39,9 @@ def build(out):
     exe = os.path.join(out, 'sleeptest')
     if sys.platform == 'darwin':
         rt = ROOT / 'engine'
-        return [POSIX_CLANG, '-O2', '-I', str(rt / 'platform/macos/include'), '-I', str(rt / 'platform/posix/include'), str(SRC),
+        return [POSIX_CLANG, '-O2', '-I', str(rt / 'platform/macos/include'), '-I', str(rt / 'platform/posix/include'), '-I', str(rt), str(SRC),
                 str(rt / 'platform/macos/platform.c'), '-o', exe], exe
-    return [POSIX_CLANG, '-O2', str(SRC), '-o', exe, '-pthread'], exe
+    return [POSIX_CLANG, '-O2', '-I', str(ROOT / 'engine'), str(SRC), '-o', exe, '-pthread'], exe
 
 
 @unittest.skipUnless(HAVE, WHY)

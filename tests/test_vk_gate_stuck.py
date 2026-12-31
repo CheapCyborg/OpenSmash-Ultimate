@@ -10,6 +10,7 @@ import unittest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import cc  # noqa: E402
+from setting_h import SETTING_H  # noqa: E402
 
 
 @unittest.skipUnless(os.name == "nt", "the renderer's own code, built for Windows")
@@ -112,7 +113,7 @@ int main(int argc, char **argv) {
 """
         with tempfile.TemporaryDirectory() as d:
             src, exe = Path(d, "gate.c"), Path(d, "gate.exe")
-            src.write_text(harness, encoding="utf-8")
+            src.write_text(SETTING_H + harness, encoding="utf-8")
             built = subprocess.run([cc.CLANG, "/nologo", "-Wno-everything", *cc.LINK_FLAGS, str(src), "/Fo" + d + os.sep, "/Fe" + str(exe),
                                     "/link", *cc.LINK_OPTIONS], capture_output=True, text=True)
             self.assertEqual(built.returncode, 0, built.stdout + built.stderr)

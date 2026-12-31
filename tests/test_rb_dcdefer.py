@@ -179,7 +179,7 @@ class BeforeTheFight(unittest.TestCase):
         self.assertIn('dcd_pre_drop("a sudden death\'s hold ended");', self.body('static void sd_hold_end(const char *why) {'))
         start = self.body('static void dcd_pre_start(void) {')
         self.assertIn('if (!dcd_pre_mode() || dcd_pre_on || S.in_fight) return;', start)
-        self.assertIn('v = !(e && *e == \'0\');', self.body('static int dcd_pre_mode(void) {'))
+        self.assertIn('v = setting_on(SSBU_RB_DCDEFER_PRE);', self.body('static int dcd_pre_mode(void) {'))
 
 class DcDeferAllSource(unittest.TestCase):
     """SSBU_DCDEFER_ALL's wiring, checked against the sources (the give-backs need the game)."""
@@ -187,7 +187,7 @@ class DcDeferAllSource(unittest.TestCase):
         k = (ROOT / 'engine' / 'kernel/kernel.c').read_text(encoding='utf-8')
         st = (ROOT / 'engine' / 'rollback/hle_rb_state.c').read_text(encoding='utf-8')
         core = (ROOT / 'engine' / 'rollback/hle_rb_core.c').read_text(encoding='utf-8')
-        self.assertIn('getenv("SSBU_DCDEFER_ALL")', k)
+        self.assertIn('setting(SSBU_DCDEFER_ALL)', k)
         self.assertIn("dcd_all = !(e && *e == '0')", k)                       # on unless 0
         self.assertIn('dcd_keep_policy(dcd_mode, fight, dcd_all, dcd_held', k)
         self.assertIn('if (on) { if (!dcd_fight) kernel_dcd_hold(1);', k)       # a rollback fight lets go first

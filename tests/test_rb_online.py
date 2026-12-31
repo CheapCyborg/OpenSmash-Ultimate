@@ -71,7 +71,7 @@ class OnlineMatch(unittest.TestCase):
         self.assertIn('int from = ring_on ? ring_at[p] : p;', core, 'each its own record, but for an arena pair moved to the first two')
         self.assertIn('if (ring_on) ring_results(rec, p, p < 2 ? p : -1);', core, 'the pair stays the first two for the results')
         self.assertIn('    if (!net_online) return;\n    ring_places_back();', core, 'and goes back to its arena places after them')
-        self.assertIn('getenv("SSBU_RB_KEEP_FIGHTER"); keep = !(e && *e == \'0\');', core)
+        self.assertIn('keep = setting_on(SSBU_RB_KEEP_FIGHTER);', core)
         restore = core[core.index('static void online_restore(void) {'):core.index('static void online_forget(')]
         self.assertNotIn('ONLINE_REC), online_rec[p], ONLINE_REC)', restore)
         self.assertNotIn('ONLINE_REC), online_rec[from], ONLINE_REC)', restore)
@@ -85,7 +85,7 @@ class OnlineMatch(unittest.TestCase):
         self.assertIn('if (online_lw) {', core)
         self.assertIn('else if (online_lw) st8(MELEE_INFO, LOCAL_MELEE);', core,
                       'a Local Wireless room fight is a local melee: the room mode split on C-stick inputs (#181)')
-        self.assertIn('getenv("SSBU_RB_LW_RESTORE")', core)
+        self.assertIn('setting(SSBU_RB_LW_RESTORE)', core)
         self.assertIn('if (net_online) { online_forget("the results are over"); net_armed = 0; }', core,
                       'the next match may have other players')
 
@@ -119,7 +119,7 @@ class OnlineMatch(unittest.TestCase):
 
     def test_no_dialog_in_test_runs(self):
         core = src('rollback/hle_rb_core.c')
-        self.assertIn('if ((off && off[0] == \'0\') || getenv("SSBU_SEQ") || (headless && headless[0] == \'1\')) return 0;', core)
+        self.assertIn('if ((off && off[0] == \'0\') || setting(SSBU_SEQ) || (headless && headless[0] == \'1\')) return 0;', core)
 
     def test_online_delay(self):
         core = src('rollback/hle_rb_core.c')
@@ -144,13 +144,13 @@ class OnlineMatch(unittest.TestCase):
         self.assertIn('if (why == NET_LEFT_WHY && !now_dump) { net_gone_dump_late[p] = 1; return; }', core)
         self.assertRegex(core, r'net_gone_shown\[p\] = 1;\s+if \(net_gone_dump_late\[p\]\) \{')
         self.assertIn('memset(net_gone_dump_late, 0, sizeof net_gone_dump_late);', core)
-        self.assertIn('getenv("SSBU_RB_LEFT_REPORT_NOW")', core)
+        self.assertIn('setting_on(SSBU_RB_LEFT_REPORT_NOW)', core)
 
     def test_over_asked_after_the_other_games_end(self):
         # (the step moved to state 5/6 by the other game's end while rollback still plays here: left out to this
         # fight's end, then "over" asked as at state 4 - not the game's own "cut short, code 1". SSBU_RB_OVER_LATE=0)
         step = src('game/hle_online_delay.c')
-        self.assertEqual(step.count('getenv("SSBU_RB_OVER_LATE")'), 2)
+        self.assertEqual(step.count('setting_on(SSBU_RB_OVER_LATE)'), 2)
         self.assertIn('(st == 5 || st == 6) && !asked && !late_moved', step)
         self.assertIn('(ld8(self + 0x62) == 4 || (late_moved && self == late_self && late_held++ < LATE_HOLD))', step)
         self.assertRegex(step, r'\(st_now == 5 \|\| st_now == 6\) && \(\(late_moved && asked != 1\) \|\| moved_at_end\)\) \{[^}]*'
@@ -165,7 +165,7 @@ class OnlineMatch(unittest.TestCase):
         branch = step[step.rindex('} else if (played && rb_online_match_now() <= 0) {', 0, a):step.index('played = 0; late_moved = 0;', a)]
         self.assertIn('late_on && self == played_self', branch)
         self.assertIn('penalty_settle(c);', branch)
-        self.assertIn('getenv("SSBU_RB_OVER_LATE")', branch)
+        self.assertIn('setting_on(SSBU_RB_OVER_LATE)', branch)
         self.assertIn('played = 0; late_moved = 0;', step)
 
     def test_arena_end_as_the_scene_asks_it(self):
@@ -173,7 +173,7 @@ class OnlineMatch(unittest.TestCase):
         # "over" written before; Quickplay, rooms and a match somebody left keep theirs. SSBU_RB_ARENA_END=0)
         step, core = src('game/hle_online_delay.c'), src('rollback/hle_rb_core.c')
         f = step[step.index('static void arena_scene_end('):step.index('static int rb_sd_end_let(')]
-        self.assertIn('getenv("SSBU_RB_ARENA_END")', f)
+        self.assertIn('setting_on(SSBU_RB_ARENA_END)', f)
         order = [f.index(x) for x in ('if (ld8(0x71052C51B0ull) != 20) return;', '!rb_online_arena_decided()', 'st8(self + 0x63, 0);',
                                       'keep_c = *c;', 'c->x[0] = self; c->x[1] = 1;', 'rt_call(c, SCENE_END);', '*c = keep_c;',
                                       'if (ld8(self + 0x63) != 2', 'st8(self + 0x63, 1);', 'rb_online_match_reported();')]
@@ -191,13 +191,13 @@ class OnlineMatch(unittest.TestCase):
     def test_time_out_end(self):
         # (a time-out said "time", not "left" with nobody named - a report the lobby refused. SSBU_MASTERY_TIME_END=0)
         core = src('rollback/hle_rb_core.c')
-        self.assertIn('getenv("SSBU_MASTERY_TIME_END")', core)
+        self.assertIn('setting_on(SSBU_MASTERY_TIME_END)', core)
         self.assertIn('u32 slack = MS.limit / 16 > 600 ? MS.limit / 16 : 600;', core)
         self.assertIn('if (lf + slack >= MS.limit && (MS.stock_start == 0 || (read && alive >= 2))) timeout = 1;', core)
 
     def test_net_sim_on_the_relay_link(self):
         relay = src('rollback/hle_rb_relay.c')
-        self.assertIn('getenv("SSBU_NET_SIM")', relay)
+        self.assertIn('setting(SSBU_NET_SIM)', relay)
         self.assertIn('if (sim_loss > 0 && sim_rand() % 10000 < (unsigned)(sim_loss * 100))', relay)
 
 

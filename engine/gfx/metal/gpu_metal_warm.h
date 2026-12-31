@@ -17,6 +17,7 @@
  * SSBU_WARM_REST=0: they go on in a fight too (warm_rests). */
 #include <compression.h>
 #include <sys/sysctl.h>
+#include "include/engine/setting.h"
 __asm__(".linker_option \"-lcompression\"");
 
 typedef struct WarmKey { u64 hash, table_hash; u32 vs_outputs, stage; } WarmKey;   /* (gpu_vk.c's) */
@@ -390,7 +391,7 @@ static int warm_probable(const WarmGroup *g) { return g->kind == WG_MAYBE || (g-
 int rb_net_fight_now(void);   /* (hle_rb_core.c) */
 static int warm_rests(void) {
     static int how = -1;
-    if (how < 0) { const char *e = getenv("SSBU_WARM_REST"); how = e && *e ? atoi(e) : 2; }
+    if (how < 0) how = setting_number(SSBU_WARM_REST);
     return how == 2 || (how == 1 && rb_net_fight_now());
 }
 static volatile LONG warm_loading;   /* (a match is set up, and its fight not seen yet) */
@@ -815,7 +816,7 @@ static DWORD WINAPI prewarm_main(void *unused) {
     warm_left = 1;
     ReleaseSRWLockExclusive(&warm_lock);
     WakeAllConditionVariable(&jobs_cv);
-    if (getenv("SSBU_WARM_USED")) CloseHandle(CreateThread(NULL, 0, warm_used_main, getenv("SSBU_WARM_USED"), 0, NULL));
+    if (setting(SSBU_WARM_USED)) CloseHandle(CreateThread(NULL, 0, warm_used_main, setting(SSBU_WARM_USED), 0, NULL));
     return 0;
 }
 
@@ -852,7 +853,7 @@ void watchdog_pause(int on);   /* (debug_watchdog.c) */
 
 /* (the first present) */
 static void warm_gate(void) {
-    const char *set = getenv("SSBU_SHADER_PREWARM_WAIT");
+    const char *set = setting(SSBU_SHADER_PREWARM_WAIT);
     double limit = set && *set ? atof(set) : 30;
     u64 t0 = rt_clock_ns();
     if (limit <= 0 || !prewarm_on) return;
@@ -910,7 +911,7 @@ void gfx_match_want(unsigned long long key, int first) {
  * 3,500 after some sixty - is waited for no longer than that) */
 void (*gfx_wait_hook)(void);   /* (online: the other games hear this one is still loading) */
 void gfx_match_wait(void) {
-    const char *set = getenv("SSBU_SHADER_MATCH_WAIT");
+    const char *set = setting(SSBU_SHADER_MATCH_WAIT);
     double limit = set && *set ? atof(set) : 30;
     if (!prewarm_table || limit <= 0) return;
     u64 t0 = rt_clock_ns(), alone = 0;

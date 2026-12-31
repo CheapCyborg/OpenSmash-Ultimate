@@ -20,6 +20,7 @@
 
 #include <windows.h>
 
+#include "include/engine/setting.h"
 #include "diag/debug_profile.h"
 
 typedef unsigned long long U64;
@@ -665,7 +666,7 @@ static void system_times(U64 *idle, U64 *total) {
 /* (the renderer, at each present) */
 void hitch_present(void) {
     if (hitch_ms < 0) {
-        const char *v = getenv("SSBU_HITCH");
+        const char *v = setting(SSBU_HITCH);
         hitch_ms = v ? atoi(v) : 0;
         if (hitch_ms > 0) {
             fprintf(stderr, "[hitch] logging frames over %d ms\n", hitch_ms);

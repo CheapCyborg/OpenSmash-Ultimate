@@ -19,6 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/setting.h"
 #include "core/host.h"
 #include "gfx/common/gpu.h"
 #include "gfx/common/gpu_vp9.h"
@@ -103,8 +104,8 @@ static u64 dump_size(const Engine *e, u32 m) {
 static void record(Engine *e) {
     static int log_n = -1;
     static const char *dir = (const char *)1;
-    if (log_n < 0) log_n = getenv("SSBU_LOG_HOST1X") ? atoi(getenv("SSBU_LOG_HOST1X")) : 0;
-    if (dir == (const char *)1) dir = getenv("SSBU_DUMP_HOST1X");
+    if (log_n < 0) log_n = setting(SSBU_LOG_HOST1X) ? atoi(setting(SSBU_LOG_HOST1X)) : 0;
+    if (dir == (const char *)1) dir = setting(SSBU_DUMP_HOST1X);
     u32 n = e->executes++;
     if (n == 0) fprintf(stderr, "[host1x] first %s job\n", e->name);
     if ((int)n < log_n) {
@@ -533,7 +534,7 @@ static void pace_say(void) {
 }
 static int pace_on(void) {
     static int on = -1;
-    if (on < 0) { const char *v = getenv("SSBU_LOG_MOVIE_PACE"); on = !(v && *v == '0'); }
+    if (on < 0) on = setting_on(SSBU_LOG_MOVIE_PACE);
     return on;
 }
 static void method(Engine *e, u32 m, u32 arg) {

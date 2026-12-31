@@ -9,6 +9,7 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import cc
+from setting_h import SETTING_H  # noqa: E402
 
 STUBS = r'''
 #include <stdio.h>
@@ -131,7 +132,7 @@ class SpareChunkTests(unittest.TestCase):
         end = source.index('\n}\n', source.index('static void chunks_give_back(void) {')) + 3
         with tempfile.TemporaryDirectory() as tmp:
             code, exe = pathlib.Path(tmp) / 'spare.c', pathlib.Path(tmp) / ('spare.exe' if os.name == 'nt' else 'spare')
-            code.write_text(STUBS + source[start:end] + CASES, encoding='utf-8')
+            code.write_text(SETTING_H + STUBS + source[start:end] + CASES, encoding='utf-8')
             if os.name == 'nt':
                 command = [cc.CLANG, '/nologo', '/w', str(code), '/Fe' + str(exe), '/Fo' + str(exe) + '.obj']
             else:

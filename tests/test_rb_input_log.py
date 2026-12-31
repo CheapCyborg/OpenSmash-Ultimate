@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT / 'tools'))
 sys.path.insert(0, str(ROOT / 'tests'))
 import cc
 from test_rb_net import HAVE_CLANG
+from setting_h import SETTING_H  # noqa: E402
 
 SOURCE = r'''
 #include <stdio.h>
@@ -95,7 +96,7 @@ class InputLog(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory(prefix='rbinputlog ')
         src = os.path.join(cls.tmp.name, 'inputlog.c')
-        Path(src).write_text(SOURCE.replace('@@INPUT_LOG@@', block()).replace('@@FREC@@', records()), encoding='utf-8')
+        Path(src).write_text(SETTING_H + SOURCE.replace('@@INPUT_LOG@@', block()).replace('@@FREC@@', records()), encoding='utf-8')
         cls.exe = os.path.join(cls.tmp.name, 'inputlog.exe' if os.name == 'nt' else 'inputlog')
         if os.name == 'nt':
             cmd = [cc.CLANG, '/nologo', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src, '/Fe' + cls.exe, '/Fo' + cls.tmp.name + os.sep, '/link', *cc.LINK_OPTIONS]

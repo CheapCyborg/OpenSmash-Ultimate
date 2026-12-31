@@ -14,6 +14,7 @@
 #include <string.h>
 #include <stdarg.h>
 
+#include "include/engine/setting.h"
 #include "services/ipc.h"
 #include "gfx/common/present.h"
 #include "gfx/common/display.h"
@@ -108,7 +109,7 @@ u32 vi_lat_tick(void) { return lat_pass; }
 static void lat_frame_end(Cpu *c, const u64 args[8], void *ctx) { (void)c; (void)args; (void)ctx; if (rb_fast <= 0) lat_pass++; }
 static double lat_ms(void) { LARGE_INTEGER t, f; QueryPerformanceCounter(&t); QueryPerformanceFrequency(&f); return (double)t.QuadPart * 1000.0 / (double)f.QuadPart; }
 static void lat_open(void) {
-    const char *t = getenv("SSBU_LAT_TRACE");
+    const char *t = setting(SSBU_LAT_TRACE);
     if (t && *t && !(lat_tf = fopen(t, "w"))) fprintf(stderr, "[latency] SSBU_LAT_TRACE: cannot write %s\n", t);
     if (lat_tf) {
         extern volatile int gpu_lat_on;
@@ -175,7 +176,7 @@ static volatile u64 ready_mark[SLOTS];   /* (the done mark of the slot's drawing
 static volatile int ready_last_q = -1;
 static void ready_init(void) {
     if (ready_on >= 0) return;
-    const char *e = getenv("SSBU_VI_READY"), *p = getenv("SSBU_VI_READY_POLL_MS");
+    const char *e = setting(SSBU_VI_READY), *p = setting(SSBU_VI_READY_POLL_MS);
     ready_on = e && *e == '2' ? 2 : !(e && *e == '0');   /* on unless SSBU_VI_READY=0; 2 (tests): in every frame, not only an Online match's */
     if (p && *p) ready_poll_ms = atof(p);
     if (ready_on) fprintf(stderr, "[display] a queued picture waits until it is drawn (SSBU_VI_READY on (set SSBU_VI_READY=0 to turn off), poll %.1f ms)\n", ready_poll_ms);
@@ -271,7 +272,7 @@ static long long vi_order_waits, vi_order_moved, vi_order_loads, vi_order_fallba
 static int vi_order_on(void) {
     static int v = -1;
     if (v < 0) {
-        const char *e = getenv("SSBU_VI_ORDER");
+        const char *e = setting(SSBU_VI_ORDER);
         v = !(e && *e == '0');
         fprintf(stderr, "[display] window buffers handed out %s\n", v ? "in turn, as the console does (SSBU_VI_ORDER=0: the lowest free one)" : "lowest free first (SSBU_VI_ORDER=0)");
     }
@@ -456,7 +457,7 @@ static int gft_refresh_next;
 static u64 gft_total;
 int gpu_timestamps_on(void) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_GPU_TIMESTAMPS"); on = !(e && *e && atoi(e) == 0); }
+    if (on < 0) { const char *e = setting(SSBU_GPU_TIMESTAMPS); on = !(e && *e && atoi(e) == 0); }
     return on;
 }
 static void gft_refreshed(LONG64 at) {
@@ -549,7 +550,7 @@ static LONG64 ll_delay(void) {   /* ticks to hold the signal past the refresh */
         LARGE_INTEGER f;
         QueryPerformanceFrequency(&f);
         ll_freq = f.QuadPart;
-        const char *m = getenv("SSBU_LOW_LATENCY_MARGIN");
+        const char *m = setting(SSBU_LOW_LATENCY_MARGIN);
         ll_margin = (LONG64)((m && atof(m) >= 0 ? atof(m) : 4.0) * ll_freq / 1000);
         if (display_low_latency()) fprintf(stderr, "[display] low_latency: the game starts each frame as late as it can (margin %.1f ms)\n", (double)ll_margin * 1000 / ll_freq);
     }
@@ -567,7 +568,7 @@ static LONG64 ll_delay(void) {   /* ticks to hold the signal past the refresh */
     }
     {   static LONG64 keep = -1;   /* (the rollbacks' spans: see ll_queued) */
         if (keep < 0) {
-            const char *e = getenv("SSBU_LOW_LATENCY_RB_MS");
+            const char *e = setting(SSBU_LOW_LATENCY_RB_MS);
             double ms = e && *e ? atof(e) : 10000.0;
             if (!(ms >= 0)) ms = 10000.0;
             if (ms > 600000.0) ms = 600000.0;   /* (10 minutes at most: no overflow of the ticks) */
@@ -590,7 +591,7 @@ extern int rb_on;   /* (hle_rb_core.c: rollback netplay or run-ahead, fixed at b
 static int ll_hold_on(void) {
     static int v = -1, net = -1, said = -1;
     if (v < 0) {
-        const char *e = getenv("SSBU_LOW_LATENCY_HOLD"), *n = getenv("SSBU_LOW_LATENCY_HOLD_NET");
+        const char *e = setting(SSBU_LOW_LATENCY_HOLD), *n = setting(SSBU_LOW_LATENCY_HOLD_NET);
         v = !(e && *e == '0');
         net = !(n && *n == '0');
     }
@@ -837,7 +838,7 @@ void vi_rb_load(const void *p) {
      * is then as on the first pass (one in the game's hands, the catch-up's last picture queued, one on screen), and the
      * game waits for the refresh as in any frame. SSBU_RB_VI_REACQ=0: as before. */
     static int reacq_on = -1;
-    if (reacq_on < 0) { const char *e = getenv("SSBU_RB_VI_REACQ"); reacq_on = e && *e ? atoi(e) : 1; }   /* (on by default since v0.5.0, round 7) */
+    if (reacq_on < 0) reacq_on = setting_number(SSBU_RB_VI_REACQ);   /* (on by default since v0.5.0, round 7) */
     int on_screen = -1;
     for (int i = 0; i < SLOTS; i++) if (queue.slots[i].state == ACQUIRED && !(ll_held >> i & 1)) on_screen = i;
     ll_held = 0;   /* (low_latency's hold: what it held is let go with the load's states; the release finds nothing to free) */
@@ -939,7 +940,7 @@ static void transact(u32 code, In *in, Out *out, Cpu *c) {
          * ABBA: the main thread's CPU 16.4 -> 3.6 ms a frame, frame times and late frames unchanged; two IDENTICAL stress
          * pairs, -7..-10 ms of process CPU a frame in a rollback match.) */
         static int wait_ms = -1;
-        if (wait_ms < 0) { const char *e = getenv("SSBU_VI_DEQUEUE_WAIT_MS"); wait_ms = e && *e ? (atoi(e) > 0 ? atoi(e) : 0) : 2; if (wait_ms > 20) wait_ms = 20; }
+        if (wait_ms < 0) { const char *e = setting(SSBU_VI_DEQUEUE_WAIT_MS); wait_ms = e && *e ? (atoi(e) > 0 ? atoi(e) : 0) : 2; if (wait_ms > 20) wait_ms = 20; }
         if (slot < 0 && wait_ms > 0) {
             extern void (*kernel_pace_hook)(int phase);
             if (kernel_pace_hook) kernel_pace_hook(2);   /* (the bench: the wait for the display begins here) */
@@ -993,7 +994,7 @@ static void transact(u32 code, In *in, Out *out, Cpu *c) {
              * once - buffer free, a refresh - rather than through the vsync thread: the game's frame end
              * waited 0.9 ms a re-run frame for that round trip. SSBU_RB_QFREE=0: through the thread.) */
             static int qfree = -1;
-            if (qfree < 0) { const char *e = getenv("SSBU_RB_QFREE"); qfree = !(e && *e == '0'); }
+            if (qfree < 0) qfree = setting_on(SSBU_RB_QFREE);
             queue.slots[slot].keep = 0;
             if (rb_fast == 1 && rb_vi_catchup()) {   /* (a catch-up's last frame: shown at the next refresh) */
                 ll_rb_kept();

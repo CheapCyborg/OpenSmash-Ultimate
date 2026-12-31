@@ -11,6 +11,7 @@
  * not follow the copy in memory. Native texture pixel payloads are also replaced in their GPU
  * backing memory; the renderer's existing write watch uploads them again on their next use.
  */
+#include "include/engine/setting.h"
 #include "core/play_state.h"
 #include "core/frame_hooks.h"
 #include "kernel/kernel_watch.h"
@@ -115,7 +116,7 @@ static void remember(const char *path, int kind) {
     if (!texture) non_texture_bytes += size;
     snaps[snap_count++] = (Snap){owned_path, bytes, size, size, mtime, kind};
     if (texture) fprintf(stderr, "[mods] watching loaded texture %s (%u bytes)%c", path, size, 10);
-    else if (getenv("SSBU_MOD_REFRESH_TRACE") && ext_is(path, "numatb"))
+    else if (setting(SSBU_MOD_REFRESH_TRACE) && ext_is(path, "numatb"))
         fprintf(stderr, "[mods] watching material %s (%u bytes)%c", path, size, 10);
 done:
     ReleaseSRWLockExclusive(&snapshot_lock);
@@ -456,7 +457,7 @@ static int mod_refresh_training(Cpu *c) {
 }
 
 void mod_refresh_init(void) {
-    const char *mb = getenv("SSBU_MOD_REFRESH_MB");
+    const char *mb = setting(SSBU_MOD_REFRESH_MB);
     if (mb) snap_budget = strtoull(mb, NULL, 10) << 20;
     texture_reserve = snap_budget / 2;
     watch_loaded_textures = mod_refresh_enabled() && snap_budget != 0;

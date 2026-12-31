@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.join(ROOT, 'tools'))
 import aes_ctr  # noqa: E402
 import cc  # noqa: E402
 import nca  # noqa: E402
+from setting_h import SETTING_H  # noqa: E402
 
 WIN = sys.platform == 'win32'
 CLANG = shutil.which(cc.CLANG) or not WIN and (shutil.which('clang') or shutil.which('cc'))
@@ -77,7 +78,7 @@ class RomCryptLines(unittest.TestCase):
             s = f.read()
         src, cls.exe = os.path.join(cls.built.name, 'rom.c'), os.path.join(cls.built.name, 'rom.exe')
         with open(src, 'w', encoding='utf-8') as f:
-            f.write(MAIN % s[s.index('/* ---- the RomFS ----'):s.index('static RomDir *rom_dir(u32 off)')])
+            f.write(SETTING_H + MAIN % s[s.index('/* ---- the RomFS ----'):s.index('static RomDir *rom_dir(u32 off)')])
         arch = ['--target=x86_64-pc-windows-msvc'] if WIN else ['-D_GNU_SOURCE', *(['-mcpu=apple-m1'] if sys.platform == 'darwin' else [])]
         subprocess.run([CLANG, *arch, '-O2', '-w', src, '-o', cls.exe], check=True)
 

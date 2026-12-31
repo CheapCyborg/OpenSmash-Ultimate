@@ -25,6 +25,7 @@
  *
  * SSBU_RB_MARK_WALK=0: as before (the records too). SSBU_RB_LOAD_PUTS=0: only the records as before. */
 #pragma once
+#include "include/engine/setting.h"
 #define WK_NONE 0xFFFFFFFFu
 typedef struct WkUnit { Chunk *c; u32 w, first, last; } WkUnit;   /* word w of chunk c; its records' entries, first to last */
 typedef struct WkPut { const Undo *u; u32 i, next; } WkPut;
@@ -43,7 +44,7 @@ static long long wk_walks[2], wk_units, wk_spills, wk_spill_diff, wk_put_n;   /*
 static int wk_on(void) {
     static int v = -1;
     if (v < 0) {
-        const char *e = getenv("SSBU_RB_MARK_WALK");
+        const char *e = setting(SSBU_RB_MARK_WALK);
         v = !(e && *e == '0') && (wk_at = VirtualAlloc(NULL, SM_PAGES / 64 * sizeof *wk_at, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE)) != NULL;
     }
     return v;
@@ -51,14 +52,14 @@ static int wk_on(void) {
 static int wk_puts_on(void) {
     static int v = -1;
     if (v < 0) {
-        const char *e = getenv("SSBU_RB_LOAD_PUTS"); v = !(e && *e == '0');
+        const char *e = setting(SSBU_RB_LOAD_PUTS); v = !(e && *e == '0');
         fprintf(stderr, "[rb] the marked pages are found by the copy threads (SSBU_RB_MARK_WALK); a load's records %s\n", v ? "put back by them too (SSBU_RB_LOAD_PUTS)" : "listed by one thread");
     }
     return v;
 }
 static int wk_early(void) {
     static int v = -1;
-    if (v < 0) { const char *e = getenv("SSBU_RB_WALK_EARLY"); v = !(e && *e == '0'); }
+    if (v < 0) v = setting_on(SSBU_RB_WALK_EARLY);
     return v;
 }
 /* Room for `more` units (the lists may move: only while no unit is shown). */

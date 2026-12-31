@@ -33,7 +33,7 @@ class MatchEndGameNetcode(unittest.TestCase):
 
     def test_switch_and_call_site(self):
         d = src('game/hle_online_delay.c')
-        self.assertIn('getenv("SSBU_NET_GAME_OVER")', d)
+        self.assertIn('setting_on(SSBU_NET_GAME_OVER)', d)
         self.assertIn('if (end == 2) gn_match_end(self, state);', d)
         self.assertIn('gn_rb_played = 1; online_step_own_match = 0;', d)      # (the step left out for rollback: its match)
 

@@ -18,6 +18,7 @@
 #include <psapi.h>
 #endif
 
+#include "include/engine/setting.h"
 #include "core/perf_fight.h"
 
 #define FT_STEP 0.25           /* ms a bucket of the fine histogram (percentiles) */
@@ -48,8 +49,8 @@ static double now_ms(void) {
 static int fights_on;
 static int is_on(void) {
     if (on < 0) {
-        const char *e = getenv("SSBU_PERF_SESSION");
-        const char *each = getenv("SSBU_PERF_FIGHTS");
+        const char *e = setting(SSBU_PERF_SESSION);
+        const char *each = setting(SSBU_PERF_FIGHTS);
         on = !(e && !strcmp(e, "0"));
         fights_on = on && each && !strcmp(each, "1");
         t_start = t_written = now_ms();
@@ -388,7 +389,7 @@ void perf_session_write(int clean) {
     CreateDirectoryA("reports", NULL);
     const char *tmp = "reports/perf_session.tmp", *path = "reports/perf_session.json";
 #endif
-    {   const char *slow = clean ? NULL : getenv("SSBU_TEST_SLOW_FILES"); if (slow && atoi(slow) > 0) Sleep((DWORD)atoi(slow)); }
+    {   const char *slow = clean ? NULL : setting(SSBU_TEST_SLOW_FILES); if (slow && atoi(slow) > 0) Sleep((DWORD)atoi(slow)); }
     FILE *f = fopen(tmp, "w");
     if (f) {
         fprintf(f, "{\"schema\":1,\"clean_exit\":%s,\"session_s\":%.0f,\"frames\":%llu,", clean ? "true" : "false", (t_last - t_start) / 1000.0, frames);
@@ -430,7 +431,7 @@ void perf_session_write(int clean) {
  * (OpenSmash.Launcher GameFolder.Close). A 30 s write under way is waited for (up to 200 ms), not skipped.
  * OPENSMASH_CLEAN_EXIT=0: nothing here, as before (only WM_CLOSE writes clean_exit true). */
 void perf_session_clean_exit(void) {
-    const char *v = getenv("OPENSMASH_CLEAN_EXIT");
+    const char *v = setting(OPENSMASH_CLEAN_EXIT);
     if (v && (!strcmp(v, "0") || !strcmp(v, "off"))) return;
 #if defined _WIN32 || defined __APPLE__ || defined __linux__
     for (int i = 0; i < 20 && busy; i++) Sleep(10);
@@ -460,7 +461,7 @@ static DWORD WINAPI async_main(void *unused) {
 static int async_on(void) {
     static int a = -1;
     if (a < 0) {
-        const char *e = getenv("SSBU_PERF_SESSION_ASYNC");
+        const char *e = setting(SSBU_PERF_SESSION_ASYNC);
         a = !(e && e[0] == '0');
         if (a) {
             HANDLE t = NULL;
@@ -497,7 +498,7 @@ static void perf_frame_log(void) {
     static int asked;
     static double last;
     static unsigned n;
-    if (!asked) { asked = 1; const char *p = getenv("SSBU_PERF_FRAMES"); if (p && *p) f = fopen(p, "w"); }
+    if (!asked) { asked = 1; const char *p = setting(SSBU_PERF_FRAMES); if (p && *p) f = fopen(p, "w"); }
     if (!f) return;
     double now = now_ms();
     if (n) fprintf(f, "%.2f\n", now - last);

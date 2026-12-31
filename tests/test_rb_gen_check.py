@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / 'tools'))
 sys.path.insert(0, str(ROOT / 'tests'))
 import cc
 from test_rb_net import HAVE_CLANG
+from setting_h import SETTING_H  # noqa: E402
 
 SOURCE = r'''
 #include <stdio.h>
@@ -78,7 +79,7 @@ class GenCheck(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory(prefix='rbgencheck ')
         src, net = os.path.join(cls.tmp.name, 'gencheck.c'), str(ROOT / 'engine' / 'rollback/hle_rb_net.c')
-        Path(src).write_text(SOURCE.replace('@@GEN_CHECK@@', block()), encoding='utf-8')
+        Path(src).write_text(SETTING_H + SOURCE.replace('@@GEN_CHECK@@', block()), encoding='utf-8')
         cls.exe = os.path.join(cls.tmp.name, 'gencheck.exe' if os.name == 'nt' else 'gencheck')
         if os.name == 'nt':
             cmd = [cc.CLANG, '/nologo', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src, net, '/Fe' + cls.exe,

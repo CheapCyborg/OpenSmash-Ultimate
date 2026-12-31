@@ -45,6 +45,7 @@ typedef int SOCKET;
 #include <stdlib.h>
 #include <string.h>
 #include <windows.h>
+#include "include/engine/setting.h"
 #include "rollback/hle_rb_link.h"
 
 static SOCKET sock = INVALID_SOCKET;
@@ -234,7 +235,7 @@ static DWORD WINAPI upnp_main(LPVOID unused) {   /* (engine/net/posix/upnp.c: th
 }
 #endif
 static void upnp_start(int port) {
-    const char *e = getenv("SSBU_RB_UPNP");
+    const char *e = setting(SSBU_RB_UPNP);
     if (!e || *e != '1') {   /* (opt-in: a program that opens a router's port unasked is not what a player expects) */
         fprintf(stderr, "[rb] link: UPnP off: the router is left alone (forward UDP port %d by hand, or SSBU_RB_UPNP=1 to ask the router)\n", port);
         return;
@@ -283,7 +284,7 @@ int rbl_open(int local, int my_port, const char *host, int peer_port) {
     setsockopt(sock, SOL_SOCKET, SO_RCVBUF, (const char *)&rcv, sizeof rcv);
     struct sockaddr_in me = {0};
     me.sin_family = AF_INET; me.sin_port = htons((unsigned short)my_port); me.sin_addr.s_addr = htonl(INADDR_ANY);
-    const char *bind_to = getenv("SSBU_RB_BIND");   /* (an address of this PC to listen on only: tools/dev/rblinktest.c's 127.0.0.1) */
+    const char *bind_to = setting(SSBU_RB_BIND);   /* (an address of this PC to listen on only: tools/dev/rblinktest.c's 127.0.0.1) */
     if (bind_to && *bind_to && inet_pton(AF_INET, bind_to, &me.sin_addr) != 1) me.sin_addr.s_addr = htonl(INADDR_ANY);
     if (bind(sock, (struct sockaddr *)&me, sizeof me)) {
         fprintf(stderr, "[rb] link: port %d is taken (error %d)\n", my_port, WSAGetLastError());
@@ -358,7 +359,7 @@ int rbl_recv(void *buf, int cap) {
     if (rbl_relay) return rbl_relay->recv(buf, cap);
     if (sock == INVALID_SOCKET) return 0;
     if (link_delay_ms < 0) {
-        const char *e = getenv("SSBU_RB_LINK_DELAY_MS"), *sim = getenv("SSBU_NET_SIM");
+        const char *e = setting(SSBU_RB_LINK_DELAY_MS), *sim = setting(SSBU_NET_SIM);
         link_delay_ms = e && atof(e) > 0 ? atof(e) : 0;
         if (sim && *sim) {
             double ms = 0, loss = 0, jitter = 0;

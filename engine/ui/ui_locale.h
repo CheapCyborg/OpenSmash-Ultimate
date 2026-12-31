@@ -7,6 +7,7 @@
 #ifdef _WIN32
 #include <windows.h>
 #endif
+#include "include/engine/setting.h"
 #include "core/settings.h"
 #include "ui/ui_catalog.generated.h"
 
@@ -44,7 +45,7 @@ static int ui_locale_pick(const char *code) {
 
 static void ui_locale_select(const char *preference) {
     snprintf(ui_locale_preference, sizeof ui_locale_preference, "%s", preference && *preference ? preference : "auto");
-    const char *code = getenv("SSBU_UI_LANGUAGE");
+    const char *code = setting(SSBU_UI_LANGUAGE);
     if (!code || !*code) code = ui_locale_preference;
     if (ui_locale_match(code, "auto")) {
 #ifdef _WIN32

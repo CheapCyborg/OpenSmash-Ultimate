@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.join(ROOT, 'tools'))
 import aes_ctr  # noqa: E402
 import cc  # noqa: E402
 import nca  # noqa: E402
+from setting_h import SETTING_H  # noqa: E402
 
 CLANG = sys.platform == 'win32' and (os.path.exists(cc.CLANG) or shutil.which(cc.CLANG))
 MAIN = r'''
@@ -59,7 +60,7 @@ class RomCryptTests(unittest.TestCase):
         if CLANG:
             src, cls.exe = os.path.join(cls.built.name, 'rom.c'), os.path.join(cls.built.name, 'rom.exe')
             with open(src, 'w', encoding='utf-8') as f:
-                f.write(MAIN % game_part())
+                f.write(SETTING_H + MAIN % game_part())
             subprocess.run([cc.CLANG, '--target=x86_64-pc-windows-msvc', '-O2', '-w', src, cc.manifest_res(src + '.res'), '-o', cls.exe], check=True)
 
     @classmethod

@@ -9,6 +9,7 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import cc
+from setting_h import SETTING_H  # noqa: E402
 
 STUBS = r'''
 #include <stdio.h>
@@ -55,7 +56,7 @@ class MemoryTypeTests(unittest.TestCase):
         code = source[source.index('#define MEMORY_TYPE_NEVER'):source.index('#define CHUNK_SIZE')]
         with tempfile.TemporaryDirectory() as tmp:
             path, exe = pathlib.Path(tmp) / 'memory.c', pathlib.Path(tmp) / ('memory.exe' if os.name == 'nt' else 'memory')
-            path.write_text(STUBS + code + CASES, encoding='utf-8')
+            path.write_text(SETTING_H + STUBS + code + CASES, encoding='utf-8')
             if os.name == 'nt':
                 command = [cc.CLANG, '/nologo', '/w', str(path), '/Fe' + str(exe), '/Fo' + str(exe) + '.obj']
             else:

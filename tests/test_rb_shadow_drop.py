@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from setting_h import SETTING_H  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
@@ -361,7 +362,7 @@ class TheCode(unittest.TestCase):
             'static int lazy_first(u64 *clock) {')) + blocks() + section() + AFTER
         with tempfile.TemporaryDirectory(prefix='shadow drop ') as tmp:
             src, exe = os.path.join(tmp, 'drop.c'), os.path.join(tmp, 'drop.exe')
-            Path(src).write_text(code, encoding='utf-8')
+            Path(src).write_text(SETTING_H + code, encoding='utf-8')
             r = subprocess.run([cc.CLANG, '/nologo', *cc.LINK_FLAGS, src, '/Fe' + exe, '/Fo' + tmp + os.sep, '/link', *cc.LINK_OPTIONS],
                                capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -393,7 +394,7 @@ class Where(unittest.TestCase):
         rest = save.index('sdrop_rest();')
         self.assertLess(first, rest)
         self.assertLess(rest, save.index('lazy_first(&lazy_clock)'))
-        self.assertIn('getenv("SSBU_RB_SHADOW_DROP")', STATE, '=0: as before')
+        self.assertIn('setting(SSBU_RB_SHADOW_DROP)', STATE, '=0: as before')
 
 
 if __name__ == '__main__':

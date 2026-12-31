@@ -196,7 +196,7 @@ class RuntimeSourceTests(unittest.TestCase):
 
     def test_the_warm_only_start_ends_on_direct3d11(self):
         src = (ROOT / "engine" / "gfx/win32/gpu_backend.c").read_text(encoding="utf-8")
-        i = src.index("getenv(\"SSBU_VK_WARM_ONLY\")")
+        i = src.index("setting(SSBU_VK_WARM_ONLY)")
         self.assertIn("b == &D3D11", src[i - 600:i])
         self.assertIn("SSBU_WARM_STRICT", src[i:i + 300])
         self.assertIn("rt_exit(RT_EXIT_OK,", src[i:i + 600])

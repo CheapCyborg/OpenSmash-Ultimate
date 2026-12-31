@@ -15,6 +15,7 @@
 #include <d3d11.h>
 #include <d3dcompiler.h>
 
+#include "include/engine/setting.h"
 #include "core/play_state.h"
 #include "gfx/win32/gpu_overlay.h"
 #include "ui/gpu_menu.h"
@@ -325,7 +326,7 @@ static int badge_n, badge_own;   /* (badge_own: this player's own ping to the lo
 int rb_net_match_on(void);   /* (hle_rb_core.c) */
 static int ping_steady(void) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("SSBU_NET_PING_STEADY"); on = !(e && e[0] == '0'); }
+    if (on < 0) on = setting_on(SSBU_NET_PING_STEADY);
     return on;
 }
 static struct { int in, first; float x, y; long long pics, moved, top; } pc;   /* (the match's pictures with a ping: moved = its place changed, top = the badge drawn) */

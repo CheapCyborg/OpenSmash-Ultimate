@@ -7,6 +7,7 @@ import platform
 import shutil
 import subprocess
 import sys
+from setting_h import SETTING_H  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
@@ -32,5 +33,5 @@ def build(code, folder, name):
         mac = sys.platform == 'darwin'   # (engine/platform/macos/include has Arm's <emmintrin.h>: on x86-64 looked in last, for <windows_base.h> alone)
         layer = ['engine/platform/posix/win32.c'] + (['engine/platform/macos/memory.c', 'engine/platform/macos/platform.c'] if mac else ['-lpthread'])
         cmd = ['clang', '-O2', '-w', *(['-I', 'engine/platform/macos/include'] if mac else ['-idirafter', 'engine/platform/macos/include']), '-I', 'engine/platform/posix/include', '-I', 'engine', src, *layer, '-o', exe]
-    Path(src).write_text(code, encoding='utf-8')
+    Path(src).write_text(SETTING_H + code, encoding='utf-8')
     return subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True), exe

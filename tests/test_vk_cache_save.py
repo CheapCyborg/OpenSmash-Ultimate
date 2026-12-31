@@ -12,6 +12,7 @@ import unittest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 import cc
+from setting_h import SETTING_H  # noqa: E402
 
 HEAD = r'''
 #include <stdio.h>
@@ -146,7 +147,7 @@ class CacheSave(unittest.TestCase):
         cls.dir = tempfile.TemporaryDirectory()
         path = Path(cls.dir.name)
         src, cls.exe = path / 'save.c', path / 'save.exe'
-        src.write_text(HEAD + source[start:end] + JOB + job + MAIN, encoding='utf-8')
+        src.write_text(SETTING_H + HEAD + source[start:end] + JOB + job + MAIN, encoding='utf-8')
         result = subprocess.run(
             [cc.CLANG, '/nologo', *cc.LINK_FLAGS, str(src), '/Fo' + cls.dir.name + os.sep, '/Fe' + str(cls.exe), '/link', *cc.LINK_OPTIONS]
             if os.name == 'nt' else ['cc', '-std=gnu11', str(src), '-o', str(cls.exe)], capture_output=True, text=True)
