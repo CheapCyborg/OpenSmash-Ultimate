@@ -118,7 +118,7 @@ void InitializeSettings() {
                 case "game_files": row.Action = "settings:game"; break;
                 case "renderer" when RowsOf == DesktopPlatform.Linux: row.Labels = ["Auto", "DXVK (Direct3D 11)", "Vulkan"]; break;   // (Auto: Vulkan, and by itself DXVK where Vulkan cannot)
                 case "region": (row.Values, row.Labels) = ([OpenSmash.Core.ServerRegion.Auto, .. spec.Values], ["Closest", .. spec.Labels]); break;   // (the measured one, as with no region chosen)
-                case "overlay": (row.Values, row.Labels) = (["0", "1", "2"], ["Off", "FPS", "Details"]); break;   // (the frame rate and its graph; with F2's details: runtime/gpu_overlay.c hud)
+                case "overlay": (row.Values, row.Labels) = (["0", "1", "2"], ["Off", "FPS", "Details"]); break;   // (the frame rate and its graph; with F2's details: engine/gpu_overlay.c hud)
                 case "hide_cursor": row.Labels = new[] { "On", "Off" }; break;   // ("When idle" or "Never" is on or off, and its help line says when)
             }
             return row;
@@ -128,7 +128,7 @@ void InitializeSettings() {
              : key == "menu_sounds" && SoundsOn && GetSetting("volume") == "0" ? "Silent while Volume is 0."   // (they are as loud as the game: MenuSounds.cs)
              : key == "renderer" && RowsOf == DesktopPlatform.Linux ? "Choose DXVK if the picture is wrong."
              : key == "hide_cursor" ? "When idle" : key == "aspect" && !_wideOnline ? "Online matches are always 16:9." : SettingCatalog.Help(key);
-        bool _wideOnline;   // (the game menu's experimental "Ultrawide online", which is what keeps another shape there: runtime/gpu_display.c display_aspect_take)
+        bool _wideOnline;   // (the game menu's experimental "Ultrawide online", which is what keeps another shape there: engine/gpu_display.c display_aspect_take)
         // An On / Off row: Off and On beside each other, like the other choices (DetailsArtwork.cs); a click beside them flips it
         static bool IsSwitch(Setting s) => !s.Text && !s.Slider && s.Action == null && s.Values.Length == 2 && s.Labels is { Length: 2 } l && l[0] == "On" && l[1] == "Off";
         bool SwitchedOn(Setting s) => _iniValues.GetValueOrDefault(s.Key, s.Values[0]) == s.Values[0];
@@ -435,7 +435,7 @@ void InitializeSettings() {
             string display = Project.ConfigFile("display.ini"), pads = Project.ConfigFile("controllers.ini");
             foreach (string key in new[] { "window", "width", "height", "pacing", "render_scale", "gpu", "renderer", "hide_cursor", "overlay", "net_ping", "volume", "language", "aspect" })
                 if (_changedSettings.Contains(key)) SetIni(display, null, key, _iniValues.GetValueOrDefault(key, SettingDefaults.Of(key)));
-            // (as the in-game menu writes it, so an older launcher's "renderer = d3d11" later still means this choice: runtime/gpu_display.c, #429)
+            // (as the in-game menu writes it, so an older launcher's "renderer = d3d11" later still means this choice: engine/gpu_display.c, #429)
             if (_changedSettings.Contains("volume")) { SetIni(Project.ConfigFile("launcher.ini"), "opensmash", "volume_set", "1"); _volumeUnset = false; }   // (MenuSounds.cs)
             if (_changedSettings.Contains("renderer")) SetIni(display, null, "renderer_menu", _iniValues.GetValueOrDefault("renderer", SettingDefaults.Of("renderer")));
             if (_changedSettings.Contains("online_delay")) SetFirstLine(Project.ConfigFile("online_delay.txt"), _iniValues.GetValueOrDefault("online_delay", SettingDefaults.OfFile("online_delay.txt")));

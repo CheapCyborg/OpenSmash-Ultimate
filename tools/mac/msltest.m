@@ -24,8 +24,8 @@
  *
  * Build, from the repository root:
  *   clang -arch arm64 -mmacosx-version-min=14.0 -fobjc-arc -fno-strict-aliasing -ffp-contract=off -O1 \
- *     -I runtime/macos/include -I runtime/linux/include -I runtime \
- *     tools/mac/msltest.m runtime/gpu_shader.c -framework Metal -framework Foundation -o msltest
+ *     -I engine/macos/include -I engine/linux/include -I runtime \
+ *     tools/mac/msltest.m engine/gpu_shader.c -framework Metal -framework Foundation -o msltest
  * With -DMSLTEST_HLSL_ONLY only the hlsl modes are built, needing neither Metal nor shader_translate:
  * that builds against an older gpu_shader.c, to write the file hlsldiff compares with (its HLSL is
  * whatever that gpu_shader.c was built for: the form argument is then ignored). */

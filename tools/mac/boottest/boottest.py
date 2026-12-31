@@ -19,7 +19,7 @@ Usage: boottest.py [--tree <dir>] [--jobs N] [--only direct|open|launcher|librar
           tools/game_dll.py), which the program loads; then two more checks come first:
             library  ssbu --game-library: the program loads and binds the library, and says so
             refusal  in a copy of the app, without the library and then with one built for
-                     another interface (runtime/game_dll.h's RT_GAME_ABI): each refused (exit 4)
+                     another interface (engine/game_dll.h's RT_GAME_ABI): each refused (exit 4)
   --generated  the modules as the real game's come (assemble.py): files of machine code, made into C and objects
           by tools/mac/gen_mac.py with OpenSmash's own compiler for every function it takes (SSBU_OCC, if set, says
           otherwise), and two NROs that are only linked
@@ -110,8 +110,8 @@ def generate(tree):
     shutil.rmtree(tools, ignore_errors=True)
     shutil.copytree(os.path.join(REPO, "tools"), tools, ignore=shutil.ignore_patterns("__pycache__"))
     write_if_changed(os.path.join(tools, "hooks.txt"), "# (none: the caller of a hookable function is clang's, and nnMain is to be ours)\n")
-    if not os.path.lexists(os.path.join(tree, "runtime")):
-        os.symlink(os.path.join(REPO, "runtime"), os.path.join(tree, "runtime"))
+    if not os.path.lexists(os.path.join(tree, "engine")):
+        os.symlink(os.path.join(REPO, "engine"), os.path.join(tree, "engine"))
     for m in MODULES:
         assemble.module(m, os.path.join(tree, "build"), exefs, image(m), CLANG)
     os.makedirs(os.path.join(tree, "dump", "modules"), exist_ok=True)
@@ -150,13 +150,13 @@ def make_tree(tree):
     write_if_changed(romfs, b"")
     write_if_changed(os.path.join(tree, "dump", "modules", "romfs.cfg"), romfs + "\n")
     write_if_changed(os.path.join(tree, "version.txt"), "1.0.0\n# tools/mac/boottest's made-up game\n")
-    # (makes the tree the port's root too: the app started with no arguments works there, runtime/host.c)
+    # (makes the tree the port's root too: the app started with no arguments works there, engine/host.c)
     if not GENERATED:
         write_if_changed(os.path.join(tree, "tools", "recomp.py"), "# tools/mac/boottest: this folder is the port's root, for the game's start\n")
 
 
 def library_line(app):
-    """What the program says once it has bound the game library (--game-dll): runtime/host.c game_open."""
+    """What the program says once it has bound the game library (--game-dll): engine/host.c game_open."""
     return (r"\[boot\] game library " + re.escape(os.path.join(app, "Contents", "Frameworks", "ssbu_game.dylib"))
             + r": interface \d+, \d+ runtime functions bound, " + ("0 hook slots, 2" if GENERATED else "1 hook slots, 0") + " NROs$")
 
@@ -242,7 +242,7 @@ def library_check(how, tree, app, exe):
     with open(other, "w", encoding="utf-8") as f:   # (a library of the next interface, which this runtime does not know)
         f.write('#include "game_dll.h"\nstatic RtGameTables t = {RT_GAME_ABI + 1};\n'
                 "RT_GAME_EXPORT const RtGameTables *rt_game_tables(void) { return &t; }\n")
-    r = subprocess.run([CLANG, *CFLAGS, "-I", os.path.join(REPO, "runtime"), "-dynamiclib", other, "-o", library],
+    r = subprocess.run([CLANG, *CFLAGS, "-I", os.path.join(REPO, "engine"), "-dynamiclib", other, "-o", library],
                        capture_output=True, text=True)
     if r.returncode:
         return said + r.stdout + r.stderr, "the other interface's library did not build"
@@ -272,7 +272,7 @@ def start(how, tree, app, exe, game_dll=False):
                 status = subprocess.run([exe, modules, "--status", "30"], cwd=tree, env=env, stdout=f, stderr=subprocess.STDOUT,
                                         stdin=subprocess.DEVNULL, timeout=60).returncode
         elif how == "open":
-            inis = [os.path.join(tree, "config", "display.ini"), os.path.join(tree, "display.ini")]   # (config/: runtime/config_folder.h)
+            inis = [os.path.join(tree, "config", "display.ini"), os.path.join(tree, "display.ini")]   # (config/: engine/config_folder.h)
             for ini in inis:
                 if os.path.exists(ini):
                     os.remove(ini)

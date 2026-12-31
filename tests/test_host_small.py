@@ -1,4 +1,4 @@
-"""Two small functions of runtime/host.c, as they are there: the status lines leave the threads' list out during a fight against
+"""Two small functions of engine/host.c, as they are there: the status lines leave the threads' list out during a fight against
 another PC (it stopped the game for 50 to 100 ms, a big rollback every 30 s), and what the log says when the game library does
 not load (error 126 is the file's own absence or that of a library it needs)."""
 from pathlib import Path
@@ -45,7 +45,7 @@ int wmain(int argc, wchar_t **argv) {   /* <a file that is there> <one that is n
 
 
 def function(name):
-    text = (ROOT / 'runtime/host.c').read_text(encoding='utf-8')
+    text = (ROOT / 'engine/host.c').read_text(encoding='utf-8')
     return re.search(r'^static void ' + name + r'\(.*?^}\n', text, re.M | re.S).group(0)
 
 

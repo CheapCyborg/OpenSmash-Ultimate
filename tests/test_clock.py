@@ -1,4 +1,4 @@
-"""The port's clock (runtime/clock.h) through tools/dev/clocktest.c: built with the game's compiler and
+"""The port's clock (engine/clock.h) through tools/dev/clocktest.c: built with the game's compiler and
 run as is, with a system timer slowed to a microsecond a read (as on a PC timed by the HPET), and
 with the CPU's counter asked for. Skipped where there is no clang-cl (it builds nothing else)."""
 from pathlib import Path

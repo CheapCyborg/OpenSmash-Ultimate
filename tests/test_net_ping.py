@@ -1,4 +1,4 @@
-"""The ping overlay (runtime/net_ping.h; drawn by runtime/gpu_overlay.c, measured by runtime/hle_rb_core.c): the ping
+"""The ping overlay (engine/net_ping.h; drawn by engine/gpu_overlay.c, measured by engine/hle_rb_core.c): the ping
 shown is the median of the last 5 windows of round trips (each window's least), "--" once nothing has come for 3 s;
 the colours, bars and text; where a 2-player fight's item goes; the switch (SSBU_NET_PING, display.ini net_ping) and
 the launchers' row for it. The header is built alone with clang (clang-cl on Windows); the rest is read as text."""
@@ -94,11 +94,11 @@ class NetPingHeader(unittest.TestCase):
             Path(src).write_text(SOURCE)
             if os.name == 'nt':
                 exe = os.path.join(tmp, 'netping.exe')
-                cmd = [cc.CLANG, '/nologo', *cc.LINK_FLAGS, '/I', str(ROOT / 'runtime'), src, '/Fe' + exe, '/Fo' + tmp + os.sep,
+                cmd = [cc.CLANG, '/nologo', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src, '/Fe' + exe, '/Fo' + tmp + os.sep,
                        '/link', *cc.LINK_OPTIONS]
             else:
                 exe = os.path.join(tmp, 'netping')
-                cmd = ['clang', '-O1', '-w', '-I', str(ROOT / 'runtime'), src, '-o', exe]
+                cmd = ['clang', '-O1', '-w', '-I', str(ROOT / 'engine'), src, '-o', exe]
             r = subprocess.run(cmd, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             r = subprocess.run([exe], capture_output=True, text=True, timeout=30)
@@ -108,15 +108,15 @@ class NetPingHeader(unittest.TestCase):
 class NetPingWiring(unittest.TestCase):
     def test_switch(self):
         """SSBU_NET_PING wins over display.ini's net_ping; on unless either says 0; the default display.ini has it."""
-        display = read('runtime/gpu_display.c')
+        display = read('engine/gpu_display.c')
         self.assertIn('getenv("SSBU_NET_PING")', display)
         self.assertRegex(display, r'"net_ping = 1\\n"')
         self.assertIn('!_stricmp(key, "net_ping")', display)
-        self.assertIn('int display_net_ping(void);', read('runtime/display.h'))
+        self.assertIn('int display_net_ping(void);', read('engine/display.h'))
 
     def test_overlay_off_asks_nothing(self):
         """Off: neither the fight's ping nor the room's badge is asked for or drawn."""
-        ovl = read('runtime/gpu_overlay.c')
+        ovl = read('engine/gpu_overlay.c')
         for fn in ('static int fight_ping_wanted(void) {', 'static int badge_wanted(void) {'):
             body = ovl[ovl.index(fn):]
             body = body[:body.index('\n}\n')]
@@ -128,21 +128,21 @@ class NetPingWiring(unittest.TestCase):
 
     def test_one_place_in_a_match(self):
         """From a rollback match's set-up to some seconds after its end the room's list stays away; the icon has room for 3 digits."""
-        ovl, core = read('runtime/gpu_overlay.c'), read('runtime/hle_rb_core.c')
+        ovl, core = read('engine/gpu_overlay.c'), read('engine/hle_rb_core.c')
         self.assertLess(ovl.index('if (ping_match(t) && ping_steady()) return 0;'), ovl.index('return badge_n > 0 && !game_fight_on();'))
-        self.assertIn('#define NET_PING_DIGITS 3 ', read('runtime/net_ping.h'))
+        self.assertIn('#define NET_PING_DIGITS 3 ', read('engine/net_ping.h'))
         self.assertIn('net_ping_width(h, ping_steady() ? NET_PING_DIGITS : fp.tlen[i], fp.dlen)', ovl)
         self.assertIn('int rb_net_match_on(void) { return 0; }', core)   # (no rollback: none)
         self.assertRegex(core, r'net_armed = c->x\[30\] == MATCH_SETUP_CALLER; net_armed_at = S\.fights;')
 
     def test_measured_and_shown_only(self):
         """The rollback side feeds the overlay and its view, and the HELLO says how the delay was chosen."""
-        core = read('runtime/hle_rb_core.c')
+        core = read('engine/hle_rb_core.c')
         self.assertEqual(core.count('net_ping_sample(&ping_hist[p], now_ms(), rtt);'), 2)
         self.assertIn('int rb_net_ping_view(NetPingView *v) { memset(v, 0, sizeof *v); return 0; }', core)   # (no rollback: none)
         self.assertIn('h.delay_how = net_delay_how;', core)
         self.assertIn('net_delay_how = h.delay_how;', core)
-        net = read('runtime/hle_rb_net.c')
+        net = read('engine/hle_rb_net.c')
         self.assertIn('b[7] = (uint8_t)(h->delay_how == 1 || h->delay_how == 2 ? h->delay_how : 0);', net)
 
     def test_launchers(self):

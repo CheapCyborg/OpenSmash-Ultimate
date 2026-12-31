@@ -13,7 +13,7 @@ import time
 
 from . import engine, play, workspace
 
-FOLDERS = ("tools", "runtime", "media", "third_party")
+FOLDERS = ("tools", "engine", "media", "third_party")
 NOWHERE = "http://127.0.0.1:9"
 
 

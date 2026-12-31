@@ -16,7 +16,7 @@ static class PlayRoomChecks
     const BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic;
     static void Check(bool ok, string what) { if (!ok) throw new Exception("FAIL " + what); Console.WriteLine("PASS " + what); }
 
-    // (runtime/room_code.h: the address and the port as ten digits of five bits)
+    // (engine/room_code.h: the address and the port as ten digits of five bits)
     static string Code(int port)
     {
         ulong v = 127UL << 40 | 1UL << 16 | (uint)port; string code = "";
@@ -27,7 +27,7 @@ static class PlayRoomChecks
     public static void Run(string root, string? screenshotDir)
     {
         string home = Path.Combine(root, "playroom");
-        foreach (string folder in new[] { "runtime", "tools", "mods", "config" }) Directory.CreateDirectory(Path.Combine(home, folder));
+        foreach (string folder in new[] { "engine", "tools", "mods", "config" }) Directory.CreateDirectory(Path.Combine(home, folder));
         File.WriteAllText(Path.Combine(home, "tools", "os_mods.py"), "");
         var project = new Project(home, Project.CurrentPlatform);
         Directory.CreateDirectory(Path.GetDirectoryName(project.GameExecutable)!); File.WriteAllText(project.GameExecutable, "synthetic fixture");

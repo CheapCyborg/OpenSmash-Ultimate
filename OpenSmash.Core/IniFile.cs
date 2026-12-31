@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The settings files' reader and writer (display.ini, controllers.ini, launcher.ini and the one-line files such as
 // online_server.txt), shared by both launchers. Each launcher had its own copy; the Windows one was the careful one
-// and is this, moved: edits made as the game's settings menu makes them (runtime/hle_settings.c settings_ini_set), so
+// and is this, moved: edits made as the game's settings menu makes them (engine/hle_settings.c settings_ini_set), so
 // a file the launcher and the Esc menu both write keeps its comments, its unknown keys and its line ends, and a crash
 // in the middle of a save leaves the old file rather than half a new one.
 using System;
@@ -71,7 +71,7 @@ namespace OpenSmash.Core
             return "";
         }
 
-        // The file's lines and its line end (CRLF or LF, kept as the game's writer keeps it: runtime/hle_settings.c).
+        // The file's lines and its line end (CRLF or LF, kept as the game's writer keeps it: engine/hle_settings.c).
         static (List<string> Lines, string NewLine, string Before, Encoding Encoding) ReadForEdit(string path)
         {
             var (text, encoding) = File.Exists(path) ? TextOf(path) : ("", new UTF8Encoding(false));
@@ -118,7 +118,7 @@ namespace OpenSmash.Core
         }
 
         /// <summary>key = value in the section ("": the keys before any section), as the game's settings menu writes it
-        /// (runtime/hle_settings.c settings_ini_set): the line changed in place with its comment kept, every other line
+        /// (engine/hle_settings.c settings_ini_set): the line changed in place with its comment kept, every other line
         /// (comments, keys the launcher does not know) left as it is, nothing written when the value is already there. Section null: anywhere in the file, as the game reads
         /// display.ini. every: a key that is there twice is changed on each of its lines, so it counts whichever is read.</summary>
         public static void Set(string path, string section, string key, string value, bool every = false) => Patiently(path, () => SetOnce(path, section, key, value, every));

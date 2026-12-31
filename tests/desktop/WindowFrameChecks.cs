@@ -14,7 +14,7 @@ static class WindowFrameChecks
     public static void Run(string root)
     {
         string home = Path.Combine(root, "windowframe");
-        foreach (string folder in new[] { "runtime", "tools", "mods" }) Directory.CreateDirectory(Path.Combine(home, folder));
+        foreach (string folder in new[] { "engine", "tools", "mods" }) Directory.CreateDirectory(Path.Combine(home, folder));
         File.WriteAllText(Path.Combine(home, "tools", "os_mods.py"), "");
         var project = new Project(home, Project.CurrentPlatform);
         Directory.CreateDirectory(Path.GetDirectoryName(project.GameExecutable)!); File.WriteAllText(project.GameExecutable, "synthetic fixture");

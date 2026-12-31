@@ -23,7 +23,7 @@ static class OptionEdgeChecks
         public Place(string temporary, string name, params (string File, string Text)[] files)
         {
             Root = Path.Combine(temporary, "edge-" + name); Config = Path.Combine(Root, "config");
-            foreach (string folder in new[] { "runtime", "tools", "config" }) Directory.CreateDirectory(Path.Combine(Root, folder));
+            foreach (string folder in new[] { "engine", "tools", "config" }) Directory.CreateDirectory(Path.Combine(Root, folder));
             File.WriteAllText(Path.Combine(Root, "tools", "os_mods.py"), ""); File.WriteAllText(At("version.ini"), "version = 1");
             string exe = new Project(Root, Project.CurrentPlatform).GameExecutable; Directory.CreateDirectory(Path.GetDirectoryName(exe)!); File.WriteAllText(exe, "synthetic fixture");
             File.WriteAllText(At("online_server.txt"), "auto\n");
@@ -69,7 +69,7 @@ static class OptionEdgeChecks
         if (Failed.Count > 0) throw new Exception($"FAIL {Failed.Count} of the options' edge cases:\n" + string.Join("\n", Failed));
     }
 
-    // What a hand-written value shows as is what the game does with it (runtime/gpu_display.c, ipc_audio.c), and reading writes nothing.
+    // What a hand-written value shows as is what the game does with it (engine/gpu_display.c, ipc_audio.c), and reading writes nothing.
     static void AsTheGame(string temporary)
     {
         var cases = new (string Line, string Key, string Is)[]

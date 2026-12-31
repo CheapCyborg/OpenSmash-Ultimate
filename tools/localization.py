@@ -5,7 +5,7 @@ back to the source. Catalogs never contain setting keys, paths or network values
 Only the Python standard library is needed; the generated C table is committed.
 
 The table is part of the game: every player's game is built again when it changes. So it holds only the messages the
-game itself can show (game_catalogs: those whose English text is in runtime/), and the characters of
+game itself can show (game_catalogs: those whose English text is in engine/), and the characters of
 locales/game_glyphs.txt: a translation of the launcher's own text leaves it as it is, and rebuilds nothing.
 """
 import argparse
@@ -15,7 +15,7 @@ import re
 import string
 
 ROOT = Path(__file__).resolve().parent.parent
-OUTPUT = ROOT / 'runtime/ui_catalog.generated.h'
+OUTPUT = ROOT / 'engine/ui_catalog.generated.h'
 GLYPHS = ROOT / 'locales/game_glyphs.txt'   # (one line; names of players and mods are drawn with them too)
 PRINTF = re.compile(r'%(?:[-+ #0]*)(?:\d+|\*)?(?:\.(?:\d+|\*))?(?:hh|ll|[hljztL])?[diuoxXfFeEgGaAcspn%]')
 
@@ -103,14 +103,14 @@ def c_literals(source):
 
 def runtime_literals(folder=None):
     found = set()
-    for path in sorted((folder or ROOT / 'runtime').rglob('*')):
+    for path in sorted((folder or ROOT / 'engine').rglob('*')):
         if path.suffix in ('.c', '.h', '.m', '.mm', '.cpp') and path != OUTPUT:
             found |= c_literals(path.read_text(encoding='utf-8', errors='replace'))
     return found
 
 
 def game_catalogs(catalogs, literals=None):
-    """catalogs with only the messages the game can show: their English text (or its capitals) is a string of runtime/,
+    """catalogs with only the messages the game can show: their English text (or its capitals) is a string of engine/,
     or what one of its printf formats can write (the menu translates some values after they are written)."""
     literals = runtime_literals() if literals is None else literals
     formats = []
@@ -177,7 +177,7 @@ def main():
         result = generate(catalogs)
         if args.check:
             if not OUTPUT.exists() or OUTPUT.read_text(encoding='utf-8') != result:
-                parser.exit(1, 'UI catalogs are stale (locales/*.json changed, or a text of runtime/ that they translate); '
+                parser.exit(1, 'UI catalogs are stale (locales/*.json changed, or a text of engine/ that they translate); '
                                 'run python tools/localization.py\n')
         else:
             OUTPUT.write_text(result, encoding='utf-8', newline='\n')

@@ -1,4 +1,4 @@
-"""Exclusive pairs - ldxp, ldaxp, stxp, stlxp - in the lifter (tools/lift.py) and runtime/recomp.h's 16-byte
+"""Exclusive pairs - ldxp, ldaxp, stxp, stlxp - in the lifter (tools/lift.py) and engine/recomp.h's 16-byte
 helpers (ld128, lda128, cas128). The instruction words are assembled here from their bit fields.
 
   their C   two W registers are an 8-byte exclusive, two X registers a 16-byte one; acquire loads read with lda;

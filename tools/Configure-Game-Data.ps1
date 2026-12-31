@@ -69,7 +69,7 @@ try {
             if ((Get-Item -LiteralPath $font).Length -lt 8) { throw ('Truncated font file: ' + $name) }
         }
     } else {
-        # the runtime (runtime\hle_pl.c) takes each font the firmware's do not give from there
+        # the runtime (engine\hle_pl.c) takes each font the firmware's do not give from there
         foreach ($name in $fonts) {
             $open = [IO.Path]::ChangeExtension($name, '.ttf')
             if (-not (Test-Path -LiteralPath (Join-Path $installRoot ('third_party\fonts_open\' + $open)) -PathType Leaf)) {

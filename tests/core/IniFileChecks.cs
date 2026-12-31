@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The settings files' writer both launchers share (OpenSmash.Core IniFile.cs) on made-up files: edits made as the game's
-// settings menu makes them (runtime/hle_settings.c settings_ini_set; tests/test_launcher_ini.py holds the same rules for
+// settings menu makes them (engine/hle_settings.c settings_ini_set; tests/test_launcher_ini.py holds the same rules for
 // tools/launcher.ps1): a value's comment and the other lines kept, CRLF kept, a new key after its section's last line,
 // nothing written when the value is already there, no .tmp file left.
 using System;

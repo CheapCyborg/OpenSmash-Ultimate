@@ -1,4 +1,4 @@
-"""The lifter (tools/lift.py) and the runtime contract (runtime/recomp.h) on a weakly ordered host
+"""The lifter (tools/lift.py) and the runtime contract (engine/recomp.h) on a weakly ordered host
 such as arm64 macOS: every load-acquire becomes a sequentially consistent load (lda*), dc zva the
 rt_zva helper (which adds RT_MEMBASE, as every guest memory helper does), a guest setjmp the host's
 cheapest setjmp (RT_SETJMP) - and nothing else changes. On an arm64 Mac the helpers and lifted code
@@ -139,7 +139,7 @@ class SystemTests(unittest.TestCase):
 
     def test_recomp_h_lda_is_seq_cst(self):
         """C's acquire would be ldapr on arm64 (RCpc): too weak for the guest's ldar after stlr."""
-        text = (ROOT / 'runtime' / 'recomp.h').read_text(encoding='utf-8')
+        text = (ROOT / 'engine' / 'recomp.h').read_text(encoding='utf-8')
         self.assertIn('static inline T lda##N(u64 a) { return __atomic_load_n((T *)RT_HOST(a), __ATOMIC_SEQ_CST); }', text)
         # (and off macOS the offset is no code at all)
         self.assertRegex(text, r'#else\n#define RT_MEMBASE 0ull\n#define RT_HOST\(a\) \(\(void \*\)\(uintptr_t\)\(a\)\)\n#endif')
@@ -147,7 +147,7 @@ class SystemTests(unittest.TestCase):
     def test_recomp_h_pair_helpers_are_seq_cst(self):
         """ldaxp after stlr, off x86-64 (tests/test_exclusive_pairs.py): lda128 is a fence, then a seq_cst load (a
         seq_cst ldp alone is ldp; dmb, which may pass an earlier stlr); stxp's cas128 is seq_cst, as cas is."""
-        text = (ROOT / 'runtime' / 'recomp.h').read_text(encoding='utf-8')
+        text = (ROOT / 'engine' / 'recomp.h').read_text(encoding='utf-8')
         arm = text.partition('#define RT_CX16')[2].partition('#else\n')[2].partition('#endif')[0]
         self.assertRegex(arm, r'static inline u128 lda128\(u64 a\) \{\n    __atomic_thread_fence\(__ATOMIC_SEQ_CST\);.*\n'
                               r'    return __atomic_load_n\(\(u128 \*\)RT_HOST\(a\), __ATOMIC_SEQ_CST\);\n\}')
@@ -304,7 +304,7 @@ class MacBuildTests(unittest.TestCase):
         shutil.rmtree(cls.dir, ignore_errors=True)
 
     def cc(self, *args):
-        r = subprocess.run([CLANG, *MAC_CFLAGS, '-I', str(ROOT / 'runtime'), *args], capture_output=True, text=True, timeout=300)
+        r = subprocess.run([CLANG, *MAC_CFLAGS, '-I', str(ROOT / 'engine'), *args], capture_output=True, text=True, timeout=300)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         return r
 

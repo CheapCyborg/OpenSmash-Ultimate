@@ -37,7 +37,7 @@ static class SetupPadChecks
     public static void Run(string temporary)
     {
         string at = Path.Combine(temporary, "setup-by-pad"), root = Path.Combine(at, "OpenSmash"), games = Path.Combine(at, "game"), keys = Path.Combine(at, "keys");
-        foreach (string folder in new[] { Path.Combine(root, "runtime"), Path.Combine(root, "tools"), Path.Combine(root, "config"), games, keys, Path.Combine(at, "empty") }) Directory.CreateDirectory(folder);
+        foreach (string folder in new[] { Path.Combine(root, "engine"), Path.Combine(root, "tools"), Path.Combine(root, "config"), games, keys, Path.Combine(at, "empty") }) Directory.CreateDirectory(folder);
         File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), ""); File.WriteAllText(Path.Combine(keys, "prod.keys"), "synthetic"); File.WriteAllText(Path.Combine(games, "made up.nsp"), "");
         var first = new SetupChecks.Page(["--first-run"], root);
         try { Download(first, at); } finally { first.Window.Close(); }
@@ -106,7 +106,7 @@ static class SetupPadChecks
     static void Installed(string temporary)
     {
         string root = Path.Combine(temporary, "setup-by-pad-built");
-        foreach (string d in new[] { "tools", "runtime", "build", "mods", "config" }) Directory.CreateDirectory(Path.Combine(root, d));
+        foreach (string d in new[] { "tools", "engine", "build", "mods", "config" }) Directory.CreateDirectory(Path.Combine(root, d));
         File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), ""); string game = new Project(root, Project.CurrentPlatform).GameExecutable; Directory.CreateDirectory(Path.GetDirectoryName(game)!); File.WriteAllText(game, "stand-in");
         foreach (string script in new[] { "build_game.py", "rebuild-all.ps1" }) File.WriteAllText(Path.Combine(root, "tools", script), "");
         var p = new SetupChecks.Page([], root); var s = p.S; s.SaveDiskSupported = true;

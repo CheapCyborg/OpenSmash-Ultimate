@@ -49,7 +49,7 @@ static class LongRunChecks
 
     static void Made(string root)
     {
-        foreach (string d in new[] { "tools/linux", "runtime", "config", "build", "mods", "dump/modules", "save" }) Directory.CreateDirectory(Path.Combine(root, d));
+        foreach (string d in new[] { "tools/linux", "engine", "config", "build", "mods", "dump/modules", "save" }) Directory.CreateDirectory(Path.Combine(root, d));
         void Put(string file, string text) => File.WriteAllText(Path.Combine(root, file), text);
         Put("tools/os_mods.py", StartChecks.Mods); Put("status.json", "{\"mods\":[],\"needs_build\":\"\",\"needs_refresh\":\"\",\"needs_build_vanilla\":\"\"}");
         Put("mods/mods.json", "{\"mods\":{}}"); Put("data.arc", ""); Put("dump/modules/romfs.cfg", Path.Combine(root, "data.arc") + "\n0\n"); Put("tools/source_version.txt", Mine);
@@ -351,7 +351,7 @@ while True:
     {
         Made(root); string In(string file) => Path.Combine(root, file); Environment.SetEnvironmentVariable("OPENSMASH_UPDATE_CHANNEL", null); net.Way = Way.Good;
         net.Text[Repo + "/releases/latest"] = ("{\"tag_name\":\"v99.0.0\"}", ""); net.Text[Repo + "/compare/" + Mine + "..." + Newer] = ("{\"status\":\"ahead\",\"ahead_by\":3}", "");
-        const string fine = "{\"mods\":[],\"needs_build\":\"\",\"needs_refresh\":\"\",\"needs_build_vanilla\":\"\"}", stale = "{\"mods\":[],\"needs_build\":\"runtime/a.c is newer than the game\",\"needs_refresh\":\"\",\"needs_build_vanilla\":\"\"}";
+        const string fine = "{\"mods\":[],\"needs_build\":\"\",\"needs_refresh\":\"\",\"needs_build_vanilla\":\"\"}", stale = "{\"mods\":[],\"needs_build\":\"engine/a.c is newer than the game\",\"needs_refresh\":\"\",\"needs_build_vanilla\":\"\"}";
         // (it names what it reads the commit from, as every one since 0.5.6: without the word the launcher takes it for an older one, OldInstaller.SourcesFirst)
         File.WriteAllText(In("tools/linux/install_linux.py"), "def step_python(options): pass  # OPENSMASH_UPDATE_COMMIT\n"); File.WriteAllText(In("fine.json"), fine); File.WriteAllText(In("tools/shader_aot.py"), "");
         File.WriteAllText(In("tools/linux/install.sh"), "cd \"$(dirname \"$0\")/../..\"\necho \"$1\" >> updated\n[ -f fails ] && exit 1\ncase \"$1\" in --update-only) echo " + Newer + " > tools/source_version.txt;; *) cp fine.json status.json;; esac\nexit 0\n");
@@ -468,7 +468,7 @@ while True:
         // (what an opening shows, in order, the question answered with Later; and how many builds it began)
         (string Shown, int Builds) Start(bool stopped = true)
         {
-            File.Delete(In("built")); if (stopped) { UpdateState.Mark(marker, Mine); File.WriteAllText(In("status.json"), "{\"mods\":[],\"needs_build\":\"runtime/a.c is newer than the game\",\"needs_refresh\":\"\",\"needs_build_vanilla\":\"\"}"); }
+            File.Delete(In("built")); if (stopped) { UpdateState.Mark(marker, Mine); File.WriteAllText(In("status.json"), "{\"mods\":[],\"needs_build\":\"engine/a.c is newer than the game\",\"needs_refresh\":\"\",\"needs_build_vanilla\":\"\"}"); }
             var window = Opened(root); var s = window.Surface; var seen = new List<string>(); var boot = (Task)Call(window, "CheckExternalChanges", true, false)!;
             void Look() { string now = Field<bool>(s, "_pluginPrompt") ? "question" : Says(s); if (now == "") return; seen.Add(now); s.Activate(now == "question" ? "plugin_prompt:cancel" : "modal:yes"); }
             Wait(() => { Look(); return boot.IsCompleted; }); Still(.2); Look(); Wait(() => Field<Task?>(window, "_staleRelease") is not { IsCompleted: false }); window.Close();

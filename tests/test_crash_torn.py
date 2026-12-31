@@ -1,5 +1,5 @@
-"""Linux: a crash whose report crashes too (the walk of a ruined stack, runtime/host.c's on_fault) still leaves the first
-fault's signal, place, address, stack words and what lies where, in the log and in the report file (runtime/crash_torn.h).
+"""Linux: a crash whose report crashes too (the walk of a ruined stack, engine/host.c's on_fault) still leaves the first
+fault's signal, place, address, stack words and what lies where, in the log and in the report file (engine/crash_torn.h).
 The planted fault is the game's own (SSBU_CRASH_TEST=<seconds>,stack), the handler here goes host.c's way: the walk first."""
 from pathlib import Path
 import platform
@@ -60,7 +60,7 @@ class TornReportTests(unittest.TestCase):
         cls.addClassCleanup(cls.tmp.cleanup)
         cls.dir = Path(cls.tmp.name)
         (cls.dir / 't.c').write_text(SRC)
-        subprocess.run([CC, '-O2', '-Wall', '-Wextra', '-Werror', '-Wno-array-bounds', '-I', str(ROOT / 'runtime'), '-o', str(cls.dir / 'the program'), str(cls.dir / 't.c')], check=True)
+        subprocess.run([CC, '-O2', '-Wall', '-Wextra', '-Werror', '-Wno-array-bounds', '-I', str(ROOT / 'engine'), '-o', str(cls.dir / 'the program'), str(cls.dir / 't.c')], check=True)
 
     def run_it(self, *more):
         report = self.dir / f'report{len(more)}.txt'
@@ -87,7 +87,7 @@ class TornReportTests(unittest.TestCase):
         self.assertEqual((r.returncode, said), (5, ''))
 
     def test_the_game_uses_it(self):
-        host = (ROOT / 'runtime' / 'host.c').read_text(encoding='utf-8')
+        host = (ROOT / 'engine' / 'host.c').read_text(encoding='utf-8')
         handler = host[host.index('static void on_fault(int sig'):]
         self.assertLess(handler.index('torn_report('), handler.index('backtrace(frames, 64)'))
         self.assertLess(handler.index('first = (TornFault)'), handler.index('backtrace(frames, 64)'))

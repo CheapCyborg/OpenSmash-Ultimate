@@ -1,4 +1,4 @@
-"""The sound over a rollback (runtime/ipc_audio.c: append, feed, audio_rb_save, audio_rb_load), compiled into a small
+"""The sound over a rollback (engine/ipc_audio.c: append, feed, audio_rb_save, audio_rb_load), compiled into a small
 program with a made-up mixer and output device on a clock of its own (Windows: the file's Windows half).
 
 Each sample says where it belongs (left: its place in the mixer's own time) and which run mixed it (right). Whatever

@@ -1,12 +1,12 @@
 /* Exercise the real frame handlers with a synthetic game/controller, without game files. */
-#include "../../runtime/hle_mod_refresh.c"
+#include "../../engine/hle_mod_refresh.c"
 static u32 material_memory_queries;
 static SIZE_T material_query(LPCVOID address, MEMORY_BASIC_INFORMATION *info, SIZE_T length) {
     material_memory_queries++;
     return VirtualQuery(address, info, length);
 }
 #define VirtualQuery material_query
-#include "../../runtime/hle_mod_material.c"
+#include "../../engine/hle_mod_material.c"
 #undef VirtualQuery
 
 static char test_build_id[] = "21450C647B8C5940ED5B68218EA128FD3C5D597D";

@@ -3,7 +3,7 @@
 system call (an `svc`: Raichu's moveset, svcQueryMemory) calls rt_svc; without it in the stub its
 DLL does not link ("undefined symbol: rt_svc") and the mod never runs. On Windows the stub and a
 made-up translated module are compiled and linked as cache_mod_plugins does it (cc.compile_command
-with GAME_CFLAGS, cc.link_library), and a host binds the DLL as runtime/host.c load_plugin_dlls
+with GAME_CFLAGS, cc.link_library), and a host binds the DLL as engine/host.c load_plugin_dlls
 does; elsewhere with mingw-w64, the host run under wine. Skipped without those."""
 import os
 from pathlib import Path
@@ -36,7 +36,7 @@ const RtModule rt_module_madeup = {"madeup"};
 __declspec(dllexport) void madeup_query_memory(Cpu *c) { rt_svc(c, 6); }
 '''
 
-# the runtime's side: binds the DLL as runtime/host.c load_plugin_dlls does, then runs the function
+# the runtime's side: binds the DLL as engine/host.c load_plugin_dlls does, then runs the function
 HOST = r'''
 #include <windows.h>
 #include <stdio.h>
@@ -75,7 +75,7 @@ class PluginBindTests(unittest.TestCase):
         """'' when the plugin's DLL linked, else the compiler's or linker's output."""
         dll = self.dir / "madeup.dll"
         if os.name != "nt":
-            r = subprocess.run([GCC, "-shared", "-O1", "-I", str(ROOT / "runtime"), "-o", str(dll),
+            r = subprocess.run([GCC, "-shared", "-O1", "-I", str(ROOT / "engine"), "-o", str(dll),
                                 str(self.dir / "module.c"), str(self.dir / "bind.c")], capture_output=True, text=True)
             return "" if r.returncode == 0 else r.stdout + r.stderr
         objs = []
@@ -95,11 +95,11 @@ class PluginBindTests(unittest.TestCase):
     def run_host(self):
         exe = self.dir / "host.exe"
         if os.name == "nt":
-            build = [cc.CLANG, "/nologo", "/O1", *cc.LINK_FLAGS, *cc.BASE_CFLAGS, "/I", str(ROOT / "runtime"),
+            build = [cc.CLANG, "/nologo", "/O1", *cc.LINK_FLAGS, *cc.BASE_CFLAGS, "/I", str(ROOT / "engine"),
                      str(self.dir / "host.c"), "/Fe" + str(exe), "/Fo" + str(self.dir) + os.sep, "/link", *cc.LINK_OPTIONS]
             run, env = [str(exe)], None
         else:
-            build = [GCC, "-O1", "-I", str(ROOT / "runtime"), "-o", str(exe), str(self.dir / "host.c")]
+            build = [GCC, "-O1", "-I", str(ROOT / "engine"), "-o", str(exe), str(self.dir / "host.c")]
             run, env = [WINE, str(exe)], {**os.environ, "WINEDEBUG": "-all", "WINEPREFIX": str(self.dir / "wp")}
         subprocess.run(build, check=True, capture_output=True, text=True)
         r = subprocess.run(run, cwd=self.dir, env=env, capture_output=True, text=True, timeout=300)

@@ -1,8 +1,8 @@
-"""The sleep behind the guest's svcSleepThread (runtime/sleep.h) through tools/dev/sleeptest.c, built with
+"""The sleep behind the guest's svcSleepThread (engine/sleep.h) through tools/dev/sleeptest.c, built with
 the platform's compiler and run: never shorter than asked, a sleep of 200 us well under the
 millisecond it used to be rounded up to, and SSBU_SLEEP=ms bringing the whole milliseconds back.
 Windows: clang-cl (skipped without it); Linux: clang; macOS (arm64, as the port): clang, with
-runtime/macos/platform.c, whose timer it sleeps on. What it measured is printed, for the CI logs."""
+engine/macos/platform.c, whose timer it sleeps on. What it measured is printed, for the CI logs."""
 from pathlib import Path
 import os
 import platform
@@ -24,7 +24,7 @@ if os.name == 'nt':
     WHY = 'needs clang-cl (deps\\llvm, or Visual Studio\'s C++ Clang tools)'
 elif sys.platform == 'darwin':
     HAVE = POSIX_CLANG is not None and platform.machine() == 'arm64'
-    WHY = 'needs clang on an arm64 Mac (the macOS port is arm64 only: runtime/macos/platform.c)'
+    WHY = 'needs clang on an arm64 Mac (the macOS port is arm64 only: engine/macos/platform.c)'
 else:
     HAVE = POSIX_CLANG is not None
     WHY = 'needs clang'
@@ -38,7 +38,7 @@ def build(out):
                 '/Fo' + os.path.join(out, 'sleeptest.obj'), '/link', *cc.LINK_OPTIONS], exe
     exe = os.path.join(out, 'sleeptest')
     if sys.platform == 'darwin':
-        rt = ROOT / 'runtime'
+        rt = ROOT / 'engine'
         return [POSIX_CLANG, '-O2', '-I', str(rt / 'macos' / 'include'), '-I', str(rt / 'linux' / 'include'), str(SRC),
                 str(rt / 'macos' / 'platform.c'), '-o', exe], exe
     return [POSIX_CLANG, '-O2', str(SRC), '-o', exe, '-pthread'], exe

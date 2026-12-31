@@ -1,4 +1,4 @@
-"""ssbu-recomp's shader translator (runtime/mx_translate.c) and its Metal Shading Language target (MxIn.target 2):
+"""ssbu-recomp's shader translator (engine/mx_translate.c) and its Metal Shading Language target (MxIn.target 2):
 tools/lifter/mxmsltest.m translates made-up Maxwell programs (no game files), compiles the MSL with Metal, makes
 pipelines of it and runs some of it on the GPU, checked against the same arithmetic done in C. Built without Metal
 (MXMSLTEST_GLSL_ONLY) it writes the OpenGL and Vulkan text of the same programs, which is how the MSL target was
@@ -14,8 +14,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SR = ROOT / 'ssbu-recomp'
-SOURCES = ['tools/lifter/mxmsltest.m', 'runtime/mx_translate.c']
-FLAGS = ['-fno-strict-aliasing', '-ffp-contract=off', '-O1', '-I', 'runtime']
+SOURCES = ['tools/lifter/mxmsltest.m', 'engine/mx_translate.c']
+FLAGS = ['-fno-strict-aliasing', '-ffp-contract=off', '-O1', '-I', 'engine']
 LIBM = [] if sys.platform in ('darwin', 'win32') else ['-lm']   # (Linux: rintf, floorf... are in libm; macOS's are in libSystem)
 
 

@@ -40,7 +40,7 @@ Today's layout; the target is in section 6 of the architecture.
 | `dev`, `tools/dev/cli.py`, `tools/build/` | The build: workspace, pinned tools, Ninja, game id, runs, tests, benchmarks |
 | `toolchain.toml` | Every outside tool, with its checksum |
 | `work/` | Everything generated. Not in git |
-| `runtime/` | The engine (C). Rollback: `hle_rb_*.c` |
+| `engine/` | The engine (C). Rollback: `hle_rb_*.c` |
 | `tools/*.py` | The recompiler, setup, mods. `tools/recomp.py` makes the game's code |
 | `OpenSmash.Avalonia/`, `OpenSmash.Core/` | The desktop app, and its logic without a window |
 | `OpenSmash.Launcher/`, `ssbu-recomp/` | Older. Not removed before phase B4: files of both are still compiled |

@@ -10,7 +10,7 @@ using OpenSmash.Core;
 namespace OpenSmash.Launcher
 {
     // Settings > DLC: the add-on content (DLC) the game sees, and adding more after the install without setting the game up
-    // again. The game reads only a list, dump\modules\aoc.cfg (runtime/hle_env.c: one "<index> <title id> v<version> ..." a
+    // again. The game reads only a list, dump\modules\aoc.cfg (engine/hle_env.c: one "<index> <title id> v<version> ..." a
     // line): Smash's DLC fighters, stages and music are data of the 13.0.5 update already, an owned add-on content only
     // turns them on. Adding DLC = tools/nca.py aoc-cfg --merge over the files the player picks (.nsp, .xci with the DLC in it,
     // .nsz, or an installed-content folder of .nca files): it opens only each package's metadata NCA, checks that it is an

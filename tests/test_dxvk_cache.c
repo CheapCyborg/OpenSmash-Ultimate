@@ -1,8 +1,8 @@
-/* (tests/test_dxvk_cache.py) runtime/linux/dxvk_cache.h from a command line */
+/* (tests/test_dxvk_cache.py) engine/linux/dxvk_cache.h from a command line */
 #ifdef __linux__
 #define _GNU_SOURCE
 #endif
-#include "../runtime/linux/dxvk_cache.h"
+#include "../engine/linux/dxvk_cache.h"
 #include <stdlib.h>
 
 int main(int argc, char **argv) {

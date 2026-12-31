@@ -25,7 +25,7 @@ static class ModsChecks
     public static void Run(string temporary, string? pictures)
     {
         string root = Path.Combine(temporary, "mods-checks");
-        foreach (string d in new[] { "tools", "runtime", "build", "pictures" }) Directory.CreateDirectory(Path.Combine(root, d));
+        foreach (string d in new[] { "tools", "engine", "build", "pictures" }) Directory.CreateDirectory(Path.Combine(root, d));
         File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), "");
         string game = new Project(root, Project.CurrentPlatform).GameExecutable; Directory.CreateDirectory(Path.GetDirectoryName(game)!); File.WriteAllText(game, "stand-in");
         string At(string name) => Path.Combine(root, "pictures", name);

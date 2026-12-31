@@ -1,4 +1,4 @@
-"""runtime/hle_fiber.c "THE STACKS KEPT FOR THE SAVESTATES, GIVEN BACK" (SSBU_RB_FIBER_FREE): tools/dev/fibertest.c, the real file
+"""engine/hle_fiber.c "THE STACKS KEPT FOR THE SAVESTATES, GIVEN BACK" (SSBU_RB_FIBER_FREE): tools/dev/fibertest.c, the real file
 with coroutines of its own, and where the runtime asks for the sweeps."""
 import os
 from pathlib import Path
@@ -20,17 +20,17 @@ else:
 
 
 def build(folder, fiber_c=None):
-    """fibertest; fiber_c: another file in place of runtime/hle_fiber.c."""
+    """fibertest; fiber_c: another file in place of engine/hle_fiber.c."""
     src = str(ROOT / 'tools' / 'dev' / 'fibertest.c')
     exe = os.path.join(folder, 'fibertest.exe' if os.name == 'nt' else 'fibertest')
     other = [f'-DFIBER_C="{Path(fiber_c).as_posix()}"'] if fiber_c else []
     if os.name == 'nt':
-        cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I' + str(ROOT / 'runtime'), *other, src, '/Fe' + exe,
+        cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I' + str(ROOT / 'engine'), *other, src, '/Fe' + exe,
                '/Fo' + os.path.join(folder, 'fibertest.obj'), '/link', *cc.LINK_OPTIONS]
     else:
-        layer = ['runtime/linux/win32.c']   # (the platform layer)
-        layer += ['runtime/macos/memory.c', 'runtime/macos/platform.c', 'runtime/macos/fiber.c', 'runtime/macos/fiber_arm64.S'] if sys.platform == 'darwin' else ['-lpthread']
-        cmd = ['clang', '-O1', '-w', '-I', 'runtime/macos/include', '-I', 'runtime/linux/include', '-I', 'runtime', *other, src, *layer, '-o', exe]
+        layer = ['engine/linux/win32.c']   # (the platform layer)
+        layer += ['engine/macos/memory.c', 'engine/macos/platform.c', 'engine/macos/fiber.c', 'engine/macos/fiber_arm64.S'] if sys.platform == 'darwin' else ['-lpthread']
+        cmd = ['clang', '-O1', '-w', '-I', 'engine/macos/include', '-I', 'engine/linux/include', '-I', 'engine', *other, src, *layer, '-o', exe]
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     if r.returncode:
         raise AssertionError('fibertest.c did not build:\n' + r.stdout + r.stderr)
@@ -45,7 +45,7 @@ class FiberStackTests(unittest.TestCase):
             self.assertEqual((r.returncode, r.stdout.strip()), (0, 'ok'), r.stdout + r.stderr[-3000:])
 
     def test_asked_for_at_every_safe_point_outside_a_fight(self):
-        core = (ROOT / 'runtime' / 'hle_rb_core.c').read_text(encoding='utf-8')
+        core = (ROOT / 'engine' / 'hle_rb_core.c').read_text(encoding='utf-8')
         at = core.index('static void safe_point(Cpu *c, uintptr_t sp) {')
         outside = core[at:core.index('\n        return;\n', at)]   # (the part of a safe point with no fight on)
         self.assertIn('fiber_rb_sweep(64);', outside)
@@ -53,7 +53,7 @@ class FiberStackTests(unittest.TestCase):
         self.assertEqual(core.count('fiber_rb_sweep(64);'), 1, 'never in a fight')
 
     def test_in_a_fight_never_in_a_rollback(self):
-        core = (ROOT / 'runtime' / 'hle_rb_core.c').read_text(encoding='utf-8')
+        core = (ROOT / 'engine' / 'hle_rb_core.c').read_text(encoding='utf-8')
         step = core[core.index('static void net_step(Cpu *c, u64 frame) {'):]
         call = step.index('fiber_rb_sweep_fight(caught_up || rbn_peek_mismatch());')
         self.assertLess(step.index('\n    if (rb_fast > 0) return;\n    if (net_mode == 2) {'), call, 'not while frames run again')

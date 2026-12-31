@@ -83,7 +83,7 @@ static class HdrChecks
         string root = Path.Combine(temporary, "hdr-card");
         string At(params string[] parts) => Path.Combine([root, .. parts]);
         void Put(string text, params string[] parts) { Directory.CreateDirectory(Path.GetDirectoryName(At(parts))!); File.WriteAllText(At(parts), text); }
-        Directory.CreateDirectory(At("runtime"));
+        Directory.CreateDirectory(At("engine"));
         Put(Tool, "tools", "os_mods.py"); Put(Tool, "tools", "hdr.py");
         void Pin(string version, string sha) => Put($$"""{"version": "{{version}}", "package": {"size": 1395750546, "sha256": "{{sha}}"}, "deltas": [{"from": "v0.50.12", "size": 73400320}]}""", "tools", "hdr_pin.json");
         void Fake(string json = "{}") => Put(json, "fake.json");

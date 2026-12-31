@@ -1,9 +1,9 @@
 /* For tests/test_fs_journal.py: fstest built with this header included first in every source
- * (clang -include, so runtime/linux/win32.c's write-through moves as well as hle_fs.c), where
+ * (clang -include, so engine/linux/win32.c's write-through moves as well as hle_fs.c), where
  * SSBU_FS_DIRSYNC=einval or =eio makes every flush of a folder - fsync, and F_FULLFSYNC on macOS -
  * fail with that error: a file system that cannot flush folders, or a disk failing. Files flush
  * as usual. POSIX only (Windows flushes no folder). */
-#ifndef _GNU_SOURCE   /* (as runtime/linux/win32.c has it: this comes first, and glibc's headers read it once) */
+#ifndef _GNU_SOURCE   /* (as engine/linux/win32.c has it: this comes first, and glibc's headers read it once) */
 #define _GNU_SOURCE 1
 #endif
 #include <errno.h>

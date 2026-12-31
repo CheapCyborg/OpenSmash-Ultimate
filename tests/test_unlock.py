@@ -234,7 +234,7 @@ class UnlockTests(unittest.TestCase):
 
 class UnfinishedSaveTests(unittest.TestCase):
     """The game stopped mid-commit leaves save/<user>.commit, and its next start finishes that commit
-    (runtime/hle_fs.c), which could write over an unlock made before: unlock_all.py refuses."""
+    (engine/hle_fs.c), which could write over an unlock made before: unlock_all.py refuses."""
 
     def test_refused(self):
         temp = tempfile.TemporaryDirectory(prefix='unlock-test-', dir=WORK)

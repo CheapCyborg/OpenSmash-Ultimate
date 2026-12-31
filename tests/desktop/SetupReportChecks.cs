@@ -25,7 +25,7 @@ static class SetupReportChecks
 
     public static void Run(string temporary)
     {
-        string repo=Path.Combine(temporary,"setup-reports");Directory.CreateDirectory(Path.Combine(repo,"tools"));Directory.CreateDirectory(Path.Combine(repo,"runtime"));
+        string repo=Path.Combine(temporary,"setup-reports");Directory.CreateDirectory(Path.Combine(repo,"tools"));Directory.CreateDirectory(Path.Combine(repo,"engine"));
         File.WriteAllText(Path.Combine(repo,"tools","os_mods.py"),"");
         File.WriteAllText(Path.Combine(repo,"tools","source_version.txt"),"cab62fe"+new string('1',33)+" 2026-11-27\n");
         string request=Path.Combine(temporary,"setup-report-request.json");

@@ -1,4 +1,4 @@
-/* Rollback netplay's netcode, runtime/hle_rb_net.c, alone (from Piaka11's WindowSmash PR #103, GPL-3.0).
+/* Rollback netplay's netcode, engine/hle_rb_net.c, alone (from Piaka11's WindowSmash PR #103, GPL-3.0).
  * M5: rb_net.c alone. Two peers run a toy fight (a state hashed from both pads each frame) over a
  * link that drops, delays and reorders messages; each rolls back on its wrong guesses. Passes when
  * both peers' confirmed states agree frame by frame, equal a run with every pad known, and no
@@ -7,12 +7,12 @@
  * and the host passes every other peer's messages on to the rest (as received: the same bytes, again
  * lost, delayed and reordered on the way). Usage: rbnettest <delay> [-|slow|norollback|leave] [players].
  * Built and run by tests/test_rb_net.py (clang-cl on Windows, clang elsewhere; no game):
- *   clang-cl /nologo /O2 tools\dev\rbnettest.c runtime\hle_rb_net.c /Febuild\rbnettest.exe */
+ *   clang-cl /nologo /O2 tools\dev\rbnettest.c engine\hle_rb_net.c /Febuild\rbnettest.exe */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "../../runtime/hle_rb_net.h"
-#include "../../runtime/competitive_rule.h"
+#include "../../engine/hle_rb_net.h"
+#include "../../engine/competitive_rule.h"
 #ifdef _WIN32
 static void rb_setenv(const char *k, const char *v) { char t[128]; snprintf(t, sizeof t, "%s=%s", k, v); _putenv(t); }
 #else

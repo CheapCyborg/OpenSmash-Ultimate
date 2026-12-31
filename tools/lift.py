@@ -122,7 +122,7 @@ def store_marks():
     return marks.on()
 
 
-MARK_REACH = 128   # (runtime/recomp.h RT_MARK_REACH)
+MARK_REACH = 128   # (engine/recomp.h RT_MARK_REACH)
 _RE_STORE, _RE_DEF, _RE_TO = re.compile(r"\bst(v?\d+)\("), re.compile(r"\bX\((\d+)\) = (?!=)"), re.compile(r"\bgoto L_([0-9a-f]+)\b")
 
 
@@ -320,7 +320,7 @@ class Lifter(SimdMixin):
         # of functions that do so at each of their calls
         self.exact_callees = exact_callees or set()
         self.exact_callers = exact_callers or set()
-        # and of the hookable functions: each is reached only through its slot (runtime/hookable.h)
+        # and of the hookable functions: each is reached only through its slot (engine/hookable.h)
         self.hookable = hookable or set()
         self.patches = patches or {}   # offset -> [words] lifted in place of the instruction (recomp.CODE_PATCHES)
         self.entries = entries   # set of known function entry offsets
@@ -440,7 +440,7 @@ class Lifter(SimdMixin):
     def entry(self, start):
         """The head of the definition that guest code reaching start runs: f_<address>, or for a
         hookable function its slot, f_<address> calling through it, and the function itself,
-        f_<address>_body, out of line (runtime/hookable.h)."""
+        f_<address>_body, out of line (engine/hookable.h)."""
         if start not in self.hookable:
             return f"void f_{self.base + start:x}(Cpu *c)"
         a = f"{self.base + start:x}"

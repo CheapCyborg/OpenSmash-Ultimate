@@ -38,7 +38,7 @@ def real_toolchain():
     return tc
 
 
-def stub_toolchain(runtime=ROOT / 'runtime', sdl3_dir=ROOT / 'deps' / 'SDL3'):
+def stub_toolchain(runtime=ROOT / 'engine', sdl3_dir=ROOT / 'deps' / 'SDL3'):
     """What build_mac.py takes from the toolchain, with no compiler behind it."""
     tc = types.ModuleType('toolchain')
     tc.AR, tc.CLANG, tc.CODESIGN, tc.NM = 'ar', 'clang', '/usr/bin/codesign', 'nm'
@@ -196,8 +196,8 @@ class BuildMacTests(unittest.TestCase):
         self.assertEqual(self.ns['OUT'], str(out))
         self.assertEqual(self.ns['EXE'], str(out / 'OpenSmash.app' / 'Contents' / 'MacOS' / 'ssbu'))
         inc = self.ns['RUNTIME_INCLUDES']
-        self.assertEqual(inc, ['-I', str(ROOT / 'runtime' / 'macos' / 'include'), '-I', str(ROOT / 'runtime' / 'linux' / 'include'),
-                               '-I', str(ROOT / 'runtime'), '-I', str(out / 'gen'), '-F', str(ROOT / 'deps' / 'SDL3'),
+        self.assertEqual(inc, ['-I', str(ROOT / 'engine' / 'macos' / 'include'), '-I', str(ROOT / 'engine' / 'linux' / 'include'),
+                               '-I', str(ROOT / 'engine'), '-I', str(out / 'gen'), '-F', str(ROOT / 'deps' / 'SDL3'),
                                '-I', str(ROOT / 'third_party' / 'libvpx')])
         self.assertEqual(self.ns['RUNTIME_DEFINES'], ['-DSSBU_HAVE_OPUS', '-DSSBU_HAVE_VPX', '-DSSBU_HAVE_SDL3', '-DSSBU_STORE_MARKS'])
 
@@ -224,7 +224,7 @@ class BuildMacTests(unittest.TestCase):
         self.assertEqual(wrapper.read_text(), '#include "recomp.h"\nextern "C" {\n#include "%s"\n}\n'
                          % (self.tree / 'build' / 'main' / 'g0001.c'))
         for j in by_obj.values():
-            self.assertEqual(j[3], ['-I', str(ROOT / 'runtime'), '-DSSBU_STORE_MARKS'])
+            self.assertEqual(j[3], ['-I', str(ROOT / 'engine'), '-DSSBU_STORE_MARKS'])
 
     def compile(self, jobs, ns=None):
         """The jobs as compile_all does them, the compiler stood in for: each object written (an
@@ -268,7 +268,7 @@ class BuildMacTests(unittest.TestCase):
     def test_hook_slots_follow_hookable_h(self):
         """A file with hook slots includes hookable.h (tools/recomp.py): an object of one older than
         hookable.h is compiled again; the others, and objects newer than it, are kept."""
-        runtime = self.top / 'runtime'
+        runtime = self.top / 'engine'
         for n in ('recomp.h', 'module.h', 'hookable.h'):
             write(runtime / n, '#pragma once\n')
         self.ns['INTERFACE'] = str(runtime)
@@ -284,7 +284,7 @@ class BuildMacTests(unittest.TestCase):
     def test_hook_slots_looked_for_in_the_head_of_the_c(self):
         """Once hookable.h has changed, the objects of files without slots stay older than it, so they are
         asked about at every build: only the head of the C is read for that, not the whole file."""
-        runtime = self.top / 'runtime'
+        runtime = self.top / 'engine'
         for n in ('recomp.h', 'module.h', 'hookable.h'):
             write(runtime / n, '#pragma once\n')
         self.ns['INTERFACE'] = str(runtime)
@@ -416,7 +416,7 @@ class BuildMacTests(unittest.TestCase):
 
     def test_runtime_sources(self):
         """tools/source_inventory.py's for macOS, each object in its source's folder."""
-        rt = self.top / 'runtime'
+        rt = self.top / 'engine'
         for n in ('host.c', '._host.c', 'recomp.h', 'gfx/gpu.c', 'gfx/win32/gpu_window.c', 'posix/win32.c', 'posix/include/windows.h',
                   'gfx/d3d11/linux/x.c', 'macos/window.m', 'macos/._window.m', 'macos/fiber.S', 'macos/fiber.c', 'gfx/metal/gpu_metal.h'):
             write(rt / n)
@@ -506,7 +506,7 @@ class BuildMacOnMacTests(unittest.TestCase):
         self.assertEqual(len(values), overlay_atlas_size())
         self.assertTrue(all(0 <= v <= 255 for v in values))
         for source in ('gpu_overlay.c', 'macos/gpu_metal_overlay.m'):
-            overlay = (ROOT / 'runtime' / source).read_text()
+            overlay = (ROOT / 'engine' / source).read_text()
             for name, value in (('CELL_W', 24), ('CELL_H', 48), ('COLS', 'UI_FONT_COLS')):
                 self.assertRegex(overlay, rf'#define {name} {value}\b', source)
 
@@ -581,7 +581,7 @@ class BuildMacOnMacTests(unittest.TestCase):
               '__attribute__((visibility("default"))) extern const int ssbu_store_marks;\nconst int ssbu_store_marks = 1;\n')   # (tools/game_dll.py)
         write(top / 'landing.c', 'int landing_made_up;\n')
         objs = {}
-        for name, src in (('main', top / 'main.c'), ('commit', ROOT / 'runtime' / 'hle_build_commit.c'), ('game', top / 'game.c'),
+        for name, src in (('main', top / 'main.c'), ('commit', ROOT / 'engine' / 'hle_build_commit.c'), ('game', top / 'game.c'),
                           ('landing', top / 'landing.c')):
             objs[name] = str(top / (name + '.o'))
             code, out = self.tc.run([self.tc.CLANG, '-c', *self.tc.CFLAGS, str(src), '-o', objs[name]])
@@ -763,7 +763,7 @@ class TestProgramTests(unittest.TestCase):
     each exits 0 when all its checks pass. A minute or so with Metal's shader cache cold, much
     less after. (tools/mac/boottest, which shows the game's window, is run by hand.)"""
     F = ['-arch', 'arm64', '-mmacosx-version-min=14.0']
-    INCLUDES = ['-I', 'runtime/macos/include', '-I', 'runtime/linux/include', '-I', 'runtime']
+    INCLUDES = ['-I', 'engine/macos/include', '-I', 'engine/linux/include', '-I', 'engine']
 
     def build(self, *cmd):
         r = subprocess.run(['clang', *cmd], cwd=ROOT, capture_output=True, text=True)
@@ -792,12 +792,12 @@ class TestProgramTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='shimtest ') as tmp:
             f = [*self.F, '-mcpu=apple-m1', '-fno-strict-aliasing', '-ffp-contract=off', '-fno-stack-protector', '-fvisibility=hidden',
                  '-O2', *self.INCLUDES]
-            shim = ['runtime/linux/win32.c', 'runtime/macos/memory.c', 'runtime/macos/fiber.c', 'runtime/macos/fiber_arm64.S',
-                    'runtime/macos/platform.c', 'runtime/macos/profile.c']
+            shim = ['engine/linux/win32.c', 'engine/macos/memory.c', 'engine/macos/fiber.c', 'engine/macos/fiber_arm64.S',
+                    'engine/macos/platform.c', 'engine/macos/profile.c']
             host, exe = os.path.join(tmp, 'host.o'), os.path.join(tmp, 'shimtest')
-            self.build(*f, '-Dmain=rt_host_main', '-c', 'runtime/host.c', '-o', host)
-            self.build(*f, '-DSHIMTEST_HOST', 'tools/mac/shimtest.c', host, 'runtime/kernel.c', 'runtime/hle_hooks.c', 'runtime/hle_build_commit.c',
-                       'runtime/gpu_h264.c', 'runtime/linux/upnp.c', *shim, '-o', exe)
+            self.build(*f, '-Dmain=rt_host_main', '-c', 'engine/host.c', '-o', host)
+            self.build(*f, '-DSHIMTEST_HOST', 'tools/mac/shimtest.c', host, 'engine/kernel.c', 'engine/hle_hooks.c', 'engine/hle_build_commit.c',
+                       'engine/gpu_h264.c', 'engine/linux/upnp.c', *shim, '-o', exe)
             with open(os.path.join(tmp, 'ssbu.syms'), 'w') as syms:   # (the profiler's names)
                 subprocess.run(['nm', '-n', '--defined-only', exe], stdout=syms, check=True)
             out = self.run_program(exe, cwd=tmp)
@@ -807,7 +807,7 @@ class TestProgramTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='msltest ') as tmp:
             exe = os.path.join(tmp, 'msltest')
             self.build(*self.F, '-fobjc-arc', '-fno-strict-aliasing', '-ffp-contract=off', '-O1', *self.INCLUDES,
-                       'tools/mac/msltest.m', 'runtime/gpu_shader.c', '-framework', 'Metal', '-framework', 'Foundation', '-o', exe)
+                       'tools/mac/msltest.m', 'engine/gpu_shader.c', '-framework', 'Metal', '-framework', 'Foundation', '-o', exe)
             out = self.run_program(exe, 'all', cwd=tmp)
             self.assertRegex(out, r'corpus: \d+ programs, every one of the 147 encodings, .*: ok')   # (more programs as tests are added)
             self.assertRegex(out, r'gpu: \d+ checks, 0 failed')
@@ -828,9 +828,9 @@ class TestProgramTests(unittest.TestCase):
                        '-framework', 'Foundation', '-o', font)
             subprocess.run([font, os.path.join(tmp, 'overlay_font.h')], capture_output=True, check=True)
             self.build(*self.F, '-mcpu=apple-m1', '-fobjc-arc', '-fno-strict-aliasing', '-ffp-contract=off', '-O1', '-w', *self.INCLUDES,
-                       '-I', tmp, 'tools/mac/gfxtest.m', 'runtime/macos/gpu_metal.m', 'runtime/macos/gpu_metal_overlay.m',
-                       'runtime/gpu_shader.c', 'runtime/gpu_texture.c', 'runtime/linux/win32.c', 'runtime/macos/memory.c',
-                       'runtime/macos/platform.c', 'runtime/macos/fiber.c', 'runtime/macos/fiber_arm64.S', '-framework', 'Metal',
+                       '-I', tmp, 'tools/mac/gfxtest.m', 'engine/macos/gpu_metal.m', 'engine/macos/gpu_metal_overlay.m',
+                       'engine/gpu_shader.c', 'engine/gpu_texture.c', 'engine/linux/win32.c', 'engine/macos/memory.c',
+                       'engine/macos/platform.c', 'engine/macos/fiber.c', 'engine/macos/fiber_arm64.S', '-framework', 'Metal',
                        '-framework', 'QuartzCore', '-framework', 'CoreGraphics', '-framework', 'Foundation', '-o', exe)
             work = os.path.join(tmp, 'work')
             os.makedirs(work)
@@ -938,8 +938,8 @@ class BuildOnMacTests(unittest.TestCase):
 
     def test_build_is_current(self):
         port = self.port
-        for n in ('runtime/host.c', 'runtime/linux/win32.c', 'runtime/linux/include/windows.h', 'runtime/macos/window.m',
-                  'runtime/macos/include/dxgiformat.h', 'tools/recomp.py', 'tools/mac/build_mac.py', 'tools/mac/make_overlay_font.m'):
+        for n in ('engine/host.c', 'engine/linux/win32.c', 'engine/linux/include/windows.h', 'engine/macos/window.m',
+                  'engine/macos/include/dxgiformat.h', 'tools/recomp.py', 'tools/mac/build_mac.py', 'tools/mac/make_overlay_font.m'):
             write(port / n)
         old = time.time() - 100
         for dp, _d, files in os.walk(port):
@@ -951,7 +951,7 @@ class BuildOnMacTests(unittest.TestCase):
         self.assertFalse(current())   # (no SDL3.framework in the app)
         write(self.exe.parent.parent / 'Frameworks' / 'SDL3.framework' / 'SDL3')
         self.assertTrue(current())
-        for n in ('runtime/macos/window.m', 'runtime/macos/include/dxgiformat.h', 'runtime/linux/include/windows.h',
+        for n in ('engine/macos/window.m', 'engine/macos/include/dxgiformat.h', 'engine/linux/include/windows.h',
                   'tools/mac/make_overlay_font.m'):
             later = time.time() + 100
             os.utime(port / n, (later, later))
@@ -1055,7 +1055,7 @@ class BuildGameMacTests(unittest.TestCase):
         self.assertEqual(extra, ('-fsyntax-only',))
         flags = jobs[0][3]   # (#488: the check's own overlay_font.h before build-mac/gen's, which may be a stale one)
         self.assertEqual(flags[:2], ['-I', tmp])
-        sources = {os.path.relpath(j[0], ROOT / 'runtime') for j in jobs}
+        sources = {os.path.relpath(j[0], ROOT / 'engine') for j in jobs}
         self.assertIn(os.path.join('macos', 'gpu_metal.m'), sources)
         self.assertIn('host.c', sources)
         self.assertFalse([n for n in sources if n.endswith('.S')])

@@ -277,10 +277,10 @@ folder that isn't mounted, the launchers say so. The [Controls](#controls), [Set
 Run `bash install-opensmash.sh` again whenever you want the newest OpenSmash. It looks at
 what changed and builds only that: your game files aren't asked for again (they are read once,
 into `dump/`), and the game's code is compiled again only when the update changes it. An update
-of the program's own parts (the graphics, the audio, the kernel: the files in `runtime/`) compiles
+of the program's own parts (the graphics, the audio, the kernel: the files in `engine/`) compiles
 those files and links the program again, which takes minutes. An update that changes how the
 game's code is translated (a performance change to the translator, say), the header the game's
-code includes (`runtime/recomp.h`) or the compile flags, or a new compiler, compiles the game's
+code includes (`engine/recomp.h`) or the compile flags, or a new compiler, compiles the game's
 code again, once: about as long as the first build. To build from other
 game files, name them: `bash install-opensmash.sh --game <folder>`.
 
@@ -362,7 +362,7 @@ back to its last whole entry, and only one copy of the game or warm pass uses th
 to 15 seconds, then runs without it. `SSBU_DXVK_CACHE_GUARD=0` turns both off.
 
 With NVIDIA's own driver (555 or later), the Vulkan renderer lets the card fetch the vertices, on Windows too, and the driver
-compiles the programs in about half the time. Whether a card can is decided in one place (`runtime/gpu_vk_card.c`): the game asks it
+compiles the programs in about half the time. Whether a card can is decided in one place (`engine/gpu_vk_card.c`): the game asks it
 at its start, and the shader preparation asks the game (`ssbu --drawing-card`), so it makes the programs that game reads. Other cards'
 programs fetch the vertices themselves. `SSBU_VK_VERTEX_INPUT=0` or `1` decides by hand.
 

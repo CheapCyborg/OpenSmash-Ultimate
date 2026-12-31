@@ -3,7 +3,7 @@
 them, compiles the C with the game build's compiler and flags for this OS (clang-cl on Windows, the Linux build's
 x86-64 flags, the macOS build's arm64 flags) at -O2 and -O0, and compares every register, the flags, the next PC
 and the memory written, from random states with special floating-point operands. NaN results must be Arm's to
-the bit (--exact-nan, which also builds the arm64 side with runtime/recomp.h's x86 NaN checks). Skipped only where
+the bit (--exact-nan, which also builds the arm64 side with engine/recomp.h's x86 NaN checks). Skipped only where
 capstone and unicorn (tests/requirements-dev.txt) or that compiler are missing: CI has all of them.
 
 SSBU_DIFFTEST_ARGS adds difftest.py options for a deeper local run (they win over the defaults below), e.g.

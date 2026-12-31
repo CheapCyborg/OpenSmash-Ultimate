@@ -1,10 +1,10 @@
-/* Offline checks of the sleep behind the guest's svcSleepThread (runtime/sleep.h): that it never
+/* Offline checks of the sleep behind the guest's svcSleepThread (engine/sleep.h): that it never
  * ends before the time asked, on one thread or on several at once, that a sleep of 200 us takes
  * well under the millisecond the old one rounded it up to, and that SSBU_SLEEP=ms brings that back.
  *
  *   Windows: python -c "import sys; sys.path.insert(0,'tools'); import cc, subprocess; subprocess.run([cc.CLANG, '/nologo', '/O2', *cc.BASE_CFLAGS, 'tools/dev/sleeptest.c', '/Febuild/sleeptest.exe'], check=True)"
  *   Linux:   clang -O2 tools/dev/sleeptest.c -o build/sleeptest -pthread
- *   macOS:   clang -O2 -I runtime/macos/include -I runtime/linux/include tools/dev/sleeptest.c runtime/macos/platform.c -o build/sleeptest
+ *   macOS:   clang -O2 -I engine/macos/include -I engine/linux/include tools/dev/sleeptest.c engine/macos/platform.c -o build/sleeptest
  *   sleeptest early|fine, SSBU_SLEEP=ms sleeptest ms
  *
  * early: every sleep at least as long as asked, from 1 us to 2.5 ms, and on four threads at once.
@@ -29,7 +29,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "../../runtime/sleep.h"
+#include "../../engine/sleep.h"
 
 static int failures, checks;
 #define CHECK(cond, ...) do { checks++; if (!(cond)) { failures++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)

@@ -6,7 +6,7 @@
                                     [--secs 240]
 
 Each game gets a data folder of its own under --out (its save, its player id), the lobby and the referee are on 127.0.0.1,
-and SSBU_COMPETITIVE=1 is on. --seq is the scripted input (runtime/input_seq.h) that takes a game from the title to
+and SSBU_COMPETITIVE=1 is on. --seq is the scripted input (engine/input_seq.h) that takes a game from the title to
 Quickplay's search; a bot fights (SSBU_RB_NET_BOT). Without --seq the games are played by hand. Prints what each log says of the
 rule, the stage, the desyncs and the verdict; exit status 0 only when both games played the official
 rule on one stage with no desync and were given a rated verdict. A bot's match may take all of its 7:00 (SSBU_RB_TEST_TIME is no

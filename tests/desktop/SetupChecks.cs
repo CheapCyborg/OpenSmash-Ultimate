@@ -72,7 +72,7 @@ static class SetupChecks
     {
         // a project of its own, not built yet
         string root = Path.Combine(temporary, "setup-pages", "OpenSmash"), games = Path.Combine(temporary, "setup-pages", "game"), keys = Path.Combine(temporary, "setup-pages", "keys");
-        foreach (string folder in new[] { Path.Combine(root, "runtime"), Path.Combine(root, "tools"), Path.Combine(root, "config"), games, keys }) Directory.CreateDirectory(folder);
+        foreach (string folder in new[] { Path.Combine(root, "engine"), Path.Combine(root, "tools"), Path.Combine(root, "config"), games, keys }) Directory.CreateDirectory(folder);
         File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), ""); File.WriteAllText(Path.Combine(keys, "prod.keys"), "synthetic"); File.WriteAllText(Path.Combine(games, "made up.nca"), "synthetic");
 
         var first = new Page(["--first-run"], root);
@@ -175,7 +175,7 @@ static class SetupChecks
         p.S.FinishBootstrap(note: "Download cancelled. Nothing was changed."); p.Step(); Check(p.Chosen == "bootstrap:download" && p.Get<string>("_bootstrapError") == "" && p.Get<string>("_help").StartsWith("Download cancelled"), "setup: a cancelled download is not an error");
         // (what is in the folder already)
         string places = Path.Combine(temporary, "setup-places"), taken = Path.Combine(places, "taken"), here = Path.Combine(places, "here"); Directory.CreateDirectory(Path.Combine(taken, "OpenSmash")); File.WriteAllText(Path.Combine(taken, "OpenSmash", "other.txt"), "synthetic");
-        foreach (string d in new[] { "runtime", "tools" }) Directory.CreateDirectory(Path.Combine(here, "OpenSmash", d)); File.WriteAllText(Path.Combine(here, "OpenSmash", "tools", "os_mods.py"), "");
+        foreach (string d in new[] { "engine", "tools" }) Directory.CreateDirectory(Path.Combine(here, "OpenSmash", d)); File.WriteAllText(Path.Combine(here, "OpenSmash", "tools", "os_mods.py"), "");
         p.S.SetBootstrapParent(taken); p.Step(); p.Asked.Clear(); p.Set("_setupSel", "bootstrap:download"); p.Press("south"); Check(p.Chosen == "bootstrap:browse" && p.Asked.Count == 0, "setup: a folder with other files in it is not downloaded into"); p.Clear("folder with other files");
         p.S.SetBootstrapParent(here); p.Step(); Check(p.S.BootstrapHere, "setup: an OpenSmash that is there already is opened"); p.S.SetBootstrapParent(Directory.CreateDirectory(Path.Combine(places, "empty")).FullName); p.Step(); Check(!p.S.BootstrapHere, "setup: and an empty place is free");   // (not the run's own folder: in the whole run that is an OpenSmash itself, which is opened now)
         p.S.FinishBootstrap("Synthetic connection failure."); p.Step(); p.Clear("stopped download"); p.Reach("stopped download", w => p.Key(Arrow(w)));

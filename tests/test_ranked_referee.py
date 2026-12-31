@@ -123,8 +123,8 @@ class Served(unittest.TestCase):
                 srv.server_close()
 
     def test_the_rule_is_the_games(self):
-        self.assertIn(f"#define CR_OFFICIAL_HASH 0x{rr.RULE}u", (ROOT / "runtime" / "competitive_rule.h").read_text(encoding="utf-8"))
-        text = (ROOT / "runtime" / "hle_competitive.c").read_text(encoding="utf-8")
+        self.assertIn(f"#define CR_OFFICIAL_HASH 0x{rr.RULE}u", (ROOT / "engine" / "competitive_rule.h").read_text(encoding="utf-8"))
+        text = (ROOT / "engine" / "hle_competitive.c").read_text(encoding="utf-8")
         for s in rr.STAGES:
             self.assertIn(f'"{s}"', text)
 

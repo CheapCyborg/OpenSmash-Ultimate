@@ -1,5 +1,5 @@
 """macOS: what `shader_aot.py --state` answers there, and the preparation it asks for: Metal's archives of every listed pipeline, made
-by the game's own program without playing (`ssbu --warm-shaders <cache>`, runtime/macos/gpu_metal_ready.h). prepared.json is the other systems'
+by the game's own program without playing (`ssbu --warm-shaders <cache>`, engine/macos/gpu_metal_ready.h). prepared.json is the other systems'
 (tools/shader_ready.py): after a macOS update, on another Mac, with another list or translator, the launcher prepares again before Play.
 A program that has no such pass answers "none", and so does SSBU_SHADER_READY=0: Play is open and the game makes them itself."""
 import contextlib
@@ -43,7 +43,7 @@ def parts(root, cache, cards=None):
     """What the archives depend on (shader_ready.key_of). None: a file that says it is missing. (Not in it: the archives' own form,
     gpu_metal_ready.h ReadyHead. Whoever changes that adds it here, or --state says ready while the game reads none of them.)"""
     try:
-        with open(os.path.join(root, "runtime", "gpu_shader_cache.h"), encoding="utf-8") as f:
+        with open(os.path.join(root, "engine", "gpu_shader_cache.h"), encoding="utf-8") as f:
             text = f.read()
         version = [re.search(p, text).group(1) for p in (r"#define SHADER_CACHE_VERSION (\d+)", r"#define SHADER_CACHE_MSL_VERSION \(SHADER_CACHE_VERSION \* 100 \+ (\d+)\)")]
     except (OSError, AttributeError):

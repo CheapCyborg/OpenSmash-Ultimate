@@ -1,12 +1,12 @@
-"""The native kernel's memory mappings (runtime/kernel.c's svcMapMemory and svcUnmapMemory) through
+"""The native kernel's memory mappings (engine/kernel.c's svcMapMemory and svcUnmapMemory) through
 tools/dev/maptest.c, with no game: a mapping's pages at its destination and back in its source after
 the unmap, the destination freed and the renderer told, mappings side by side and from neighbouring
 sources, more mappings than slots, sources in the alias area and in a module, the status line's
 counts; with SSBU_MAP_GUARD=1 the source also inaccessible while mapped (on macOS its 16 KiB pages
 wholly inside it), and only where the switch says, and kernel_read64 refusing it; without it (unset,
 or another value) accessible, as before. Built with the platform's compiler: clang-cl on Windows (as
-tests/test_clock.py builds clocktest.c), clang with the platform layer elsewhere (runtime/linux/win32.c, with runtime/macos/'s
-memory and platform parts on macOS; the Windows types from runtime/macos/include on both). Skipped
+tests/test_clock.py builds clocktest.c), clang with the platform layer elsewhere (engine/linux/win32.c, with engine/macos/'s
+memory and platform parts on macOS; the Windows types from engine/macos/include on both). Skipped
 where there is no such compiler, and on hosts the platform layer is not written for (Linux on
 x86-64 and macOS on Apple silicon only, as the game)."""
 from pathlib import Path
@@ -27,7 +27,7 @@ if os.name == 'nt':
 else:
     HAVE_CLANG = shutil.which('clang') is not None and platform.machine() in (('arm64',) if sys.platform == 'darwin' else ('x86_64', 'AMD64'))
 # (its emmintrin.h and the like are Arm's: on Linux the folder comes after the compiler's own headers)
-MAC_TYPES = ['-I' if sys.platform == 'darwin' else '-idirafter', 'runtime/macos/include']
+MAC_TYPES = ['-I' if sys.platform == 'darwin' else '-idirafter', 'engine/macos/include']
 
 
 def build(folder):
@@ -40,12 +40,12 @@ def build(folder):
                '/link', *cc.LINK_OPTIONS, '/HIGHENTROPYVA:NO']
     else:
         exe = os.path.join(folder, 'maptest')
-        layer = ['runtime/linux/win32.c']   # (the platform layer)
+        layer = ['engine/linux/win32.c']   # (the platform layer)
         if sys.platform == 'darwin':
-            layer += ['runtime/macos/memory.c', 'runtime/macos/platform.c']
+            layer += ['engine/macos/memory.c', 'engine/macos/platform.c']
         else:
             layer += ['-lpthread']
-        cmd = ['clang', '-O1', '-w', *MAC_TYPES, '-I', 'runtime/linux/include', '-I', 'runtime', src, *layer, '-o', exe]
+        cmd = ['clang', '-O1', '-w', *MAC_TYPES, '-I', 'engine/linux/include', '-I', 'engine', src, *layer, '-o', exe]
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     if r.returncode:
         raise AssertionError('maptest.c did not build:\n' + r.stdout + r.stderr)

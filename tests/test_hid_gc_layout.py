@@ -18,7 +18,7 @@ class GcStateLayoutTests(unittest.TestCase):
         ours = os.name == 'nt' and not compiler and (os.path.exists(cc.CLANG) or shutil.which(cc.CLANG))   # (clang-cl)
         if not compiler and not ours:
             self.skipTest('C compiler not installed')
-        source = (ROOT / 'runtime/hle_hid.c').read_text()
+        source = (ROOT / 'engine/hle_hid.c').read_text()
         begin = source.index('static void npad_state(')
         end = source.index('\nHLE(', begin)
         harness = r'''

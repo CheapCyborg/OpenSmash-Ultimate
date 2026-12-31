@@ -82,7 +82,7 @@ static class BootstrapChecks
             foreach(string v in new[]{"0.6.4-rc.3","0.6.4-rc.4","0.6.4","0.6.5"})published.Remove(v);
             api=web=false;check(await Own("0.6.4-rc.2",rc,"0.6.4")=="","GitHub not answering: this version's own folder goes on");
             check((got=await Own("0.6.4-rc.2",november)).Contains("GitHub did not answer"),"an older one is not built as it is ("+got+")");api=web=true;
-            Directory.CreateDirectory(Path.Combine(dir,"runtime"));File.WriteAllText(Path.Combine(dir,"tools","os_mods.py"),"");var linux=new Project(dir,DesktopPlatform.Linux);string installer=Path.Combine(dir,"tools","linux","install_linux.py");Directory.CreateDirectory(Path.GetDirectoryName(installer)!);
+            Directory.CreateDirectory(Path.Combine(dir,"engine"));File.WriteAllText(Path.Combine(dir,"tools","os_mods.py"),"");var linux=new Project(dir,DesktopPlatform.Linux);string installer=Path.Combine(dir,"tools","linux","install_linux.py");Directory.CreateDirectory(Path.GetDirectoryName(installer)!);
             await Own("0.6.4-rc.2",november);check(OldInstaller.SourcesFirst(linux,rc)==null,"a folder without the Linux installer: nothing to run");
             bool Goes(DesktopPlatform on)=>OldInstaller.GoesToCommit(new Project(dir,on));
             check(Goes(DesktopPlatform.Linux)&&!Goes(DesktopPlatform.MacOS)&&!Goes(DesktopPlatform.Windows),"no installer there: Linux alone asks for its own version's files");
@@ -130,7 +130,7 @@ static class BootstrapChecks
             using var bytes=new MemoryStream();
             using(var zip=new ZipArchive(bytes,ZipArchiveMode.Create,true))
             {
-                string[] files=incomplete?["readme.txt"]:["runtime/fixture.txt","tools/os_mods.py","tools/recomp.py","tools/install_opensmash.ps1","tools/linux/install.sh","tools/mac/install.sh"];
+                string[] files=incomplete?["readme.txt"]:["engine/fixture.txt","tools/os_mods.py","tools/recomp.py","tools/install_opensmash.ps1","tools/linux/install.sh","tools/mac/install.sh"];
                 if(legacy)files=files.Select(f=>f.Replace("tools/install_opensmash.ps1","tools/install_windowsmash.ps1").Replace("tools/linux/install.sh","install-windowsmash.sh").Replace("tools/mac/install.sh","Install WindowSmash.command")).ToArray();
                 if(legacy)files=files.Concat(["tools/linux/install_linux.py","tools/mac/install_mac.py","opensmash-launcher.sh","OpenSmash Launcher.command","OpenSmash Launcher.desktop"]).ToArray();
                 foreach(string file in files)
@@ -221,7 +221,7 @@ static class BootstrapChecks
         if((OperatingSystem.IsWindows()?Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"Git","bin","bash.exe"):"/bin/bash") is var bash&&File.Exists(bash))
             foreach(var platform in new[]{DesktopPlatform.MacOS,DesktopPlatform.Linux})
             {
-                string folder=Parent(),script=Path.Combine(folder,"tools",platform==DesktopPlatform.MacOS?"mac":"linux","install.sh");Directory.CreateDirectory(Path.GetDirectoryName(script)!);Directory.CreateDirectory(Path.Combine(folder,"runtime"));File.WriteAllText(Path.Combine(folder,"tools","os_mods.py"),"");
+                string folder=Parent(),script=Path.Combine(folder,"tools",platform==DesktopPlatform.MacOS?"mac":"linux","install.sh");Directory.CreateDirectory(Path.GetDirectoryName(script)!);Directory.CreateDirectory(Path.Combine(folder,"engine"));File.WriteAllText(Path.Combine(folder,"tools","os_mods.py"),"");
                 async Task<string?> Asked(string text){File.WriteAllText(script,text);return await GameFileCheck.InstallersPython(new Project(folder,platform),new(),CancellationToken.None,bash);}
                 check(await Asked("[ -n \"$OPENSMASH_FIND_PYTHON\" ] || exit 1\necho downloading\necho PYTHON /own/3.14\n")=="/own/3.14","the file check uses the Python the installer names");
                 check(await Asked("# OPENSMASH_FIND_PYTHON\necho PYTHON /half/3.14\nexit 1\n")==null&&await Asked("# OPENSMASH_FIND_PYTHON\necho none\n")==null,"and none when it has none");

@@ -1,4 +1,4 @@
-"""runtime/game_addr.h: every 13.0.5 address in it is what ssbu-recomp's GA() gives for the 13.0.4
+"""engine/game_addr.h: every 13.0.5 address in it is what ssbu-recomp's GA() gives for the 13.0.4
 address beside it. GA()'s rule and its table of code addresses are read from
 ssbu-recomp/runtime/hostrt.c (and GUEST_BASE from hostrt.h), so a row typed wrong, or a code address
 that table does not have, fails here. No game files: the addresses are the only data."""
@@ -7,7 +7,7 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parent.parent
-HEADER = ROOT / 'runtime' / 'game_addr.h'
+HEADER = ROOT / 'engine' / 'game_addr.h'
 HOSTRT = ROOT / 'ssbu-recomp' / 'runtime' / 'hostrt.c'
 HOSTRT_H = ROOT / 'ssbu-recomp' / 'runtime' / 'hostrt.h'
 
@@ -104,7 +104,7 @@ class RuntimeUseTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.at_13_0_5 = {r[0]: r[2] for r in header_rows(HEADER.read_text(encoding='utf-8'))}
-        cls.sources = {p.name: p.read_text(encoding='utf-8', errors='replace') for p in (ROOT / 'runtime').rglob('*.[ch]')}
+        cls.sources = {p.name: p.read_text(encoding='utf-8', errors='replace') for p in (ROOT / 'engine').rglob('*.[ch]')}
 
     def test_wraps_by_address_are_the_rows(self):
         """The HLE_WRAP lines of the test switches (a literal, as tools/recomp.py reads them) are the

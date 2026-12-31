@@ -11,7 +11,7 @@ public static class BuildReason
                                        RegexOptions.CultureInvariant);
     static readonly Regex Needs = new(@"^\s*the game needs a build: (?<why>.+?)\s*$", RegexOptions.CultureInvariant | RegexOptions.Multiline);
 
-    /// <summary>The source file a reason names ("runtime/host.c changed since the game was built"), or "".</summary>
+    /// <summary>The source file a reason names ("engine/host.c changed since the game was built"), or "".</summary>
     public static string ChangedFile(string? reason)
     {
         Match m = Source.Match(reason ?? "");

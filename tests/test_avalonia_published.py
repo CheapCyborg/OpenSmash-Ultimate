@@ -38,7 +38,7 @@ def published():
 
 def stand_in(root):
     """a project folder that counts as built, without a game: the launcher opens on Play"""
-    for folder in ("tools", "runtime", "config", "mods", "build"):
+    for folder in ("tools", "engine", "config", "mods", "build"):
         (root / folder).mkdir()
     game = {"win32": "build/ssbu.exe", "darwin": "build-mac/OpenSmash.app/Contents/MacOS/ssbu"}.get(sys.platform, "build-linux/ssbu")
     (root / game).parent.mkdir(parents=True, exist_ok=True)

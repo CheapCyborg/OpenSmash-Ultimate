@@ -64,7 +64,7 @@ class PackageFontsTests(unittest.TestCase):
         self.assertFalse((self.bundle / 'dump' / 'fonts').exists())
         self.assertIn('fonts: the open ones of third_party/fonts_open for 6 of the 6', said)
         # where the runtime looks: from the folder it is given (the launchers give dump/modules, from the package's root)
-        hle_pl = (ROOT / 'runtime' / 'hle_pl.c').read_text()
+        hle_pl = (ROOT / 'engine' / 'hle_pl.c').read_text()
         self.assertIn('"%s/../../third_party/fonts_open", rt_data_dir', hle_pl)
         self.assertIn('"$SSBU_EXE" dump/modules', (self.bundle / 'run.sh').read_text())
         self.assertEqual(os.path.normpath(self.bundle / 'dump' / 'modules' / '..' / '..' / 'third_party' / 'fonts_open'),

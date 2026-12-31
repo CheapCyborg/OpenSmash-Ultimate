@@ -131,7 +131,7 @@ namespace OpenSmash.Core
             Kind = "stale_game", Where = "play: " + f.Reason, Error = f.Detail, Root = root,
         };
 
-        /// <summary>(game_start_error) a game that could not start: its log says it could not use its game library (runtime/host.c
+        /// <summary>(game_start_error) a game that could not start: its log says it could not use its game library (engine/host.c
         /// game_refused: "[boot] cannot use the game library ...", a LoadLibrary error such as 126 among them, #599), or it ended
         /// with a code other than 0 before writing a single line. Those games write no crash report. null: neither.</summary>
         public static SetupFailure StartFailure(string root, string log, int? exitCode)

@@ -122,7 +122,7 @@ def main():
         raise SystemExit(f"No save found ({a.save}). Start the game once, reach the main menu, close it, then run "
                          f"{launcher} again.")
     # save/<user>.commit: the game stopped while it saved; its next start finishes that save
-    # (runtime/hle_fs.c), which could write over what this tool changes
+    # (engine/hle_fs.c), which could write over what this tool changes
     marker = os.path.dirname(os.path.dirname(os.path.abspath(a.save))) + ".commit"
     if os.path.exists(marker):
         raise SystemExit(f"The game was stopped while it saved ({marker} is there). Start the game once, reach the main "

@@ -5,7 +5,7 @@ Everything comes with the Command Line Tools (xcode-select --install; Install
 OpenSmash.command does it): clang, the macOS SDK, ar, nm and codesign. xcrun finds them, so a
 selected Xcode works too (xcode-select, DEVELOPER_DIR). SSBU_CLANG names another clang, SDKROOT
 another SDK. The SDK must be macOS 15's or newer (MIN_SDK): an older one lacks what the runtime
-uses (runtime/macos), which @available cannot leave out when it is compiled.
+uses (engine/macos), which @available cannot leave out when it is compiled.
 SDL3 is the official SDL3.framework in deps/SDL3 (SSBU_SDL3_DIR names another folder holding
 one); the codecs are built from third_party/ (tools/codec_libs.py)."""
 import json
@@ -101,7 +101,7 @@ CODESIGN = "/usr/bin/codesign"
 # arm64 unless told not to), no fast-math, as on Windows and Linux. No stack protector (a
 # check in every generated function that uses a stack array) and hidden symbols (a Mach-O
 # program otherwise exports every global: millions of f_* in its export trie). The unwind
-# tables stay: C++ exceptions pass through the generated C frames (runtime/recomp.h).
+# tables stay: C++ exceptions pass through the generated C frames (engine/recomp.h).
 TARGET = ["-arch", "arm64", f"-mmacosx-version-min={MIN_MACOS}", "-isysroot", SDK]
 CFLAGS = TARGET + ["-mcpu=apple-m1", "-fno-strict-aliasing", "-ffp-contract=off", "-fno-stack-protector",
                    "-fvisibility=hidden", "-w"]

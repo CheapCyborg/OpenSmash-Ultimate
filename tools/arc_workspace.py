@@ -38,7 +38,7 @@ def hash40(text):
 
 
 def flat(root):
-    """A mods.txt line as ARCropolis sees the folder (runtime/hle_fs.c mod_folder_name): a pack's "Pack/X" is
+    """A mods.txt line as ARCropolis sees the folder (engine/hle_fs.c mod_folder_name): a pack's "Pack/X" is
     "Pack - X", mods/.characters is "WindowSmash characters"."""
     if root.startswith("."):
         return "WindowSmash " + root[1:]

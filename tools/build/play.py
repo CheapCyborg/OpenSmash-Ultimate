@@ -10,7 +10,7 @@ import time
 
 from . import engine, game, toolchain, workspace
 
-USER = "0123456789abcdeffedcba9876543210"   # (runtime/hle_acc.c's one player)
+USER = "0123456789abcdeffedcba9876543210"   # (engine/hle_acc.c's one player)
 SAVE_SIZE = 0x5b4af8                          # (a whole system_data.bin: OpenSmash.Core/CompleteSave.cs)
 HIDDEN = {"SSBU_HEADLESS": "1", "SDL_AUDIO_DRIVER": "dummy", "SSBU_VOLUME": "0"}
 

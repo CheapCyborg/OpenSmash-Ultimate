@@ -1,6 +1,6 @@
 """Linux draws with the Vulkan back end, as Windows does: which shaders Prepare Shaders makes there (tools/shader_aot.py
-dxvk_draws), the locks it shares with a game (runtime/gpu_vk.c), how the driver's pipelines stand (warm.state), the guarded
-read of guest memory (runtime/linux/include/read_guard.h), and the names of display.ini's renderer (runtime/renderer.h)."""
+dxvk_draws), the locks it shares with a game (engine/gpu_vk.c), how the driver's pipelines stand (warm.state), the guarded
+read of guest memory (engine/linux/include/read_guard.h), and the names of display.ini's renderer (engine/renderer.h)."""
 from pathlib import Path
 import os
 import shutil
@@ -87,7 +87,7 @@ class GuardedRead(unittest.TestCase):
     def build(self, folder, name, text):
         src, exe = Path(folder, name + ".c"), Path(folder, name)
         src.write_text(text)
-        r = subprocess.run([CC, "-O2", "-D_GNU_SOURCE", "-I", str(ROOT / "runtime"), str(src), "-lpthread", "-o", str(exe)], capture_output=True, text=True)
+        r = subprocess.run([CC, "-O2", "-D_GNU_SOURCE", "-I", str(ROOT / "engine"), str(src), "-lpthread", "-o", str(exe)], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         return str(exe)
 

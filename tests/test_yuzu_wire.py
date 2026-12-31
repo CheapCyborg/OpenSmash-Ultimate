@@ -23,12 +23,12 @@ class WireTests(unittest.TestCase):
             if not Path(clang).is_file():clang=str(ROOT/'deps/llvm/bin/clang-cl.exe')
             if not Path(clang).is_file():raise unittest.SkipTest('clang-cl required')
             output=folder/'wire.dll'
-            cmd=[clang,'/nologo','/W4','/WX','/O1','/LD',*cc.LINK_FLAGS,str(ROOT/'runtime/net_yuzu_wire.c'),'/Fe'+str(output),'/Fo'+str(folder)+os.sep,
+            cmd=[clang,'/nologo','/W4','/WX','/O1','/LD',*cc.LINK_FLAGS,str(ROOT/'engine/net_yuzu_wire.c'),'/Fe'+str(output),'/Fo'+str(folder)+os.sep,
                  '/link',*cc.LINK_OPTIONS,*['/EXPORT:'+n for n in ('yw_join','yw_ldn','yw_proxy','yw_proxy_profile','yw_packet','yw_room')]]
         else:
             clang=shutil.which('clang')
             if not clang:raise unittest.SkipTest('clang required')
-            output=folder/'wire.so';cmd=[clang,'-std=c11','-O1','-Wall','-Wextra','-Werror','-shared','-fPIC',str(ROOT/'runtime/net_yuzu_wire.c'),'-o',str(output)]
+            output=folder/'wire.so';cmd=[clang,'-std=c11','-O1','-Wall','-Wextra','-Werror','-shared','-fPIC',str(ROOT/'engine/net_yuzu_wire.c'),'-o',str(output)]
         result=subprocess.run(cmd,capture_output=True,text=True,timeout=60)
         if result.returncode:raise AssertionError(result.stdout+result.stderr)
         cls.lib=C.CDLL(str(output))

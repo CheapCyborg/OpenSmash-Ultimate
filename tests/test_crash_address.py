@@ -1,4 +1,4 @@
-"""runtime/crash_address.h: a crash at an address no loaded module holds (host.c crash_report, SSBU_CRASH_UNLOADED).
+"""engine/crash_address.h: a crash at an address no loaded module holds (host.c crash_report, SSBU_CRASH_UNLOADED).
 A made-up DLL is loaded, a function's address in it taken, the DLL unloaded: crash_unknown_address must say what the
 memory there is now and name the DLL among the unloaded modules, marked as the one the pc and a stack word are in;
 with only an address touched, no whole list, just the unloaded module that held it."""
@@ -69,7 +69,7 @@ class CrashAddress(unittest.TestCase):
             r = subprocess.run([cc.CLANG, '/nologo', '/LD', *cc.LINK_FLAGS, dll_src, '/Fe' + dll, '/Fo' + tmp + os.sep,
                                 '/link', *cc.LINK_OPTIONS], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-            r = subprocess.run([cc.CLANG, '/nologo', *cc.LINK_FLAGS, '/I', str(ROOT / 'runtime'), src, '/Fe' + exe,
+            r = subprocess.run([cc.CLANG, '/nologo', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src, '/Fe' + exe,
                                 '/Fo' + tmp + os.sep, '/link', *cc.LINK_OPTIONS], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             r = subprocess.run([exe, dll], capture_output=True, text=True, timeout=30)

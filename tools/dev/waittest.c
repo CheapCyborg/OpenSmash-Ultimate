@@ -1,10 +1,10 @@
-/* Offline checks of the native kernel's waits (runtime/kernel.c's wait queues), through its system
+/* Offline checks of the native kernel's waits (engine/kernel.c's wait queues), through its system
  * calls, with made-up guest threads (C functions standing in for guest code) and no game.
  *
  *   Windows: clang-cl /nologo /O1 tools\dev\waittest.c /Febuild\waittest.exe   (with cc.BASE_CFLAGS)
- *   Linux:   clang -O1 -I runtime/macos/include -I runtime/linux/include -I runtime tools/dev/waittest.c runtime/linux/win32.c -lpthread -o build/waittest
- *   macOS:   the same with runtime/macos/memory.c and runtime/macos/platform.c in place of -lpthread
- *   (runtime/macos/include: the Windows types without the Linux build's Direct3D headers)
+ *   Linux:   clang -O1 -I engine/macos/include -I engine/linux/include -I runtime tools/dev/waittest.c engine/linux/win32.c -lpthread -o build/waittest
+ *   macOS:   the same with engine/macos/memory.c and engine/macos/platform.c in place of -lpthread
+ *   (engine/macos/include: the Windows types without the Linux build's Direct3D headers)
  *
  *   waittest   (with SSBU_THREAD_RECYCLING=1, and without)
  *       WaitSynchronization on events and on threads ending, svcArbitrateLock/Unlock, the condition
@@ -26,7 +26,7 @@
  * Exit code 0 when every check passes. tests/test_kernel_waits.py builds and runs it. */
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdarg.h>
-#include "../../runtime/host.h"   /* (first, so that only the kernel's own SetThreadPriority calls are renamed) */
+#include "../../engine/host.h"   /* (first, so that only the kernel's own SetThreadPriority calls are renamed) */
 #ifdef __APPLE__
 #include <pthread/qos.h>
 #elif !defined _WIN32
@@ -35,14 +35,14 @@
 #endif
 static BOOL seen_set_priority(HANDLE thread, int priority);
 #define SetThreadPriority seen_set_priority
-#include "../../runtime/kernel.c"
+#include "../../engine/kernel.c"
 void rb_shadow_note(u64 at, u64 size) { (void)at; (void)size; }   /* (hle_rb_state.c: the rollback shadow's shared pages) */
 void rb_thread_record(void *kthread) { (void)kthread; }   /* (hle_rb_state.c: SSBU_THREAD_TEST) */
 void *rb_thread_ended(void) { return 0; }                 /* (hle_rb_state.c: a thread's record) */
 volatile LONG rb_vi_point;                    /* (hle_rb_core.c: the display buffer was handed out; kernel.c asks) */
 void rb_wait_point(Cpu *c) { (void)c; }
 #undef SetThreadPriority
-#include "../../runtime/clock.h"
+#include "../../engine/clock.h"
 
 /* ---- what kernel.c needs from the rest of the runtime ---------------------------------- */
 int rt_trace;

@@ -33,7 +33,7 @@ the game files made is cleared first (reset_game_files); the save and the settin
   5. fonts     the .bfttf fonts of every firmware NCA into dump/fonts (or the six from a fonts
                folder in the game folder). Without a firmware (--no-firmware, or none answered):
                nothing, the game uses the open fonts of third_party/fonts_open in their place
-               (runtime/hle_pl.c), and dump/fonts.none says so, so the firmware isn't asked for
+               (engine/hle_pl.c), and dump/fonts.none says so, so the firmware isn't asked for
                again; --firmware later takes its fonts after all
   6. data      dump/modules/romfs.cfg: the game folder's romfs.bin, checked and set by
                tools/Configure-Game-Data.ps1; without one, the program NCA's own RomFS, read in
@@ -112,7 +112,7 @@ EXEFS_FILES = ("main", "main.npdm", "rtld", "sdk", "subsdk0")
 FONT_FILES = ("nintendo_udsg-r_std_003.bfttf", "nintendo_udsg-r_org_zh-cn_003.bfttf",
               "nintendo_udsg-r_ext_zh-cn_003.bfttf", "nintendo_udjxh-db_zh-tw_003.bfttf",
               "nintendo_udsg-r_ko_003.bfttf", "nintendo_ext_003.bfttf")
-# the open fonts the game uses in place of each firmware font that isn't there (runtime/hle_pl.c, which
+# the open fonts the game uses in place of each firmware font that isn't there (engine/hle_pl.c, which
 # finds them from dump/modules: ../../third_party/fonts_open), and what they make of the game (their README.md)
 OPEN_FONTS = os.path.join(ROOT, "third_party", "fonts_open")
 OPEN_FONT_FILES = tuple(n[:-len(".bfttf")] + ".ttf" for n in FONT_FILES)
@@ -243,7 +243,7 @@ RELOCATED_CFGS = ("romfs.cfg", "romfs_base.cfg", "romfs_vanilla.cfg")
 def moved_path(path, modules):
     """(a folder moved or copied) path, a file of some dump/modules folder that is not there, as the same file in
     modules when it is there; else None. Only dump/modules' own files: the game's files elsewhere are not guessed
-    (as the runtime: runtime/hle_fs.c rom_file_open)."""
+    (as the runtime: engine/hle_fs.c rom_file_open)."""
     parts = [p for p in re.split(r"[\\/]+", path) if p]
     at = None
     for i in range(len(parts) - 2):
@@ -258,7 +258,7 @@ def moved_path(path, modules):
 def relocate_cfgs(modules=None, env=os.environ):
     """(SSBU_RELOCATE_CFG, on unless 0) The game data's cfgs (romfs.cfg, romfs_base.cfg, romfs_vanilla.cfg) name their
     files by full path. In a folder that was moved, or copied from another PC, the dump/modules files they name are
-    under the old path: the game finds them anyway (runtime/hle_fs.c), but step 3 called the game data not set up
+    under the old path: the game finds them anyway (engine/hle_fs.c), but step 3 called the game data not set up
     (romfs_cfg_ok) and asked for the game files again - which the update's build cannot ask: "There is no folder ..."
     on 0.5.5's first day (17 PCs with a copied folder, BFDDE6B5/E21F9FFE). Each such line is pointed at this folder's
     dump/modules, when the file is there; the cfg as it was is kept beside it (<name>.before-move). Returns the cfgs
@@ -1427,7 +1427,7 @@ def save_disk_apply(root=ROOT, env=None):
 def data_in_place():
     """SSBU_DATA_IN_PLACE=1 (off unless set; Windows and Linux on x86-64, macOS on Apple silicon): the game's encrypted data is not
     decrypted into a copy in dump/modules (14 GB and over a minute of a first install) but read from the game's own
-    file, decrypted as it is read (tools/nca.py romfs.crypt, runtime/hle_fs.c). The price: the game's file must
+    file, decrypted as it is read (tools/nca.py romfs.crypt, engine/hle_fs.c). The price: the game's file must
     stay where it was at install (as a romfs.bin read in place must), and each read costs its decryption (AES
     instructions: measured per GB in the handoff)."""
     return os.environ.get("SSBU_DATA_IN_PLACE", "").strip() == "1"
@@ -2077,7 +2077,7 @@ def build(a):
         if missing:
             # (the most common setup stop on the Discord: a firmware newer than the keys, whose .nca files the
             # keys cannot open. The build goes on with the open fonts; the runtime takes the firmware's font of
-            # each type that was found and the open one for the rest - runtime/hle_pl.c.)
+            # each type that was found and the open one for the rest - engine/hle_pl.c.)
             log(f"  WARNING: these fonts were not in {firmware}: {', '.join(missing)}. Most often the firmware is "
                 "newer than your keys (keys dumped before your Switch's latest system update cannot open it), or "
                 "the folder lacks some of the firmware's .nca files.")
@@ -2225,7 +2225,7 @@ def build(a):
                 log("  (no SDL3 in deps\\SDL3: Xbox controllers and the keyboard only - setup guide's SDL3 step)")
             import occ_build
             log(f"  the first build takes {occ_build.first_build()}; later ones take minutes unless the compiler, its flags or "
-                "runtime/recomp.h changed; if it stops, run this again to carry on")
+                "engine/recomp.h changed; if it stops, run this again to carry on")
             prebuilt_runtime_first(dll)
             recomp = ([sys.executable, os.path.join("tools", "recomp.py"), "all", os.path.join("dump", "exefs"),
                        "--out", "build", "--jobs", str(jobs), *(["--gen-jobs", str(gen_jobs)] if gen_jobs != jobs else []),
@@ -2314,7 +2314,7 @@ def mac_disk_space(tree=None, log=None):
 
 
 def online_files(log):
-    """Discord's files (runtime/net_discord.c: sign-in and Rich Presence; off Windows the id alone, for the web launcher's
+    """Discord's files (engine/net_discord.c: sign-in and Rich Presence; off Windows the id alone, for the web launcher's
     sign-in), beside the program: tools/online_files.py, which the updates and the launchers' Play run too. Never fatal."""
     import online_files as of
     of.ensure(os.path.dirname(EXE), log=log)
@@ -2327,7 +2327,7 @@ def build_linux_program(jobs, dll=False, gen_jobs=None, ahead=None):
              f"{max(1, jobs // 2)}")
     import occ_build
     log(f"  the first build takes {occ_build.first_build()}; later ones take minutes unless the compiler, its flags or "
-        "runtime/recomp.h changed; if it stops, run this again to carry on")
+        "engine/recomp.h changed; if it stops, run this again to carry on")
     unpack_objects()
     log("  the game's code, as C:")
     run([sys.executable, os.path.join("tools", "recomp.py"), "all", os.path.join("dump", "exefs"), "--out", "build",

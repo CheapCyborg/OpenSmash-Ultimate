@@ -26,7 +26,7 @@ levels to build it at (the game's is O2; the synthetic mode also runs O0 by defa
 Floating-point results that differ only in NaN sign or payload (NaN on both sides, in the lanes
 of the result register at its lane width, both read from the disassembly) are "soft": reported,
 not counted as mismatches, unless --exact-nan. That also builds the native side with
-RT_EXACT_NAN=1, the x86 builds' NaN checks (runtime/recomp.h), which arm64 builds leave out.
+RT_EXACT_NAN=1, the x86 builds' NaN checks (engine/recomp.h), which arm64 builds leave out.
 --report writes the results as JSON.
 Exit code: 0 no mismatches, 1 mismatches, 3 no native toolchain on this machine.
 """

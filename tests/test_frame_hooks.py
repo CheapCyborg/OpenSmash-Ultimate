@@ -1,4 +1,4 @@
-"""The frame hooks (runtime/frame_hooks.h, runtime/hle_each_frame.c): the one wrap of each of the
+"""The frame hooks (engine/frame_hooks.h, engine/hle_each_frame.c): the one wrap of each of the
 game's two once-a-frame points, and the handlers registered on them, through tools/dev/framehooktest.c
 with made-up handlers and a made-up game function behind each wrap: nothing but the game's function
 with nothing registered, the order handlers nest in, what each one is given, the limits, a
@@ -39,7 +39,7 @@ def build(out):
         return [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, src, '/Fe' + exe, '/Fo' + out + os.sep,
                 '/link', *cc.LINK_OPTIONS], exe
     exe = os.path.join(out, 'framehooktest')
-    rt = ROOT / 'runtime'
+    rt = ROOT / 'engine'
     return [POSIX_CLANG, '-O1', '-Wall', '-Werror', '-pthread', '-I', str(rt / 'macos' / 'include'), '-I', str(rt / 'linux' / 'include'),
             '-I', str(rt), src, '-o', exe], exe
 
@@ -58,7 +58,7 @@ class FrameHookTests(unittest.TestCase):
 
 class PlacementTests(unittest.TestCase):
     def test_one_wrap_each_here(self):
-        text = (ROOT / 'runtime' / 'hle_each_frame.c').read_text(encoding='utf-8')
+        text = (ROOT / 'engine' / 'hle_each_frame.c').read_text(encoding='utf-8')
         self.assertEqual(re.findall(r'^HLE_WRAP\((\w+)\)', text, re.M), ['71038701e0', '71017880c0'])
         self.assertEqual(re.findall(r'^HLE_WRAP_EXPORT\((\w+)\)', text, re.M), [FRAME_LINE])
         by_address, by_name = recomp.runtime_wraps()   # (which stops at a function wrapped twice)

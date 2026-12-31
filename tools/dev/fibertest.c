@@ -1,9 +1,9 @@
-/* Offline checks of the guest fibers (runtime/hle_fiber.c): when a host fiber's stack is deleted, with and without savestates.
+/* Offline checks of the guest fibers (engine/hle_fiber.c): when a host fiber's stack is deleted, with and without savestates.
  * No game.
  *
  *   Windows: clang-cl /nologo /O1 tools\dev\fibertest.c /Febuild\fibertest.exe   (with cc.BASE_CFLAGS)
- *   Linux:   clang -O1 -I runtime/macos/include -I runtime/linux/include -I runtime tools/dev/fibertest.c runtime/linux/win32.c -lpthread -o build/fibertest
- *   macOS:   the same with runtime/macos/memory.c and runtime/macos/platform.c in place of -lpthread
+ *   Linux:   clang -O1 -I engine/macos/include -I engine/linux/include -I runtime tools/dev/fibertest.c engine/linux/win32.c -lpthread -o build/fibertest
+ *   macOS:   the same with engine/macos/memory.c and engine/macos/platform.c in place of -lpthread
  *
  *   fibertest
  *       coroutines made, run and finalized by the hundred: with no state alive one stack a slot; with one alive none deleted,
@@ -20,7 +20,7 @@
 #include <string.h>
 #define FIGHT_FULL 1000   /* (8000 in the game) */
 #ifndef FIBER_C
-#define FIBER_C "../../runtime/hle_fiber.c"
+#define FIBER_C "../../engine/hle_fiber.c"
 #endif
 #include FIBER_C
 

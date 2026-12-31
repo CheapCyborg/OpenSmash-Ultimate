@@ -1,11 +1,11 @@
-"""runtime/hle_mastery_panel.c hands the GSP panel's setter (main+0x7101a1c070) its copy of the values through x1, which the
+"""engine/hle_mastery_panel.c hands the GSP panel's setter (main+0x7101a1c070) its copy of the values through x1, which the
 game reads as a GUEST address. A host pointer is not one on macOS (RT_MEMBASE, recomp.h): the copy goes to the guest's
 stack instead (the Online select's bus error at "reading address 0x14xxxxd0c", 0.6.0/0.6.1 Macs)."""
 from pathlib import Path
 import re
 import unittest
 
-SRC = (Path(__file__).resolve().parent.parent / "runtime" / "hle_mastery_panel.c").read_text(encoding="utf-8")
+SRC = (Path(__file__).resolve().parent.parent / "engine" / "hle_mastery_panel.c").read_text(encoding="utf-8")
 
 
 def wrapper():

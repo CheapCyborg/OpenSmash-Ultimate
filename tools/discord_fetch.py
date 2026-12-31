@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Discord's Social SDK beside the program (runtime/net_discord.c): discord_partner_sdk.dll, its notices and discord.txt
+"""Discord's Social SDK beside the program (engine/net_discord.c): discord_partner_sdk.dll, its notices and discord.txt
 (the Discord application's id) from OpenSmash-Ultimate's release DISCORD_TAG, checked against its SHA256SUMS. None of
 them is in the repository: the DLL is Discord's (the Social SDK's terms let a game ship it; its third-party notices
 are in NOTICE.md), and discord.txt is written by .github/workflows/discord-release.yml from the repository's secret

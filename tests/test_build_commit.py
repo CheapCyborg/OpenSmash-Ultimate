@@ -28,14 +28,14 @@ def program(path, value=UNSET, pad=1000):
 
 
 class Tree(unittest.TestCase):
-    """A made-up install: runtime/ and tools/ files, its sources' commit, build/ssbu.exe."""
+    """A made-up install: engine/ and tools/ files, its sources' commit, build/ssbu.exe."""
     def setUp(self):
         self.tree = Path(tempfile.mkdtemp(prefix='build commit '))
         self.addCleanup(shutil.rmtree, self.tree, True)
         self.env = mock.patch.dict(os.environ, {'SSBU_BUILD_COMMIT_CHECK': '1'})
         self.env.start()
         self.addCleanup(self.env.stop)
-        for rel, text in (('runtime/host.c', 'int host;\n'), ('tools/recomp.py', '# the recompiler\n'),
+        for rel, text in (('engine/host.c', 'int host;\n'), ('tools/recomp.py', '# the recompiler\n'),
                           ('tools/modmanager/app.py', '# the Mods app\n'), ('tools/launcher.ps1', '# a launcher\n')):
             self.put(rel, text)
         self.sources(A)
@@ -114,7 +114,7 @@ class Reason(Tree):
         sources' and its inputs another: built again, and said."""
         self.record()
         self.sources(B)
-        self.put('runtime/host.c', 'int host = 2;\n', age=3600)   # (older than the program)
+        self.put('engine/host.c', 'int host = 2;\n', age=3600)   # (older than the program)
         self.assertIsNotNone(self.reason())
         self.assertIn('was not built again after an update', self.said[-1])
 
@@ -129,7 +129,7 @@ class Reason(Tree):
         self.assertIn(B, build_commit.load(str(self.exe.parent))['current'])
         self.assertIsNone(self.reason())   # (and again, from the list)
         self.sources(C)
-        self.put('runtime/host.c', 'int host = 3;\n')
+        self.put('engine/host.c', 'int host = 3;\n')
         self.assertIsNotNone(self.reason())
 
     def test_a_build_of_before_is_built_once(self):
@@ -156,7 +156,7 @@ class NeedsBuild(Tree):
                 mock.patch.object(skyline, 'game_link_reason', lambda t: None):
             self.assertIsNone(skyline.needs_build(str(self.tree)))
             self.sources(B)
-            self.put('runtime/host.c', 'int host = 2;\n', age=3600)
+            self.put('engine/host.c', 'int host = 2;\n', age=3600)
             self.assertIn(f'is commit {A[:10]}', skyline.needs_build(str(self.tree)))
             with mock.patch.dict(os.environ, {'SSBU_BUILD_COMMIT_CHECK': '0'}):
                 self.assertIsNone(skyline.needs_build(str(self.tree)))   # (the dates, as before: the case it missed)
@@ -165,7 +165,7 @@ class NeedsBuild(Tree):
         ns = runpy.run_path(str(ROOT / 'tools' / 'build_game.py'), run_name='build_game_commit')['build'].__globals__
         exefs = self.tree / 'dump' / 'exefs'
         self.put('dump/exefs/main', 'main', age=3600)
-        for rel in ('runtime/host.c', 'tools/recomp.py'):
+        for rel in ('engine/host.c', 'tools/recomp.py'):
             os.utime(self.tree / rel, (self.exe.stat().st_mtime - 3600,) * 2)
         isa = mock.MagicMock()
         isa.built_for.return_value = 'avx2'
@@ -177,7 +177,7 @@ class NeedsBuild(Tree):
             self.record()
             self.assertTrue(ns['build_is_current']())
             self.sources(B)
-            self.put('runtime/host.c', 'int host = 2;\n', age=3600)
+            self.put('engine/host.c', 'int host = 2;\n', age=3600)
             self.assertFalse(ns['build_is_current']())
             with mock.patch.dict(os.environ, {'SSBU_BUILD_COMMIT_CHECK': '0'}):
                 self.assertTrue(ns['build_is_current']())
@@ -187,7 +187,7 @@ class NeedsBuild(Tree):
 
 class LibraryPlace(unittest.TestCase):
     def test_in_game_tables_unless_off(self):
-        runtime = ROOT / 'runtime'
+        runtime = ROOT / 'engine'
         with mock.patch.dict(os.environ, {'SSBU_BUILD_COMMIT_CHECK': '1'}):
             text = game_dll.tables_text(str(runtime))
         self.assertEqual(text.count('RT_GAME_EXPORT volatile const char rt_game_build_commit[] = "SSBU-BUILD-COMMIT:' + '?' * 40 + '";'), 1)
@@ -204,7 +204,7 @@ def clang_cl():
 
 @unittest.skipUnless(sys.platform == 'win32' and clang_cl(), 'clang-cl on Windows')
 class Program(unittest.TestCase):
-    """runtime/hle_build_commit.c compiled into a small program: it says no commit until the build writes one, then
+    """engine/hle_build_commit.c compiled into a small program: it says no commit until the build writes one, then
     that one, and warns when the sources are at another."""
     def test_said_at_start(self):
         d = Path(tempfile.mkdtemp(prefix='build commit program '))
@@ -214,7 +214,7 @@ class Program(unittest.TestCase):
                         'int main(void) { rt_build_commit_boot(); const char *c = rt_build_commit(); printf("report: %s\\n", c ? c : "-"); return 0; }\n')
         exe = d / 'build' / 'ssbu.exe'
         exe.parent.mkdir()
-        r = subprocess.run([clang_cl(), '/nologo', '/O2', '/D_CRT_SECURE_NO_WARNINGS', str(main), str(ROOT / 'runtime' / 'hle_build_commit.c'),
+        r = subprocess.run([clang_cl(), '/nologo', '/O2', '/D_CRT_SECURE_NO_WARNINGS', str(main), str(ROOT / 'engine' / 'hle_build_commit.c'),
                             '/Fe' + str(exe), '/Fo' + str(d) + os.sep], capture_output=True, text=True)
         if r.returncode:
             self.skipTest('no linker here: ' + (r.stdout + r.stderr)[-300:])

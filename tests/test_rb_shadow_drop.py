@@ -1,4 +1,4 @@
-"""runtime/hle_rb_state.c "the copy given back once an online match is over" (SSBU_RB_SHADOW_DROP): the code itself, taken
+"""engine/hle_rb_state.c "the copy given back once an online match is over" (SSBU_RB_SHADOW_DROP): the code itself, taken
 from the source and run on made-up chunks of real memory (no game files), and where hle_rb_core.c calls it.
 
 - every copy and undo record is given back, a little at each step; what is left when the next first save comes is done at once;
@@ -24,8 +24,8 @@ if os.name == 'nt':
 else:
     HAVE = False
 
-STATE = (ROOT / 'runtime' / 'hle_rb_state.c').read_text(encoding='utf-8')
-CORE = (ROOT / 'runtime' / 'hle_rb_core.c').read_text(encoding='utf-8')
+STATE = (ROOT / 'engine' / 'hle_rb_state.c').read_text(encoding='utf-8')
+CORE = (ROOT / 'engine' / 'hle_rb_core.c').read_text(encoding='utf-8')
 
 
 def body(source, head):

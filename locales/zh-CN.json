@@ -2465,7 +2465,7 @@
     "Accept Microsoft's license terms in Options before installing the compiler, or install the build tools yourself first.": "安装编译器前，请在“选项”中接受微软的许可条款，或先自行安装构建工具。",
     "The project was installed. Setup can continue in this window.": "项目已安装。可以在此窗口中继续设置。",
     "The installed launcher did not start.": "已安装的启动器没有启动。",
-    "Choose the OpenSmash project folder containing tools and runtime.": "请选择包含 tools 和 runtime 的 OpenSmash 文件夹。",
+    "Choose the OpenSmash project folder containing tools and engine.": "请选择包含 tools 和 engine 的 OpenSmash 文件夹。",
     "Choose an OpenSmash project folder first.": "请先选择 OpenSmash 文件夹。",
     "Choose OpenSmash project": "选择 OpenSmash 文件夹",
     "Choose where to create the OpenSmash folder": "选择创建 OpenSmash 文件夹的位置",

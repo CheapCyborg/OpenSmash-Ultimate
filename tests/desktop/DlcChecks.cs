@@ -15,7 +15,7 @@ static class DlcChecks
     public static void Run(string temporary, string? shots)
     {
         string root = Path.Combine(temporary, "dlc ' & project"), modules = Path.Combine(root, "dump", "modules"), keys = Path.Combine(temporary, "dlc keys");
-        foreach (string dir in new[] { "runtime", "tools", "config" }) Directory.CreateDirectory(Path.Combine(root, dir));
+        foreach (string dir in new[] { "engine", "tools", "config" }) Directory.CreateDirectory(Path.Combine(root, dir));
         File.WriteAllText(Path.Combine(root, "config", "version.ini"), "version = 1");
         File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), "");
         string exe = new Project(root, Project.CurrentPlatform).GameExecutable;

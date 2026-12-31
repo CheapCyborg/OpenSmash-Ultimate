@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// After a game: the session's performance summary the game wrote (reports\perf_session.json: runtime/debug_perf_session.c)
+// After a game: the session's performance summary the game wrote (reports\perf_session.json: engine/debug_perf_session.c)
 // is sent to the accounts service (public.perf_session_add, p_product = 'opensmash'), so that the project can see how
 // the game runs on players' PCs: which hardware is slow, where frames are late, how heavy the rollback is.
 // What is sent: the game's aggregates (frame time percentiles and histogram, stutter and shader wait counts, rollback

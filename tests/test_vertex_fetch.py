@@ -80,7 +80,7 @@ MAIN = """int main() {
 
 def hlsl_text(name):
     """A string constant of gpu_shader.c."""
-    src = (ROOT / "runtime" / "gpu_shader.c").read_text(encoding="utf-8")
+    src = (ROOT / "engine" / "gpu_shader.c").read_text(encoding="utf-8")
     body = src.split("static const char %s[] =" % name, 1)[1]
     parts = []
     for line in body.splitlines()[1:]:
@@ -92,7 +92,7 @@ def hlsl_text(name):
 
 def draws_part():
     """shader_attr_words and what it needs, of gpu_shader.h."""
-    src = (ROOT / "runtime" / "gpu_shader.h").read_text(encoding="utf-8")
+    src = (ROOT / "engine" / "gpu_shader.h").read_text(encoding="utf-8")
     at = src.index("static inline int shader_attr_format(")
     end = src.index("\n}\n", src.index("static inline int shader_attr_words(")) + 3
     return "typedef unsigned u32;\n" + src[at:end]
@@ -145,7 +145,7 @@ class VertexFetchTests(unittest.TestCase):
         self.assertEqual(count, 164)
 
     def test_hlsl_uses_vertex_fetch_compact_with_loop(self):
-        src = (ROOT / "runtime" / "gpu_shader.c").read_text(encoding="utf-8")
+        src = (ROOT / "engine" / "gpu_shader.c").read_text(encoding="utf-8")
         self.assertIn("static const char VERTEX_FETCH_COMPACT[] =", src)
         self.assertIn('put(out, VERTEX_FETCH_COMPACT, raw, "[loop] ");', src)
         self.assertIn("if (c->texel_bufs) put_vertex_fetch_words(out);", src)

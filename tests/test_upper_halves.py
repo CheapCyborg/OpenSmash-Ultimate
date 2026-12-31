@@ -1,4 +1,4 @@
-"""Windows: nothing that writes the game's memory keeps data in the upper halves of ymm0-15 (runtime/upper_halves.h). A page
+"""Windows: nothing that writes the game's memory keeps data in the upper halves of ymm0-15 (engine/upper_halves.h). A page
 fault's handler here looks at the very instruction that faulted, as the rollback's page handler gets it: with the mend no copy or
 fill of the C library's, and none the compiler makes with the game's flags, is a 32-byte one; without it they are, so the test
 would see one. And the bytes come out right both ways. No game."""
@@ -75,7 +75,7 @@ class UpperHalves(unittest.TestCase):
         Path(src).write_text(SOURCE, encoding='utf-8')
         wide = [f for f in cc.GAME_CFLAGS if f not in cc.GAME_NARROW]
         flags = [*wide, *cc.GAME_NARROW] if narrow else wide
-        r = subprocess.run([cc.CLANG, '/nologo', '/O2', *cc.LINK_FLAGS, *flags, '/I', str(ROOT / 'runtime'), src, '/Fe' + exe, '/Fo' + folder + os.sep,
+        r = subprocess.run([cc.CLANG, '/nologo', '/O2', *cc.LINK_FLAGS, *flags, '/I', str(ROOT / 'engine'), src, '/Fe' + exe, '/Fo' + folder + os.sep,
                             '/link', *cc.LINK_OPTIONS], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         return exe
@@ -106,8 +106,8 @@ class UpperHalves(unittest.TestCase):
         self.assertEqual(cc.GAME_NARROW, [*cc.NARROW, '/clang:-fno-vectorize'])
         self.assertEqual([f for f in cc.GAME_CFLAGS if f in cc.GAME_NARROW], cc.GAME_NARROW)
         self.assertEqual([f for f in cc.CFLAGS if f in cc.GAME_NARROW], cc.NARROW)
-        self.assertIn('#include "upper_halves.h"\n', (ROOT / 'runtime' / 'host.c').read_text(encoding='utf-8'))
-        self.assertIn('#include "upper_halves.h"', game_dll.tables_text(str(ROOT / 'runtime')))
+        self.assertIn('#include "upper_halves.h"\n', (ROOT / 'engine' / 'host.c').read_text(encoding='utf-8'))
+        self.assertIn('#include "upper_halves.h"', game_dll.tables_text(str(ROOT / 'engine')))
 
     @unittest.skipUnless(cc.ISA == 'avx2', 'a build for AVX2')
     @unittest.skipUnless(importlib.util.find_spec('capstone'), 'no capstone')

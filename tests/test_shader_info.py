@@ -1,4 +1,4 @@
-"""The stored descriptions of the shader programs (runtime/gpu_shader_info.h): what is read back is what was written, and a record
+"""The stored descriptions of the shader programs (engine/gpu_shader_info.h): what is read back is what was written, and a record
 that is cut, changed, or of another translator is not taken - its program is then translated as before."""
 from pathlib import Path
 import os
@@ -83,7 +83,7 @@ class ShaderInfoTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             src, exe = os.path.join(d, 't.c'), os.path.join(d, 't.exe')
             Path(src).write_text(SOURCE, encoding='utf-8')
-            inc = str(ROOT / 'runtime')
+            inc = str(ROOT / 'engine')
             if os.name == 'nt':
                 cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I' + inc, src, '/Fe' + exe, '/Fo' + d + os.sep, '/link', *cc.LINK_OPTIONS]
             else:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The whole runtime (runtime/ and this system's platform layer) compiled and linked into the game's
+"""The whole runtime (engine/ and this system's platform layer) compiled and linked into the game's
 program, as a player's build does it here, with no game files: the game is tools/mac/boottest's
 made-up one (main, subsdk0 and sdk, hand-written in the form tools/recomp.py writes a module's C),
 laid out as a game tree. What .github/workflows/runtime-compile.yml runs on Windows, Linux and macOS.
@@ -269,7 +269,7 @@ def main(argv=None, run=subprocess.run, host=None):
         problems.append("the build left no list of the objects it linked into the game's library")
     elif dll:
         problems += library_problems(RUNTIME, tree, host, objects or [], link_list(tree, host, of_library=True))
-    if dll and not problems:   # (the program started only to load the library and check it: runtime/host.c)
+    if dll and not problems:   # (the program started only to load the library and check it: engine/host.c)
         command = [exe, "--game-library"]
         print(f"\nload the game's library:\n  {subprocess.list2cmdline(command)}", flush=True)
         r = run(command, cwd=REPO, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")

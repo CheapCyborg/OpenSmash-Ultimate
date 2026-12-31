@@ -1,5 +1,5 @@
 // The launchers' Host / Join button: what a one-launch private game needs outside the game itself.
-// The game makes and reads room codes (runtime/room_code.h, runtime/net_relay.c); here the code is only read to ask
+// The game makes and reads room codes (engine/room_code.h, engine/net_relay.c); here the code is only read to ask
 // the host whether it answers, and the router is asked whether it opens ports (UPnP) before hosting.
 using System;
 using System.Collections.Generic;
@@ -16,7 +16,7 @@ namespace OpenSmash.Core
 {
     public static class PrivatePlay
     {
-        /// <summary>runtime/net.h's NET_DEFAULT_PORT: the port a hosted room listens on</summary>
+        /// <summary>engine/net.h's NET_DEFAULT_PORT: the port a hosted room listens on</summary>
         public const int Port = 39420;
 
         const string Digits = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -53,7 +53,7 @@ namespace OpenSmash.Core
             return null;
         }
 
-        /// <summary>runtime/room_code.h's room_code_read</summary>
+        /// <summary>engine/room_code.h's room_code_read</summary>
         public static bool ReadRoomCode(string text, out IPAddress address, out int port)
         {
             address = null;

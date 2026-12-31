@@ -1,4 +1,4 @@
-"""NVIDIA's shader caches (runtime/gpu_nvcache.c) through tools/dev/nvcachetest.c: the game's own folder for the
+"""NVIDIA's shader caches (engine/gpu_nvcache.c) through tools/dev/nvcachetest.c: the game's own folder for the
 Vulkan driver's cache, trimmed oldest set first (a .bin and its .toc go together, a set written in the last
 minutes stays), the variable the driver reads set for the process and its C runtime (a player's own setting
 kept), and the words for the driver's Shader Cache Size. Windows only; skipped where there is no clang-cl."""

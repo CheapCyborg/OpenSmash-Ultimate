@@ -1,7 +1,7 @@
 // The buttons of Settings > Controls > Button layout (its page: ControllerArtwork.cs): pick a connected pad, press a
 // console button's box, then the pad's button for it. Written to config/controllers.ini as
 // [device <GUID>] (PadProfile.cs), which the game takes for that model of pad on any port, over [device default]
-// and the pad's type's and name's sections (runtime/hle_pad.c). SDL is open only while the page is shown, so the
+// and the pad's type's and name's sections (engine/hle_pad.c). SDL is open only while the page is shown, so the
 // game finds the pads free.
 using System.Text;
 using OpenSmash.Launcher;

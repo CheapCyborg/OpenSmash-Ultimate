@@ -50,7 +50,7 @@ static class NativeWindowChecks
     static void CheckNativeWindow(bool taskbar)
     {
         string root = Path.Combine(Path.GetTempPath(),"OpenSmash native window test " + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(Path.Combine(root,"runtime"));
+        Directory.CreateDirectory(Path.Combine(root,"engine"));
         Directory.CreateDirectory(Path.Combine(root,"tools"));
         File.WriteAllText(Path.Combine(root,"tools","os_mods.py"),"");
         MainWindow? window = null;

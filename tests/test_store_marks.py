@@ -18,7 +18,7 @@ ASK = ("import sys; sys.path.insert(0, 'tools'); import cc, game_dll, lift, occ_
        "tag = occ_build.fingerprint_tag('main', dict(__import__('os').environ, SSBU_OCC='all')); "
        "on = '/DSSBU_STORE_MARKS'; print(int(lift.store_marks()), int(cc.STORE_MARKS == [on]), int(on in cc.GAME_CFLAGS), int(on in cc.CFLAGS), int(on in cc.BASE_CFLAGS), "
        "int(on in cc.CHECK_CFLAGS), int(' marks ' in tag), "
-       "int('int ssbu_store_marks = 1;' in game_dll.tables_text('runtime'))); print(tag.strip())")
+       "int('int ssbu_store_marks = 1;' in game_dll.tables_text('engine'))); print(tag.strip())")
 
 
 class StoreMarks(unittest.TestCase):
@@ -65,7 +65,7 @@ class StoreMarks(unittest.TestCase):
             self.assertTrue('# compiler ' + occ_opt.digest() in (ROOT / 'tools' / 'coverage' / name).read_text(encoding='ascii').splitlines(), name)
 
     def test_a_library_and_a_program_from_before_refuse_each_other(self):
-        self.assertIn('#define RT_GAME_ABI 3', (ROOT / 'runtime' / 'game_dll.h').read_text(encoding='utf-8'))
+        self.assertIn('#define RT_GAME_ABI 3', (ROOT / 'engine' / 'game_dll.h').read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

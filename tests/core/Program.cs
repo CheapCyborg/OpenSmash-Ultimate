@@ -258,13 +258,13 @@ static class Program
     static void BuildReasonChecks()
     {
         string commit = "build/ssbu.exe is commit aaaaaaaaaa, the sources are at bbbbbbbbbb";
-        Check(BuildReason.ChangedFile("runtime/host.c changed since the game was built") == "runtime/host.c", "build reason: a changed file");
-        Check(BuildReason.ChangedFile("runtime/host.c is newer than it") == "runtime/host.c", "build reason: by date");
+        Check(BuildReason.ChangedFile("engine/host.c changed since the game was built") == "engine/host.c", "build reason: a changed file");
+        Check(BuildReason.ChangedFile("engine/host.c is newer than it") == "engine/host.c", "build reason: by date");
         Check(BuildReason.ChangedFile("tools/recomp.py is newer than the game") == "tools/recomp.py", "build reason: by date, the link");
         Check(BuildReason.ChangedFile(commit + " (tools/cc.py changed)") == "tools/cc.py", "build reason: by commit");
         Check(BuildReason.ChangedFile(commit) == "" && BuildReason.ChangedFile(null) == "", "build reason: no file named");
         Check(BuildReason.ChangedFile("dump/skyline/patches.txt is newer than the game") == "", "build reason: a mod's patch is not the game's code");
-        Check(BuildReason.OfUpdate("a\r\nthe game needs a build: runtime/host.c changed since the game was built\r\nb") == "runtime/host.c changed since the game was built",
+        Check(BuildReason.OfUpdate("a\r\nthe game needs a build: engine/host.c changed since the game was built\r\nb") == "engine/host.c changed since the game was built",
               "build reason: what an update built for");
         Check(BuildReason.OfUpdate("    nothing that goes into the game changed: no build") == "", "build reason: an update that built nothing");
         Check(BuildReason.OfUpdate("something else") == null && BuildReason.OfUpdate(null) == null, "build reason: not said");
@@ -1295,7 +1295,7 @@ static class Program
         }
         finally { try { Directory.Delete(rroot, true); } catch { } }
 
-        // ---- a crash in a plugin (CrashBlame.cs): the report's first line (runtime/host.c crash_blame), the mod it came from
+        // ---- a crash in a plugin (CrashBlame.cs): the report's first line (engine/host.c crash_blame), the mod it came from
         string broot = Path.Combine(Path.GetTempPath(), "os-core-blame-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.Combine(broot, "dump", "skyline"));
         try
@@ -1334,7 +1334,7 @@ static class Program
             Check(h.Mod == "Made-up Moveset (1.0)" && h.Text.Contains("made for game version 13.0.4"), "crash blame: the suggestion says the plugin's game version: " + h.Text);
             Check(!CrashBlame.HintFor(broot, own).Text.Contains("13.0.4"), "crash blame: no version said when the line has none");
             Check(CrashBlame.HintOn(null) && CrashBlame.HintOn("1") && !CrashBlame.HintOn("0") && !CrashBlame.HintOn("Off"), "crash blame: OPENSMASH_CRASH_MOD_HINT");
-            // (a known crash with a plugin loaded, runtime/crash_blame.h known_crash: The CSK Collection's, a standard
+            // (a known crash with a plugin loaded, engine/crash_blame.h known_crash: The CSK Collection's, a standard
             // plugin - the mod offered is the one that adds characters through it, csk.json)
             string known = "\n*** host exception 0xc0000005 during nnMain: reading address 0x20 - with plugin the_csk_collection (a known crash with it loaded: main+0x35c2890)\n";
             string knownCopy = known.Replace("plugin the_csk_collection (", "plugin the_csk_collection_ (");
@@ -1481,7 +1481,7 @@ static class Program
             var key = new byte[16]; var ctr = new byte[8]; srcRnd.NextBytes(key); srcRnd.NextBytes(ctr);
             var data = new byte[8192]; srcRnd.NextBytes(data);
             long nca = 1024, image = 4096;
-            // (the RomFS header's first 8 bytes, 0x50, encrypted as runtime/hle_fs.c reads them: AES-128-CTR)
+            // (the RomFS header's first 8 bytes, 0x50, encrypted as engine/hle_fs.c reads them: AES-128-CTR)
             var iv = new byte[16]; Array.Copy(ctr, iv, 8);
             ulong block = (ulong)(image - nca) >> 4;
             for (int i = 0; i < 8; i++) iv[8 + i] = (byte)(block >> (56 - 8 * i));

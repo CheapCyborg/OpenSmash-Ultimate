@@ -1,5 +1,5 @@
 """The game's encrypted data read by a processor without AES instructions, or with them turned off by the BIOS or a virtual machine
-(runtime/hle_fs.c rom_aes_plain_*; 0.6.4-rc.5 stopped there at every start): the standards' own examples, the same bytes as the
+(engine/hle_fs.c rom_aes_plain_*; 0.6.4-rc.5 stopped there at every start): the standards' own examples, the same bytes as the
 instructions give for keys, places and lengths of every alignment, and the game's reader with the one and the other."""
 import os
 import platform
@@ -73,7 +73,7 @@ int main(void) {
 @unittest.skipUnless(X86 and lines.CLANG, 'an x86-64 processor and a C compiler')
 class RomCryptPlain(unittest.TestCase):
     def test_the_standards_and_the_instructions(self):
-        with open(os.path.join(ROOT, 'runtime', 'hle_fs.c'), encoding='utf-8') as f:
+        with open(os.path.join(ROOT, 'engine', 'hle_fs.c'), encoding='utf-8') as f:
             s = f.read()
         with tempfile.TemporaryDirectory() as temp:
             src, exe = os.path.join(temp, 'aes.c'), os.path.join(temp, 'aes.exe')
@@ -89,7 +89,7 @@ class RomCryptPlain(unittest.TestCase):
 
     def test_asked_once_before_the_first_key(self):
         """No instruction may run before the processor was asked, and none stops the game any more."""
-        with open(os.path.join(ROOT, 'runtime', 'hle_fs.c'), encoding='utf-8') as f:
+        with open(os.path.join(ROOT, 'engine', 'hle_fs.c'), encoding='utf-8') as f:
             s = f.read()
         o = s[s.index('static void rom_crypt_open(void) {'):s.index('/* Read image bytes [at, at + size). */')]
         self.assertLess(o.index('rom_crypt_choose();'), o.index('rom_crypt_key('))

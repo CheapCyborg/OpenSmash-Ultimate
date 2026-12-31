@@ -1,4 +1,4 @@
-"""The split log (runtime/hle_rb_core.c, between its INPUT_LOG markers): what each fighter did and remembers of its inputs, for a DESYNC's
+"""The split log (engine/hle_rb_core.c, between its INPUT_LOG markers): what each fighter did and remembers of its inputs, for a DESYNC's
 report, and whether this game's own runs of a frame agree. The code there is built alone with clang over a made up control module: every
 run of a frame has its line, the middle of a catch-up too; the sum is the same for the same inputs and another for one frame of a
 command's life; a module of another kind is not read. A frame run again after a load with the same pads that comes out different is
@@ -79,13 +79,13 @@ int main(int argc, char **argv) {
 
 
 def block():
-    core = (ROOT / 'runtime' / 'hle_rb_core.c').read_text(encoding='utf-8')
+    core = (ROOT / 'engine' / 'hle_rb_core.c').read_text(encoding='utf-8')
     a = core.index('/* INPUT_LOG begin */')
     return core[a:core.index('/* INPUT_LOG end */', a)]
 
 
 def records():
-    core = (ROOT / 'runtime' / 'hle_rb_core.c').read_text(encoding='utf-8')
+    core = (ROOT / 'engine' / 'hle_rb_core.c').read_text(encoding='utf-8')
     return '\n'.join(re.search(rf'^typedef struct {n} \{{.*\}} {n};$', core, re.M).group(0) for n in ('FRec', 'FFrame'))
 
 
@@ -98,9 +98,9 @@ class InputLog(unittest.TestCase):
         Path(src).write_text(SOURCE.replace('@@INPUT_LOG@@', block()).replace('@@FREC@@', records()), encoding='utf-8')
         cls.exe = os.path.join(cls.tmp.name, 'inputlog.exe' if os.name == 'nt' else 'inputlog')
         if os.name == 'nt':
-            cmd = [cc.CLANG, '/nologo', *cc.LINK_FLAGS, '/I', str(ROOT / 'runtime'), src, '/Fe' + cls.exe, '/Fo' + cls.tmp.name + os.sep, '/link', *cc.LINK_OPTIONS]
+            cmd = [cc.CLANG, '/nologo', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src, '/Fe' + cls.exe, '/Fo' + cls.tmp.name + os.sep, '/link', *cc.LINK_OPTIONS]
         else:
-            cmd = ['clang', '-O1', '-w', '-I', str(ROOT / 'runtime'), src, '-o', cls.exe]
+            cmd = ['clang', '-O1', '-w', '-I', str(ROOT / 'engine'), src, '-o', cls.exe]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:
             raise AssertionError(r.stdout + r.stderr)

@@ -63,7 +63,7 @@ static class CommunityChecks
     {
         // (a folder without a built game too: setup's pages have a header of their own)
         string fresh=Directory.CreateTempSubdirectory("opensmash-label-").FullName;
-        Directory.CreateDirectory(Path.Combine(fresh,"runtime"));Directory.CreateDirectory(Path.Combine(fresh,"tools"));File.WriteAllText(Path.Combine(fresh,"tools","os_mods.py"),"");
+        Directory.CreateDirectory(Path.Combine(fresh,"engine"));Directory.CreateDirectory(Path.Combine(fresh,"tools"));File.WriteAllText(Path.Combine(fresh,"tools","os_mods.py"),"");
         try{LabelIn(root,screenshotDir);LabelIn(fresh,null);}finally{Directory.Delete(fresh,true);}
     }
     static void LabelIn(string root,string? screenshotDir)

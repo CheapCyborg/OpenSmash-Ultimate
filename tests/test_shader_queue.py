@@ -302,7 +302,7 @@ class ServeTests(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform.startswith('linux'), "game.lock is Linux's")
     def test_game_running_sees_the_games_lock_on_linux(self):
-        # runtime/gpu_d3d11.c game_lock_take: each game holds <shader cache>/game.lock shared while it runs. Before it
+        # engine/gpu_d3d11.c game_lock_take: each game holds <shader cache>/game.lock shared while it runs. Before it
         # the Linux compile and warm pass never paused for a game (#589 started them in the background).
         import fcntl
         from unittest import mock

@@ -74,7 +74,7 @@ static class UnixWindowChecks
         if (Environment.GetEnvironmentVariable("OPENSMASH_TEST_SCREENSHOT") is { } to) pictures = Path.GetDirectoryName(to);
         string root = Path.Combine(Path.GetTempPath(), "OpenSmash real ' & é " + Guid.NewGuid().ToString("N")[..8]);
         string In(string file) => Path.Combine(root, file);
-        foreach (string d in new[] { "tools/linux", "tools/mac", "runtime", "build", "config", "dump/modules", "build-mac/OpenSmash.app/Contents/MacOS", "build-linux" }) Directory.CreateDirectory(In(d));
+        foreach (string d in new[] { "tools/linux", "tools/mac", "engine", "build", "config", "dump/modules", "build-mac/OpenSmash.app/Contents/MacOS", "build-linux" }) Directory.CreateDirectory(In(d));
         File.WriteAllText(In("tools/os_mods.py"), StartChecks.Mods); File.WriteAllText(In("status.json"), Mods()); File.WriteAllText(In("data.arc"), ""); File.WriteAllText(In("dump/modules/romfs.cfg"), In("data.arc") + "\n0\n");
         File.WriteAllText(In("config/version.ini"), "1"); File.WriteAllText(In("config/no_controller_ok.txt"), "");
         File.WriteAllText(In("build-mac/OpenSmash.app/Contents/MacOS/ssbu"), "stand-in"); File.WriteAllText(In("build-linux/ssbu"), "stand-in");

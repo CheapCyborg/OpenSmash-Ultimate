@@ -21,7 +21,7 @@ fighter/mario/model/body/c00/def_mario_001_col.nutexb, ui/replace/..., sound/...
 <tree>/mods/mods.json.
 
 How it is applied, with no change to the game or the runtime. The runtime reads the game's RomFS
-through a layer map (romfs.cfg, runtime/hle_fs.c): byte ranges of the image from source files.
+through a layer map (romfs.cfg, engine/hle_fs.c): byte ranges of the image from source files.
 data.arc is the image's last file; the RomFS's own tables follow it. `apply` writes
 <tree>/dump/mods/overlay.bin and a second layer map in which
   - data.arc grows past its old end, and its header points at a new copy of its file table there;
@@ -134,7 +134,7 @@ PATCHES = {".xmsbt": ".msbt", ".prcx": ".prc", ".prcxml": ".prc",
 # ARCropolis' regions, in the order of a regional file's data entries (the game reads to_data + 1 + its
 # region). A file or a patch named <name>+<region>.<ext> (msg_name+us_en.xmsbt) is that region's only
 # (ARCropolis' strip_regional): for a regional file its region's data entry, for any other file only
-# when the game's region is that one - always us_en here (runtime/hle_env.c: nn::oe::GetDesiredLanguage)
+# when the game's region is that one - always us_en here (engine/hle_env.c: nn::oe::GetDesiredLanguage)
 REGIONS = ("jp_ja", "us_en", "us_fr", "us_es", "eu_en", "eu_fr", "eu_es", "eu_de", "eu_nl", "eu_it", "eu_ru", "kr_ko",
            "zh_cn", "zh_tw")
 GAME_REGION = "us_en"
@@ -936,7 +936,7 @@ def play_vanilla(tree, log=print):
     with open(os.path.join(tree.work, "applied.json"), "w", encoding="utf-8") as f:
         json.dump({"mods": [], "files": 0, "skipped": {}, "arcropolis": arcropolis}, f)
     # (0.6.0) an apply the settings menu or a preset asked for (os_mods.py switch: apply_pending) is not this start's:
-    # the game would run it at its start (runtime/hle_mod_switch.c mods_start) and play with the mods. The next
+    # the game would run it at its start (engine/hle_mod_switch.c mods_start) and play with the mods. The next
     # Modded start applies them anyway (nothing applied after this).
     try:
         os.remove(os.path.join(tree.work, "apply_pending"))
@@ -947,7 +947,7 @@ def play_vanilla(tree, log=print):
 
 def folder_moved(tree):
     """The install's folder was moved, renamed or copied from another PC: the cfgs name the game's data by the old place. The
-    game finds it by itself (runtime/hle_fs.c), mods and HDR stopped ("No such file or directory: ... romfs.layers"): named
+    game finds it by itself (engine/hle_fs.c), mods and HDR stopped ("No such file or directory: ... romfs.layers"): named
     by its place here now, as the build and the shaders' preparation do."""
     try:
         import build_game
@@ -1474,7 +1474,7 @@ class Table:
                 self.listed_in.setdefault(fh, d)
 
     def clone_fighter(self, name, donor, paths, read_search, dependency=True):
-        """A new fighter (OpenSmash's own fighters, runtime/hle_fighter_registry.c: the game builds its paths
+        """A new fighter (OpenSmash's own fighters, engine/hle_fighter_registry.c: the game builds its paths
         with the new name - fighter/waluigi/c00, fighter/waluigi/param/vl.prc, sound/bank/fighter/se_waluigi_c00.*)
         made of the donor fighter's directories: config.json's "new-fighters" {name: donor}.
 
@@ -2380,7 +2380,7 @@ def apply(tree, log=print):
     prcxml_redirects(tree, on, log)
     if os.path.exists(os.path.join(tree.root, "skyline", "plugins", "libarcropolis.nro")):
         # the real ARCropolis is among the standard plugins: it reads the turned-on mods from
-        # sd:/ultimate/mods (runtime/hle_fs.c) as the game loads, so the game keeps its own data
+        # sd:/ultimate/mods (engine/hle_fs.c) as the game loads, so the game keeps its own data
         characters_mod(tree, log)
         hide_shadowed_sources(tree, seen(tree, state), log)
         missing_shares(tree, on, log)
@@ -2416,7 +2416,7 @@ def apply(tree, log=print):
 
 def plugin_file_callbacks(tree, table, log):
     """Files Skyline plugins change as the game loads them (ARCropolis' file callbacks, which the
-    runtime runs when it starts: runtime/hle_skyline.c). For each file listed in
+    runtime runs when it starts: engine/hle_skyline.c). For each file listed in
     dump/skyline/callbacks.txt, its bytes as the mods make it go to dump/skyline/arc/<hash>.in; what the
     plugins made of those bytes (<hash>.out, from the last start) goes in the game's data. A .out made
     from other bytes is dropped (tools/skyline.py probe starts the game again and applies)."""
@@ -2494,7 +2494,7 @@ def hdr_mode(state):
 
 
 def online_mods(tree, state, on):
-    """The mods the game plays with, for applied.json (the online mod set, runtime/net_relay.c): HDR's in HDR mode."""
+    """The mods the game plays with, for applied.json (the online mod set, engine/net_relay.c): HDR's in HDR mode."""
     return list(hdr_seen(tree)) if hdr_mode(state) else on
 
 
@@ -2508,7 +2508,7 @@ def characters_mod(tree, log):
     """With the real ARCropolis: the select-screen entries Skyline plugins add (dump/skyline/csk.json,
     the CSK Collection's API, which runs natively) merged into the game's ui_chara_db / ui_layout_db,
     as files of a mod of their own (mods/.characters, hidden from the menu; the runtime lists it to
-    ARCropolis last, runtime/hle_fs.c). The mods' own .prcxml patches go on top, as ARCropolis does."""
+    ARCropolis last, engine/hle_fs.c). The mods' own .prcxml patches go on top, as ARCropolis does."""
     folder = os.path.join(tree.mods, CHARACTERS)
     entries = csk.load(tree.root)
     shutil.rmtree(folder, ignore_errors=True)
@@ -2574,7 +2574,7 @@ def prcxml_redirects(tree, on, log):
     """The characters the turned-on mods add with their ui_chara_db.prcxml alone - no plugin, so no
     CSK Collection call - on another fighter's extra costumes (Popple: Mario's c24-c31, its
     color_start_index 24), into dump/skyline/prcxml_redirects.txt, a line each: the ui_chara hash40
-    and its first costume. runtime/hle_skyline.c adds them to the characters it redirects, as the
+    and its first costume. engine/hle_skyline.c adds them to the characters it redirects, as the
     CSK Collection does on the console; without it such a character played its fighter's c00."""
     found = {}
     for name in on:
@@ -2613,7 +2613,7 @@ def hide_shadowed_sources(tree, on, log):
     fighter/sonic/motion/body/c120/motion_list.bin and motion_list.yml - has ARCropolis build the
     file from the text, and a .yml of an older format than this ARCropolis reads (missing a field)
     then left the file unloaded and the match crashed. For such a .yml the whole file is what the
-    mod's author tested: it is added to dump/skyline/hidden.txt (runtime/hle_fs.c hides it from
+    mod's author tested: it is added to dump/skyline/hidden.txt (engine/hle_fs.c hides it from
     ARCropolis). A .yml ARCropolis reads stays, as on the console: it is the motion list the mod uses."""
     hidden_path = os.path.join(tree.root, "dump", "skyline", "hidden.txt")
     shadowed = []
@@ -2667,7 +2667,7 @@ def select_screen(tree, on, table, folder, log):
     tiles and its own fighters fill 87, so past 4 new fighters its layout and table are made again for
     91 + their number of tiles, smaller tiles the more there are, into `folder` (the game's layout, or a
     turned-on mod's own copy of it, as the base; kept in dump/mods/select_screen and made again when
-    what it is made from changes). runtime/hle_select_screen.c hides the tiles past 91 the rows
+    what it is made from changes). engine/hle_select_screen.c hides the tiles past 91 the rows
     do not use. Nothing is made when a mod brings its own arrangement (it is used as it is) or the
     game's screen has room. [(data.arc path, file)] of the files made."""
     import css_layout

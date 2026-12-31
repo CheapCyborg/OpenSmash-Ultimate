@@ -25,7 +25,7 @@ class MacState(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.d = Path(folder.name)
-        for name in ("runtime/gpu_shader_cache.h", "media/vulkan_pipelines.warm", "media/metal_pipelines.more"):
+        for name in ("engine/gpu_shader_cache.h", "media/vulkan_pipelines.warm", "media/metal_pipelines.more"):
             (self.d / name).parent.mkdir(exist_ok=True)
             (self.d / name).write_bytes((ROOT / name).read_bytes() if name.endswith(".h") else b"x")
         self.program = Path(S.program(str(self.d)))
@@ -75,7 +75,7 @@ class MacState(unittest.TestCase):
         self.assertEqual(self.said()["why"], "it is another Mac")
 
     def test_another_list_or_translator(self):
-        for name in ("media/metal_pipelines.more", "media/vulkan_pipelines.warm", "runtime/gpu_shader_cache.h"):
+        for name in ("media/metal_pipelines.more", "media/vulkan_pipelines.warm", "engine/gpu_shader_cache.h"):
             self.prepare(self.ALL)
             self.assertEqual(self.said()["state"], "ready", name)
             path = self.d / name
@@ -148,8 +148,8 @@ class MacState(unittest.TestCase):
         self.assertIn("they are kept", self.out)
 
     def test_its_program_says_what_is_read_here(self):
-        """(the pass's own words and codes, runtime/macos/gpu_metal_ready.h)"""
-        source = (ROOT / "runtime" / "macos" / "gpu_metal_ready.h").read_text(encoding="utf-8")
+        """(the pass's own words and codes, engine/macos/gpu_metal_ready.h)"""
+        source = (ROOT / "engine" / "macos" / "gpu_metal_ready.h").read_text(encoding="utf-8")
         for words in ('"%s/metal_ready_%02u.%s"', '"shaders: %u of %u (%u %%), about', '%u not made\\n"', '"check"', '"rewarm"', '(%u %%), estimating the time left', 'ready_job.told >= 5000000000ull'):
             self.assertIn(words, source)
         self.assertEqual(S.NOT_MADE.search("shaders: all made in 382 s, 39 archives, 2 not made").group(1), "2")

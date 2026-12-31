@@ -45,7 +45,7 @@ namespace OpenSmash.Core
         public const string Variable = "OPENSMASH_NOTICES_URL";
         public const string NoticesFile = "notices/launcher.json";
         public const string SeenFile = "notices_seen.txt";
-        /// <summary>the posts the player opened on purpose (NEWS here, Y on the game's main menu: runtime/gpu_news.c), not just
+        /// <summary>the posts the player opened on purpose (NEWS here, Y on the game's main menu: engine/gpu_news.c), not just
         /// shown by themselves (this page opening once, the game's start popup): the red lights stay until then</summary>
         public const string ReadFile = "news_read.txt";
         public const int MaxTitle = 80, MaxSubtitle = 80, MaxText = 600, MaxButton = 32, MaxNotices = 20, MaxBytes = 64 * 1024;

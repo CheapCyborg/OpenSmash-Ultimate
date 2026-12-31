@@ -1,6 +1,6 @@
 """#686: a match the game's own netcode played ends with the Online melee scene's own end of the step (main+0x16ce7c0
 with code 1, "kind 2: cut short, code 1" in the log), never with "over" in a clean match - kind 1 comes from the
-penalty evaluator alone. runtime/hle_online_delay.c counts that end as over (the lobby's count of matches played and
+penalty evaluator alone. engine/hle_online_delay.c counts that end as over (the lobby's count of matches played and
 mastery points) under its conditions, SSBU_NET_GAME_OVER=0 restoring 0.5.8. Read from the sources, as
 tests/test_online_ban_off.py does: the step is a wrap of the game's function, which only a build with the game runs."""
 from pathlib import Path
@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT / 'tools'))
 
 
 def src(name):
-    return (ROOT / 'runtime' / name).read_text(encoding='utf-8')
+    return (ROOT / 'engine' / name).read_text(encoding='utf-8')
 
 
 def body(text, head):

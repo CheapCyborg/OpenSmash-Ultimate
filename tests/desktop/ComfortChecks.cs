@@ -17,7 +17,7 @@ static class ComfortChecks
     public static void Run(string temporary)
     {
         string root = Path.Combine(temporary, "comfort");
-        foreach (string d in new[] { "tools", "runtime", "build", "mods", "config", "dump/modules" }) Directory.CreateDirectory(Path.Combine(root, d));
+        foreach (string d in new[] { "tools", "engine", "build", "mods", "config", "dump/modules" }) Directory.CreateDirectory(Path.Combine(root, d));
         File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), "");
         File.WriteAllText(Path.Combine(root, "data.arc"), ""); File.WriteAllText(Path.Combine(root, "dump", "modules", "romfs.cfg"), Path.Combine(root, "data.arc") + "\n0\n");
         var project = new Project(root, Project.CurrentPlatform); string ini = project.ConfigFile("launcher.ini");

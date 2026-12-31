@@ -1,4 +1,4 @@
-/* Offline checks of the album (runtime/hle_album.c) without the game: pictures saved, listed and
+/* Offline checks of the album (engine/hle_album.c) without the game: pictures saved, listed and
  * loaded back as the Vault asks for them, in a made-up album folder (SSBU_DATA_ROOT, which
  * tests/test_album.py sets to a fresh folder).
  *
@@ -6,7 +6,7 @@
  *   set SSBU_DATA_ROOT=<an empty folder> & build\albumtest.exe
  *
  * Exit code 0 when every check passes. */
-#include "../../runtime/hle_album.c"
+#include "../../engine/hle_album.c"
 
 const char *rt_data_dir = ".";
 

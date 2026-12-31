@@ -27,7 +27,7 @@ static class StartSignChecks
     public static void Run(string temporary, string? pictures = null)
     {
         string root = Path.Combine(temporary, "start-sign"), folders = Path.Combine(root, "shared");
-        foreach (string d in new[] { "tools", "runtime", "build", "mods", "shared" }) Directory.CreateDirectory(Path.Combine(root, d));
+        foreach (string d in new[] { "tools", "engine", "build", "mods", "shared" }) Directory.CreateDirectory(Path.Combine(root, d));
         File.WriteAllText(Path.Combine(root, "tools", "data_location.py"), "import time\ntime.sleep(1)\nprint('dump: made-up')\n");   // (slow, as Python can be to start on Windows)
         File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), ""); File.WriteAllText(Path.Combine(folders, "one.json"), "{}");
         string game = new Project(root, Project.CurrentPlatform).GameExecutable; Directory.CreateDirectory(Path.GetDirectoryName(game)!); File.WriteAllText(game, "");

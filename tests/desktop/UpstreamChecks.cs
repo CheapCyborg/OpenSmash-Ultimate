@@ -16,10 +16,10 @@ static class UpstreamChecks
         Check(grown.Width<=1280&&grown.Height<=720&&second.Contains(grown)&&Math.Abs(grown.Width*9-grown.Height*16)<=16,"a window larger than the monitor it moved to is fitted inside it at 16:9");
         var fits=new Avalonia.PixelRect(2000,40,960,540);
         Check(Fit(fits,second)==fits,"a window that fits its monitor keeps its size and place");
-        string root=Path.Combine(temporary,"upstream-regressions");Directory.CreateDirectory(Path.Combine(root,"tools"));Directory.CreateDirectory(Path.Combine(root,"runtime"));File.WriteAllText(Path.Combine(root,"tools","os_mods.py"),"");
+        string root=Path.Combine(temporary,"upstream-regressions");Directory.CreateDirectory(Path.Combine(root,"tools"));Directory.CreateDirectory(Path.Combine(root,"engine"));File.WriteAllText(Path.Combine(root,"tools","os_mods.py"),"");
         var project=new Project(root,Project.CurrentPlatform);Directory.CreateDirectory(Path.GetDirectoryName(project.GameExecutable)!);File.WriteAllText(project.GameExecutable,"synthetic fixture");
         File.WriteAllText(project.ConfigFile("display.ini"),"renderer = auto\nwindow = windowed\nvolume = 100\n");
-        string defaultsRoot=Path.Combine(temporary,"display-defaults");Directory.CreateDirectory(Path.Combine(defaultsRoot,"tools"));Directory.CreateDirectory(Path.Combine(defaultsRoot,"runtime"));File.WriteAllText(Path.Combine(defaultsRoot,"tools","os_mods.py"),"");
+        string defaultsRoot=Path.Combine(temporary,"display-defaults");Directory.CreateDirectory(Path.Combine(defaultsRoot,"tools"));Directory.CreateDirectory(Path.Combine(defaultsRoot,"engine"));File.WriteAllText(Path.Combine(defaultsRoot,"tools","os_mods.py"),"");
         var defaults=new MainWindow([],defaultsRoot,enableBackgroundActions:false);
         string Game(string key)=>OpenSmash.Launcher.SettingDefaults.Of(key);
         Check(defaults.Surface.GetSetting("window")==Game("window")&&defaults.Surface.GetSetting("window_size")==Game("width")+"x"+Game("height")&&defaults.Surface.GetSetting("pacing")==Game("pacing")&&defaults.Surface.GetSetting("render_scale")==Game("render_scale")&&defaults.Surface.GetSetting("gpu")==Game("gpu"),"fresh launcher shows the game's own display and graphics defaults");
@@ -72,7 +72,7 @@ static class UpstreamChecks
         Check(windowsProject.Python==configured,"an unfinished venv does not displace configured tools Python");
         File.WriteAllText(project.PathIn("deps","venv",".opensmash-ready"),"");Check(windowsProject.Python==own,"ready project-owned Python takes precedence over old configured Python");
         window.Close();
-        string fresh=Path.Combine(root,"fresh-install");Directory.CreateDirectory(Path.Combine(fresh,"tools"));Directory.CreateDirectory(Path.Combine(fresh,"runtime"));File.WriteAllText(Path.Combine(fresh,"tools","os_mods.py"),"");
+        string fresh=Path.Combine(root,"fresh-install");Directory.CreateDirectory(Path.Combine(fresh,"tools"));Directory.CreateDirectory(Path.Combine(fresh,"engine"));File.WriteAllText(Path.Combine(fresh,"tools","os_mods.py"),"");
         var first=new MainWindow([],fresh,enableBackgroundActions:false);var installed=new Project(fresh,Project.CurrentPlatform);
         File.WriteAllText(installed.ConfigFile("online_name.txt"),"Setup player");Directory.CreateDirectory(Path.GetDirectoryName(installed.GameExecutable)!);File.WriteAllText(installed.GameExecutable,"fixture");first.Surface.SetProject(installed);
         Check(first.Surface.GetSetting("name")=="Setup player","finishing setup reloads the new game settings before opening the launcher");first.Close();

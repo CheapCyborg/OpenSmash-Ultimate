@@ -19,7 +19,7 @@ static class LookChecks
     {
         string root = Path.Combine(temporary, "look-checks");
         Directory.CreateDirectory(Path.Combine(root,"tools"));
-        Directory.CreateDirectory(Path.Combine(root,"runtime"));
+        Directory.CreateDirectory(Path.Combine(root,"engine"));
         File.WriteAllText(Path.Combine(root,"tools","os_mods.py"), "");
         var project = new Project(root, Project.CurrentPlatform);
         string ini = project.ConfigFile("launcher.ini"), before = "[other]\nkeep = yes\n[theme]\ntheme_accent = #BD93F9\ntheme_background = #282A36\ntheme_text = #F8F8F2\npreset = builtin%3ADracula\n";
@@ -64,7 +64,7 @@ static class LookChecks
             ("an old violet theme", "theme_preset = violet\n", "") })
         {
             string root = Path.Combine(temporary, "look-own-" + n++);
-            foreach (string folder in new[] { "tools", "runtime", "config" }) Directory.CreateDirectory(Path.Combine(root, folder));
+            foreach (string folder in new[] { "tools", "engine", "config" }) Directory.CreateDirectory(Path.Combine(root, folder));
             File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), ""); File.WriteAllText(Path.Combine(root, "config", "version.ini"), "version = 1");
             var project = new Project(root, Project.CurrentPlatform);
             string ini = project.ConfigFile("launcher.ini"), saved = Path.Combine(root, "config", "launcher-themes.json"), display = project.ConfigFile("display.ini"), before = Rest + theme;

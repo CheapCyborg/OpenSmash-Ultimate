@@ -18,7 +18,7 @@ static class PlayPadChecks
     public static void Run(string temporary)
     {
         string root = Path.Combine(temporary, "play-pad");
-        foreach (string d in new[] { "tools", "runtime", "build", "mods", "config", "dump/hdr", "skyline/plugins" }) Directory.CreateDirectory(Path.Combine(root, d));
+        foreach (string d in new[] { "tools", "engine", "build", "mods", "config", "dump/hdr", "skyline/plugins" }) Directory.CreateDirectory(Path.Combine(root, d));
         File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), "");
         File.WriteAllText(Path.Combine(root, "tools", "hdr_pin.json"), "{\"version\": \"v0.50.12\", \"package\": {\"size\": 1000, \"sha256\": \"AA\"}, \"deltas\": []}");
         File.WriteAllText(Path.Combine(root, "build", "launch_mode.txt"), "vanilla\n");

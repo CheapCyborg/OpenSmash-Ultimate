@@ -1,7 +1,7 @@
 # UI languages
 
 The Windows launcher (including setup and its embedded mod browser) and the current
-external game menu (`runtime/gpu_menu.c`) share the UTF-8 catalogs in `locales/`.
+external game menu (`engine/gpu_menu.c`) share the UTF-8 catalogs in `locales/`.
 English is the source and fallback language. Simplified Chinese, Japanese, Korean,
 Spanish, French and German catalogs are supplied; coverage is described below.
 The staged `ssbu-recomp/` UI is a separate upstream implementation and is not the
@@ -81,15 +81,15 @@ python tools/localization.py --check
 
 The generated table is part of the game, and every player's game is built again when it
 changes. So it holds only the messages the game can show: those whose English text is a
-string in `runtime/` (or what one of its `printf` formats writes). A translation of the
+string in `engine/` (or what one of its `printf` formats writes). A translation of the
 launcher's own text leaves the table as it is and rebuilds nothing. Run the script too after
-adding a menu text to `runtime/` that the catalogs already translate; `--check` says so.
+adding a menu text to `engine/` that the catalogs already translate; `--check` says so.
 
 `locales/game_glyphs.txt` lists the characters the game's font has besides those of the
 messages in the table, for names of players and mods. Add to it only when needed: a new
 character changes the table too.
 
-Commit the JSON and `runtime/ui_catalog.generated.h` together. Never edit the
+Commit the JSON and `engine/ui_catalog.generated.h` together. Never edit the
 generated header. The check rejects duplicate JSON keys, changed `printf`
 argument sequences, changed .NET placeholder names/formats, and stale output.
 It also runs in the existing source-only CI pipeline. The tool uses Python's

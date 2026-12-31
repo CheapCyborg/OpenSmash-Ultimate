@@ -1,4 +1,4 @@
-// The posts as the game shows them (OpenSmash.Core/NewsExport.cs has the format, runtime/gpu_menu.c news_draw shows it): a
+// The posts as the game shows them (OpenSmash.Core/NewsExport.cs has the format, engine/gpu_menu.c news_draw shows it): a
 // full-screen card a post, as the News page shows an opened one: a black striped top with the title, the picture left, the
 // words right, and a black foot, on which the game's light page number can be read. The
 // game draws the buttons itself, animated, at the places Hits gives; with no slant (Cut 0) they are straight, as this
@@ -30,7 +30,7 @@ public sealed partial class ClassicSurface
         bool button = post.Page != "" || Notices.SafeLink(post.Url) != "";
         float left = 96 * s, cw = W - 2 * left, headH = 104 * s, footY = 636 * s, top = headH + 40 * s;
         float pw = cw * .485f, ph = pw * 9 / 16, textX = left + pw + 36 * s, textW = W - left - textX;
-        const float Wide = 40;   // (the chosen button grows that much to the right: runtime/gpu_menu.c news_buttons)
+        const float Wide = 40;   // (the chosen button grows that much to the right: engine/gpu_menu.c news_buttons)
         var hits = new List<NewsExport.Hit>();
         var pics = new List<NewsExport.Pic>();
         var ink = NewsStrip(post, button, i, posts.Count, k, textW - (96 + Wide) * k);
@@ -89,7 +89,7 @@ public sealed partial class ClassicSurface
         return new(W, rows, rgba, hits, H, pics);
     }
 
-    // The strip's pictures (NewsExport.Pics) at the sizes the game draws them (runtime/gpu_menu.c news_buttons, news_tab_draw,
+    // The strip's pictures (NewsExport.Pics) at the sizes the game draws them (engine/gpu_menu.c news_buttons, news_tab_draw,
     // news_letter), in 1080 lines times k.
     Dictionary<string, NewsInk> NewsStrip(Notice post, bool button, int i, int count, float k, float actMax)
     {

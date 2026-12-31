@@ -13,10 +13,10 @@ public sealed class Project
     {
         Root = Path.GetFullPath(root);
         Platform = platform;
-        if (!IsProject(Root)) throw new ArgumentException("Choose the OpenSmash project folder containing tools and runtime.");
+        if (!IsProject(Root)) throw new ArgumentException("Choose the OpenSmash project folder containing tools and engine.");
     }
 
-    public static bool IsProject(string path) => Directory.Exists(Path.Combine(path, "runtime"))
+    public static bool IsProject(string path) => Directory.Exists(Path.Combine(path, "engine"))
         && File.Exists(Path.Combine(path, "tools", "os_mods.py"));
 
     public static string? AtLauncherLocation(string directory)
@@ -47,7 +47,7 @@ public sealed class Project
     };
     public bool IsBuilt => File.Exists(GameExecutable) && ChosenFolders.Size(new(GameExecutable)) > 0;   // (0 bytes, as a full disk or a power cut leaves it: no game)
 
-    // Mirrors runtime/config_folder.h, including the lobby file's migration exception.
+    // Mirrors engine/config_folder.h, including the lobby file's migration exception.
     public string ConfigFile(string name) => ConfigFile(Root, name);
     public static string ConfigFile(string root, string name)
     {

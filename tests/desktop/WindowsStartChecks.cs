@@ -8,7 +8,7 @@ static class WindowsStartChecks
     public static void Run(string temporary, Action<bool, string> check)
     {
         string root = Path.Combine(temporary, "windows-start"), install = Path.Combine(root, "install"), downloads = Path.Combine(root, "Downloads");
-        Directory.CreateDirectory(Path.Combine(install, "runtime")); Directory.CreateDirectory(Path.Combine(install, "tools")); Directory.CreateDirectory(downloads);
+        Directory.CreateDirectory(Path.Combine(install, "engine")); Directory.CreateDirectory(Path.Combine(install, "tools")); Directory.CreateDirectory(downloads);
         File.WriteAllText(Path.Combine(install, "tools", "os_mods.py"), "");
         string? before = Environment.GetEnvironmentVariable("OPENSMASH_SETTINGS_DIR");
         Environment.SetEnvironmentVariable("OPENSMASH_SETTINGS_DIR", Path.Combine(root, "settings"));
@@ -21,7 +21,7 @@ static class WindowsStartChecks
             check(WindowsStart.WithInstall(["--first-run"], downloads).SequenceEqual(["--first-run"]), "--first-run ignores the remembered install");
             check(WindowsStart.WithInstall(["--project", "elsewhere"], downloads).SequenceEqual(["--project", "elsewhere"]), "a folder that is given wins");
             string own = Path.Combine(root, "own");
-            Directory.CreateDirectory(Path.Combine(own, "runtime")); Directory.CreateDirectory(Path.Combine(own, "tools")); File.WriteAllText(Path.Combine(own, "tools", "os_mods.py"), "");
+            Directory.CreateDirectory(Path.Combine(own, "engine")); Directory.CreateDirectory(Path.Combine(own, "tools")); File.WriteAllText(Path.Combine(own, "tools", "os_mods.py"), "");
             check(WindowsStart.FindInstall(own) == Path.GetFullPath(own), "the folder the launcher is in comes before the remembered one");
             InstallFolder.Remember(Path.Combine(root, "gone"));
             check(WindowsStart.FindInstall(downloads) == null, "a remembered folder that is gone is not opened");
@@ -52,7 +52,7 @@ static class WindowsStartChecks
         // --play (the desktop shortcut) after HDR: not from here; the window opens, presses Play and leaves HDR first
         string plays = Path.Combine(root, "plays");
         void Put(string name, string text) { string to = Path.Combine(plays, name.Replace('/', Path.DirectorySeparatorChar)); Directory.CreateDirectory(Path.GetDirectoryName(to)!); File.WriteAllText(to, text); }
-        Directory.CreateDirectory(Path.Combine(plays, "runtime")); Put("tools/os_mods.py", "");
+        Directory.CreateDirectory(Path.Combine(plays, "engine")); Put("tools/os_mods.py", "");
         var built = new Project(plays, DesktopPlatform.Windows); Put(Path.GetRelativePath(plays, built.GameExecutable), "not a program");
         string[] play = ["--play", "--project", plays];
         Put("mods/mods.json", """{"mods": {}, "hdr_only": {"workspace": ""}}""");

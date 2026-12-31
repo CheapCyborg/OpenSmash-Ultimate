@@ -1,5 +1,5 @@
 """Sign-in with Discord for the web launcher, the same as OpenSmash.exe's (OpenSmash.Launcher/DiscordAccount.cs) and the
-game's (runtime/net_discord.c): config/discord_token.txt holds the token all three share (key=value lines; delete it
+game's (engine/net_discord.c): config/discord_token.txt holds the token all three share (key=value lines; delete it
 to sign out).
 
 OAuth2 with PKCE: the Discord application is a Public Client, so no secret is involved; its id is discord.txt beside
@@ -33,7 +33,7 @@ API = "https://discord.com/api"
 REDIRECTS = (("http://127.0.0.1/callback", 80), ("http://127.0.0.1:53134/callback", 53134))
 import server_region   # noqa: E402  (beside this file: the official lobbies, one a region, and which one is played on)
 
-# The official lobby, by its DNS name (runtime/net.h's NET_OFFICIAL_LOBBY; never an address in numbers): the first
+# The official lobby, by its DNS name (engine/net.h's NET_OFFICIAL_LOBBY; never an address in numbers): the first
 # region's, where nothing says another (server_region.py). Its read-only pages are plain HTTP on the same port: the
 # lobby serves no TLS, and they are public.
 OFFICIAL_LOBBY = "eu.lobby.opensmashultimate.com:39421"
@@ -41,7 +41,7 @@ OLDER_LOBBIES = ("opensmash-lobby.duckdns.org", "smash.recomps.wtf")   # (replac
 
 
 def official_lobby(root=None):
-    """As the game reads it (runtime/net_region.c): SSBU_OFFICIAL_LOBBY, else config/official_lobby.txt (an override:
+    """As the game reads it (engine/net_region.c): SSBU_OFFICIAL_LOBBY, else config/official_lobby.txt (an override:
     that server, no regions), else the server region's lobby (the one chosen, or Auto's pick)."""
     return server_region.official_lobby(root)
 
@@ -74,7 +74,7 @@ NAMES = [
     "Incineroar", "Mii Brawler", "Mii Swordfighter", "Mii Gunner", "Piranha Plant", "Joker", "Hero", "Banjo & Kazooie", "Terry", "Byleth",
     "Min Min", "Steve", "Sephiroth", "Pyra & Mythra", "Kazuya", "Sora"]
 # (by the GSP records' fighter number - DataStore 82's u8, the game's save_no in ui_chara_db, not the fighter kind:
-# 29 is Mr. Game & Watch, issue #389; the same list as runtime/net_discord_core.c and OpenSmash.Launcher/DiscordAccount.cs)
+# 29 is Mr. Game & Watch, issue #389; the same list as engine/net_discord_core.c and OpenSmash.Launcher/DiscordAccount.cs)
 
 
 class SignInError(Exception):
@@ -299,7 +299,7 @@ def sign_in(root, client_id, open_url=webbrowser.open, post=_post, user=_user, t
 
 # ---- the player on the lobbies' game server (its board.py) ------------------------------------------------------
 def nsa_id(root):
-    """The install's NSA id as the game's token writes it (runtime/hle_env.c): netplay_id.txt's two numbers XORed, 16
+    """The install's NSA id as the game's token writes it (engine/hle_env.c): netplay_id.txt's two numbers XORed, 16
     hex digits; "" before the game has played online."""
     try:
         with open(os.path.join(root, "netplay_id.txt"), encoding="utf-8") as f:

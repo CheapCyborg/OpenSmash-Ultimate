@@ -1,4 +1,4 @@
-"""ARCropolis' settings files looked at before its start (runtime/arc_settings.h, hle_skyline.c), through
+"""ARCropolis' settings files looked at before its start (engine/arc_settings.h, hle_skyline.c), through
 tools/dev/arcsettingstest.c: a damaged or missing one is set aside and made new, every other file stays as it is, byte for
 byte. No game files; skipped where there is no C compiler."""
 from pathlib import Path

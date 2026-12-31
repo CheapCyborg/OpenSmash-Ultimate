@@ -1,5 +1,5 @@
 """tools/hooks.txt's hookable functions: each kept as one function of its own, out of line, that
-the guest reaches only through a slot a hook can take over (runtime/hookable.h, hle_hooks.c).
+the guest reaches only through a slot a hook can take over (engine/hookable.h, hle_hooks.c).
 The lifter calls through the slot at every direct call and tail call, f_<address> (which the
 module's table holds for rt_lookup, and so for indirect calls and other modules' import stubs)
 calls through it too, and the function is an exact-callee, so a hook sees and changes its
@@ -366,7 +366,7 @@ class InlineCheck(unittest.TestCase):
             self.assertIn(f'calls f_{HOOKED} directly', out)
 
     def test_the_header(self):
-        text = (ROOT / 'runtime' / 'hookable.h').read_text(encoding='utf-8')
+        text = (ROOT / 'engine' / 'hookable.h').read_text(encoding='utf-8')
         self.assertEqual(hook_inline_check.check_header(text), [])
         for old, new, why in (('__attribute__((noinline, section', '__attribute__((section', 'not noinline'),
                               ('#define RT_HOOKABLE __attribute__((noinline))', '#define RT_HOOKABLE', 'not noinline'),
@@ -407,10 +407,10 @@ def native_compile(src, obj):
     elif CLANG is None:
         return None
     elif sys.platform == 'darwin':
-        cmd = [CLANG, *(MAC_CFLAGS if platform.machine() == 'arm64' else ['-w']), '-O2', '-c', '-I', str(ROOT / 'runtime'),
+        cmd = [CLANG, *(MAC_CFLAGS if platform.machine() == 'arm64' else ['-w']), '-O2', '-c', '-I', str(ROOT / 'engine'),
                str(src), '-o', str(obj)]
     else:
-        cmd = [CLANG, '-O2', '-c', '-fno-strict-aliasing', '-ffp-contract=off', '-fno-pic', '-w', '-I', str(ROOT / 'runtime'),
+        cmd = [CLANG, '-O2', '-c', '-fno-strict-aliasing', '-ffp-contract=off', '-fno-pic', '-w', '-I', str(ROOT / 'engine'),
                str(src), '-o', str(obj)]
     return subprocess.run(cmd, capture_output=True, text=True, timeout=300)
 
@@ -419,7 +419,7 @@ def windows_compile(src, obj, stubs):
     """clang compiling for Windows as clang-cl, /O2 (which puts each function in a COMDAT: /Gy),
     with stand-in system headers."""
     return subprocess.run([CLANG, '--driver-mode=cl', '--target=x86_64-pc-windows-msvc', '/c', '/O2', '-w', '/I', str(stubs),
-                           '/I', str(ROOT / 'runtime'), str(src), '/Fo' + str(obj)], capture_output=True, text=True, timeout=300)
+                           '/I', str(ROOT / 'engine'), str(src), '/Fo' + str(obj)], capture_output=True, text=True, timeout=300)
 
 
 def relocations_overflowed(data):
@@ -483,7 +483,7 @@ class Compiled(unittest.TestCase):
         return str(obj), code
 
     def check(self, compile_):
-        header = (ROOT / 'runtime' / 'hookable.h').read_text(encoding='utf-8')
+        header = (ROOT / 'engine' / 'hookable.h').read_text(encoding='utf-8')
         body, fwd, slot = hook_inline_check.names(MAIN + B)
         obj, (funcs, refs, comdat) = self.build('as-is', self.text, compile_)
         self.assertIn(body, funcs)                                        # its own code, standalone
@@ -584,8 +584,8 @@ int main(void) {
             path = Path(tmp) / 'nested.c'
             exe = Path(tmp) / 'nested'
             path.write_text(source)
-            r = subprocess.run([CLANG, '-std=c11', '-I', str(ROOT / 'runtime'), str(path),
-                                str(ROOT / 'runtime' / 'hle_hooks.c'), '-o', str(exe)], capture_output=True, text=True, timeout=30)
+            r = subprocess.run([CLANG, '-std=c11', '-I', str(ROOT / 'engine'), str(path),
+                                str(ROOT / 'engine' / 'hle_hooks.c'), '-o', str(exe)], capture_output=True, text=True, timeout=30)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             r = subprocess.run([str(exe)], capture_output=True, text=True, timeout=30)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -719,8 +719,8 @@ class MacRunTests(unittest.TestCase):
             harness = Path(tmp) / 'harness.c'
             harness.write_text(HARNESS, encoding='utf-8')
             exe = Path(tmp) / 'run'
-            r = subprocess.run([CLANG, *MAC_CFLAGS, '-O2', '-I', str(ROOT / 'runtime'), str(Path(tmp) / 'main' / 'g0000.c'),
-                                str(Path(tmp) / 'sdk' / 'g0000.c'), str(ROOT / 'runtime' / 'hle_hooks.c'), str(harness),
+            r = subprocess.run([CLANG, *MAC_CFLAGS, '-O2', '-I', str(ROOT / 'engine'), str(Path(tmp) / 'main' / 'g0000.c'),
+                                str(Path(tmp) / 'sdk' / 'g0000.c'), str(ROOT / 'engine' / 'hle_hooks.c'), str(harness),
                                 '-o', str(exe)], capture_output=True, text=True, timeout=300)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             r = subprocess.run([str(exe)], capture_output=True, text=True, timeout=120)

@@ -13,7 +13,7 @@ static class OldLauncherChecks
     public static void Run(string temporary)
     {
         string root = Path.Combine(temporary, "old-launcher"), config = Path.Combine(root, "config");
-        foreach (string folder in new[] { "runtime", "tools", "config" }) Directory.CreateDirectory(Path.Combine(root, folder));
+        foreach (string folder in new[] { "engine", "tools", "config" }) Directory.CreateDirectory(Path.Combine(root, folder));
         File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), "");
         string At(string name) => Path.Combine(config, name);
         void Write(string name, string text) => File.WriteAllText(At(name), text);

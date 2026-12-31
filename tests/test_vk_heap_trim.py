@@ -112,13 +112,13 @@ def run_c(text):
 @unittest.skipUnless(sys.platform.startswith('linux'), 'glibc only')
 class HeapTrim(unittest.TestCase):
     def test_only_early_in_the_loading(self):
-        source = (ROOT / 'runtime/gpu_vk.c').read_text(encoding='utf-8')
+        source = (ROOT / 'engine/gpu_vk.c').read_text(encoding='utf-8')
         start = source.index('#define HEAP_TRIM_WITHIN_MS')
         part = source[start:source.index('\n}\n', source.index('static void heap_give_back(int dropped) {')) + 3]
         self.assertEqual(run_c('#define _GNU_SOURCE\n' + HEAD + part + MAIN), (0, 'ok\n'))
 
     def test_outside_a_match(self):
-        source = (ROOT / 'runtime/gpu_vk.c').read_text(encoding='utf-8')
+        source = (ROOT / 'engine/gpu_vk.c').read_text(encoding='utf-8')
         start = source.index('#define CLEAN_QUIET')
         part = source[start:source.index('\n}\n', source.index('static int clean_idle_due(int busy) {')) + 3]
         self.assertEqual(run_c(DUE + part + DUE_MAIN), (0, 'ok\n'))

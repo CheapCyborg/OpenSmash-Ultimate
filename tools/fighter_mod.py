@@ -6,7 +6,7 @@ Usage:
 
 A fighter folder (SSBU_CHARACTERS\\<name>: fighter.json with "name" and "donor", the script library,
 the data files at their data.arc paths - fighter/<name>/..., sound/..., effect/fighter/<name>/...,
-camera/fighter/<name>/..., ui/...) is played by runtime/hle_fighter_registry.c, which makes the game
+camera/fighter/<name>/..., ui/...) is played by engine/hle_fighter_registry.c, which makes the game
 build every path of the fighter with its own name. Those paths have to be in the game's data. This puts
 the folder's data files into <tree>/mods/<name> (hard links, else copies) with a config.json that says
 {"new-fighters": {"<name>": "<donor>"}}, and turns the mod on; tools/mods.py apply then copies the

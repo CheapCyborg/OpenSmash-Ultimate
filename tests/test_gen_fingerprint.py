@@ -201,7 +201,7 @@ class UpdateGate(unittest.TestCase):
             self.assertTrue(rel.startswith(on), rel)
             self.assertTrue((ROOT / rel).exists(), rel)
         for rel in ['tools/' + n for n in modcache.GENERATOR] + ['tools/cc.py', 'tools/hooks.txt', 'tools/game_dll.py',
-                                                                  'tools/build_game.py', 'runtime/host.c']:
+                                                                  'tools/build_game.py', 'engine/host.c']:
             self.assertFalse(rel.startswith(on), rel)
         off = self.load('0').NOT_BUILT
         self.assertFalse('tools/source_version.txt'.startswith(off))

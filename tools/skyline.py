@@ -48,7 +48,7 @@ import copied  # noqa: E402
 import marks  # noqa: E402
 import progress  # noqa: E402  (a neighbour: after HERE is on sys.path, for python -P)
 
-# Game functions runtime/hle_skyline.c hooks itself that the game also calls directly (the CSK
+# Game functions engine/hle_skyline.c hooks itself that the game also calls directly (the CSK
 # Collection's select-screen redirect: the fighter set-up and the portrait paths)
 NATIVE_HOOKS = ("main 66dcf0", "main 3238a70", "main 64b730", "main 6079d0",
                 # get_param_int / int64 / float (lib_paramconfig; native toml path in hle_paramconfig.c)
@@ -56,7 +56,7 @@ NATIVE_HOOKS = ("main 66dcf0", "main 3238a70", "main 64b730", "main 6079d0",
     f"main {o:x} inline" for o in (0x33b6bd8, 0x33ad528, 0x33af3e8, 0x33ae488, 0x33ac5f0, 0x17e0a0c, 0x33ad42c, 0x33af2ec,
                                    0x33ae38c, 0x33ac504, 0x17e094c, 0x33b6de0, 0x33b6fa0, 0x33b72c4, 0x33ad43c, 0x33af2fc,
                                    0x33ae39c, 0x33ac514))
-# (provided natively by runtime/hle_skyline.c, or linked into the plugins that use them)
+# (provided natively by engine/hle_skyline.c, or linked into the plugins that use them)
 NATIVE = {"libsmashline_plugin.nro", "libsmashline_hook.nro", "libparam_config.nro", "libarcropolis.nro",
           "libnro_hook.nro", "libthe_csk_collection.nro", "libskyline.nro"}
 
@@ -869,7 +869,7 @@ def stale_hooks(tree):
     """The game modules whose generated C lacks an inline hook or a code patch the runtime listed,
     or (Windows) has a function hook the compiler copied into a caller (copied_hooks). Any other
     function hook (A64HookFunction) is patched into that function when the game starts
-    (runtime/hle_detour.c), so it is not a reason to rebuild the program. The answer is cached:
+    (engine/hle_detour.c), so it is not a reason to rebuild the program. The answer is cached:
     reading every generated file is what made the mods page wait."""
     return _hooks_state(tree)["mods"]
 
@@ -1212,7 +1212,7 @@ def windows_game_dll(tree):
 
 
 def loading_marks(tree):
-    """What a start of the game notes while it loads the shaders, and leaves if it ends before they are loaded (runtime/gpu_vk.c)."""
+    """What a start of the game notes while it loads the shaders, and leaves if it ends before they are loaded (engine/gpu_vk.c)."""
     folder, out = os.path.join(tree, "dump", "shadercache"), {}
     for n in bigdir.listdir(folder) if os.path.isdir(folder) else []:   # (os.listdir: 11 minutes in one install's folder, twice: bigdir.py)
         if n.endswith((".warm.warming", ".warm.at-driver")):
@@ -1309,7 +1309,7 @@ def probe(tree, log=print):
 def probe_quick(tree):
     """(SSBU_SKYLINE_PROBE_QUICK, on unless 0) Whether the test boot may end early: no turned-on mod brings a plugin of
     its own (the standard plugins alone - a new install, or mods without plugins). The runtime waited 60 s after the
-    plugins' mains for ARCropolis to chainload the mods' plugins (runtime/hle_skyline.c probe_timer); with
+    plugins' mains for ARCropolis to chainload the mods' plugins (engine/hle_skyline.c probe_timer); with
     SSBU_SKYLINE_PROBE_EARLY it ends 1 s after the mods-mounted callbacks are done instead (~8 s into the boot), with
     the same entries, file outputs and ARCropolis caches. The two test boots of a first install were ~130 of its
     plugin check's ~150 s. A runtime without SSBU_SKYLINE_PROBE_EARLY waits the 60 s as before."""
@@ -1419,7 +1419,7 @@ _BAR = re.compile(r"^\[[#-]+\]\s+(\d+)%\s+(.*?)\s*(?:\(\s*(.*?)\s*\))?\s*$")
 # A plugin build relinking the game (main's hooks, the plugins, the link), before its own bar has a time left.
 # (one guess for every PC: 3-4 min on a fast one; the build's own bar replaces it as soon as it has a time left)
 RELINK = 180.0
-# A test boot (probe): runtime/hle_skyline.c's probe_timer ends it a fixed 60 s after the plugins have loaded (the
+# A test boot (probe): engine/hle_skyline.c's probe_timer ends it a fixed 60 s after the plugins have loaded (the
 # real ARCropolis), and getting there took about 5 s (i5-12600K). The game says nothing meanwhile: the bar goes by this.
 PROBE = 65.0
 PROBE_QUICK = 15.0   # (no mod plugin to chainload: probe_quick; about 9 s on a Ryzen 5 3600)
@@ -1532,7 +1532,7 @@ GuestFn *rt_lookup_cached(u64 addr, RtCache *cache) {{ return plugin_lookup_cach
 void rt_trap(Cpu *c, u64 pc, const char *why) {{ plugin_trap(c, pc, why); }}
 /* A plugin whose code makes a system call (an svc: Raichu's svcQueryMemory) calls this. */
 void rt_svc(Cpu *c, u32 number) {{ plugin_svc(c, number); }}
-#ifdef SSBU_STORE_MARKS   /* (its stores set the game's marks, runtime/recomp.h rt_mark: host.c asks) */
+#ifdef SSBU_STORE_MARKS   /* (its stores set the game's marks, engine/recomp.h rt_mark: host.c asks) */
 __declspec(dllexport) const int ssbu_store_marks = 1;
 #endif
 __declspec(dllexport) const RtModule *ssbu_plugin_module(void) {{ return &rt_module_{name}; }}
@@ -1672,7 +1672,7 @@ def standard_needed(tree):
 
 
 def changed_source(tree, exe, than=None, skip=None, by_date=False):
-    """Why a file of runtime/ or tools/ that goes into the program (all but skip: NOT_BUILT) means exe must be built
+    """Why a file of engine/ or tools/ that goes into the program (all but skip: NOT_BUILT) means exe must be built
     again, or None. A file newer than exe (than: another time), whose content is not what exe was linked from
     (tools/build_commit.py load_inputs); without that record, or by_date, any newer one."""
     import build_commit
@@ -1832,11 +1832,11 @@ NOT_BUILT = ("tools/modmanager/", "tools/weblauncher/", "tools/app_window.py", "
              "tools/data_location.py", "tools/complete_save_masks.py", "tools/fighter_mod.py", "tools/fighter_skin.py",
              "tools/css_layout.py", "tools/shader_prewarm_list.py", "tools/shaderaot.c", "tools/trim.py")
 # (0.6.2) Another system's build files are not part of this one's program: 0.6.1 changed tools/linux/ only (and runtime
-# sources under #ifdef __linux__), and every Windows game was rebuilt for it. runtime/*.c stay: they build everywhere.
-OTHER_SYSTEMS = {"windows": ("tools/linux/", "tools/mac/", "runtime/linux/", "runtime/macos/",
+# sources under #ifdef __linux__), and every Windows game was rebuilt for it. engine/*.c stay: they build everywhere.
+OTHER_SYSTEMS = {"windows": ("tools/linux/", "tools/mac/", "engine/linux/", "engine/macos/",
                              "tools/localization.py"),   # (only the table it makes; the others make their font with it)
                  "macos": ("tools/linux/",),
-                 "linux": ("tools/mac/", "runtime/macos/")}
+                 "linux": ("tools/mac/", "engine/macos/")}
 _EVERYWHERE = NOT_BUILT
 NOT_BUILT += OTHER_SYSTEMS["windows" if os.name == "nt" else "macos" if sys.platform == "darwin" else "linux"]
 # (SSBU_UPDATE_GATE, on unless 0) Nor these: the commit the sources are at, which the installer's updater writes last,

@@ -145,7 +145,7 @@ class CheckTests(unittest.TestCase):
 
     def test_check_tools_says_why(self):
         # (build_game.py --check's error names a source and says the compiler's words are below it: #155)
-        out = ('[1/1] Check the tools\nERROR: cannot compile runtime/macos/gpu_metal_overlay.m (below).\n'
+        out = ('[1/1] Check the tools\nERROR: cannot compile engine/macos/gpu_metal_overlay.m (below).\n'
                "x.m:56:20: error: static assertion failed\n   56 |     _Static_assert(a == b);\n"
                '      |                    ^\n1 error generated.\n')
         failed = subprocess.CompletedProcess([], 1, out, '')
@@ -153,7 +153,7 @@ class CheckTests(unittest.TestCase):
             with self.assertRaises(im.Stop) as e:
                 im.check_tools()
         self.assertEqual(str(e.exception), 'The tools cannot build the game yet: cannot compile '
-                         'runtime/macos/gpu_metal_overlay.m (below).\nx.m:56:20: error: static assertion failed\n'
+                         'engine/macos/gpu_metal_overlay.m (below).\nx.m:56:20: error: static assertion failed\n'
                          '   56 |     _Static_assert(a == b);\n      |                    ^\n1 error generated.')
         with mock.patch.object(im.subprocess, 'run', return_value=subprocess.CompletedProcess([], 1, 'no python\n', '')):
             with self.assertRaises(im.Stop) as e:
@@ -833,7 +833,7 @@ class TerminalTests(unittest.TestCase):
         self.assertEqual(files(True, found={**gone, 'game': self.dirs['My Game']})['game'], self.dirs['My Game'])   # (there: used, as before)
 
     def test_online_name_in_config_folder(self):
-        """online_name.txt where the game reads it (runtime/config_folder.h): config/ once the game has made it
+        """online_name.txt where the game reads it (engine/config_folder.h): config/ once the game has made it
         (config/version.ini), else the port's folder."""
         def files(**kw):
             with mock.patch.object(im, 'ROOT', self.top), mock.patch.object(im, 'Checks', StubChecks), \
@@ -1268,7 +1268,7 @@ class LaunchScriptTests(unittest.TestCase):
         self.assertRegex((self.top / 'online_name.txt').read_text(), r'^Player\d{4}\n$')
 
     def test_online_files_in_config_folder(self):
-        """Once the game has made config/ (runtime/config_folder.h: its version.ini), the name and the direct
+        """Once the game has made config/ (engine/config_folder.h: its version.ini), the name and the direct
         setting are read and written there; online_server.txt stays the port's own until there is one there."""
         (self.top / 'online_server.txt').write_text('a.example:1\n')
         (self.top / 'online_name.txt').write_text('Old Name\n')

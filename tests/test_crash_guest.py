@@ -1,5 +1,5 @@
 """Linux: a crash report ends with the processor's registers, the guest's, and the memory the guest's stack pointer and x19 to
-x28 point to (runtime/crash_guest.h); a pointer that leads nowhere is said, not followed."""
+x28 point to (engine/crash_guest.h); a pointer that leads nowhere is said, not followed."""
 from pathlib import Path
 import platform
 import re
@@ -41,7 +41,7 @@ class GuestReportTests(unittest.TestCase):
     def test_what_is_said(self):
         with tempfile.TemporaryDirectory(prefix='guest ') as d:
             (Path(d) / 't.c').write_text(SRC)
-            subprocess.run([CC, '-O2', '-Wall', '-Wextra', '-Werror', '-I', str(ROOT / 'runtime'), '-o', f'{d}/t', f'{d}/t.c'], check=True)
+            subprocess.run([CC, '-O2', '-Wall', '-Wextra', '-Werror', '-I', str(ROOT / 'engine'), '-o', f'{d}/t', f'{d}/t.c'], check=True)
             said = subprocess.run([f'{d}/t'], capture_output=True, text=True, timeout=30, check=True).stdout
         game, rest = said.split('== the end of a page\n')
         edge, other = rest.split("== not the game's\n")
@@ -58,17 +58,17 @@ class GuestReportTests(unittest.TestCase):
         self.assertNotIn('guest registers', other)
 
     def test_the_game_uses_it(self):
-        host = (ROOT / 'runtime' / 'host.c').read_text(encoding='utf-8')
+        host = (ROOT / 'engine' / 'host.c').read_text(encoding='utf-8')
         handler = host[host.index('static void on_fault(int sig'):]
         end = handler[:handler.index('_exit(5)')]
         self.assertLess(end.index('print_frames('), end.index('guest_report('))   # (last: a fault in it loses nothing)
-        state = (ROOT / 'runtime' / 'hle_rb_state.c').read_text(encoding='utf-8')
+        state = (ROOT / 'engine' / 'hle_rb_state.c').read_text(encoding='utf-8')
         self.assertIn('rt_crash_state_hook = crash_state;', state)
 
 
 class WindowsReportTests(unittest.TestCase):
     def test_how_the_rollback_stood(self):
-        host = (ROOT / 'runtime' / 'host.c').read_text(encoding='utf-8')
+        host = (ROOT / 'engine' / 'host.c').read_text(encoding='utf-8')
         report = host[host.index('static _Noreturn void crash_report('):host.index('static DWORD WINAPI crash_reporter(')]
         self.assertLess(report.index('print_frames(frames, nframes, 1)'), report.index('rt_crash_state_hook(state'))
         fault = host[host.index('static LONG WINAPI on_fault('):]

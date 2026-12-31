@@ -8,8 +8,8 @@ The recompiled game is the C the Windows build already generated (tools/recomp.p
 <port>/build/{main,subsdk0,sdk,nro/*}); this compiles each file again for Linux, next to nothing
 of the Windows objects, into <out>/<module>/. <port> is a game tree, a folder with dump/ and
 build/ at its top: the port's own (toolchain.default_port). Files with exception landing sites (guest C++ try/catch) are
-compiled as C++ (see recomp.h). The runtime is runtime/*.c with the Linux platform layer
-(runtime/linux), and the program links against DXVK (Direct3D 11 on Vulkan), SDL2, vkd3d-shader
+compiled as C++ (see recomp.h). The runtime is engine/*.c with the Linux platform layer
+(engine/linux), and the program links against DXVK (Direct3D 11 on Vulkan), SDL2, vkd3d-shader
 (built by build_vkd3d.py), libopus and libvpx, the last three statically (on Linux, libopus and
 libvpx as the system has them). Built on Linux, the DXVK libraries go into <out>/lib, so the
 program runs from its own folder. With --game-dll the game's modules are linked into a library of
@@ -73,7 +73,7 @@ if OWN_CODECS:   # (libvpx's headers with it: codec_lib)
 RUNTIME_LENIENT = ["-Wno-error=incompatible-pointer-types", "-Wno-error=int-conversion",
                    "-Wno-error=implicit-function-declaration", "-Wno-error=incompatible-function-pointer-types",
                    "-Wno-error=implicit-int", "-Wno-unknown-warning-option"]
-# The runtime's own, as tools/cc.py's: P and G2H (runtime/rt_marks.h) give pointers to const, and one handed to what writes is an error.
+# The runtime's own, as tools/cc.py's: P and G2H (engine/rt_marks.h) give pointers to const, and one handed to what writes is an error.
 CONST_KEPT = ["-Wno-everything", "-Werror=incompatible-pointer-types-discards-qualifiers"]
 RUNTIME_DEFINES = ["-D_GNU_SOURCE", "-D_REENTRANT", "-DSSBU_HAVE_OPUS", "-DSSBU_HAVE_VPX", "-DSSBU_HAVE_SDL2",
                    # the Vulkan back end (gpu_vk.c), with OpenSmash's own shader translator (tools/glslang_shim.c) and
@@ -96,7 +96,7 @@ GAME_ID = arg("--library", "")
 LIBRARY_OBJ = os.path.join(OUT, "game")
 if GAME_DLL:
     RUNTIME_DEFINES = RUNTIME_DEFINES + ["-D" + game_dll.DEFINE]
-# With the store marks: their table is at 0x10000000 to 0x30000000 (runtime/recomp.h RT_MARK_OF), where the program, over a gigabyte
+# With the store marks: their table is at 0x10000000 to 0x30000000 (engine/recomp.h RT_MARK_OF), where the program, over a gigabyte
 # from 0x200000 on, would lie. Its place then is after the table; it must end below 2 GB (the code's addresses are 32 bits).
 MARKS_PLACE = ["-Wl,--image-base=0x30000000"] if MARKS else []
 # Each job's estimated compile in seconds, by its source, for the progress bar (tools/progress.py).
@@ -269,7 +269,7 @@ def overlay_font():
     os.makedirs(GEN, exist_ok=True)
     header = os.path.join(GEN, "overlay_font.h")
     tool_src = os.path.join(REPO, "tools", "linux", "make_overlay_font.py" if HOST_LINUX else "make_overlay_font.c")
-    if not needs(header, tool_src, os.path.join(REPO, "runtime", "ui_catalog.generated.h")):
+    if not needs(header, tool_src, os.path.join(REPO, "engine", "ui_catalog.generated.h")):
         return True
     if HOST_LINUX:
         r = subprocess.run([sys.executable, tool_src, header], capture_output=True, text=True)
@@ -321,7 +321,7 @@ def runtime_jobs(ahead=False):
             jobs.append(job)
     for src in sources:
         want((src, os.path.join(rt_out, os.path.basename(src).rsplit(".", 1)[0] + ".o"), "-O2", RUNTIME_INCLUDES + RUNTIME_DEFINES))
-    # the processor check, for any x86-64 processor (it runs before the rest: runtime/cpu_check.c)
+    # the processor check, for any x86-64 processor (it runs before the rest: engine/cpu_check.c)
     for n in source_inventory.OWN_FLAGS:
         want((engine_file(n), os.path.join(rt_out, os.path.splitext(os.path.basename(n))[0] + ".o"), "-O2", ["baseline"]))
     names = hle_names()

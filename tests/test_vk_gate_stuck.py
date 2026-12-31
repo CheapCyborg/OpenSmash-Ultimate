@@ -1,4 +1,4 @@
-"""The shader loading that stands still (runtime/gpu_vk.c vk_warm_gate): given up when nothing was finished for two minutes, however long it
+"""The shader loading that stands still (engine/gpu_vk.c vk_warm_gate): given up when nothing was finished for two minutes, however long it
 takes as long as one is finished now and then; what a close and a kill leave behind meanwhile. The gate's own code, on a clock of the test's."""
 from pathlib import Path
 import os
@@ -15,7 +15,7 @@ import cc  # noqa: E402
 @unittest.skipUnless(os.name == "nt", "the renderer's own code, built for Windows")
 class GateStuckTests(unittest.TestCase):
     def test_gate(self):
-        source = (ROOT / "runtime" / "gpu_vk.c").read_text(encoding="utf-8")
+        source = (ROOT / "engine" / "gpu_vk.c").read_text(encoding="utf-8")
 
         def part(first, last):
             at = source.index(first)

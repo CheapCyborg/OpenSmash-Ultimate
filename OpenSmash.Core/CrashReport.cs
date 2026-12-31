@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // After a game: a crash, freeze or rollback report it wrote (reports\crash_*.txt, freeze_*.txt, rollback_*.txt in the
-// install's folder: runtime/host.c rt_report_path) is sent to the accounts service with the end of build\play.log
+// install's folder: engine/host.c rt_report_path) is sent to the accounts service with the end of build\play.log
 // (SSBU Arena's CrashReport: the private bucket "crashes" and public.crash_report_add, with p_product = 'opensmash').
 // Only when signed in and with the setting on. Before sending, what identifies the player or the PC is removed (Clean).
 // Minidumps (memory contents) are never sent.
@@ -44,7 +44,7 @@ namespace OpenSmash.Core
         public static string LogPart(string path, int limit) =>
             limit > 0 ? HeadAndTail(path, limit, Math.Min(LogHead, limit / 4)) : Tail(path, MaxLog);
         static readonly string[] Kinds = { "crash", "freeze", "rollback" }, KindsStopped = { "crash", "freeze", "rollback", Stopped };
-        /// <summary>stopped_*.txt: the game ended itself and said why (runtime/host.c rt_fatal, exit code 3): the graphics device lost,
+        /// <summary>stopped_*.txt: the game ended itself and said why (engine/host.c rt_fatal, exit code 3): the graphics device lost,
         /// a file it needs missing. Sent by a pre-release only (BetaReport.cs).</summary>
         public const string Stopped = "stopped";
         /// <summary>a stable version sends those too, under the players' crash report setting: off, the owner decides</summary>
@@ -63,7 +63,7 @@ namespace OpenSmash.Core
             catch { return null; }
         }
 
-        // What the game calls its reports: rt_report_path (runtime/host.c, debug_watchdog.c) and rb_keep_dump (hle_rb_core.c). A crash
+        // What the game calls its reports: rt_report_path (engine/host.c, debug_watchdog.c) and rb_keep_dump (hle_rb_core.c). A crash
         // or a freeze on Windows has its minidump beside it, under the same name.
         static readonly Regex Written = new(@"^((?:crash|freeze|rollback|stopped)_[0-9]{8}_[0-9]{6})\.(?:txt|dmp)$", RegexOptions.CultureInvariant);
         public const int KeepNewest = 20, KeepDays = 30;
@@ -155,7 +155,7 @@ namespace OpenSmash.Core
         }
 
         /// <summary>what a cut play log keeps of its middle: each rollback fight's start, its pace every ten seconds, its long waits, the generators compared, its
-        /// slow catch-ups and its end (runtime/hle_rb_core.c). A test log of 23/12 had two of its three fights in the part left out.</summary>
+        /// slow catch-ups and its end (engine/hle_rb_core.c). A test log of 23/12 had two of its three fights in the part left out.</summary>
         public static readonly Regex FightLines = new Regex(@"^(\d\d:\d\d:\d\d\.\d{3} )?\[rb\] (fight start: fight|net pace,|long waits?\b|slow catch-up|loop mode done|time sync:|net info\b|  (global|script) generator|report: |net mode \(player|net mode: (\d+ players,|the link then|player \d+ is gone|DESYNC|logic frame \d+))",
             RegexOptions.CultureInvariant);
 

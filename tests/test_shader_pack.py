@@ -113,9 +113,9 @@ class OldVersions(unittest.TestCase):
         self.addCleanup(d.cleanup)
         self.cache = d.name
         v, d = S.cache_version() * 100 + int(S.SPV_VERSION.search(Path(
-            S.ROOT, "runtime", "gpu_shader_cache.h").read_text(encoding="utf-8")).group(1)), S.dxbc_version()
+            S.ROOT, "engine", "gpu_shader_cache.h").read_text(encoding="utf-8")).group(1)), S.dxbc_version()
         t, m = self.TAIL, int(S.cache_version()) * 100 + int(S.MSL_VERSION.search(Path(
-            S.ROOT, "runtime", "gpu_shader_cache.h").read_text(encoding="utf-8")).group(1))
+            S.ROOT, "engine", "gpu_shader_cache.h").read_text(encoding="utf-8")).group(1))
         self.keep = [f"g{v + n}.01100600{t % ('vs', 1)}.spv" for n in (0, 20, 50, 70)] + [
             f"g{v}.01110000{t % ('ps', 2)}.spv",   # (another glslang's: not told apart by age)
             f"g{v + 1}.01100600{t % ('cs', 3)}.spv", f"v{d}{t % ('ps', 4)}.dxbc", f"v{d + 1}{t % ('ps', 4)}.dxbc",   # (newer: the player went back a version)
@@ -139,11 +139,11 @@ class OldVersions(unittest.TestCase):
             self.assertEqual(S.drop_old_versions(self.cache), (0, 0))
 
     def test_a_revision_as_high_as_a_step(self):
-        header = (Path(S.ROOT) / "runtime" / "gpu_shader_cache.h").read_text(encoding="utf-8")
+        header = (Path(S.ROOT) / "engine" / "gpu_shader_cache.h").read_text(encoding="utf-8")
         for revision in (20, 50):
             with tempfile.TemporaryDirectory() as d:
-                Path(d, "runtime").mkdir()
-                Path(d, "runtime", "gpu_shader_cache.h").write_text(re.sub(r"(SHADER_CACHE_VERSION \* 100 \+ )\d+", rf"\g<1>{revision}", header), encoding="utf-8")
+                Path(d, "engine").mkdir()
+                Path(d, "engine", "gpu_shader_cache.h").write_text(re.sub(r"(SHADER_CACHE_VERSION \* 100 \+ )\d+", rf"\g<1>{revision}", header), encoding="utf-8")
                 major, cache = S.cache_version(), Path(d, "cache")
                 cache.mkdir()
                 name = "g{}.01100600_vs_0123456789abcdef_00000001_0000000000000000.spv"
@@ -161,8 +161,8 @@ class OldVersions(unittest.TestCase):
         self.assertEqual(S.drop_old_versions(self.cache, lambda _m: None, busy=lambda: True)[0], 255)
 
     def test_the_names_are_the_games(self):
-        # (runtime/gpu_shader_cache.h's formats: what this takes for a shader file)
-        header = (Path(S.ROOT) / "runtime" / "gpu_shader_cache.h").read_text(encoding="utf-8")
+        # (engine/gpu_shader_cache.h's formats: what this takes for a shader file)
+        header = (Path(S.ROOT) / "engine" / "gpu_shader_cache.h").read_text(encoding="utf-8")
         self.assertIn('"%s/v%u_%s_%016llx_%08x_%016llx.dxbc"', header)
         self.assertIn('"%s/g%u.%08x_%s_%016llx_%08x_%016llx.spv"', header)
         self.assertIn('"%s/m%u_%s_%016llx_%08x_%016llx.metal"', header)

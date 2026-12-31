@@ -1,10 +1,10 @@
-/* Offline checks of the save data journal (runtime/hle_fs.c), through the nn::fs calls the game
+/* Offline checks of the save data journal (engine/hle_fs.c), through the nn::fs calls the game
  * makes, on made-up saves in a scratch folder (a made-up RomFS too: hle_fs.c opens one first).
  *
  *   Windows: clang-cl /nologo /O1 tools\dev\fstest.c /Febuild\fstest.exe   (with cc.BASE_CFLAGS)
- *   Linux:   clang -O1 -I runtime/macos/include -I runtime/linux/include -I runtime tools/dev/fstest.c runtime/linux/win32.c -lpthread -o build/fstest
- *   macOS:   the same with runtime/macos/memory.c and runtime/macos/platform.c in place of -lpthread
- *   (runtime/macos/include: the Windows types without the Linux build's Direct3D headers)
+ *   Linux:   clang -O1 -I engine/macos/include -I engine/linux/include -I runtime tools/dev/fstest.c engine/linux/win32.c -lpthread -o build/fstest
+ *   macOS:   the same with engine/macos/memory.c and engine/macos/platform.c in place of -lpthread
+ *   (engine/macos/include: the Windows types without the Linux build's Direct3D headers)
  *
  *   fstest <folder> checks <a running process's id>
  *       the journal in one process: reads see the session's writes, which reach the committed
@@ -32,7 +32,7 @@
 #define FS_TEST
 #include <stdarg.h>
 #include <string.h>
-#include "../../runtime/host.h"
+#include "../../engine/host.h"
 
 /* sync_fails = 1: the next move onto a commit marker is made, then fails as a flush after it
  * would; marker_squat: just before the next move onto a commit marker, another process (as it
@@ -53,7 +53,7 @@ static BOOL test_move(LPCSTR from, LPCSTR to, DWORD flags) {
     return r;
 }
 #define MoveFileExA test_move
-#include "../../runtime/hle_fs.c"
+#include "../../engine/hle_fs.c"
 char rt_romfs_warning[320];   /* (host.c's, not linked here) */
 unsigned rt_romfs_blocks_open;   /* (debug_perf_session.c's) */
 #ifndef _WIN32

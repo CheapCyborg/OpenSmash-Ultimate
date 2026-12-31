@@ -18,7 +18,7 @@ work is done by the same programs the Windows launcher and the command-line guid
                     tools/os_mods.py apply or vanilla (as OpenSmash.exe's Play); a plugin build first when the
                     turned-on mods need one (os_mods.py build)
   settings          display.ini, controllers.ini, online_server.txt, online_name.txt, online_direct.txt, online_rooms_relay.txt,
-                    launcher.ini: the files and values OpenSmash.exe writes (runtime/config_folder.h's folder)
+                    launcher.ini: the files and values OpenSmash.exe writes (engine/config_folder.h's folder)
   mods              OpenSmash Mods, tools/modmanager/server.py, started with OpenSmash's Python: its
                     page opens from here, with a way back
 
@@ -53,7 +53,7 @@ SHARED_UI = os.path.join(TOOLS, "modmanager", "ui")   # (gamepad.js, icon.svg: s
 HOST = "linux" if sys.platform.startswith("linux") else "macos" if sys.platform == "darwin" else "windows"
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
          ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon"}
-PUBLIC_LOBBY = "eu.lobby.opensmashultimate.com:39421"   # (the official lobby's DNS name: runtime/net.h's NET_OFFICIAL_LOBBY)
+PUBLIC_LOBBY = "eu.lobby.opensmashultimate.com:39421"   # (the official lobby's DNS name: engine/net.h's NET_OFFICIAL_LOBBY)
 OLDER_LOBBIES = ("opensmash-lobby.duckdns.org", "smash.recomps.wtf")   # (the public lobbies before it, replaced by it: they mean it)
 
 
@@ -71,7 +71,7 @@ class Error(Exception):
 
 # ---- the settings files (OpenSmash.Launcher/LauncherForm.cs's IniValue, SetIni, FirstLine, SetFirstLine) -----------
 def config_file(root, name):
-    """Where the game reads a settings file (runtime/config_folder.h): config/ once the game has made it
+    """Where the game reads a settings file (engine/config_folder.h): config/ once the game has made it
     (config/version.ini), else the folder itself; online_server.txt is config/'s only once there is one there."""
     inside = os.path.join(root, "config", name)
     if os.path.isfile(os.path.join(root, "config", "version.ini")) and (name != "online_server.txt" or os.path.isfile(inside)):
@@ -88,7 +88,7 @@ def read_lines(path):
 
 
 def line_end(path):
-    """The file's line end, kept when it is written again (as runtime/hle_settings.c keeps it)."""
+    """The file's line end, kept when it is written again (as engine/hle_settings.c keeps it)."""
     try:
         with open(path, "rb") as f:
             return "\r\n" if b"\r\n" in f.read() else "\n"
@@ -203,7 +203,7 @@ def set_first_line(path, value):
 
 
 # What the page offers, per setting: (key, label, [(value, label)]) - OpenSmash.Launcher's _settings. The renderer
-# and graphics card are Windows' only (Linux draws through DXVK, macOS through Metal: runtime/renderer.h).
+# and graphics card are Windows' only (Linux draws through DXVK, macOS through Metal: engine/renderer.h).
 CHOICES = {
     "window": [("windowed", "Windowed"), ("borderless", "Borderless"), ("fullscreen", "Fullscreen")],
     "window_size": [(v, v.replace("x", " \u00d7 ")) for v in ("1280x720", "1600x900", "1920x1080", "2560x1440", "3840x2160")],
@@ -227,7 +227,7 @@ if HOST == "windows":
 
 
 def renderer_shown(renderer, renderer_menu):
-    """The renderer the game starts with (runtime/gpu_display.c, #429): under "renderer = d3d11", what the v0.3.0
+    """The renderer the game starts with (engine/gpu_display.c, #429): under "renderer = d3d11", what the v0.3.0
     alphas' launcher writes at every Play, the in-game menu's last choice (renderer_menu) stands."""
     def name(v):
         v = (v or "").strip().lower()
@@ -238,7 +238,7 @@ def renderer_shown(renderer, renderer_menu):
 
 
 def lobby_from_line(line):
-    """online_server.txt's line as the game's settings menu reads it (runtime/gpu_menu.c net_load; OpenSmash.Launcher's
+    """online_server.txt's line as the game's settings menu reads it (engine/gpu_menu.c net_load; OpenSmash.Launcher's
     SettingDefaults.LobbyFromLine): (lobby, code, server)."""
     words = (line or "").split()
     host, code = (words[0] if words else ""), (words[1] if len(words) > 1 else "")
@@ -280,7 +280,7 @@ def read_settings(root):
     if not s["server"] and saved["server"] and not means_public_lobby(saved["server"]):   # (issue #389)
         s["server"] = saved["server"]
     s["direct"] = "off" if first_line(config_file(root, "online_direct.txt")).lower().startswith("off") else "on"
-    s["rooms_relay"] = "off" if first_line(config_file(root, "online_rooms_relay.txt")).lower().startswith("off") else "on"   # (on until the player chose: runtime/net_relay.c)
+    s["rooms_relay"] = "off" if first_line(config_file(root, "online_rooms_relay.txt")).lower().startswith("off") else "on"   # (on until the player chose: engine/net_relay.c)
     s["name"] = first_line(config_file(root, "online_name.txt"))
     # the official lobby's region: Europe, North America East or South America ("auto" shows as the region it plays on); region_shown: an
     # override's server

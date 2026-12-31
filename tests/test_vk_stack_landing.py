@@ -1,4 +1,4 @@
-"""The compiling threads' landing past their stacks' top (runtime/gpu_vk_landing.c, SSBU_VK_STACK_LANDING) and
+"""The compiling threads' landing past their stacks' top (engine/gpu_vk_landing.c, SSBU_VK_STACK_LANDING) and
 gpu_vk.c's skip list (SSBU_VK_SKIP_PIPE), compiled into small test programs (Windows: Win32 threads).
 
 No GeForce RTX 50 card here: a made-up reader stands in for its driver's shader compiler, which reads past the top
@@ -70,7 +70,7 @@ int main(void) {
 
 
 def block(start, end):
-    source = (ROOT / 'runtime/gpu_vk.c').read_text()
+    source = (ROOT / 'engine/gpu_vk.c').read_text()
     a = source.index(start)
     return source[a:source.index(end, a)]
 
@@ -93,7 +93,7 @@ class StackLandingTests(unittest.TestCase):
     def landing(self, **env):
         if not hasattr(type(self), 'exe'):
             type(self).dir = tempfile.TemporaryDirectory()
-            type(self).exe = self.build(PRELUDE + LANDING_MAIN, type(self).dir.name, ROOT / 'runtime' / 'gpu_vk_landing.c')
+            type(self).exe = self.build(PRELUDE + LANDING_MAIN, type(self).dir.name, ROOT / 'engine' / 'gpu_vk_landing.c')
         clean = {k: v for k, v in os.environ.items() if not k.startswith('SSBU_VK_STACK_LANDING')}
         run = subprocess.run([str(self.exe)], capture_output=True, text=True, timeout=120, env={**clean, **env})
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
@@ -159,7 +159,7 @@ class StackLandingTests(unittest.TestCase):
         self.assertEqual(report, '')
 
     def test_gpu_vk_starts_its_compiling_threads_so(self):
-        source = (ROOT / 'runtime/gpu_vk.c').read_text()
+        source = (ROOT / 'engine/gpu_vk.c').read_text()
         self.assertIn('return vk_landing_thread(stack, flags, fn, arg);', source)
         self.assertEqual(source.count('compile_thread('), 4)   # (its definition, the makers, the preparation, the warm threads)
         self.assertIn('vk_landing_report(line);', source)

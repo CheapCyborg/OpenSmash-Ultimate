@@ -14,7 +14,7 @@ import cc
 
 class ShaderTimingTests(unittest.TestCase):
     def test_translation_runs_on_workers_without_render_waits(self):
-        source = (ROOT / 'runtime/gpu_vk.c').read_text()
+        source = (ROOT / 'engine/gpu_vk.c').read_text()
         start = source.index('static VShader *find_shader_new(')
         end = source.index('\nstatic ', start + 1)
         block = source[start:end]
@@ -35,7 +35,7 @@ class ShaderTimingTests(unittest.TestCase):
         self.assertNotIn('budget_until(', source)
 
     def test_attribution_is_in_the_same_bounded_log_as_program_cost(self):
-        source = (ROOT / 'runtime/gpu_vk.c').read_text()
+        source = (ROOT / 'engine/gpu_vk.c').read_text()
         start = source.index('static void make_note_shader(')
         end = source.index('\n}', start)
         block = source[start:end]
@@ -44,7 +44,7 @@ class ShaderTimingTests(unittest.TestCase):
         self.assertIn('rt_clock_ns() / 1e6', block)
 
     def test_snapshot_reader_owns_input_and_rejects_out_of_bounds(self):
-        source = (ROOT / 'runtime/gpu_vk.c').read_text()
+        source = (ROOT / 'engine/gpu_vk.c').read_text()
         block = source[source.index('typedef struct TranslationInput {'):source.index('typedef struct VShader {')]
         harness = '#include <stdint.h>\n#include <stdlib.h>\n#include <string.h>\ntypedef uint8_t u8;\ntypedef uint32_t u32;\n' + block + '\nint main(void) {\n    TranslationInput *in = calloc(1, sizeof *in);\n    u32 live = 123;\n    in->cb[1] = malloc(4); in->cb_size[1] = 4;\n    memcpy(in->cb[1], &live, 4); live = 456;\n    if (translation_input_read(in, 1, 0) != 123) return 1;\n    if (translation_input_read(in, 1, 1)) return 2;\n    if (translation_input_read(in, 1, UINT32_MAX)) return 3;\n    if (translation_input_read(in, 18, 0)) return 4;\n    if (translation_input_read(in, 0, 0)) return 5;\n    in->cb_size[1] = 3;\n    if (translation_input_read(in, 1, 0)) return 6;\n    translation_input_free(in);\n    translation_input_free(NULL);\n    return 0;\n}\n'
         with tempfile.TemporaryDirectory() as directory:

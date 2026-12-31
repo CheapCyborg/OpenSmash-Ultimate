@@ -1824,7 +1824,7 @@
     "Accept Microsoft's license terms in Options before installing the compiler, or install the build tools yourself first.": "Acepta los términos de licencia de Microsoft en Opciones antes de instalar el compilador, o instala antes tú las herramientas de compilación.",
     "The project was installed. Setup can continue in this window.": "El proyecto se instaló. La configuración puede continuar en esta ventana.",
     "The installed launcher did not start.": "El launcher instalado no se inició.",
-    "Choose the OpenSmash project folder containing tools and runtime.": "Elige la carpeta de OpenSmash que contiene tools y runtime.",
+    "Choose the OpenSmash project folder containing tools and engine.": "Elige la carpeta de OpenSmash que contiene tools y engine.",
     "Choose an OpenSmash project folder first.": "Elige primero una carpeta de OpenSmash.",
     "Choose OpenSmash project": "Elegir la carpeta de OpenSmash",
     "Choose where to create the OpenSmash folder": "Elige dónde crear la carpeta de OpenSmash",

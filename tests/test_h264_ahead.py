@@ -1,4 +1,4 @@
-"""runtime/gpu_h264.c, h264_open_ahead: Windows' H.264 decoder opened and closed again on a thread of its own while the game
+"""engine/gpu_h264.c, h264_open_ahead: Windows' H.264 decoder opened and closed again on a thread of its own while the game
 starts (the first opening in a process is slow). With a plain grey picture written here (no game files):
 
 - after it, and with it still at work, a movie's decoder opens and gives the picture;
@@ -91,7 +91,7 @@ class OpenedAhead(unittest.TestCase):
     def build(cls, name, text):
         source, exe = Path(cls.folder.name, name + '.c'), Path(cls.folder.name, name + '.exe')
         source.write_text(text, encoding='utf-8')
-        r = subprocess.run([cc.CLANG, '/nologo', '/O2', *cc.LINK_FLAGS, '/I' + str(ROOT / 'runtime'), str(source), '/Fe' + str(exe), '/Fo' + str(exe) + '.obj',
+        r = subprocess.run([cc.CLANG, '/nologo', '/O2', *cc.LINK_FLAGS, '/I' + str(ROOT / 'engine'), str(source), '/Fe' + str(exe), '/Fo' + str(exe) + '.obj',
                             '/link', *cc.LINK_OPTIONS, 'ole32.lib'], capture_output=True, text=True)
         if r.returncode:
             raise AssertionError(r.stdout + r.stderr)

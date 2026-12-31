@@ -7,7 +7,7 @@ namespace OpenSmash.Launcher;
 
 // Settings > Controls > Button layout > Remap: pick a connected pad, press SET beside a console button, then the pad's
 // button for it. Written to config\controllers.ini as [device <GUID>] (PadProfile.cs), which the game takes for that
-// model of pad on any port, over [device default] and the pad's type's and name's sections (runtime/hle_pad.c).
+// model of pad on any port, over [device default] and the pad's type's and name's sections (engine/hle_pad.c).
 internal sealed class RemapPage : UserControl
 {
     readonly string repo;

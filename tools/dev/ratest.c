@@ -1,4 +1,4 @@
-/* Run-ahead's schedule (runtime/runahead.h) on a toy game, with no game: tests/test_runahead.py.
+/* Run-ahead's schedule (engine/runahead.h) on a toy game, with no game: tests/test_runahead.py.
  *
  * The toy runs as the game's main loop does between two safe points (a segment): it draws the state
  * it starts from (the last logic frame), reads the controller of the frame shown under way, and runs a
@@ -13,7 +13,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "../../runtime/runahead.h"
+#include "../../engine/runahead.h"
 
 typedef struct Toy { unsigned key; int x, act; unsigned h; } Toy;   /* key: the logic frame counter */
 

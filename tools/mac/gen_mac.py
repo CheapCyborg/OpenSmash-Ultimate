@@ -131,7 +131,7 @@ def tools_digest():
     if os.path.exists(UNTESTED):
         with open(UNTESTED, "rb") as f:
             h.update(f.read().replace(b"\r\n", b"\n"))
-    h.update(objcache.digest_files(objcache.header_files(os.path.join(os.path.dirname(TOOLS), "runtime"), "recomp.h")).encode())
+    h.update(objcache.digest_files(objcache.header_files(os.path.join(os.path.dirname(TOOLS), "engine"), "recomp.h")).encode())
     return h.hexdigest()[:16]
 
 

@@ -60,7 +60,7 @@ class TheRealTree(unittest.TestCase):
 class TheRules(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
-        self.rt = Path(self.folder.name) / "runtime"
+        self.rt = Path(self.folder.name) / "engine"
         for rel, body in {"host.c": "HLE(nnMain)\n", "._host.c": "HLE(junk)\n", "smoke.c": "HLE(test_only)\n",
                           "rollback/session.c": "HLE_WRAP(7100001000)\nHLE_WRAP_EXPORT(late)\n", "ranked/session.c": "HLE(ranked_one)\n",
                           "ranked/rule.h": "", "ranked/policy/verdict.c": "HLE_WRAP_EXPORT(early)\n  HLE(not_at_line_start)\n",

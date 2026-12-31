@@ -1,4 +1,4 @@
-"""Elite Smash is off (runtime/hle_online_elite.c): the game's three "may this player / fighter play Elite Smash" checks
+"""Elite Smash is off (engine/hle_online_elite.c): the game's three "may this player / fighter play Elite Smash" checks
 answer no whatever the game server sends; SSBU_ELITE_SMASH=game gives the game's own checks back. Read from the sources,
 as tests/test_online_ban_off.py does: the checks are wraps of the game's functions, which only a build with the game
 runs."""
@@ -13,7 +13,7 @@ WRAPS = {0x71017049d0: (16, '23e8084eaf8798c0'), 0x71017048f0: (16, '63ecd0e87ed
 
 
 def src(name):
-    return (ROOT / 'runtime' / name).read_text(encoding='utf-8')
+    return (ROOT / 'engine' / name).read_text(encoding='utf-8')
 
 
 def body(text, head):

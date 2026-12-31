@@ -3,7 +3,7 @@
 
 The official lobby's Quickplay (and its rooms, Battle Arenas) puts together the games of one "part": the game build and
 the lobby code, and - in netplay version 3 only - the mods (arena-server tools/net/rb_oslobby_relay.c on_join, the NEX
-server's same_part). A game asks for version 2 unless online_protocol.txt says 3 (runtime/net.h NET_PROTOCOL_DEFAULT),
+server's same_part). A game asks for version 2 unless online_protocol.txt says 3 (engine/net.h NET_PROTOCOL_DEFAULT),
 so on the official lobby without a code an HDR game's Quickplay can meet a game without HDR: a different match on each
 side. A lobby code of their own keeps HDR players apart: the convention of HDR's community (zigzagulouszagger, who made
 HDR's Quickplay work here, PR #751 and after): hdr1 North America, hdr2 Europe, hdr3 South America.
@@ -198,7 +198,7 @@ def _drop_mark(root):
 
 
 PROTOCOL_MARK = ("dump", "hdr", "protocol.json")
-HDR_PROTOCOL = "2"   # (runtime/net.h NET_PROTOCOL: the version HDR's queue codes are on)
+HDR_PROTOCOL = "2"   # (engine/net.h NET_PROTOCOL: the version HDR's queue codes are on)
 
 
 def _protocol_mark(root):

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A PRE-RELEASE (0.6.4-rc.1) sends its data by itself, so that nobody has to ask testers for logs: each install and update (times,
-// download, disk space, what was ready-made), each session and each fight (frame times, rollback: counted by the game, runtime/
+// download, disk space, what was ready-made), each session and each fight (frame times, rollback: counted by the game, engine/
 // debug_perf_session.c), and the logs, cleaned (BetaClean.cs). On by default, and only here: Active says whether this launcher is a
 // pre-release, and a stable one never gets past it - it writes nothing, sends nothing of this and asks the game for nothing more.
 //
@@ -171,7 +171,7 @@ namespace OpenSmash.Core
                 var o = Pick(j, FightNumbers, new[] { "online", "rollback" }, new[] { "mode", "stage", "end", "match" });
                 if (j.TryGetProperty("fighters", out var f) && f.ValueKind == JsonValueKind.Array)
                     o["fighters"] = f.EnumerateArray().Take(8).Where(x => x.ValueKind == JsonValueKind.String && Regex.IsMatch(x.GetString(), "^[a-z0-9_]{1,24}$")).Select(x => x.GetString()).ToArray();
-                if (Word(j, "rb_left", "^[a-z_]{1,40}$") is { } left) o["rb_left"] = left;   // (why an online fight was not rollback's: runtime/hle_rb_match.h rbm_word)
+                if (Word(j, "rb_left", "^[a-z_]{1,40}$") is { } left) o["rb_left"] = left;   // (why an online fight was not rollback's: engine/hle_rb_match.h rbm_word)
                 if (Word(j, "pipelines_list", "^[0-9a-f]{1,32}$") is { } list) o["pipelines_list"] = list;
                 if (j.TryGetProperty("pipelines_missing", out var m) && m.ValueKind == JsonValueKind.Array && MissingPipelines(m) is { Count: > 0 } missing) o["pipelines_missing"] = missing;
                 return o;
@@ -180,7 +180,7 @@ namespace OpenSmash.Core
         }
         static string Word(JsonElement j, string k, string form) => j.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String && Regex.IsMatch(v.GetString(), form) && !v.GetString().EndsWith('\n') ? v.GetString() : null;
 
-        /// <summary>the pipelines a fight's draws needed and were not ready (runtime/debug_perf_session.c pipes_print): hashes and numbers alone.
+        /// <summary>the pipelines a fight's draws needed and were not ready (engine/debug_perf_session.c pipes_print): hashes and numbers alone.
         /// The server refuses the whole list for one entry with another key or form, so only entries of the form are taken, each sum once.</summary>
         const int MissingBytes = 7000;
         static List<Dictionary<string, object>> MissingPipelines(JsonElement array)
@@ -249,7 +249,7 @@ namespace OpenSmash.Core
                 }
                 if (File.Exists(fights) && File.GetLastWriteTimeUtc(fights) > startedUtc)
                     items.AddRange(File.ReadLines(fights).Take(100).Select(FightData).Where(d => d != null).Select(d => new Item("fight", session, With(d, pc))));
-                // (the fight a crash cut off: the game's last look at it, at most 5 s old - runtime/debug_perf_session.c. A game that ended
+                // (the fight a crash cut off: the game's last look at it, at most 5 s old - engine/debug_perf_session.c. A game that ended
                 // by itself has written that fight's own line, and none is taken from here.)
                 if (File.Exists(now) && File.GetLastWriteTimeUtc(now) > startedUtc && (data == null || data["crashed"] is true) && FightData(File.ReadAllText(now)) is { } cut)
                 {

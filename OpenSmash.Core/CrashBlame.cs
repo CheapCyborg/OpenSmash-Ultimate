@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // After a game crash: the mod whose plugin the crash happened in, from the report's first line, for a suggestion to
-// turn that mod off. The runtime (runtime/host.c crash_blame, SSBU_CRASH_BLAME) ends that line with
+// turn that mod off. The runtime (engine/host.c crash_blame, SSBU_CRASH_BLAME) ends that line with
 // " - in plugin <module> (<module>+0x...)" when the fault is in a Skyline plugin's code, or
 // " - in code called from plugin <module> (...)" when a plugin called the code that faulted; only the innermost two
 // guest frames count. dump\skyline\plugins.json (tools/skyline.py's record) says which mod each plugin module came from.
 // Field reports of 0.5.1-0.5.3 (26-27/11) had a mod's plugin there in about one crash in five (a moveset's plugin, a
 // mod menu); before, the player only saw that the game stopped.
-// A known crash (runtime/crash_blame.h known_crash, SSBU_CRASH_BLAME_KNOWN): the line ends " - with plugin <module> (a
+// A known crash (engine/crash_blame.h known_crash, SSBU_CRASH_BLAME_KNOWN): the line ends " - with plugin <module> (a
 // known crash with it loaded: main+0x...)" when the faulting frames are all the game's but field reports show the crash
 // only with that plugin loaded: The CSK Collection's null read as a match loads or right after one, about 45% of 0.5.4's
 // crash reports. The CSK Collection is a standard plugin (tools/std_plugins.py), not a mod of its own: the mod offered is
 // then the one that adds characters through it (dump\skyline\csk.json, the runtime's record of them) when only one does;
 // several are named.
-// A game that stopped itself (runtime/host.c rt_fatal: a "stopped_" report, its first line "*** stopped during ...") names a
+// A game that stopped itself (engine/host.c rt_fatal: a "stopped_" report, its first line "*** stopped during ...") names a
 // plugin too: the one whose own code ended ("guest trap at <module>+0x...", a plugin's panic), or the one that called a
 // function nothing here has (a moveset built for another Smashline; the innermost line of the guest backtrace). Until
 // 26/12 the player was told nothing: one of rc.4's testers had nine such stops in a row, HDR's stop at its start two more.
 // A crash whose first line names no mod (none, or one of the standard plugins): the first plugin of a mod in the backtrace's innermost
-// Frames lines is named too, as a maybe: one that deep is only a suspect (runtime/host.c crash_blame).
+// Frames lines is named too, as a maybe: one that deep is only a suspect (engine/host.c crash_blame).
 // OPENSMASH_CRASH_MOD_HINT=0 (or off): no suggestion, as before.
 using System;
 using System.Collections.Generic;
@@ -155,7 +155,7 @@ namespace OpenSmash.Core
             return HintFor(root, head);
         }
 
-        /// <summary>(0.5.5) the report's first line says the plugin named was built for game 13.0.4 (runtime/hle_skyline.c,
+        /// <summary>(0.5.5) the report's first line says the plugin named was built for game 13.0.4 (engine/hle_skyline.c,
         /// SSBU_PLUGIN_VERSION_WARN): one of its hooks was at a 13.0.4 address</summary>
         public static bool OldGame(string report)
         {

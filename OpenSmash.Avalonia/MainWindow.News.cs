@@ -103,7 +103,7 @@ public sealed partial class MainWindow
         var drawn = OperatingSystem.IsMacOS() ? [] : posts.Take(NewsExport.MaxCards).Select(n => n.Id).ToArray();
         if (await Task.Run(() => NewsExport.Kept(folder, made, drawn)) || _closed) return;
         var cards = new Dictionary<string, NewsExport.Card>();
-        // (macOS: the words only. Its game draws no card yet, runtime/gpu_menu.c news_card, and shows them in its own letters)
+        // (macOS: the words only. Its game draws no card yet, engine/gpu_menu.c news_card, and shows them in its own letters)
         if (!OperatingSystem.IsMacOS())
         {
             for (int i = 0; i < Math.Min(posts.Count, NewsExport.MaxCards); i++)
@@ -124,7 +124,7 @@ public sealed partial class MainWindow
         return NewsExport.Digest(System.Text.Encoding.UTF8.GetBytes(string.Join('\0', parts)));
     }
 
-    // The game's news button for a launcher page (runtime/gpu_news.c news_open_page): a file, looked for twice a second.
+    // The game's news button for a launcher page (engine/gpu_news.c news_open_page): a file, looked for twice a second.
     void NewsPageWatch()
     {
         if (_newsPageTimer != null) return;

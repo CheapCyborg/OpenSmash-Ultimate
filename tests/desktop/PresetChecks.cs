@@ -49,7 +49,7 @@ else:
     public static void Run(string root, string? screenshotDir)
     {
         string home = Path.Combine(root, "presets");
-        foreach (string folder in new[] { "runtime", "tools", "mods", "config" }) Directory.CreateDirectory(Path.Combine(home, folder));
+        foreach (string folder in new[] { "engine", "tools", "mods", "config" }) Directory.CreateDirectory(Path.Combine(home, folder));
         File.WriteAllText(Path.Combine(home, "tools", "os_mods.py"), FakeTool);
         var project = new Project(home, Project.CurrentPlatform);
         Directory.CreateDirectory(Path.GetDirectoryName(project.GameExecutable)!); File.WriteAllText(project.GameExecutable, "synthetic fixture");

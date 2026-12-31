@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""runtime/gpu_texture_keep.h: which textures the renderers give back, and when. Its rules on a made-up cache, without a game:
+"""engine/gpu_texture_keep.h: which textures the renderers give back, and when. Its rules on a made-up cache, without a game:
 nothing in a fight, just after one or with an online match set up; what the last two fights and the way between them used
 stays; the budget makes it sooner; one made again is counted. Any system with a C compiler the tools know."""
 import os
@@ -83,7 +83,7 @@ class TextureKeep(unittest.TestCase):
         tmp = cls.dir.name
         src, cls.exe = os.path.join(tmp, 't.c'), os.path.join(tmp, 't.exe')
         Path(src).write_text(SOURCE)
-        r = subprocess.run([cc.CLANG, '/nologo', '/O2', '/W3', '-D_CRT_SECURE_NO_WARNINGS', *cc.LINK_FLAGS, '/I', str(ROOT / 'runtime'), src,
+        r = subprocess.run([cc.CLANG, '/nologo', '/O2', '/W3', '-D_CRT_SECURE_NO_WARNINGS', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src,
                             '/Fe' + cls.exe, '/Fo' + tmp + os.sep, '/link', *cc.LINK_OPTIONS], capture_output=True, text=True)
         assert r.returncode == 0, r.stdout + r.stderr
         assert 'warning' not in r.stdout + r.stderr, r.stdout + r.stderr

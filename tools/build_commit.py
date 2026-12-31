@@ -5,7 +5,7 @@ whether the game was rebuilt after it or not. Two PCs ran a build/ssbu.exe of 17
 old watchdog and lobby) and reported v0.5.4's commit: the update brought the sources, the build never followed.
 
 Now:
-  - the runtime (runtime/hle_build_commit.c) and the game library (tools/game_dll.py's game_tables.c) carry a marker,
+  - the runtime (engine/hle_build_commit.c) and the game library (tools/game_dll.py's game_tables.c) carry a marker,
     MARKER and 40 '?', which the build fills in with the commit right after it links (stamp: tools/recomp.py link,
     and tools/runtime_fetch.py for a release's prebuilt runtime). The program says it at start ("[boot] build commit
     ..."), in its crash reports, and the launcher sends it with a report;
@@ -18,7 +18,7 @@ Now:
     list). A program of before this (no marker at all) is built again once. One with the marker left as it was
     (never stamped) is checked by the files' dates only, as before, so a stamp that failed never builds every time.
 
-  - build/build_inputs.json beside it: the digest of every file of runtime/ and tools/ as the program was linked
+  - build/build_inputs.json beside it: the digest of every file of engine/ and tools/ as the program was linked
     (record_inputs). A file with a newer date but the same content - or, for a Python file, that does the same: only
     comments, docstrings or messages changed - is then no reason to build (tools/skyline.py changed_source), and the
     reason names the file that did change. SSBU_BUILD_BY_CONTENT=0, or a build without this file: the dates, as before.
@@ -130,8 +130,8 @@ def _not_built():
 
 
 def _listed(tree):
-    """(name from the tree, path) of the files of runtime/ and tools/, without tools/source_version.txt and leftovers."""
-    for top in ("runtime", "tools"):
+    """(name from the tree, path) of the files of engine/ and tools/, without tools/source_version.txt and leftovers."""
+    for top in ("engine", "tools"):
         for dp, dirs, files in os.walk(os.path.join(tree, top)):
             dirs[:] = sorted(d for d in dirs if not d.startswith((".", "__pycache__")))
             for n in sorted(files):
@@ -142,7 +142,7 @@ def _listed(tree):
 
 
 def inputs(tree):
-    """A digest of what goes into the game's program: the files of runtime/ and tools/ that tools/skyline.py
+    """A digest of what goes into the game's program: the files of engine/ and tools/ that tools/skyline.py
     needs_build goes by, by their content (not their dates), without tools/source_version.txt."""
     not_built = _not_built()
     h = hashlib.sha256()
@@ -179,7 +179,7 @@ def _meaning_digest(data):
 
 
 def record_inputs(exe, tree=ROOT):
-    """build_inputs.json: what each file of runtime/ and tools/ held as exe was linked, and which exe that is (its size
+    """build_inputs.json: what each file of engine/ and tools/ held as exe was linked, and which exe that is (its size
     and time). All of them, also those not built today: which are is decided when it is read. Never a reason to stop."""
     if not by_content():
         return

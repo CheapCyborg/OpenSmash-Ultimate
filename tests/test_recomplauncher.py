@@ -64,7 +64,7 @@ class RecompLauncherZip(unittest.TestCase):
                 names = z.namelist()
                 # (at the top, no folder around them: RecompLauncher's game folder is the project)
                 for top in ("OpenSmash.exe", "recomplauncher.json", "tools/install_opensmash.ps1", "recomplauncher-prepare.cmd",
-                            "tools/recomplauncher_prepare.ps1", "runtime/"):
+                            "tools/recomplauncher_prepare.ps1", "engine/"):
                     self.assertTrue(any(n == top or n.startswith(top) for n in names), top)
                 self.assertEqual(names.count("OpenSmash.exe"), 1)
                 self.assertEqual(names.count("recomplauncher.json"), 1)

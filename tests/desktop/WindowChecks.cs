@@ -16,7 +16,7 @@ static class WindowChecks
     public static void Run(string temporary)
     {
         string root = Path.Combine(temporary, "window-checks");
-        foreach (string d in new[] { "tools", "runtime", "build", "mods", "config" }) Directory.CreateDirectory(Path.Combine(root, d));
+        foreach (string d in new[] { "tools", "engine", "build", "mods", "config" }) Directory.CreateDirectory(Path.Combine(root, d));
         File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), "");
         var project = new Project(root, Project.CurrentPlatform); string ini = project.ConfigFile("launcher.ini");
         Directory.CreateDirectory(Path.GetDirectoryName(project.GameExecutable)!); File.WriteAllText(project.GameExecutable, "stand-in");

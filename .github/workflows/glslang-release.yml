@@ -8,7 +8,7 @@ name: glslang release
 on:
   push:
     branches: [main]
-    paths: ['tools/glslang_shim.c', 'tools/spirv_simplify.h', 'tools/hlsl_spirv.h', 'tools/glslang_lib.py', 'runtime/gpu_spirv.h', '.github/workflows/glslang-release.yml']
+    paths: ['tools/glslang_shim.c', 'tools/spirv_simplify.h', 'tools/hlsl_spirv.h', 'tools/glslang_lib.py', 'engine/gpu_spirv.h', '.github/workflows/glslang-release.yml']
   workflow_dispatch:
 
 permissions:

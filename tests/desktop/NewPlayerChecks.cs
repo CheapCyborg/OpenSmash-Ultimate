@@ -16,7 +16,7 @@ static class NewPlayerChecks
     public static void Run(string temporary)
     {
         string root = Path.Combine(temporary, "new-player-checks");
-        foreach (string d in new[] { "tools", "runtime", "build" }) Directory.CreateDirectory(Path.Combine(root, d));
+        foreach (string d in new[] { "tools", "engine", "build" }) Directory.CreateDirectory(Path.Combine(root, d));
         File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), "");
         var project = new Project(root, Project.CurrentPlatform);
         Directory.CreateDirectory(Path.GetDirectoryName(project.GameExecutable)!); File.WriteAllText(project.GameExecutable, "stand-in");
@@ -76,7 +76,7 @@ static class NewPlayerChecks
     public static void NoController(string temporary)
     {
         string root = Path.Combine(temporary, "no-controller-checks");
-        foreach (string d in new[] { "tools", "runtime", "build" }) Directory.CreateDirectory(Path.Combine(root, d));
+        foreach (string d in new[] { "tools", "engine", "build" }) Directory.CreateDirectory(Path.Combine(root, d));
         File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), "");
         var project = new Project(root, Project.CurrentPlatform);
         File.WriteAllText(project.ConfigFile("controllers.ini"), "[general]\nkeyboard_player = 0\n");   // (it is player 1's where nothing is written)

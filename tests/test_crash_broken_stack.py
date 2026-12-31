@@ -1,4 +1,4 @@
-"""A crash on a thread whose stack cannot be walked still gives a whole report (runtime/host.c crash_report): the guest frames, the other
+"""A crash on a thread whose stack cannot be walked still gives a whole report (engine/host.c crash_report): the guest frames, the other
 threads and the minidump. host.c's own report, walk, fault handler and minidump helper; what the game would add is a line each."""
 from pathlib import Path
 import os
@@ -65,7 +65,7 @@ int main(int argc, char **argv) {
 @unittest.skipUnless(os.name == "nt" and os.path.exists(cc.CLANG), "Windows' crash report")
 class BrokenStackTests(unittest.TestCase):
     def test_report(self):
-        source = (ROOT / "runtime" / "host.c").read_text(encoding="utf-8")
+        source = (ROOT / "engine" / "host.c").read_text(encoding="utf-8")
 
         def part(first, last):
             at = source.index(first)
@@ -79,7 +79,7 @@ class BrokenStackTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             src, exe = Path(d) / "report.c", Path(d) / "report.exe"
             src.write_text(HEAD + code + TAIL, encoding="utf-8")
-            built = subprocess.run([cc.CLANG, "/nologo", "/O2", "-Wno-everything", *cc.LINK_FLAGS, "/I", str(ROOT / "runtime"), str(src),
+            built = subprocess.run([cc.CLANG, "/nologo", "/O2", "-Wno-everything", *cc.LINK_FLAGS, "/I", str(ROOT / "engine"), str(src),
                                     "/Fo" + d + os.sep, "/Fe" + str(exe), "/link", *cc.LINK_OPTIONS], capture_output=True, text=True)
             self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
             env = {k: v for k, v in os.environ.items() if not k.startswith("SSBU_")}

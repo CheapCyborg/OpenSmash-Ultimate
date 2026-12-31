@@ -255,7 +255,7 @@ namespace OpenSmash.Core
     }
 
     /// <summary>The 16 KB blocks of the game's files that could not be confirmed after the update was applied (an older update was
-    /// merged into the game: tools/update.py's dump/modules/romfs.unverified.txt, counted as runtime/hle_fs.c and
+    /// merged into the game: tools/update.py's dump/modules/romfs.unverified.txt, counted as engine/hle_fs.c and
     /// tools/build_game.py count them). The game runs all the same: said once after an install, and on the game files' page for as
     /// long as it is so. It never keeps Play shut.</summary>
     public static class UnconfirmedFiles

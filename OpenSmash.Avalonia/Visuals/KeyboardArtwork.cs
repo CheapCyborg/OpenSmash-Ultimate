@@ -2,7 +2,7 @@
 // connected. A drawn keyboard has on its keys what the game takes them for and lights up as they are pressed; over it is the
 // key for each button and stick direction. Written to controllers.ini as [leverless] (the default: WASD and one modifier) or
 // [keyboard], whichever the game uses, as its own menu does
-// (runtime/hle_pad.c kb_line, runtime/gpu_menu.c R_KEYS); its player is [general] keyboard_player.
+// (engine/hle_pad.c kb_line, engine/gpu_menu.c R_KEYS); its player is [general] keyboard_player.
 using System.Drawing;
 using System.Text;
 using Avalonia.Controls;

@@ -34,7 +34,7 @@
 //
 // When: Apply, before each start of the game (Windows launcher: GameFolder.StartGame; OpenSmash.Avalonia: GameLaunch),
 // only with the game closed (no live save/<user>.work.<pid> folder, no game process of this folder), no save commit
-// pending (save/<user>.commit: the game finishes it at its next start) and the save journal's lock free (runtime/hle_fs.c:
+// pending (save/<user>.commit: the game finishes it at its next start) and the save journal's lock free (engine/hle_fs.c:
 // the named mutex Local\ssbu-save-journal on Windows, save/<user>.lock elsewhere). A save of another size, format or
 // version, or a game other than 13.0.5 (dump/exefs/main's build id), is left as it is. Nothing to do: nothing written.
 // Else a copy first: save_backups/system_data.bin.before-complete-<time> (beside save/, as tools/unlock_all.py's), then
@@ -258,7 +258,7 @@ namespace OpenSmash.Core
             catch { return ""; }
         }
 
-        /// <summary>a game of this folder runs: a live save/&lt;user&gt;.work.&lt;pid&gt; (the game's mounted save, runtime/hle_fs.c) or
+        /// <summary>a game of this folder runs: a live save/&lt;user&gt;.work.&lt;pid&gt; (the game's mounted save, engine/hle_fs.c) or
         /// an ssbu process started from this folder's build</summary>
         public static bool GameRunning(string root)
         {
@@ -299,7 +299,7 @@ namespace OpenSmash.Core
             catch { return true; }      // (one we may not look at is running)
         }
 
-        /// <summary>the save journal's lock (runtime/hle_fs.c lock_saves), null when another process holds it</summary>
+        /// <summary>the save journal's lock (engine/hle_fs.c lock_saves), null when another process holds it</summary>
         static IDisposable LockSaves(string root)
         {
             if (OperatingSystem.IsWindows())

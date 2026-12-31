@@ -1,4 +1,4 @@
-"""runtime/hle_rb_core.c SSBU_RB_WAIT_NOTE: a fight frame waiting for another player's pads shows the wait after 1 s, and
+"""engine/hle_rb_core.c SSBU_RB_WAIT_NOTE: a fight frame waiting for another player's pads shows the wait after 1 s, and
 the stall clock of net_gone_check starts again with each fight (the time between two fights was taken as this game's own
 stall, which pushed the "their game never started this fight" cut minutes past NET_SILENT_MS). Checked against the
 source; the pair test is in the commit."""
@@ -6,7 +6,7 @@ from pathlib import Path
 import unittest
 
 ROOT = Path(__file__).resolve().parent.parent
-C = (ROOT / 'runtime' / 'hle_rb_core.c').read_text(encoding='utf-8')
+C = (ROOT / 'engine' / 'hle_rb_core.c').read_text(encoding='utf-8')
 
 
 def body(name):

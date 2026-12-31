@@ -1,10 +1,10 @@
-/* Offline checks of the shared fonts (runtime/hle_pl.c): the font area laid out from a folder of
+/* Offline checks of the shared fonts (engine/hle_pl.c): the font area laid out from a folder of
  * firmware fonts and a folder of open ones, as the game's first nn::pl call lays it out, then
  * what nn::pl tells the game of each font type. No game files: tests/test_pl_fonts.py makes up
  * the firmware's, and the open ones are made up or third_party/fonts_open's.
  *
  *   Windows: clang-cl /nologo /O1 tools\dev\pltest.c /Febuild\pltest.exe   (with cc.BASE_CFLAGS)
- *   Linux and macOS: clang -O1 -I runtime/macos/include -I runtime/linux/include -I runtime tools/dev/pltest.c -o build/pltest
+ *   Linux and macOS: clang -O1 -I engine/macos/include -I engine/linux/include -I runtime tools/dev/pltest.c -o build/pltest
  *
  *   pltest <firmware folder> <open folder> <area file> [area size]
  *       writes the area, up to the end of its last font, to <area file>, and prints for each
@@ -13,7 +13,7 @@
  *
  * Exit code 0 when it ran. */
 #include <stdarg.h>
-#include "../../runtime/hle_pl.c"
+#include "../../engine/hle_pl.c"
 
 const char *rt_data_dir = ".";
 void kernel_add_region(u64 base, u64 size, u32 state, u32 perm) { (void)base; (void)size; (void)state; (void)perm; }

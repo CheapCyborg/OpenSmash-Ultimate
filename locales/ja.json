@@ -1823,7 +1823,7 @@
     "Accept Microsoft's license terms in Options before installing the compiler, or install the build tools yourself first.": "コンパイラーを入れる前に、「オプション」でMicrosoftのライセンス条項に同意するか、先に自分でビルドツールをインストールしてください。",
     "The project was installed. Setup can continue in this window.": "プロジェクトをインストールしました。このウィンドウでセットアップを続けられます。",
     "The installed launcher did not start.": "インストールしたランチャーが起動しませんでした。",
-    "Choose the OpenSmash project folder containing tools and runtime.": "tools と runtime が入っているOpenSmashのフォルダーを選んでください。",
+    "Choose the OpenSmash project folder containing tools and engine.": "tools と engine が入っているOpenSmashのフォルダーを選んでください。",
     "Choose an OpenSmash project folder first.": "先にOpenSmashのフォルダーを選んでください。",
     "Choose OpenSmash project": "OpenSmashのフォルダーを選択",
     "Choose where to create the OpenSmash folder": "OpenSmashのフォルダーを作る場所を選択",

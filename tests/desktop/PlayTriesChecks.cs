@@ -36,7 +36,7 @@ static class PlayTriesChecks
     {
         if (!OperatingSystem.IsLinux()) return;
         string root = Path.Combine(temporary, "play-tries-starts"); string In(string file) => Path.Combine(root, file); void Put(string file, string text) => File.WriteAllText(In(file), text);
-        foreach (string d in new[] { "tools/linux", "runtime", "build", "mods/example", "config", "dump/modules" }) Directory.CreateDirectory(In(d));
+        foreach (string d in new[] { "tools/linux", "engine", "build", "mods/example", "config", "dump/modules" }) Directory.CreateDirectory(In(d));
         Put("tools/os_mods.py", StartChecks.Mods); Put("tools/linux/play.sh", StartChecks.Game); Put("mods/mods.json", "{\"mods\":{\"example\":{}}}"); Put("data.arc", ""); Put("dump/modules/romfs.cfg", In("data.arc") + "\n0\n");
         Put("status.json", "{\"mods\":[{\"name\":\"example\",\"title\":\"Example\",\"enabled\":true}],\"needs_build\":\"\",\"needs_refresh\":\"\",\"needs_build_vanilla\":\"\"}");
         var project = new Project(root, Project.CurrentPlatform); Directory.CreateDirectory(Path.GetDirectoryName(project.GameExecutable)!); File.WriteAllText(project.GameExecutable, "stand-in");
@@ -86,7 +86,7 @@ static class PlayTriesChecks
         string root = Path.Combine(temporary, "play-tries");
         string At(params string[] parts) => Path.Combine([root, .. parts]);
         void Put(string text, params string[] parts) { Directory.CreateDirectory(Path.GetDirectoryName(At(parts))!); File.WriteAllText(At(parts), text); }
-        foreach (string d in new[] { "runtime", "build/work", "mods", "config", "dump/hdr", "skyline/plugins" }) Directory.CreateDirectory(At(d));
+        foreach (string d in new[] { "engine", "build/work", "mods", "config", "dump/hdr", "skyline/plugins" }) Directory.CreateDirectory(At(d));
         Put("", "tools", "os_mods.py"); Put("{\"version\": \"v0.50.12\", \"package\": {\"size\": 1000, \"sha256\": \"AA\"}, \"deltas\": []}", "tools", "hdr_pin.json");
         var project = new Project(root, Project.CurrentPlatform); Directory.CreateDirectory(Path.GetDirectoryName(project.GameExecutable)!); File.WriteAllText(project.GameExecutable, "stand-in");
         var random = new Random(seed); T One<T>(IReadOnlyList<T> of) => of[random.Next(of.Count)];

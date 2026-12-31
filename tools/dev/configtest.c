@@ -1,4 +1,4 @@
-/* The settings folder (runtime/hle_config.c) and controllers.ini in either schema (hle_pad.c), on
+/* The settings folder (engine/hle_config.c) and controllers.ini in either schema (hle_pad.c), on
  * made-up files: tests/test_config_folder.py lays out a folder, runs this in it and looks at what
  * it left. One thing a run, as the game does each once a start:
  *
@@ -11,13 +11,13 @@
  *   configtest convert <from> <to>  an ssbu-recomp controllers.ini rewritten in this port's terms
  *   configtest set <file> <section|-> <key> <value|->   one change as the settings menu makes it
  *
- * Built with runtime/hle_config.c and hle_settings.c (and the platform layer outside Windows):
- *   clang -O1 -I runtime/macos/include -I runtime/linux/include -I runtime tools/dev/configtest.c \
- *       runtime/hle_config.c runtime/hle_settings.c runtime/linux/win32.c runtime/macos/memory.c \
- *       runtime/macos/platform.c -o configtest            (macOS; Linux: -lpthread -lm for the last two)
+ * Built with engine/hle_config.c and hle_settings.c (and the platform layer outside Windows):
+ *   clang -O1 -I engine/macos/include -I engine/linux/include -I runtime tools/dev/configtest.c \
+ *       engine/hle_config.c engine/hle_settings.c engine/linux/win32.c engine/macos/memory.c \
+ *       engine/macos/platform.c -o configtest            (macOS; Linux: -lpthread -lm for the last two)
  * Exit code 0 when it did what it was asked. */
-#include "../../runtime/hle_pad.c"
-#include "../../runtime/hle_padusb.c"
+#include "../../engine/hle_pad.c"
+#include "../../engine/hle_padusb.c"
 #ifdef __APPLE__   /* (the game's: macos/gcadapter.c, which needs libusb; no adapter here) */
 const char *padusb_start(void) { return NULL; }
 void padusb_poll(PadUsbState out[PADUSB_PORTS]) { memset(out, 0, sizeof(PadUsbState) * PADUSB_PORTS); }

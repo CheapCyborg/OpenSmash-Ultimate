@@ -1,4 +1,4 @@
-"""runtime/hle_rb_state.c, the undo records' blocks (SSBU_RB_UNDO_POOL): the code itself, taken from the source and run on real
+"""engine/hle_rb_state.c, the undo records' blocks (SSBU_RB_UNDO_POOL): the code itself, taken from the source and run on real
 memory with a ring of 21 states whose records' sizes are those of a long match (no game files).
 
 - no two records ever hold the same block, and what a record was given stays in it until its state goes;
@@ -23,7 +23,7 @@ if os.name == 'nt':
 else:
     HAVE = False
 
-STATE = (ROOT / 'runtime' / 'hle_rb_state.c').read_text(encoding='utf-8')
+STATE = (ROOT / 'engine' / 'hle_rb_state.c').read_text(encoding='utf-8')
 
 
 def part(head, end):

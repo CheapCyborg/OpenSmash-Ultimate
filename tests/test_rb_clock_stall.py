@@ -1,4 +1,4 @@
-"""runtime/kernel.c SSBU_RB_CLOCK_STALL: the rollback's fixed clock runs for the other threads while the main thread is
+"""engine/kernel.c SSBU_RB_CLOCK_STALL: the rollback's fixed clock runs for the other threads while the main thread is
 stuck in a kernel wait mid-frame (a DLC Final Smash movie froze online rollback fights). Checked against the source:
 the stall needs the game (it was reproduced and checked with Sephiroth's Final Smash, see the commit)."""
 from pathlib import Path
@@ -13,7 +13,7 @@ import unittest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 import cc
-K = (ROOT / 'runtime' / 'kernel.c').read_text(encoding='utf-8')
+K = (ROOT / 'engine' / 'kernel.c').read_text(encoding='utf-8')
 
 
 def body(name):
@@ -37,7 +37,7 @@ class ClockStall(unittest.TestCase):
         # a movie playing (a video engine job in the last 2 s): the shorter bound
         self.assertIn('h && now - h < 2000000000ull ? clock_stall_movie_ms : clock_stall_ms', t)
         self.assertIn('getenv("SSBU_RB_CLOCK_STALL_MOVIE")', K)
-        self.assertIn('host1x_last_ns = rt_clock_ns();', (ROOT / 'runtime' / 'gpu_host1x.c').read_text(encoding='utf-8'))
+        self.assertIn('host1x_last_ns = rt_clock_ns();', (ROOT / 'engine' / 'gpu_host1x.c').read_text(encoding='utf-8'))
 
     def test_safe_point(self):
         f = body('void rb_clock_frame(int fight, u64 gpu_now) {')
@@ -97,8 +97,8 @@ class ClockMovieReal(unittest.TestCase):
         self.assertIn('if (!fight || !rb_clock_fixed) rb_movie_hi = 0;', f)
 
 
-M = (ROOT / 'runtime' / 'hle_rb_movie.c').read_text(encoding='utf-8')
-MH = (ROOT / 'runtime' / 'hle_rb_movie.h').read_text(encoding='utf-8')
+M = (ROOT / 'engine' / 'hle_rb_movie.c').read_text(encoding='utf-8')
+MH = (ROOT / 'engine' / 'hle_rb_movie.h').read_text(encoding='utf-8')
 
 
 class MovieFrames(unittest.TestCase):
@@ -225,14 +225,14 @@ class MovieHooksMissing(unittest.TestCase):
 
     def test_part_of_a_state(self):
         """kept with each save and put back by each load, whole: a value beside the struct would be left out"""
-        s = (ROOT / 'runtime' / 'hle_rb_state.c').read_text(encoding='utf-8')
+        s = (ROOT / 'engine' / 'hle_rb_state.c').read_text(encoding='utf-8')
         self.assertEqual((s.count('rb_movie_save(&s->movie);'), s.count('rb_movie_load(&s->movie);')), (1, 1))
         self.assertLess(s.index('kernel_rb_load(s->kernel);'), s.index('rb_movie_load(&s->movie);'))
         self.assertIn('static RbMovie movie = {-1, -1, 0};', M)
         self.assertNotIn('volatile long long', M)
 
     def test_asked_at_the_set_up(self):
-        core = (ROOT / 'runtime' / 'hle_rb_core.c').read_text(encoding='utf-8')
+        core = (ROOT / 'engine' / 'hle_rb_core.c').read_text(encoding='utf-8')
         s = core[core.index('static int online_setup_try(u64 st) {'):]
         s = s[:s.index('\n}\n')]
         ready = s.index('if (!rb_movie_ready()) {')

@@ -1,4 +1,4 @@
-"""The game's encrypted data read in place on a Mac (runtime/hle_fs.c, romfs.crypt): the Arm AES code cut out of the
+"""The game's encrypted data read in place on a Mac (engine/hle_fs.c, romfs.crypt): the Arm AES code cut out of the
 source, compiled as the game is and compared with pycryptodomex, for keys, places and lengths of every alignment."""
 import ctypes
 import os
@@ -20,7 +20,7 @@ MAC = sys.platform == 'darwin' and platform.machine() == 'arm64'
 
 
 def aes_part():
-    with open(os.path.join(ROOT, 'runtime', 'hle_fs.c'), encoding='utf-8') as f:
+    with open(os.path.join(ROOT, 'engine', 'hle_fs.c'), encoding='utf-8') as f:
         s = f.read()
     a = s.index('typedef struct { u64 from, to, nca; u8 rk[11][16]')
     b = s.index('/* pread_all of a RomFS source, with what romfs.crypt')

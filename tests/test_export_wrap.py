@@ -75,14 +75,14 @@ def sizes(funcs):
 
 class Reading(unittest.TestCase):
     def wraps(self, source):
-        with runtime_with(source) as root, mock.patch.object(recomp.source_inventory, 'ENGINE', str(Path(root) / 'runtime')):
+        with runtime_with(source) as root, mock.patch.object(recomp.source_inventory, 'ENGINE', str(Path(root) / 'engine')):
             return recomp.runtime_wraps()
 
     def test_both_forms_with_and_without_a_signature(self):
         self.assertEqual(self.wraps('/* signature: 3 words, sha256 0123456789abcdef */\nHLE_WRAP_EXPORT(nn_a) {}\n'
                                     'HLE_WRAP_EXPORT(_ZN2nn1bEv) {}\nHLE_WRAP(7100001000) {}\n'),
                          ({0x7100001000: None}, {'nn_a': (3, '0123456789abcdef'), '_ZN2nn1bEv': None}))
-        with runtime_with('HLE_WRAP_EXPORT(nn_a) {}\n') as root, mock.patch.object(recomp.source_inventory, 'ENGINE', str(Path(root) / 'runtime')):
+        with runtime_with('HLE_WRAP_EXPORT(nn_a) {}\n') as root, mock.patch.object(recomp.source_inventory, 'ENGINE', str(Path(root) / 'engine')):
             self.assertEqual((recomp.hle_wraps(), recomp.hle_export_wraps()), ({}, {'nn_a': None}))
 
     def test_what_stops_the_build(self):
@@ -129,7 +129,7 @@ class Reading(unittest.TestCase):
 
     def test_the_names_are_part_of_the_tools_fingerprint(self):
         def fingerprint(source):
-            with runtime_with(source) as root, mock.patch.object(recomp.source_inventory, 'ENGINE', str(Path(root) / 'runtime')):
+            with runtime_with(source) as root, mock.patch.object(recomp.source_inventory, 'ENGINE', str(Path(root) / 'engine')):
                 return recomp.tools_fingerprint()
         plain = fingerprint('HLE(nn_b) {}\n')
         self.assertNotEqual(fingerprint('HLE(nn_b) {}\nHLE_WRAP_EXPORT(nn_a) {}\n'), plain)
@@ -143,7 +143,7 @@ class Reading(unittest.TestCase):
 class Resolving(unittest.TestCase):
     def resolve(self, source, exports, funcs=None, base=M1):
         funcs = funcs or M1_FUNCS
-        with runtime_with(source) as root, mock.patch.object(recomp.source_inventory, 'ENGINE', str(Path(root) / 'runtime')):
+        with runtime_with(source) as root, mock.patch.object(recomp.source_inventory, 'ENGINE', str(Path(root) / 'engine')):
             return recomp.forwards(fake_module(funcs, exports), base, set(funcs), sorted(sizes(funcs).items()), 'm1')
 
     def test_every_module_that_defines_the_name(self):
@@ -316,7 +316,7 @@ class MacRunTests(unittest.TestCase):
     def generate(self, tmp, name, funcs, base, source=f'HLE_WRAP_EXPORT({NAME}) {{ orig(c); }}\n', exports=(NAME,)):
         """The module's C as build writes it (one chunk and its loader table), wrapped as the runtime says."""
         mod = fake_module(funcs, [export(n, 0x40) for n in exports])
-        with runtime_with(source) as root, mock.patch.object(recomp.source_inventory, 'ENGINE', str(Path(root) / 'runtime')):
+        with runtime_with(source) as root, mock.patch.object(recomp.source_inventory, 'ENGINE', str(Path(root) / 'engine')):
             forward = recomp.forwards(mod, base, set(funcs), sorted(sizes(funcs).items()), name)
         out = Path(tmp) / name
         out.mkdir()
@@ -335,8 +335,8 @@ class MacRunTests(unittest.TestCase):
         harness = Path(tmp) / 'harness.c'
         harness.write_text(harness_text, encoding='utf-8')
         exe = Path(tmp) / 'run'
-        includes = ['-I', str(ROOT / 'runtime' / 'macos' / 'include'), '-I', str(ROOT / 'runtime' / 'linux' / 'include'),
-                    '-I', str(ROOT / 'runtime')]
+        includes = ['-I', str(ROOT / 'engine' / 'macos' / 'include'), '-I', str(ROOT / 'engine' / 'linux' / 'include'),
+                    '-I', str(ROOT / 'engine')]
         r = subprocess.run([CLANG, *MAC_CFLAGS, '-DSSBU_STORE_MARKS', '-O2', *includes, *sources, str(harness), '-o', str(exe)],
                            capture_output=True, text=True, timeout=300)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)

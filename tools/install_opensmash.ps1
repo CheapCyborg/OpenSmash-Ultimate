@@ -377,7 +377,7 @@ function Merge-OnlineServer {
 }
 
 function Get-ConfigPath {
-    <# Where the game reads a settings file (runtime/config_folder.h): config\ once the game has made it
+    <# Where the game reads a settings file (engine/config_folder.h): config\ once the game has made it
        (config\version.ini), else the port's folder; online_server.txt is config\'s only once there
        is one there. (tools\launcher.ps1 has the same.) #>
     param([string]$Root, [string]$Name)
@@ -1418,7 +1418,7 @@ function Get-MissingSourceFiles {
     <# The files every build reads that this folder lacks (relative paths): a sign of sources not all in place. #>
     param([string]$Dir)
     $out = @()
-    foreach ($f in @('runtime\recomp.h', 'runtime\gpu_shader_cache.h', 'tools\recomp.py', 'tools\build_game.py', 'tools\cc.py')) {
+    foreach ($f in @('engine\recomp.h', 'engine\gpu_shader_cache.h', 'tools\recomp.py', 'tools\build_game.py', 'tools\cc.py')) {
         if (-not (Test-Path -LiteralPath (Join-Path $Dir $f) -PathType Leaf)) { $out += $f }
     }
     return $out

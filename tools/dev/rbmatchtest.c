@@ -1,8 +1,8 @@
-/* runtime/hle_rb_match.h alone: who plays an Online match and which address is the other player's (tests/test_rb_match.py).
+/* engine/hle_rb_match.h alone: who plays an Online match and which address is the other player's (tests/test_rb_match.py).
  * Each case says what it is; "old" is what the count by addresses up to 0.6.4-rc.5 made of it (rollback only with exactly one
  * address sent to in the last 30 s). Exits with the number of wrong cases. */
 #include <stdio.h>
-#include "../../runtime/hle_rb_match.h"
+#include "../../engine/hle_rb_match.h"
 
 static int wrong, cases;
 static void is(const char *what, long long got, long long want) {

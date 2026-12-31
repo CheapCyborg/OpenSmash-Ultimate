@@ -36,7 +36,7 @@ class ExitCodeTests(unittest.TestCase):
 
     def test_the_games_own_code(self):
         for script in ("run.sh", "run-offline.sh"):
-            for code in (0, 1, 3, 5, 6):   # (closed; a missing file; it stopped itself; it crashed: runtime/host.c)
+            for code in (0, 1, 3, 5, 6):   # (closed; a missing file; it stopped itself; it crashed: engine/host.c)
                 with self.subTest(script=script, code=code):
                     got, said, log = self.run_game(f'echo "the game: $*"; echo "to stderr" >&2; exit {code}', script, args=("--trace",))
                     self.assertEqual(got, code)
@@ -55,7 +55,7 @@ class ExitCodeTests(unittest.TestCase):
                 self.assertEqual(STOPPED in said, crash)
 
     def test_started_again_from_its_settings(self):
-        """A changed language: the game puts itself in its own place (runtime/hle_settings.c settings_restart: execv)."""
+        """A changed language: the game puts itself in its own place (engine/hle_settings.c settings_restart: execv)."""
         again = 'if [ -z "$SECOND" ]; then echo "starting the game again"; SECOND=1 exec "$0" "$@"; fi; echo "second start"; exit '
         got, said, log = self.run_game(again + "0")
         self.assertEqual((got, STOPPED in said), (0, False))

@@ -1,4 +1,4 @@
-"""Discord's sign-in and Rich Presence without an account or the SDK (runtime/net_discord_core.c, runtime/net_discord.c
+"""Discord's sign-in and Rich Presence without an account or the SDK (engine/net_discord_core.c, engine/net_discord.c
 with no discord_partner_sdk.dll beside the program): tools/dev/discordtest.c checks the token file the game and the
 launchers share, the application id file, the presence's text, the join secret, the fighters' names, SHA-256 / HMAC,
 reading the lobby's GET /gsp/me and the site's leaderboard.json, and that nothing changes without the SDK; its signed
@@ -25,7 +25,7 @@ else:
     board = None
 
 HAVE_CLANG = os.name == 'nt' and (os.path.exists(cc.CLANG) or shutil.which(cc.CLANG) is not None)
-SOURCES = ['tools/dev/discordtest.c', 'runtime/net_discord_core.c', 'runtime/net_discord.c']
+SOURCES = ['tools/dev/discordtest.c', 'engine/net_discord_core.c', 'engine/net_discord.c']
 
 
 @unittest.skipUnless(HAVE_CLANG, 'needs clang-cl (Windows)')
@@ -34,7 +34,7 @@ class DiscordCore(unittest.TestCase):
         out = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, out, ignore_errors=True)
         exe = os.path.join(out, 'discordtest.exe')
-        r = subprocess.run([cc.CLANG, '/nologo', '/O1', *cc.BASE_CFLAGS, '/I', str(ROOT / 'runtime'),
+        r = subprocess.run([cc.CLANG, '/nologo', '/O1', *cc.BASE_CFLAGS, '/I', str(ROOT / 'engine'),
                             *[str(ROOT / s) for s in SOURCES], '/Fe' + exe, '/Fo' + out + os.sep],
                            capture_output=True, text=True, cwd=out)
         self.assertEqual(r.returncode, 0, 'discordtest.c did not build:\n' + r.stdout + r.stderr)

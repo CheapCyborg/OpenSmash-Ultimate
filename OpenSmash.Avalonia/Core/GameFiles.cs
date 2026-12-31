@@ -17,7 +17,7 @@ public static class GameFiles
             if (!p.IsBuilt) return new(false, p.GameExecutable);
             string cfg = p.PathIn("dump", "modules", "romfs.cfg");
             if (!File.Exists(cfg)) return new(false, cfg);
-            // (it names the game's own files, which may lie anywhere: runtime/hle_fs.c rom_open. The ones in dump/modules are
+            // (it names the game's own files, which may lie anywhere: engine/hle_fs.c rom_open. The ones in dump/modules are
             // found again after a move of the folder, so they are left to the game)
             var lines = File.ReadLines(cfg).Take(20).Select(l => l.Trim()).Where(l => l.Length > 0).ToArray();
             var named = lines.Length == 0 ? [] : lines[0] == "layered" ? lines.Skip(1) : lines.Take(1);

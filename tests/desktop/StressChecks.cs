@@ -50,7 +50,7 @@ static class StressChecks
     public static void Run(string temporary, int seed = 1, int steps = 240)
     {
         string root = Path.Combine(temporary, "stress-checks");
-        foreach (string d in new[] { "tools", "runtime", "build", "build/work", "config", "mods/one", "dump", "skyline/plugins" }) Directory.CreateDirectory(Path.Combine(root, d));
+        foreach (string d in new[] { "tools", "engine", "build", "build/work", "config", "mods/one", "dump", "skyline/plugins" }) Directory.CreateDirectory(Path.Combine(root, d));
         File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), ""); File.WriteAllText(Path.Combine(root, "config", "version.ini"), "1");
         var project = new Project(root, Project.CurrentPlatform); Directory.CreateDirectory(Path.GetDirectoryName(project.GameExecutable)!); File.WriteAllText(project.GameExecutable, "stand-in");
         var random = new Random(seed); var last = new Queue<string>(); var pads = new Pads();

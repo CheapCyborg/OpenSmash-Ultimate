@@ -1,4 +1,4 @@
-"""runtime/plugin_version.h (hle_skyline.c, host.c crash_blame; SSBU_PLUGIN_VERSION_WARN): a plugin one of whose
+"""engine/plugin_version.h (hle_skyline.c, host.c crash_blame; SSBU_PLUGIN_VERSION_WARN): a plugin one of whose
 function hooks was at a 13.0.4 address is known as built for 13.0.4, said once, and named so in crash reports.
 Made-up plugin names, no game files."""
 from pathlib import Path
@@ -44,15 +44,15 @@ class PluginVersion(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='plugver ') as tmp:
             src, exe = os.path.join(tmp, 'plugver.c'), os.path.join(tmp, 'plugver.exe')
             Path(src).write_text(SOURCE)
-            r = subprocess.run([cc.CLANG, '/nologo', *cc.LINK_FLAGS, '/I', str(ROOT / 'runtime'), src, '/Fe' + exe,
+            r = subprocess.run([cc.CLANG, '/nologo', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src, '/Fe' + exe,
                                 '/Fo' + tmp + os.sep, '/link', *cc.LINK_OPTIONS], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             r = subprocess.run([exe], capture_output=True, text=True, timeout=30)
             self.assertEqual((r.returncode, r.stdout.strip()), (0, 'ok'), r.stdout)
 
     def test_wiring(self):
-        sky = (ROOT / 'runtime' / 'hle_skyline.c').read_text(encoding='utf-8')
-        host = (ROOT / 'runtime' / 'host.c').read_text(encoding='utf-8')
+        sky = (ROOT / 'engine' / 'hle_skyline.c').read_text(encoding='utf-8')
+        host = (ROOT / 'engine' / 'host.c').read_text(encoding='utf-8')
         self.assertIn('getenv("SSBU_PLUGIN_VERSION_WARN")', sky)
         self.assertIn("on = !(e && *e == '0')", sky)
         hook = sky[sky.index('HLE(A64HookFunction) {'):]

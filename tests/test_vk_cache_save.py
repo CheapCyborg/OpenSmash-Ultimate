@@ -1,4 +1,4 @@
-"""The pipeline cache's save (runtime/gpu_vk.c pipeline_cache_save, pc_file_has), compiled out of the source against a driver of
+"""The pipeline cache's save (engine/gpu_vk.c pipeline_cache_save, pc_file_has), compiled out of the source against a driver of
 the test's own: the same cache is not written again, a changed one always is - with the file gone, cut short, a save that failed
 or a game killed in the middle of one."""
 from pathlib import Path
@@ -138,7 +138,7 @@ int main(int argc, char **argv) {
 class CacheSave(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        source = (ROOT / 'runtime/gpu_vk.c').read_text(encoding='utf-8')
+        source = (ROOT / 'engine/gpu_vk.c').read_text(encoding='utf-8')
         start = source.index('static u64 pc_file_size(void) {')
         end = source.index('static volatile LONG saving, save_again;', start)
         job = source.index('static void save_job(Job *j) {', end)

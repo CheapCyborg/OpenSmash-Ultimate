@@ -12,12 +12,12 @@ their comments and every line it does not change:
   online_name.txt   the online name (empty: the game picks one at its first online start)
   online_direct.txt on / off: direct connections
   launcher.ini      show_launcher = 0: OpenSmash.exe starts the game directly (hold Shift for this window)
-They are in config\ once the game has made that folder (runtime/config_folder.h), in the port's folder before.
+They are in config\ once the game has made that folder (engine/config_folder.h), in the port's folder before.
 Play saves only the values changed in the window, then starts what OpenSmash.exe starts: the game
 with --online, its output in build\play.log. Close starts nothing and saves nothing. The game
 version shown is version.txt's (what the build wrote: 13.0.5).
 
-The ini writer follows the game's own (runtime/hle_settings.c, settings_ini_set) byte for byte:
+The ini writer follows the game's own (engine/hle_settings.c, settings_ini_set) byte for byte:
 tests/test_launcher_ini.py checks the two give the same files.
 
 Exit codes: 0 played or closed, 1 the game isn't built here, 2 the window could not be opened
@@ -38,15 +38,15 @@ param([switch]$Auto, [switch]$DryRun, [switch]$NoWindow, [string]$Root)
 if (-not $Root) { $Root = Split-Path -Parent $PSScriptRoot }
 $Root = (Resolve-Path -LiteralPath $Root).Path   # (.NET's file calls want it whole)
 
-$PublicLobby = 'eu.lobby.opensmashultimate.com:39421'   # (the official lobby's DNS name: runtime/net.h's NET_OFFICIAL_LOBBY)
-# The official lobbies, one a region (runtime/net.h's NET_REGION_TABLE): id, the name shown, the lobby. Which one the
+$PublicLobby = 'eu.lobby.opensmashultimate.com:39421'   # (the official lobby's DNS name: engine/net.h's NET_OFFICIAL_LOBBY)
+# The official lobbies, one a region (engine/net.h's NET_REGION_TABLE): id, the name shown, the lobby. Which one the
 # game plays on is config\server_region.txt's to say ("auto", the default: the closest; or an id), set in the game's
 # own settings menu (Esc > Online > Server region) or in OpenSmash.exe. Players on another region are not listed.
 $ServerRegions = @(
     @{ Id = 'eu'; Label = 'EU'; Lobby = 'eu.lobby.opensmashultimate.com:39421' },
     @{ Id = 'na-east'; Label = 'NA East'; Lobby = 'na.lobby.opensmashultimate.com:39421' },
     @{ Id = 'sa'; Label = 'South America'; Lobby = 'sa.lobby.opensmashultimate.com:39421' })
-# The game's own values when a file or key is missing (runtime/gpu_display.c, hle_pad.c).
+# The game's own values when a file or key is missing (engine/gpu_display.c, hle_pad.c).
 $Defaults = @{
     window = 'windowed'; width = '1280'; height = '720'; pacing = 'clock'; latency = '3'
     hide_cursor = '1'; overlay = '0'; gpu = 'auto'; render_scale = '1'; keyboard_player = '1'; background = '1'
@@ -275,7 +275,7 @@ function Get-Number([string]$s) {
 }
 
 function Get-ConfigPath([string]$Name) {
-    <# Where the game reads a settings file (runtime/config_folder.h): config\ once the game has made it
+    <# Where the game reads a settings file (engine/config_folder.h): config\ once the game has made it
        (config\version.ini), else the port's folder; online_server.txt is config\'s only once there
        is one there. #>
     $inFolder = Join-Path (Join-Path $Root 'config') $Name
@@ -331,7 +331,7 @@ $lobbyHost = $serverWords[0]
 $lobbyCode = $serverWords[1]
 $netMode = if (-not $lobbyHost -or $lobbyHost -eq 'off') { 'offline' }
            elseif ($lobbyHost -eq 'host') { 'host' }
-           elseif ($lobbyHost -eq 'lan') { 'lan' }   # (the in-game menu's This network (LAN): runtime/gpu_menu.c net_load)
+           elseif ($lobbyHost -eq 'lan') { 'lan' }   # (the in-game menu's This network (LAN): engine/gpu_menu.c net_load)
            elseif (@($ServerRegions | ForEach-Object { $_.Lobby }) -contains $lobbyHost -or $lobbyHost -like 'smash.recomps.wtf*' -or $lobbyHost -like 'opensmash-lobby.duckdns.org*' -or @('auto', 'na', 'eu') -contains $lobbyHost) { if ($lobbyCode) { 'private' } else { 'public' } }
            else { 'custom' }
 

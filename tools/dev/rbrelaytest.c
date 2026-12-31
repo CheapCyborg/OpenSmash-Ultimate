@@ -1,11 +1,11 @@
-/* Rollback netplay's link through the netplay relay (runtime/hle_rb_relay.c, SSBU_RB_NET=relay) with no
- * game around it, for tests/test_rb_net.py: the game's netplay client (runtime/net_relay.c) joins the lobby
+/* Rollback netplay's link through the netplay relay (engine/hle_rb_relay.c, SSBU_RB_NET=relay) with no
+ * game around it, for tests/test_rb_net.py: the game's netplay client (engine/net_relay.c) joins the lobby
  * or private room the environment names (SSBU_NET_*: net.h), and the rollback link opened on it (rbl_*, as
- * hle_rb_core.c calls them) trades real rollback messages (runtime/hle_rb_net.c's HELLO and PADS) with
+ * hle_rb_core.c calls them) trades real rollback messages (engine/hle_rb_net.c's HELLO and PADS) with
  * another rbrelaytest: a handshake in which the host finds every player and every player the host, then
  * PADS both ways until each has the other's pads for every frame, acknowledged. Made-up data only.
  * Windows only (the rollback build is); built as tools/dev/netv3test.c is, with three more sources:
- *   clang-cl /nologo /O1 <cc.CFLAGS> tools\dev\rbrelaytest.c runtime\hle_rb_relay.c runtime\hle_rb_link.c runtime\hle_rb_net.c
+ *   clang-cl /nologo /O1 <cc.CFLAGS> tools\dev\rbrelaytest.c engine\hle_rb_relay.c engine\hle_rb_link.c engine\hle_rb_net.c
  *            /Febuild\rbrelaytest.exe /link ws2_32.lib iphlpapi.lib advapi32.lib user32.lib ole32.lib oleaut32.lib
  *
  * Commands (a line each; numbers decimal, addresses as numbers, bytes in hex), and their answers:
@@ -30,10 +30,10 @@
  *   stats                  "stats OUT_DATA OUT_LOBBY IN_DIRECT IN_RELAYED IN_LOBBY SENT RECEIVED DROPPED"
  *   quit                   ends (net_relay.c's exit handler sends LEAVE)
  * Anything else: "error". */
-#include "../../runtime/net_relay.c"
-#include "../../runtime/net_region.c"   /* (the server region: net_relay.c asks it for the official lobby) */
-#include "../../runtime/hle_rb_link.h"
-#include "../../runtime/hle_rb_net.h"
+#include "../../engine/net_relay.c"
+#include "../../engine/net_region.c"   /* (the server region: net_relay.c asks it for the official lobby) */
+#include "../../engine/hle_rb_link.h"
+#include "../../engine/hle_rb_net.h"
 
 #pragma comment(lib, "ws2_32.lib")
 #pragma comment(lib, "iphlpapi.lib")

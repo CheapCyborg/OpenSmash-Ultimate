@@ -93,13 +93,13 @@ The words used here (picture shape, wide / zoomed / hybrid view, stage range, ..
 
 ## What the runtime changes (by file)
 
-- `runtime/display.h`, `runtime/gpu_display.c`: the settings. `display_aspect()` is the shape the picture
+- `engine/display.h`, `engine/gpu_display.c`: the settings. `display_aspect()` is the shape the picture
   has now; the menu or `display.ini` asks for one (`display_set_aspect`), and the renderer takes it at
   its next present (`display_aspect_take`: at once offline, before GO! for an online match, never inside
   an online fight). `display_shape_locked()`: 16:9 for the session on macOS only.
   `display_view()` / `display_set_view()`: the view, read every frame. `display_fit` fits the picture
   at the shape.
-- `runtime/gpu_aspect.c` (`gpu_aspect.h`): the renderers' decisions, in one place so the two cannot drift.
+- `engine/gpu_aspect.c` (`gpu_aspect.h`): the renderers' decisions, in one place so the two cannot drift.
   Each back end hands it a draw (`AspectDraw`) and applies the answer (`AspectDecision`).
   - `aspect_widening`: a 16:9 render target is made `shape / (16/9)` times wider (each back end's
     `scaled_size` keeps it as `Surface.wide`).
@@ -110,21 +110,21 @@ The words used here (picture shape, wide / zoomed / hybrid view, stage range, ..
     moved to the picture's edge in the zoomed and hybrid views (HUD decisions), in a fight only: menus draw
     replay thumbnails and selection frames with the same programs. The back end shifts the viewport.
   - Research: the F9 picker (`aspect_pick_next`).
-- `runtime/gpu_d3d11.c`, `runtime/gpu_vk.c`: apply them. `scaled_size` widens with `aspect_widening`; the draw
+- `engine/gpu_d3d11.c`, `engine/gpu_vk.c`: apply them. `scaled_size` widens with `aspect_widening`; the draw
   fills an `AspectDraw` (the target's widening, depth test, whether it samples a widened target, the game's
   scissor, the vertex bank 3) and sets `params.fix[0]`, the scissor and the viewport from the answer. At a
   shape change (`display_aspect_take`, at a present) every target whose size changes is released and made
   again on its next use (they are looked up by the game's address). Both also change the render scale
   live, the same way. Direct3D 11's research: `cam_hunt_cb`, the `aspect:` line
   in F4's draw log.
-- `runtime/gpu_menu.c`: the settings menu's Aspect ratio and Viewtype rows (both take effect without a
+- `engine/gpu_menu.c`: the settings menu's Aspect ratio and Viewtype rows (both take effect without a
   restart).
-- `runtime/gpu_window.c`, `runtime/linux/window.c`: F9 passed to the renderer. Linux: the windowed SDL window
+- `engine/gpu_window.c`, `engine/linux/window.c`: F9 passed to the renderer. Linux: the windowed SDL window
   takes the picture's shape (at the start, and at a shape change or a new window size from the menu, never
   inside an online fight: `display_take_window_size`); `rt_monitor_shape` gives `auto` the monitor's shape.
-- `runtime/hle_rb_core.c`: `net_match_on()`, whether an online match is set up or under way (ADR 0002).
-- `runtime/hle_fight_test.c`: `fight_test_frame0()`, so the camera trace's lines join the fight hash log's.
-- `runtime/host.c` (Windows and Linux; the camera hunt, `SSBU_DEBUG_CAMERA_HUNT`, Windows only):
+- `engine/hle_rb_core.c`: `net_match_on()`, whether an online match is set up or under way (ADR 0002).
+- `engine/hle_fight_test.c`: `fight_test_frame0()`, so the camera trace's lines join the fight hash log's.
+- `engine/host.c` (Windows and Linux; the camera hunt, `SSBU_DEBUG_CAMERA_HUNT`, Windows only):
   - `wide_camera` (each frame's end): the render camera's width `+0x164` (and `+0x16c`) set from the
     shape when wider than 16:9, written back to 16:9's once when 16:9 returns.
   - `pane_place` (nn::ui2d's Pane::CalculateGlobalMatrixSelf, `f_71000589a0`): in a fight's scene (the game's camera

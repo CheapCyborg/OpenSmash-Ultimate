@@ -1,4 +1,4 @@
-"""The NEX game server inside the game (runtime/net_nex*.c, SSBU_NEX_LOCAL=1) against tools/nex, the lobby server's (tests/netproto.py): both are
+"""The NEX game server inside the game (engine/net_nex*.c, SSBU_NEX_LOCAL=1) against tools/nex, the lobby server's (tests/netproto.py): both are
 fed the same requests and must answer byte for byte the same.
 
 tools/dev/nextest.c drives the C server from stdin. A Tee stands where tools/nex's tests expect their server: every
@@ -37,7 +37,7 @@ HAVE_CLANG = os.name == 'nt' and (os.path.exists(cc.CLANG) or shutil.which(cc.CL
 SEED = b'opensmash-nex-c'
 DATETIME = (2026 << 26) | (11 << 22) | (11 << 17) | (12 << 12) | (34 << 6) | 56
 ROUND_BASE = 0x6900000000000
-SOURCES = ['tools/dev/nextest.c', 'runtime/net_nex_core.c', 'runtime/net_nex_match.c', 'runtime/net_nex_ranked.c']
+SOURCES = ['tools/dev/nextest.c', 'engine/net_nex_core.c', 'engine/net_nex_match.c', 'engine/net_nex_ranked.c']
 EXE = None
 
 
@@ -56,7 +56,7 @@ def build():
 
 
 def pid_of(key):
-    """runtime/net_nex_core.c's nex_pid_of."""
+    """engine/net_nex_core.c's nex_pid_of."""
     h = 0xcbf29ce484222325
     for b in key.encode():
         h = ((h ^ b) * 0x100000001b3) & 0xFFFFFFFFFFFFFFFF
@@ -498,7 +498,7 @@ class Wiring(unittest.TestCase):
     """What ties the server into the game, read from the sources (the game itself is run elsewhere)."""
 
     def src(self, name):
-        return (ROOT / 'runtime' / name).read_text(encoding='utf-8')
+        return (ROOT / 'engine' / name).read_text(encoding='utf-8')
 
     def test_streams_and_datagrams(self):
         online, net = self.src('hle_online.c'), self.src('hle_net.c')

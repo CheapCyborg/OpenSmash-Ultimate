@@ -1,4 +1,4 @@
-/* Rollback netplay's wire format pinned (runtime/hle_rb_net.c, hle_rb_net.h): every message's
+/* Rollback netplay's wire format pinned (engine/hle_rb_net.c, hle_rb_net.h): every message's
  * sizes and field offsets, its exact little-endian bytes, and the round trips through them. The
  * encoders here are an independent spelling of the netcode's, so a change on one side that the
  * other has not seen fails here rather than desyncing two PCs. What pins for: the rollback build
@@ -6,11 +6,11 @@
  * Windows x86-64's 4 bytes, the Linux port's 8) - no long, pointer or enum field may reach the
  * wire, and no struct may be memcpy'd onto it with padding.
  * Built and run by tests/test_rb_net.py (clang-cl on Windows, clang elsewhere; no game):
- *   clang-cl /nologo /O2 tools\dev\rbwiretest.c runtime\hle_rb_net.c /Febuild\rbwiretest.exe
- *   clang -O2 tools/dev/rbwiretest.c runtime/hle_rb_net.c -o build/rbwiretest                  */
+ *   clang-cl /nologo /O2 tools\dev\rbwiretest.c engine\hle_rb_net.c /Febuild\rbwiretest.exe
+ *   clang -O2 tools/dev/rbwiretest.c engine/hle_rb_net.c -o build/rbwiretest                  */
 #include <stdio.h>
 #include <string.h>
-#include "../../runtime/hle_rb_net.h"
+#include "../../engine/hle_rb_net.h"
 
 /* ---- the sizes the two builds must agree on, whatever their ABIs ---- */
 _Static_assert(RBN_PLAYERS == 8, "RBN_PLAYERS");

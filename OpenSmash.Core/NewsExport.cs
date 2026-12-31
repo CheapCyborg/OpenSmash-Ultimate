@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The news for the game (runtime/gpu_news.c reads it, runtime/gpu_menu.c shows it over the game: the start popup at the main menu): the launcher's current posts (Notices.Current) written into build\work\news\ after it fetched them, so the game
+// The news for the game (engine/gpu_news.c reads it, engine/gpu_menu.c shows it over the game: the start popup at the main menu): the launcher's current posts (Notices.Current) written into build\work\news\ after it fetched them, so the game
 // reads files and asks no server.
 //   news.txt   UTF-8, one "key<TAB>value" line a field, an "id" line starts a post; keys id, title, subtitle, text, button,
 //              url, page (a launcher page the game's button asks the launcher for: Notices.Pages), image. In values a line break is written "\n" and a backslash "\\"; tabs become blanks.
@@ -78,7 +78,7 @@ namespace OpenSmash.Core
         static string Escape(string s) =>
             Plain(s).Replace("\\", "\\\\").Replace("\r\n", "\n").Replace("\r", "\n").Replace("\n", "\\n").Replace("\t", " ");
 
-        /// <summary>the game's request for a launcher page (its news button: runtime/gpu_news.c news_open_page), in Folder</summary>
+        /// <summary>the game's request for a launcher page (its news button: engine/gpu_news.c news_open_page), in Folder</summary>
         public const string PageRequestFile = "open_page.txt";
 
         /// <summary>The page the game asked for (one of Notices.Pages), taken: the file is removed whatever it held. Null when

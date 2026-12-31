@@ -66,7 +66,7 @@ static class GameSoundChecks
             Check(GameSounds.Kept(tracks.Values).Count == 0, "OPENSMASH_GAME_SOUNDS=0 turns them off"); Environment.SetEnvironmentVariable(GameSounds.Variable, null);
 
             // a stand-in for the tool, which says what it was asked for
-            foreach (string d in new[] { "tools", "runtime", "build", "dump/modules" }) Directory.CreateDirectory(Path.Combine(root, d));
+            foreach (string d in new[] { "tools", "engine", "build", "dump/modules" }) Directory.CreateDirectory(Path.Combine(root, d));
             File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), "");
             var project = new Project(root, Project.CurrentPlatform);
             Check(!await GameSounds.Extract(project, [back], default), "without an installed game nothing is asked of it");

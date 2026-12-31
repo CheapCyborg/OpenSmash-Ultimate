@@ -23,8 +23,8 @@ class AfterLink(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.tree, self.said = Path(tmp.name), []
         (self.tree / "build-linux" / "rt").mkdir(parents=True)
-        (self.tree / "runtime").mkdir()
-        (self.tree / "runtime" / "a.c").write_text("int a;\n")
+        (self.tree / "engine").mkdir()
+        (self.tree / "engine" / "a.c").write_text("int a;\n")
         (self.tree / "build-linux" / "ssbu").write_bytes(b"program")
         (self.tree / "build-linux" / "rt" / "a.o").write_bytes(b"object" * 5000)
         self.log = self.tree / "build-linux" / "after_link.log"
@@ -72,7 +72,7 @@ class AfterLink(unittest.TestCase):
     def test_an_update_after_one_cut_short_is_still_built(self):
         """The PC went off beside the shaders, the sources were updated, and the shaders were prepared before the build."""
         import skyline
-        exe, source = self.tree / "build-linux" / "ssbu", self.tree / "runtime" / "a.c"
+        exe, source = self.tree / "build-linux" / "ssbu", self.tree / "engine" / "a.c"
         os.utime(exe, (time.time() - 60,) * 2)
         self.log.write_text("")
         source.write_text("int a, b;\n")   # (the update's)

@@ -12,9 +12,9 @@ import cc
 
 class TranslationCacheTests(unittest.TestCase):
     def test_roundtrip_and_invalid_records_fall_back(self):
-        source = (ROOT / 'runtime/gpu_vk.c').read_text()
+        source = (ROOT / 'engine/gpu_vk.c').read_text()
         block = source[source.index('typedef struct TranslationHeader {'):source.index('/* The program\'s SPIR-V by glslang:')]
-        header = (ROOT / 'runtime/gpu_shader.h').read_text()
+        header = (ROOT / 'engine/gpu_shader.h').read_text()
         info = header[header.index('typedef struct ShaderTexture {'):header.index('/* NVN describes')]
         harness = r'''
 #include <stdio.h>

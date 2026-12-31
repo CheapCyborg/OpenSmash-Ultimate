@@ -1,7 +1,7 @@
 /* Offline check of the VP9 path: replays recorded NVDEC jobs (SSBU_DUMP_HOST1X files) through
  * the header writer and libvpx, reporting each frame and saving some as BMPs.
  *   vp9test <dump dir> <out dir> [frames to save, e.g. 0,39,100]
- * Mirrors runtime/gpu_host1x.c's job handling (frames wait for the next job's "last shown"). */
+ * Mirrors engine/gpu_host1x.c's job handling (frames wait for the next job's "last shown"). */
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,7 +13,7 @@
 #include <math.h>
 #include <process.h>
 
-#include "../../runtime/gpu_vp9.c"
+#include "../../engine/gpu_vp9.c"
 
 void *const vpx_crt_imports[] = {(void *)_beginthreadex, (void *)round};   /* (see gpu_host1x.c) */
 

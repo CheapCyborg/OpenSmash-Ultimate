@@ -1,4 +1,4 @@
-"""The select screen with more than 91 tiles (runtime/hle_select_screen.c grid): after the game's own
+"""The select screen with more than 91 tiles (engine/hle_select_screen.c grid): after the game's own
 run, the tiles past 91 that the rows use are left as the game drew them (no second scale), and the
 ones past the rows are hidden. No game files needed: grid() is compiled from the runtime's source
 with made-up panes; the game's own grid function is a stub that does nothing."""
@@ -10,7 +10,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "runtime/hle_select_screen.c"
+SOURCE = ROOT / "engine/hle_select_screen.c"
 
 
 def grid_source():

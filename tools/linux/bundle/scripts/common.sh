@@ -24,7 +24,7 @@ ROMFS_MAP=dump/modules/romfs.layers
 SSBU_EXE=${SSBU_EXE:-./ssbu}
 SSBU_DEPS_HINT=${SSBU_DEPS_HINT:-bash install-deps.sh}
 
-# romfs.cfg (runtime/hle_fs.c) for the files at the given paths
+# romfs.cfg (engine/hle_fs.c) for the files at the given paths
 romfs_cfg_text() {
     if [ "$ROMFS_KIND" = layered ]; then
         printf 'layered\n%s\n' "$PWD/$ROMFS_MAP"
@@ -164,7 +164,7 @@ vulkan_installed() {
     return 1
 }
 
-# Where the game reads a settings file (runtime/config_folder.h): config/ once the game has made it
+# Where the game reads a settings file (engine/config_folder.h): config/ once the game has made it
 # (config/version.ini), else here; online_server.txt is config/'s only once there is one there.
 config_file() {
     if [ -f config/version.ini ] && { [ "$1" != online_server.txt ] || [ -f "config/$1" ]; }; then

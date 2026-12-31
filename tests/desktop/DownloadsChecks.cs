@@ -45,7 +45,7 @@ print('RESULT '+json.dumps({'ok':True}))
     public static void Run(string temporary, string? pictures)
     {
         string root = Path.Combine(temporary, "downloads");
-        foreach (string d in new[] { "tools", "runtime", "build", "mods", "config", "skyline/plugins" }) Directory.CreateDirectory(Path.Combine(root, d));
+        foreach (string d in new[] { "tools", "engine", "build", "mods", "config", "skyline/plugins" }) Directory.CreateDirectory(Path.Combine(root, d));
         File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), FakeTool); File.WriteAllText(Path.Combine(root, "mods", "mods.json"), "{\"mods\":{}}");
         var project = new Project(root, Project.CurrentPlatform);
         Directory.CreateDirectory(Path.GetDirectoryName(project.GameExecutable)!); File.WriteAllText(project.GameExecutable, "synthetic fixture");

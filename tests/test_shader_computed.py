@@ -1,4 +1,4 @@
-"""The pipelines nobody was seen to draw (tools/shaders/), and how the game gets one it has not loaded (runtime/gpu_vk_ask.c). Every file here
+"""The pipelines nobody was seen to draw (tools/shaders/), and how the game gets one it has not loaded (engine/gpu_vk_ask.c). Every file here
 is made up: no byte of the game's."""
 from pathlib import Path
 import os
@@ -130,7 +130,7 @@ class ListTests(unittest.TestCase):
             self.assertIsNone(C.Said.load(folder))
 
     def test_the_games_records_are_these(self):
-        source = (ROOT / 'runtime/gpu_vk.c').read_text(encoding='utf-8')
+        source = (ROOT / 'engine/gpu_vk.c').read_text(encoding='utf-8')
         self.assertIn('typedef struct WarmRecord { u32 kind, sum; WarmKey vs, ps; PipeKey key; } WarmRecord;', source)
         self.assertEqual(C.AT + C.STATE.size + 4, C.RECORD)
         most = int(source.split('#define WARM_RECORDS ')[1].split()[0])
@@ -169,7 +169,7 @@ class AskTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             Path(folder, 't.c').write_text(f'#include "gpu_vk_{part}.h"\n{before}\n#include <stdio.h>\nint main(void) {{\n' + body + '\n    return 0;\n}\n')
             exe = Path(folder, 't.exe')
-            src, ask, runtime = Path(folder, 't.c'), ROOT / f'runtime/gpu_vk_{part}.c', str(ROOT / 'runtime')
+            src, ask, runtime = Path(folder, 't.c'), ROOT / f'engine/gpu_vk_{part}.c', str(ROOT / 'engine')
             line = [cc.CLANG, '/nologo', '/O2', '-w', '-I' + runtime, *cc.LINK_FLAGS, str(src), str(ask), '/Fo' + folder + os.sep, '/Fe' + str(exe), '/link',
                     *cc.LINK_OPTIONS] if os.name == 'nt' else [
                         'clang', '-O2', '-w', '-idirafter', runtime + '/macos/include', '-I' + runtime + '/linux/include', '-I' + runtime, str(src), str(ask), '-o', str(exe)]
@@ -213,7 +213,7 @@ static int ask(const void *r) { u32 i = *(const u32 *)r; asked[n++] = i; return 
 
     def test_a_game_that_prepared_starts_once_more_and_only_once(self):
         """The driver reads its cache as a process begins: without a new one, all that was just prepared was compiled a second time in the game."""
-        source = (ROOT / 'runtime/gpu_vk.c').read_text(encoding='utf-8')
+        source = (ROOT / 'engine/gpu_vk.c').read_text(encoding='utf-8')
         prep = source.split('static DWORD WINAPI prep_main(void *arg) {')[1].split('\n}\n')[0]
         self.assertLess(prep.index('pass_run();'), prep.index('if (!pass_failed && !passed_before && ready_read(NULL)) start_again();'))
         again = source.split('static void start_again(void) {')[1].split('\n}\n')[0]
@@ -225,7 +225,7 @@ static int ask(const void *r) { u32 i = *(const u32 *)r; asked[n++] = i; return 
 
     def test_a_driver_that_does_not_keep_them_is_not_given_them_at_every_start(self):
         """Lost: prepared once. Still gone at the next start (a shader cache that is turned off): said, and left alone until a start finds them."""
-        source = (ROOT / 'runtime/gpu_vk.c').read_text(encoding='utf-8')
+        source = (ROOT / 'engine/gpu_vk.c').read_text(encoding='utf-8')
         lost = source.split('static int ready_lost(void) {')[1].split('\n}\n')[0]
         found, taken, noted, left, gone = (lost.index(t) for t in (
             'if (said == VK_READY_YES) { if (passed_before != 1) DeleteFileA(path); return said; }', 'nv_cache_taken()', 'write_file(path, &now, sizeof now);',
@@ -234,7 +234,7 @@ static int ask(const void *r) { u32 i = *(const u32 *)r; asked[n++] = i; return 
         self.assertIn('return VK_READY_YES;', lost[left:gone])
 
     def test_a_draw_asks_before_a_maker_is_given_it(self):
-        source = (ROOT / 'runtime/gpu_vk.c').read_text(encoding='utf-8')
+        source = (ROOT / 'engine/gpu_vk.c').read_text(encoding='utf-8')
         ask = source.split('static int pipe_ask(Pipe *e) {')[1].split('\n}\n')[0]
         self.assertLess(ask.index('!pc_hold'), ask.index('pipe_make_as(e, 1)'))   # (never while the cache is being written)
         self.assertIn('if (!there) job_add(&e->job);', ask)

@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 import cc
 
-SOURCE = (ROOT / 'runtime/gpu_vk.c').read_text(encoding='utf-8')
+SOURCE = (ROOT / 'engine/gpu_vk.c').read_text(encoding='utf-8')
 NV, AMD, INTEL = 0x10de, 0x1002, 0x8086
 # (the PCI ID Repository's list of 25/12/2026; NVIDIA's open-gpu-kernel-modules 620.85.02 names the same ones)
 RTX50 = {0x2b85: '5090', 0x2b87: '5090 D', 0x2b8c: '5090 D v2', 0x2c02: '5080', 0x2c05: '5070 Ti', 0x2c09: '5070 (GB203)', 0x2c18: '5090 laptop',

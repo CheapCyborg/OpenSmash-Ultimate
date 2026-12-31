@@ -242,7 +242,7 @@ static class RemapChecks
             Key(Avalonia.Input.PhysicalKey.Escape);
             Check(surface.OnPadPage && surface.InColumn, "remap: Esc goes back after the arrows");
 
-            // What the game makes of a pad: by position, by its letters, or as a GameCube controller (runtime/hle_pad.c dev_configure).
+            // What the game makes of a pad: by position, by its letters, or as a GameCube controller (engine/hle_pad.c dev_configure).
             var pro = new PadLayout("", new PadDevice(1, "Pro Controller", "switchpro", "aa"));
             Check(!pro.GameCube && pro.Pressed("A", new HashSet<string> { "east" }) && pro.Shown("A") == "A" && pro.Shown("ZL") == "ZL", "remap: a Pro Controller by position");
             var cube = new PadLayout("", new PadDevice(1, "GameCube Controller Adapter", "gamecube", "bb"));

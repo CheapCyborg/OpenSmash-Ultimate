@@ -21,7 +21,7 @@ def compile_and_run(source, extra_sources=(), link_libs=(), cflags=()):
         c_path.write_text(source, encoding='utf-8')
         cmd = [
             cc.CLANG, '/nologo', '/O2', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, *cflags,
-            '-I', str(ROOT / 'runtime'), str(c_path), *(str(s) for s in extra_sources),
+            '-I', str(ROOT / 'engine'), str(c_path), *(str(s) for s in extra_sources),
             '/Fe' + str(exe_path), '/Fo' + str(Path(d)) + os.sep,
             '/link', *cc.LINK_OPTIONS, *link_libs,
         ]

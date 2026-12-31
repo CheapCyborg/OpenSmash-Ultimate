@@ -1,4 +1,4 @@
-"""The settings files' writer (runtime/hle_settings.c), which the in-game settings menu changes
+"""The settings files' writer (engine/hle_settings.c), which the in-game settings menu changes
 display.ini, controllers.ini and online_*.txt with, through tools/dev/settingstest.c; and the
 controller layer's own offline checks (tools/dev/padtest.c), which take the menu's reload too;
 and where the game goes online from those files (tools/dev/netcfgtest.c).

@@ -1,4 +1,4 @@
-"""The plugins' code patches (dump/skyline/patches.txt, runtime/hle_skyline.c sky_memcpy): each line
+"""The plugins' code patches (dump/skyline/patches.txt, engine/hle_skyline.c sky_memcpy): each line
 names the plugin that wrote it, and tools/skyline.py prune_patches drops the ones of plugins no longer
 loaded, so a build doesn't compile a removed plugin's changes into the game; tools/recomp.py and
 skyline.py's stale check read lines with and without the plugin alike. On made-up lists."""

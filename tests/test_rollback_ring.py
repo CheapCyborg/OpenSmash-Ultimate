@@ -1,5 +1,5 @@
-"""The rollback ring (runtime/hle_rollback_ring.c) and the write watch the kernel shares between it and
-the renderer (runtime/kernel.c, kernel_watch.h), through tools/dev/ringtest.c, on made-up memory with
+"""The rollback ring (engine/hle_rollback_ring.c) and the write watch the kernel shares between it and
+the renderer (engine/kernel.c, kernel_watch.h), through tools/dev/ringtest.c, on made-up memory with
 no game: with SSBU_ROLLBACK_RING=4, frames saved with only the pages that changed, the newest and older
 ones put back byte for byte, the ring's end passed and its oldest and newest put back, the renderer and
 the ring each told of every write whichever took the system's bits first, memory unmapped and mapped
@@ -26,7 +26,7 @@ if os.name == 'nt':
 else:
     HAVE_CLANG = shutil.which('clang') is not None and platform.machine() in (('arm64',) if sys.platform == 'darwin' else ('x86_64', 'AMD64'))
 # (its emmintrin.h and the like are Arm's: on Linux the folder comes after the compiler's own headers)
-MAC_TYPES = ['-I' if sys.platform == 'darwin' else '-idirafter', 'runtime/macos/include']
+MAC_TYPES = ['-I' if sys.platform == 'darwin' else '-idirafter', 'engine/macos/include']
 
 
 def build(folder):
@@ -38,12 +38,12 @@ def build(folder):
                '/link', *cc.LINK_OPTIONS, '/HIGHENTROPYVA:NO']
     else:
         exe = os.path.join(folder, 'ringtest')
-        layer = ['runtime/linux/win32.c']   # (the platform layer)
+        layer = ['engine/linux/win32.c']   # (the platform layer)
         if sys.platform == 'darwin':
-            layer += ['runtime/macos/memory.c', 'runtime/macos/platform.c']
+            layer += ['engine/macos/memory.c', 'engine/macos/platform.c']
         else:
             layer += ['-lpthread']
-        cmd = ['clang', '-O1', '-w', *MAC_TYPES, '-I', 'runtime/linux/include', '-I', 'runtime', src, *layer, '-o', exe]
+        cmd = ['clang', '-O1', '-w', *MAC_TYPES, '-I', 'engine/linux/include', '-I', 'engine', src, *layer, '-o', exe]
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     if r.returncode:
         raise AssertionError('ringtest.c did not build:\n' + r.stdout + r.stderr)

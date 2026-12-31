@@ -1,6 +1,6 @@
-/* Checks of the macOS platform layer: the Windows API of runtime/linux/include/windows.h as the
- * macOS build has it (runtime/linux/win32.c with runtime/macos/'s memory, fibers and platform
- * code) and the profiler (runtime/macos/profile.c) - what differs from Linux, on this Mac:
+/* Checks of the macOS platform layer: the Windows API of engine/linux/include/windows.h as the
+ * macOS build has it (engine/linux/win32.c with engine/macos/'s memory, fibers and platform
+ * code) and the profiler (engine/macos/profile.c) - what differs from Linux, on this Mac:
  *   - the guest's address space: its window and moats, reserving and committing at guest
  *     addresses, 4 KiB decommits on 16 KiB pages (zeros on recommit, neighbours kept);
  *   - the write watch: faults, exactly the written 4 KiB pages reported (all of a host page's
@@ -14,11 +14,11 @@
  *   - threads: ids, names, QoS classes; CRITICAL_SECTION's owner through SleepConditionVariableCS;
  *   - files and FindFirstFile; the clock; a fault's report (signal, ESR, address, frames); the
  *     frame walk over made-up chains (one record, none, a record ending it);
- *   - UPnP's requests (runtime/linux/upnp.c): an answer that takes a while, and a router that
+ *   - UPnP's requests (engine/linux/upnp.c): an answer that takes a while, and a router that
  *     does not answer at all given up on in seconds, not TCP's 75;
  *   - the profiler: every thread's stack (named from ssbu.syms beside the program), a sampling
  *     report, the hitch log.
- * Built with -DSHIMTEST_HOST and the loader and kernel (runtime/host.c, kernel.c, hle_hooks.c, linux/upnp.c),
+ * Built with -DSHIMTEST_HOST and the loader and kernel (engine/host.c, kernel.c, hle_hooks.c, linux/upnp.c),
  * it also starts a made-up game in a child process the way the game starts (guest window,
  * modules mapped at guest addresses, kernel areas, the guest main thread), checks its memory
  * and system calls, and lets it crash on purpose: the crash report must name the guest
@@ -26,13 +26,13 @@
  *
  * Build and run, from the repository root (the game's flags: tools/mac/toolchain.py):
  *   F="-arch arm64 -mmacosx-version-min=14.0 -mcpu=apple-m1 -fno-strict-aliasing -ffp-contract=off -fno-stack-protector
- *      -fvisibility=hidden -O2 -I runtime/macos/include -I runtime/linux/include -I runtime"
- *   S="runtime/linux/win32.c runtime/macos/memory.c runtime/macos/fiber.c runtime/macos/fiber_arm64.S
- *      runtime/macos/platform.c runtime/macos/profile.c"
+ *      -fvisibility=hidden -O2 -I engine/macos/include -I engine/linux/include -I runtime"
+ *   S="engine/linux/win32.c engine/macos/memory.c engine/macos/fiber.c engine/macos/fiber_arm64.S
+ *      engine/macos/platform.c engine/macos/profile.c"
  *   mkdir -p build-mac/shimtest
- *   clang $F -Dmain=rt_host_main -c runtime/host.c -o build-mac/shimtest/host.o
- *   clang $F -DSHIMTEST_HOST tools/mac/shimtest.c build-mac/shimtest/host.o runtime/kernel.c runtime/hle_hooks.c \
- *       runtime/linux/upnp.c $S -o build-mac/shimtest/shimtest
+ *   clang $F -Dmain=rt_host_main -c engine/host.c -o build-mac/shimtest/host.o
+ *   clang $F -DSHIMTEST_HOST tools/mac/shimtest.c build-mac/shimtest/host.o engine/kernel.c engine/hle_hooks.c \
+ *       engine/linux/upnp.c $S -o build-mac/shimtest/shimtest
  *   nm -n --defined-only build-mac/shimtest/shimtest > build-mac/shimtest/ssbu.syms   (the profiler's names)
  *   (cd build-mac/shimtest && ./shimtest)
  * or without the loader and kernel: clang $F tools/mac/shimtest.c $S -o build-mac/shimtest/shimtest. Exit
@@ -68,7 +68,7 @@ extern char **environ;
 /* host.c's crash blame asks hle_skyline.c (not linked here) whether a plugin was built for 13.0.4: never, in this test */
 int skyline_plugin_built_for_1304(const char *name, size_t n) { (void)name; (void)n; return 0; }
 
-/* (runtime/macos: not in windows.h, the shim's own) */
+/* (engine/macos: not in windows.h, the shim's own) */
 int rt_ww_fault(void *address);
 const char *rt_futex_mode(void);
 
@@ -1107,7 +1107,7 @@ static void test_fault(void) {
     CHECK(n == 2 && f[1] == (void *)0x3000, "a walk with no record: %d frames", n);
 }
 
-/* ---- UPnP's requests: a copy of runtime/linux/upnp.c, its state set by hand --------------- */
+/* ---- UPnP's requests: a copy of engine/linux/upnp.c, its state set by hand --------------- */
 #define rt_upnp_add shimtest_upnp_add
 #define rt_upnp_remove shimtest_upnp_remove
 #define now_ms upnp_now_ms   /* (this file has its own) */
@@ -1294,7 +1294,7 @@ static void test_profiler(void) {
 #include "host.h"
 #include "fight_test.h"   /* (SSBU_FIXED_SEED's entropy) */
 
-int rt_host_main(int argc, char **argv);   /* (runtime/host.c's main, renamed) */
+int rt_host_main(int argc, char **argv);   /* (engine/host.c's main, renamed) */
 u64 rt_guest_copy(const void *data, size_t size);
 DWORD kernel_lock_owner(void);
 
@@ -1632,7 +1632,7 @@ static void test_host(void) {
 
 int main(int argc, char **argv) {
 #ifdef SHIMTEST_HOST
-    if (argc > 2 && !strcmp(argv[1], "--host")) {   /* (the child: the game, through runtime/host.c's main) */
+    if (argc > 2 && !strcmp(argv[1], "--host")) {   /* (the child: the game, through engine/host.c's main) */
         char *args[] = {argv[0], argv[2], argv[3], argv[4], NULL};
         return rt_host_main(argc - 1, args);
     }

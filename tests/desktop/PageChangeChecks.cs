@@ -32,7 +32,7 @@ static class PageChangeChecks
     public static void Run(string temporary)
     {
         string root = Path.Combine(temporary, "page-change");
-        foreach (string d in new[] { "tools", "runtime", "build" }) Directory.CreateDirectory(Path.Combine(root, d));
+        foreach (string d in new[] { "tools", "engine", "build" }) Directory.CreateDirectory(Path.Combine(root, d));
         File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), "");
         string game = new Project(root, Project.CurrentPlatform).GameExecutable; Directory.CreateDirectory(Path.GetDirectoryName(game)!); File.WriteAllText(game, "stand-in");
         WindowFrame.UseCard(true); CardPictures.Pretend = true; CardPictures.Apart = 4;   // (a stand-in for the card that keeps the points where they are, on a screen of 240 Hz)
@@ -84,7 +84,7 @@ static class PageChangeChecks
         ClassicSurface.Motion = "full";
         int hold = int.Parse(Option(args, "hold", "600")), rounds = int.Parse(Option(args, "rounds", "2")); var size = Option(args, "size", "1280x720").Split('x').Select(int.Parse).ToArray();
         string root = Path.Combine(Path.GetTempPath(), "OpenSmash page change " + Guid.NewGuid().ToString("N"));
-        foreach (string d in new[] { "tools", "runtime", "build" }) Directory.CreateDirectory(Path.Combine(root, d));
+        foreach (string d in new[] { "tools", "engine", "build" }) Directory.CreateDirectory(Path.Combine(root, d));
         File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), ""); File.WriteAllText(Path.Combine(root, "display.ini"), "volume = 4\n");
         string game = new Project(root, Project.CurrentPlatform).GameExecutable; Directory.CreateDirectory(Path.GetDirectoryName(game)!); File.WriteAllText(game, "stand-in");
         MenuSounds.Heard = _ => { }; if (Option(args, "apart", "") is { Length: > 0 } apart) CardPictures.Apart = double.Parse(apart);   // (as on a screen that shows a frame every so many ms)

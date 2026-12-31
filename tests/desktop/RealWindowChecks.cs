@@ -57,7 +57,7 @@ static class RealWindowChecks
     {
         string? only = Environment.GetCommandLineArgs().SkipWhile(a => a != "--real-window").Skip(1).FirstOrDefault();
         string root = Path.Combine(Path.GetTempPath(), "OpenSmash real ' & é " + Guid.NewGuid().ToString("N")[..8]);
-        foreach (string d in new[] { "tools", "runtime", "build", "config", "dump/modules" }) Directory.CreateDirectory(Path.Combine(root, d));
+        foreach (string d in new[] { "tools", "engine", "build", "config", "dump/modules" }) Directory.CreateDirectory(Path.Combine(root, d));
         string In(string file) => Path.Combine(root, file.Replace('/', '\\'));
         File.WriteAllText(In("tools/os_mods.py"), StartChecks.Mods); File.WriteAllText(In("status.json"), "{\"mods\":[],\"needs_build\":\"\",\"needs_refresh\":\"\",\"needs_build_vanilla\":\"\"}"); File.WriteAllText(In("data.arc"), ""); File.WriteAllText(In("dump/modules/romfs.cfg"), In("data.arc") + "\n0\n");
         File.WriteAllText(In("config/version.ini"), "1");

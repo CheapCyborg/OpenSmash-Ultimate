@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Your own Miis in the game: imports them into miis/, where the game reads them (runtime/ipc_mii.c)
+"""Your own Miis in the game: imports them into miis/, where the game reads them (engine/ipc_mii.c)
 as the console's Mii database. They then show up wherever the game lists Miis, such as Games & More
 -> Mii Fighters, after the six default ones.
 

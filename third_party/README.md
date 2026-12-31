@@ -66,7 +66,7 @@ configure run is needed:
 ## vulkan-headers/
 
 Not a library: the Khronos Group's C headers for Vulkan, for the Vulkan back end in development
-(`runtime/gpu_vulkan.c`; docs/TECHNICAL.md, "A second back end: Vulkan"). `tools/cc.py` adds
+(`engine/gpu_vulkan.c`; docs/TECHNICAL.md, "A second back end: Vulkan"). `tools/cc.py` adds
 `SSBU_HAVE_VULKAN` and this `include/` folder to the runtime's flags when they are here. Nothing is
 linked: the program loads the system's Vulkan loader (`vulkan-1.dll`) at run time.
 

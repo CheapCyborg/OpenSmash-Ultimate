@@ -24,7 +24,7 @@ import sys
 
 # (as tools/cc.py spells it: the compile commands name it)
 ROOT = os.path.dirname(os.path.dirname((os.path.realpath if os.name == "nt" else os.path.abspath)(__file__)))
-ENGINE = os.path.join(ROOT, "runtime")
+ENGINE = os.path.join(ROOT, "engine")
 # The headers the game's generated C is compiled with (tools/build/identity.py INTERFACE): its include folder
 INTERFACE = ENGINE
 SOURCES = (".c", ".m", ".mm", ".cpp", ".S")

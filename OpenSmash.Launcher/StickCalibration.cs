@@ -5,7 +5,7 @@ namespace OpenSmash.Launcher
 {
     // Settings > Controls > Sticks > Calibrate (StickPage.cs; Avalonia Visuals/StickArtwork.cs): one of the pad's sticks
     // is measured (each has its own CALIBRATE; the other is left as it is), first let go (how far they drift from the centre), then rolled round the edge (how far they reach), and
-    // the pad's [device <GUID>] section in controllers.ini gets the dead zone and outer zone that fit (runtime/hle_pad.c
+    // the pad's [device <GUID>] section in controllers.ini gets the dead zone and outer zone that fit (engine/hle_pad.c
     // stick(): deadzone = the percent ignored round the centre, outer_zone = the percent that already counts as fully
     // pushed). A stick that needs neither leaves the keys out, so the pad keeps its defaults (a GameCube pad's 10 / 98).
     // Pure: the pages feed it the sticks and a clock (the tests feed made-up ones).
@@ -16,7 +16,7 @@ namespace OpenSmash.Launcher
         public const double RestSeconds = 1.5;   // (let go: long enough to see a drifting stick wander)
         public const int Sectors = 24;           // (rolled: every 15 degrees of each stick reached at least once)
         public const double SettleSeconds = 2.5; // (or no new direction for this long: a box or digital stick has only 8)
-        public const int MaxDeadzone = 50;       // (runtime/hle_pad.c takes 0-50)
+        public const int MaxDeadzone = 50;       // (engine/hle_pad.c takes 0-50)
         public const int MinOuter = 50;          // (and an outer zone of 50-100)
         const double Full = 32767.0;
 
@@ -131,7 +131,7 @@ namespace OpenSmash.Launcher
         };
     }
 
-    // A pad's two sticks in its [device <GUID>] section of controllers.ini (runtime/hle_pad.c): deadzone / outer_zone for
+    // A pad's two sticks in its [device <GUID>] section of controllers.ini (engine/hle_pad.c): deadzone / outer_zone for
     // the left stick (and the right one when it has none of its own), deadzone_right / outer_zone_right for the right.
     static class StickZones
     {

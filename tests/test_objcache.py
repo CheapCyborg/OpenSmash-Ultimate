@@ -185,7 +185,7 @@ class Folder(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory(prefix='objcache-test-')
         self.dir = Path(self.tmp.name)
         self.cc = FakeCompiler(self.dir / 'cc')
-        self.runtime = self.dir / 'runtime'
+        self.runtime = self.dir / 'engine'
         write(self.runtime / 'recomp.h', '#pragma once\n#include <stdint.h>\n#include "lanes.h"\ntypedef int u32;\n')
         write(self.runtime / 'lanes.h', '#pragma once\ntypedef struct { u32 s[4]; } V128;\n')
         write(self.runtime / 'module.h', '#pragma once\n#include "recomp.h"\ntypedef struct RtModule RtModule;\n')
@@ -753,7 +753,7 @@ class WindowsBuildTests(Folder):
 
 # ---- the Linux build -------------------------------------------------------------------------
 class MovedInstallTests(Folder):
-    """A whole install - runtime/, deps/ with the compiler, build/ - moved to another folder: no object, codec
+    """A whole install - engine/, deps/ with the compiler, build/ - moved to another folder: no object, codec
     library or game library is made again, also where the generated C is gone (tools/trim.py); one changed byte in
     the compiler, a flag, a header or another C runtime still compiles everything again."""
     EVERY = ['g0000.c /O2', 'g0001.c /O2', 'g_module.c /O1']
@@ -764,17 +764,17 @@ class MovedInstallTests(Folder):
         install = self.dir / 'Open Smash'
         patiently(os.rename, self.runtime, self.dir / 'runtime.new')
         install.mkdir()
-        patiently(os.rename, self.dir / 'runtime.new', install / 'runtime')
-        write(install / 'runtime' / 'host.h', '#pragma once\n#include "module.h"\n')
-        write(install / 'runtime' / 'host.c', '#include "host.h"\n#include "host_more.inc"\nint host;\n')
-        write(install / 'runtime' / 'host_more.inc', 'static int more;\n')
-        write(install / 'runtime' / 'cpu_check.c', '#include "cpu_check.h"\n')
+        patiently(os.rename, self.dir / 'runtime.new', install / 'engine')
+        write(install / 'engine' / 'host.h', '#pragma once\n#include "module.h"\n')
+        write(install / 'engine' / 'host.c', '#include "host.h"\n#include "host_more.inc"\nint host;\n')
+        write(install / 'engine' / 'host_more.inc', 'static int more;\n')
+        write(install / 'engine' / 'cpu_check.c', '#include "cpu_check.h"\n')
         write(install / 'deps' / 'llvm' / 'bin' / 'clang-cl.exe', 'the compiler, 1\n')
         module = install / 'build' / 'main'
         write(module / 'manifest.tsv', 'g0000.c\t40000\t5000\ng0001.c\t30000\t5000\n')
         write(module / 'g0000.c', '#include "recomp.h"\nvoid f_7100000000(void) {}\n')
         write(module / 'g0001.c', '#include "recomp.h"\n#include "hookable.h"\nvoid f_7100001000(void) {}\n')
-        write(install / 'runtime' / 'hookable.h', '#pragma once\n')
+        write(install / 'engine' / 'hookable.h', '#pragma once\n')
         write(module / 'g_module.c', '#include "module.h"\n')
         write(module / 'module.txt', 'main\n')
         self.toolchain = 'deps\\msvc (MSVC 14.52.37025, Windows SDK 10.0.26100.0)'
@@ -792,10 +792,10 @@ class MovedInstallTests(Folder):
         i = self.install
         objcache.compiler_id.cache_clear()
         base = ['/nologo', '/arch:AVX2', *self.defines, '/winsysroot', str(i / 'deps' / 'msvc')]
-        flags = [*base, '/I', str(i / 'runtime')]
+        flags = [*base, '/I', str(i / 'engine')]
         with mock.patch.multiple(cc, CLANG=self.cc.name, WINSYSROOT=str(i / 'deps' / 'msvc'), TOOLCHAIN=self.toolchain, ISA='avx2',
                                  GAME_CFLAGS=flags, CFLAGS=[*flags, '/I', str(i / 'deps' / 'SDL3')], CHECK_CFLAGS=flags, SDL3_DLL=None,
-                                 RUNTIME=str(i / 'runtime'), INTERFACE=str(i / 'runtime'), base_cflags=lambda target: base, LINK_OPTIONS=['/winsysroot:' + base[-1]],
+                                 RUNTIME=str(i / 'engine'), INTERFACE=str(i / 'engine'), base_cflags=lambda target: base, LINK_OPTIONS=['/winsysroot:' + base[-1]],
                                  link=lambda objs, exe, options=(): Path(exe).write_bytes(b'MZ')), \
                 mock.patch.object(objcache, 'ROOTS', (str(i),)), self.cc.patch(), contextlib.redirect_stdout(io.StringIO()):
             yield
@@ -830,7 +830,7 @@ class MovedInstallTests(Folder):
         self.assertEqual(self.build(), (self.EVERY, runtime))
         self.toolchain = self.toolchain.replace('37025', '37026')
         self.assertEqual(self.build(), (self.EVERY, runtime))
-        write(self.install / 'runtime' / 'lanes.h', '#pragma once\ntypedef struct { u32 s[4]; } V128; /* two */\n')
+        write(self.install / 'engine' / 'lanes.h', '#pragma once\ntypedef struct { u32 s[4]; } V128; /* two */\n')
         self.assertEqual(self.build(), (self.EVERY, runtime))
         self.assertEqual(self.build(), ([], []))
 

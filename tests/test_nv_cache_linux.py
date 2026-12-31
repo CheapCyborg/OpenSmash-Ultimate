@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def text(name):
-    return (ROOT / 'runtime' / name).read_text(encoding='utf-8')
+    return (ROOT / 'engine' / name).read_text(encoding='utf-8')
 
 
 class EarlyPath(unittest.TestCase):

@@ -13,7 +13,7 @@ static class SettingsChecks
     static string Root(string temporary, string name, bool migrated)
     {
         string root = Path.Combine(temporary, name);
-        Directory.CreateDirectory(Path.Combine(root, "runtime"));
+        Directory.CreateDirectory(Path.Combine(root, "engine"));
         Directory.CreateDirectory(Path.Combine(root, "tools"));
         File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), "");
         if (migrated) { Directory.CreateDirectory(Path.Combine(root, "config")); File.WriteAllText(Path.Combine(root, "config", "version.ini"), "version = 1"); }

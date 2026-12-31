@@ -1,4 +1,4 @@
-/* A thread's part of its stack as the rollback saves it (NtCurrentTeb's StackBase, runtime/linux/win32.c):
+/* A thread's part of its stack as the rollback saves it (NtCurrentTeb's StackBase, engine/linux/win32.c):
  * nothing of the system's own may be in it - the thread's structure, the thread pointer's block, errno, a
  * thread-local variable - or a load puts an old copy of it back and the thread dies in its next wait.
  * Run by tests/test_thread_stack.py. Exit code 0: all is well; each line says what was looked at.

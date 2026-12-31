@@ -1,4 +1,4 @@
-"""The game's online penalty is off (runtime/hle_online_delay.c, #709, #686, #640): no player is ever banned, whatever
+"""The game's online penalty is off (engine/hle_online_delay.c, #709, #686, #640): no player is ever banned, whatever
 happened in a match, and the list of penalty records is kept empty; SSBU_NET_PENALTY=game gives the game's own penalty
 back (with #481's settling of a rollback match's record). Read from the sources, as tests/test_rb_online.py does: the
 ban check and the ban's end are wraps of the game's functions, which only a build with the game runs."""
@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT / 'tools'))
 
 
 def src(name):
-    return (ROOT / 'runtime' / name).read_text(encoding='utf-8')
+    return (ROOT / 'engine' / name).read_text(encoding='utf-8')
 
 
 def body(text, head):

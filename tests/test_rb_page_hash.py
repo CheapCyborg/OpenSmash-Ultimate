@@ -1,4 +1,4 @@
-"""runtime/hle_rb_state.c, page_hash (SSBU_RB_PHASH): the hash by which a save and a load take a page for unchanged. The function
+"""engine/hle_rb_state.c, page_hash (SSBU_RB_PHASH): the hash by which a save and a load take a page for unchanged. The function
 itself, taken from the source, on made-up pages (no game files): what a game writes is small and alike, so the same change in two
 or more places of a page must never leave the hash as it was.
 

@@ -1,4 +1,4 @@
-/* Offline checks of where the game goes online (runtime/net_relay.c's configure): the lobby from
+/* Offline checks of where the game goes online (engine/net_relay.c's configure): the lobby from
  * SSBU_NET_RELAY, or from online_server.txt when started with --online as Play SSBU.bat does,
  * and net_relay_address(), which the game's Online mode (hle_online.c) logs in through. Nothing
  * is sent: only the settings are read. Each case runs in a child process of its own (the settings
@@ -8,10 +8,10 @@
  *   build\netcfgtest.exe
  *
  * (tests/test_settings.py builds and runs it.) Exit code 0 when every check passes. */
-#include "../../runtime/net_relay.c"
-#include "../../runtime/net_region.c"
-#include "../../runtime/hle_settings.c"
-#include "../../runtime/hle_config.c"
+#include "../../engine/net_relay.c"
+#include "../../engine/net_region.c"
+#include "../../engine/hle_settings.c"
+#include "../../engine/hle_config.c"
 
 #pragma comment(lib, "ws2_32.lib")
 #pragma comment(lib, "iphlpapi.lib")

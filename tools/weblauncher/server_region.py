@@ -2,8 +2,8 @@
 """The server region: OpenSmash's official lobbies, one a region, and which of them an install plays on.
 
 The same setup and the same accounts on each (one lobby ticket works on all), but rooms and matchmaking are a lobby's
-own: players on another region are not listed. The game's copy of the table and of the rules is runtime/net.h's
-NET_REGION_TABLE and runtime/net_region.c, the Windows launcher's OpenSmash.Core/ServerRegion.cs
+own: players on another region are not listed. The game's copy of the table and of the rules is engine/net.h's
+NET_REGION_TABLE and engine/net_region.c, the Windows launcher's OpenSmash.Core/ServerRegion.cs
 (tests/test_launcher_defaults.py compares the tables). The files are the same ones:
 
     config/server_region.txt        "auto" (the default: the region whose lobby answers soonest) or a region's id
@@ -220,7 +220,7 @@ def current(root):
 
 
 def official_lobby(root=None):
-    """The official lobby of the install, as the game reads it (runtime/net_region.c)."""
+    """The official lobby of the install, as the game reads it (engine/net_region.c)."""
     return override(root) or lobby(current(root))
 
 

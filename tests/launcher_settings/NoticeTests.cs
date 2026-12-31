@@ -7,7 +7,7 @@ using OpenSmash.Launcher;
 
 static partial class Tests
 {
-    // The posts written for the game (OpenSmash.Core/NewsExport.cs, read by runtime/gpu_news.c): the text's format, the
+    // The posts written for the game (OpenSmash.Core/NewsExport.cs, read by engine/gpu_news.c): the text's format, the
     // cards' header, size and buttons, old cards removed, a link elsewhere never written.
     static void NewsExportChecks(string root)
     {
@@ -45,7 +45,7 @@ static partial class Tests
         Check(NewsExport.Write(folder, new List<Notice>(), new Dictionary<string, NewsExport.Card>()) && File.ReadAllText(Path.Combine(folder, "news.txt")) == ""
               && Directory.GetFiles(folder, "*.rgba").Length == 0, "news export: no posts, an empty list and no pictures");
 
-        // the game's request for a launcher page (runtime/gpu_news.c news_open_page): taken once, only a known page, not an old one
+        // the game's request for a launcher page (engine/gpu_news.c news_open_page): taken once, only a known page, not an old one
         string req = Path.Combine(folder, NewsExport.PageRequestFile);
         Check(NewsExport.TakePageRequest(folder, DateTime.UtcNow) == null, "news page request: none");
         File.WriteAllText(req, "ranked\n");

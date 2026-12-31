@@ -48,7 +48,7 @@ static class AccountChecks
     public static void Run(string temporary, string fixture)
     {
         string repo = Repo(), root = Path.Combine(temporary, "account " + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(Path.Combine(root, "runtime")); Directory.CreateDirectory(Path.Combine(root, "tools"));
+        Directory.CreateDirectory(Path.Combine(root, "engine")); Directory.CreateDirectory(Path.Combine(root, "tools"));
         File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), "");
         string exe = new Project(root, Project.CurrentPlatform).GameExecutable;   // (a built game: the home page, not the installer)
         Directory.CreateDirectory(Path.GetDirectoryName(exe)!); File.WriteAllText(exe, "synthetic test fixture");
@@ -167,7 +167,7 @@ static class AccountChecks
     public static void Region(string temporary)
     {
         string root = Path.Combine(temporary, "region " + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(Path.Combine(root, "runtime")); Directory.CreateDirectory(Path.Combine(root, "tools")); Directory.CreateDirectory(Path.Combine(root, "config"));
+        Directory.CreateDirectory(Path.Combine(root, "engine")); Directory.CreateDirectory(Path.Combine(root, "tools")); Directory.CreateDirectory(Path.Combine(root, "config"));
         File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), "");
         File.WriteAllText(Path.Combine(root, "config", "version.ini"), "1\n");
         File.WriteAllText(Path.Combine(root, "config", "online_server.txt"), "auto\n");

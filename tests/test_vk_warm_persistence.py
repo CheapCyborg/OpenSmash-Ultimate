@@ -12,7 +12,7 @@ import cc
 
 class WarmPersistenceTests(unittest.TestCase):
     def test_rewrite_flag_survives_valid_records(self):
-        source = (ROOT / 'runtime/gpu_vk.c').read_text()
+        source = (ROOT / 'engine/gpu_vk.c').read_text()
         start = source.index('    int rewrite = !data || joined')
         end = source.index('    if (rewrite) {', start)
         block = source[start:end]
@@ -61,7 +61,7 @@ int main(void) {
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_a_list_serves_every_translator_but_one_layout(self):
-        source = (ROOT / 'runtime/gpu_vk.c').read_text()
+        source = (ROOT / 'engine/gpu_vk.c').read_text()
         header = next(line for line in source.splitlines() if line.startswith('typedef struct WarmHeader'))
         start = source.index('static int warm_head_fits(')
         block = source[start:source.index('\n}\n', start) + 3]
@@ -94,7 +94,7 @@ int main(void) {
             self.assertEqual(subprocess.run([str(exe)]).returncode, 0)
 
     def test_the_cache_is_let_go_by_default_on_every_system(self):
-        source = (ROOT / 'runtime/gpu_vk.c').read_text(encoding='utf-8')
+        source = (ROOT / 'engine/gpu_vk.c').read_text(encoding='utf-8')
         pick = lambda name: source[source.index(name):source.index('\n}\n', source.index(name)) + 3]
         block = pick('static int driver_keeps(void) {') + pick('static void pc_mode_read(void) {')
         amd, nvidia = 0x1002, 0x10de
@@ -118,7 +118,7 @@ int main(void) {
                 self.assertEqual(subprocess.run([str(exe)]).returncode, 40 + want)
 
     def test_the_close_waits_for_a_way_back_whenever_it_begins(self):
-        source = (ROOT / 'runtime/gpu_vk.c').read_text(encoding='utf-8')
+        source = (ROOT / 'engine/gpu_vk.c').read_text(encoding='utf-8')
         start = source.index('static int pipeline_cache_back(void) {')
         block = source[start:source.index('\n}\n', start) + 3]
         harness = r'''
@@ -165,7 +165,7 @@ int main(void) {
             self.assertEqual(subprocess.run([str(exe)]).returncode, 0)
 
     def test_headerless_recovery_keeps_backup(self):
-        source = (ROOT / 'runtime/gpu_vk.c').read_text()
+        source = (ROOT / 'engine/gpu_vk.c').read_text()
         start = source.index('    int recovered_header = 0;')
         end = source.index('    /* The shipped list', start)
         block = source[start:end]
@@ -216,7 +216,7 @@ int main(void) { recover(); return result ? 0 : 1; }
 
     def test_room_for_the_shipped_list_and_a_name_for_what_has_none(self):
         """The renderer's limits belong together, the shipped list keeps a tenth free, and a record without room is said, not dropped in silence."""
-        source = (ROOT / 'runtime/gpu_vk.c').read_text(encoding='utf-8')
+        source = (ROOT / 'engine/gpu_vk.c').read_text(encoding='utf-8')
         number = lambda name: int(source.split('#define %s ' % name)[1].split()[0])
         records = number('WARM_RECORDS')
         self.assertEqual(records & (records - 1), 0)
@@ -254,7 +254,7 @@ int main(void) {
     def test_a_start_after_a_failure_loads_the_menus_alone(self):
         """load_all puts every record into the group the first frame waits for; a start with .load-safe takes the menus' only, and without the
         groups file none."""
-        source = (ROOT / 'runtime/gpu_vk.c').read_text(encoding='utf-8')
+        source = (ROOT / 'engine/gpu_vk.c').read_text(encoding='utf-8')
         pick = lambda a, b: source[source.index(a):source.index(b, source.index(a)) + len(b)]
         block = (pick('enum { WG_BOOT,', '};\n') + pick('typedef struct WarmGroup {', '} WarmGroup;\n') +
                  'static WarmGroup *warm_groups;\nstatic u32 warm_ngroups, warm_grouped;\n' +
@@ -310,7 +310,7 @@ int main(void) {
     def test_the_rounds_of_a_driver_that_stops_at_everything_end(self):
         """A round that only finds one more to leave out is no progress for long, and never more than GIVE_UP_MAX are left out; a driver with a
         few it stops at is prepared to the end."""
-        source = (ROOT / 'runtime/gpu_vk.c').read_text(encoding='utf-8')
+        source = (ROOT / 'engine/gpu_vk.c').read_text(encoding='utf-8')
         pick = lambda a, b: source[source.index(a):source.index(b, source.index(a)) + len(b)]
         block = (''.join(pick('#define %s ' % n, '\n') for n in ('PASS_ROUNDS_IDLE', 'PASS_ROUNDS_NAMED', 'GIVE_UP_MAX')) +
                  pick('static int rounds_stuck(', '\n}\n'))

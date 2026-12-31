@@ -100,7 +100,7 @@ class LoadApart(unittest.TestCase):
     def test_what_the_frame_reads_and_writes(self):
         with tempfile.TemporaryDirectory() as d:
             with open(d + "/t.c", "w") as f: f.write(C)
-            r = subprocess.run([CC, "-std=gnu11", "-O2", "-Wno-psabi", "-I", os.path.join(ROOT, "runtime"), d + "/t.c", "-o", d + "/t", "-lpthread"],
+            r = subprocess.run([CC, "-std=gnu11", "-O2", "-Wno-psabi", "-I", os.path.join(ROOT, "engine"), d + "/t.c", "-o", d + "/t", "-lpthread"],
                                capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
             e = {k: v for k, v in os.environ.items() if not k.startswith("SSBU_") and k != "OFF"}

@@ -37,11 +37,11 @@ wrap-sig  print the code signature (a hash) of a guest function, for an HLE_WRAP
 
 Each module is recompiled for a fixed load address (see MODULES); a function is named after
 its guest address, so names are unique across modules. A module function whose exported
-name has a native implementation - `HLE(name)` in runtime/*.c - is emitted as a forwarder to
+name has a native implementation - `HLE(name)` in engine/*.c - is emitted as a forwarder to
 it, so the replacement is reached by every caller, including direct calls inside the module.
 tools/hooks.txt lists functions whose callers' whole register state a hook needs (hook_list),
 and the hookable ones, which every caller reaches through a slot a hook can take over
-(runtime/hookable.h). When it has an exact-callee or a hookable function, build reads main,
+(engine/hookable.h). When it has an exact-callee or a hookable function, build reads main,
 subsdk0 and sdk from --exefs (dump/exefs if not given) for the names other modules reach it by
 (hook_imports).
 """
@@ -404,7 +404,7 @@ def hook_list(path=None):
     return found
 
 
-# The modules loaded at start, in the order runtime/host.c publishes their exports
+# The modules loaded at start, in the order engine/host.c publishes their exports
 BOOT_MODULES = ("main", "subsdk0", "sdk")
 
 
@@ -417,7 +417,7 @@ def hook_imports(mods, graphs=None):
     stubs are exact-callees too (resolve_hooks); and a module's stub joining its tail calls can
     bring in more of its exports, so this goes round until nothing more is added.
 
-    The first of main, subsdk0 and sdk to export a name defines it (runtime/host.c
+    The first of main, subsdk0 and sdk to export a name defines it (engine/host.c
     publish_exports). The NROs come later and define only names none of those does, each the
     first of them loaded, so their exports are not followed here. mods: name -> nso.Module;
     graphs: name -> (stub_symbols, tail_graph) of main, subsdk0 and sdk (by default
@@ -542,7 +542,7 @@ def resolve_hooks(mod, base, sizes, name, entries=None, imports=None, native=())
 
 def hookables(base, setjmp=()):
     """This module's hookable functions of tools/hooks.txt (offsets), each reached only through
-    its slot (lift.Lifter.entry; runtime/hookable.h). resolve_hooks checks they are functions.
+    its slot (lift.Lifter.entry; engine/hookable.h). resolve_hooks checks they are functions.
     A call to setjmp becomes the host's setjmp (setjmp_targets), which no slot could stand in
     for, so listing one stops the build."""
     found = {a - base for kind, a in hook_list() if kind == "hookable" and module_base(a) == base}
@@ -1885,7 +1885,7 @@ def link(dirs, exe, rt_dir=None, steps=None):
         if reason:
             why[reason] += 1
             jobs.setdefault(None if flags is None else tuple(flags), []).append((src, obj, opt))
-    # (the runtime has the marks' table, tools/marks.py, when the game's stores set them; with GAME_DLL it loads the library: runtime/host.c)
+    # (the runtime has the marks' table, tools/marks.py, when the game's stores set them; with GAME_DLL it loads the library: engine/host.c)
     more = [*cc.STORE_MARKS, *(["/D" + game_dll.DEFINE] if GAME_DLL else [])]
     rt_flags = [*cc.CFLAGS, *more] if more else None
     # (the processor check is for any x64 processor: it runs before the rest, source_inventory.OWN_FLAGS)
@@ -1893,7 +1893,7 @@ def link(dirs, exe, rt_dir=None, steps=None):
     for n in source_inventory.sources(cc.RUNTIME, "windows"):
         own_objs.append(os.path.join(rt_dir, os.path.splitext(os.path.basename(n))[0] + ".obj"))
         want(os.path.join(cc.RUNTIME, *n.split("/")), own_objs[-1], "/O2", cc.CHECK_CFLAGS if n in source_inventory.OWN_FLAGS else rt_flags)
-    # BC7 and the other block formats, decoded on the CPU for UI icons (runtime/gpu_d3d11.c). Found beside
+    # BC7 and the other block formats, decoded on the CPU for UI icons (engine/gpu_d3d11.c). Found beside
     # the runtime being built (cc.RUNTIME's tree), not the checkout's, so a runtime elsewhere (a test's) has its own.
     decode_src = os.path.join(os.path.dirname(os.path.abspath(cc.RUNTIME)), "ssbu-recomp", "runtime", "tex_decode.c")
     decode_obj = os.path.join(rt_dir, "tex_decode.obj")
@@ -1909,7 +1909,7 @@ def link(dirs, exe, rt_dir=None, steps=None):
     want(table, table[:-2] + ".obj", "/O1", rt_flags)
     # The run-time loadable modules (NROs) linked in, for nn::ro to find by build id.
     # A mod's own plugin is not one of them: it is translated once into build/plugins/<name>.dll
-    # and loaded at start (runtime/host.c). ARCropolis, Smashline and the CSK Collection stay here.
+    # and loaded at start (engine/host.c). ARCropolis, Smashline and the CSK Collection stay here.
     skip = plugin_modules() - standard_plugins()
     def mod_plugin(d):
         return os.path.basename(os.path.dirname(os.path.normpath(d))) == "nro" and os.path.basename(os.path.normpath(d)) in skip
@@ -1922,7 +1922,7 @@ def link(dirs, exe, rt_dir=None, steps=None):
                      + f"const u32 rt_nro_count = {len(nros)};\n")
     want(nro_table, nro_table[:-2] + ".obj", "/O1")
     # The fighter kinds main's code has room for (tools/fighter_kinds.py room: its build folder's plugin_patches.txt,
-    # the patches it was lifted with), for the fighter registry (runtime/hle_fighter_registry.c rt_main_kind_room)
+    # the patches it was lifted with), for the fighter registry (engine/hle_fighter_registry.c rt_main_kind_room)
     kind_room = os.path.join(rt_dir, "kind_room.c")
     write_if_changed(kind_room, f"const int rt_main_kind_room = {main_kind_room(dirs):#x};\n")
     want(kind_room, kind_room[:-2] + ".obj", "/O1", rt_flags)
@@ -1962,7 +1962,7 @@ def link(dirs, exe, rt_dir=None, steps=None):
                 failures.extend(cc.compile_each(group, workers, compiled=lambda job, _level: record.compiled(job[1], keys[job[1]]),
                                                 flags=None if flags is None else list(flags), steps=steps))
     def say_clang():
-        # which clang made the library's objects, for a desync's report (runtime/hle_rb_core.c game_code_made): every player's
+        # which clang made the library's objects, for a desync's report (engine/hle_rb_core.c game_code_made): every player's
         # PC compiles the game with its own, and until now only the objects' keys knew which
         try:
             with open(os.path.join(os.path.dirname(os.path.abspath(game_lib)), "clang.txt"), "w", encoding="utf-8", newline="\n") as f:

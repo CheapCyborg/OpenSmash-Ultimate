@@ -17,7 +17,7 @@ BEFORE = r"""
 #include <stdlib.h>
 #include <unistd.h>
 #import <Foundation/Foundation.h>
-/* (the few names of runtime/linux/include/windows.h used here: that header and Foundation's do not go together) */
+/* (the few names of engine/linux/include/windows.h used here: that header and Foundation's do not go together) */
 typedef int32_t LONG; typedef long long LONG64;
 typedef struct SRWLOCK { pthread_rwlock_t l; } SRWLOCK;
 #define SRWLOCK_INIT {PTHREAD_RWLOCK_INITIALIZER}
@@ -83,7 +83,7 @@ int main(void) { @autoreleasepool {
 @unittest.skipUnless(sys.platform == "darwin" and shutil.which("clang"), "macOS with clang")
 class WarmEntry(unittest.TestCase):
     def test_an_archives_program_is_read_under_its_own_lock(self):
-        with open(os.path.join(ROOT, "runtime", "macos", "gpu_metal_warm.h"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "engine", "macos", "gpu_metal_warm.h"), encoding="utf-8") as f:
             text = f.read()
         types = text[text.index("typedef struct WarmKey {"):text.index("#define PREWARM_SLOTS")]
         own = [re.search(r"^static (?:int|void|SRWLOCK) \*?%s\(.*?^}" % n, text, re.M | re.S)[0]

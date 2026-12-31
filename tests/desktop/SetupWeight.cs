@@ -20,7 +20,7 @@ static class SetupWeight
     static void Measure()
     {
         string root = Path.Combine(Path.GetTempPath(), "OpenSmash setup weight " + Guid.NewGuid().ToString("N"));
-        foreach (string d in new[] { "tools", "runtime" }) Directory.CreateDirectory(Path.Combine(root, d));
+        foreach (string d in new[] { "tools", "engine" }) Directory.CreateDirectory(Path.Combine(root, d));
         File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), "");
         MenuSounds.Heard = _ => { };
         AppBuilder.Configure<App>().UsePlatformDetect().With(OpenSmash.Program.OwnFont).SetupWithoutStarting();

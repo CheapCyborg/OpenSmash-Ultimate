@@ -7,8 +7,8 @@ namespace OpenSmash.Launcher
     // Every setting the launcher's Settings page shows: where the game keeps it, and the value the game itself uses when
     // the file or the key is missing (its default). The launcher shows a missing value as this default and writes only
     // what the player changes in it, so a fresh download shows what the game will do and writes nothing.
-    // tests/test_launcher_defaults.py reads this table and the runtime's own defaults (runtime/gpu_display.c's
-    // default display.ini, runtime/hle_pad.c's controllers.ini, runtime/gpu_menu.c's lists, runtime/ipc_audio.c) and
+    // tests/test_launcher_defaults.py reads this table and the runtime's own defaults (engine/gpu_display.c's
+    // default display.ini, engine/hle_pad.c's controllers.ini, engine/gpu_menu.c's lists, engine/ipc_audio.c) and
     // fails when they differ: change both together.
     static class SettingDefaults
     {
@@ -25,7 +25,7 @@ namespace OpenSmash.Launcher
             ("display.ini", "", "renderer", "auto"),   // (Windows: Vulkan first on AMD, NVIDIA and Intel cards, else Direct3D 11)
             ("display.ini", "", "hide_cursor", "1"),
             ("display.ini", "", "overlay", "1"),
-            ("display.ini", "", "net_ping", "1"),   // (runtime/net_ping.h: the ping in online rollback fights)
+            ("display.ini", "", "net_ping", "1"),   // (engine/net_ping.h: the ping in online rollback fights)
             ("display.ini", "", "aspect", "16:9"),   // (gpu_display.c cfg.aspect: the picture's shape; the in-game menu's Aspect ratio)
             ("display.ini", "", "volume", "100"),
             ("controllers.ini", "general", "keyboard_player", "1"),
@@ -33,11 +33,11 @@ namespace OpenSmash.Launcher
             ("online_server.txt", "", "", "off"),      // (no file: offline; the download comes with "auto")
             ("online_direct.txt", "", "", "on"),
             ("online_name.txt", "", "", ""),
-            ("server_region.txt", "", "", "auto"),     // (runtime/net_region.c: the official lobby that answers soonest)
+            ("server_region.txt", "", "", "auto"),     // (engine/net_region.c: the official lobby that answers soonest)
         };
 
         // Settings the game's own menu (Esc) has and its default display.ini leaves out: a missing key is the menu's
-        // default. tests/test_launcher_defaults.py checks each against runtime/gpu_menu.c, gpu_display.c and
+        // default. tests/test_launcher_defaults.py checks each against engine/gpu_menu.c, gpu_display.c and
         // hle_online_delay.c. The launchers show them too, so a player need not start the game to change them.
         public static readonly (string File, string Section, string Key, string Default)[] MenuTable =
         {
@@ -60,7 +60,7 @@ namespace OpenSmash.Launcher
             // it plays on and written only when the player picks one: OpenSmash.Core.OnlineSettings.RegionShown)
             ["region"] = OpenSmash.Core.ServerRegion.All.Select(r => r.Id).ToArray(),
             ["aspect"] = new[] { "16:9", "auto", "21:9", "32:9" },   // (gpu_menu.c R_ASPECT's SHAPES)
-            // (runtime/language.h LANGUAGE_CODES, after "auto")
+            // (engine/language.h LANGUAGE_CODES, after "auto")
             ["language"] = new[] { "auto", "ja", "en-US", "en-GB", "fr", "fr-CA", "de", "it", "es", "es-419", "zh-Hans", "zh-Hant", "ko", "nl", "ru" },
             ["online_delay"] = new[] { "auto" }.Concat(Enumerable.Range(0, OnlineDelayMax + 1).Select(d => d.ToString())).ToArray(),
             ["show_advanced"] = new[] { "0", "1" },
@@ -82,7 +82,7 @@ namespace OpenSmash.Launcher
         // launchers have: Graphics card, Show FPS, Hide mouse cursor).
         public static readonly string[] AdvancedKeys = { "gpu", "overlay", "hide_cursor" };
 
-        // display.ini's language line as the game reads it (runtime/language.h language_pick, simplified): a code the list has,
+        // display.ini's language line as the game reads it (engine/language.h language_pick, simplified): a code the list has,
         // any case; "auto" or nothing is auto; anything else is kept as typed (shown as it is, written back only if changed).
         public static string Language(string? v)
         {
@@ -103,7 +103,7 @@ namespace OpenSmash.Launcher
             return Math.Min(n, OnlineDelayMax).ToString();
         }
 
-        // The server regions as the list shows them (OpenSmash.Core.ServerRegion: runtime/net.h's NET_REGION_TABLE).
+        // The server regions as the list shows them (OpenSmash.Core.ServerRegion: engine/net.h's NET_REGION_TABLE).
         public static readonly string[] RegionLabels = OpenSmash.Core.ServerRegion.All.Select(r => r.Id switch { "eu" => "Europe", "na-east" => "North America East", "sa" => "South America", _ => r.Label }).ToArray();
 
         // The region row's value: an install's own official server when it names one; null: the list's own label (the row
@@ -125,11 +125,11 @@ namespace OpenSmash.Launcher
             throw new KeyNotFoundException(file);
         }
 
-        // The official lobby's DNS name (OpenSmash.Core.OfficialLobby, runtime/net.h's NET_OFFICIAL_LOBBY). The older public
-        // lobbies are replaced by it: their lines mean it (OfficialLobby.Means, as runtime/net_relay.c reads them).
+        // The official lobby's DNS name (OpenSmash.Core.OfficialLobby, engine/net.h's NET_OFFICIAL_LOBBY). The older public
+        // lobbies are replaced by it: their lines mean it (OfficialLobby.Means, as engine/net_relay.c reads them).
         public const string PublicLobby = OpenSmash.Core.OfficialLobby.Default;
 
-        // online_server.txt's line read as the game's settings menu reads it (runtime/gpu_menu.c net_load):
+        // online_server.txt's line read as the game's settings menu reads it (engine/gpu_menu.c net_load):
         // the lobby choice, the lobby code and a server of your own. An "eos" line (Epic Online Services, gone in 0.5.0)
         // is the official lobby (OfficialLobby.Means).
         public static (string Lobby, string Code, string Server) LobbyFromLine(string line)
@@ -163,7 +163,7 @@ namespace OpenSmash.Launcher
             return words.Length > 0 && IsOldLobby(words[0]);
         }
 
-        // The line the game's settings menu writes for a choice (runtime/gpu_menu.c net_save_server).
+        // The line the game's settings menu writes for a choice (engine/gpu_menu.c net_save_server).
         public static string LineFromLobby(string lobby, string code, string server)
         {
             code = (code ?? "").Replace(" ", "");
@@ -176,11 +176,11 @@ namespace OpenSmash.Launcher
                 "host" => code == "" ? "host" : "host " + code,
                 "private" => PublicLobby + " " + (code == "" ? "friends" : code),
                 "custom" => (server == "" ? "127.0.0.1:39420" : server) + (code == "" ? "" : " " + code),
-                _ => "auto",   // (the official lobby, the server region's: runtime/net_relay.c, net_region.c)
+                _ => "auto",   // (the official lobby, the server region's: engine/net_relay.c, net_region.c)
             };
         }
 
-        // The renderer as the launcher shows it (runtime/renderer.h's renderer_parse on Windows).
+        // The renderer as the launcher shows it (engine/renderer.h's renderer_parse on Windows).
         public static string Renderer(string? v) => (v ?? "").Trim().ToLowerInvariant() switch
         {
             "vulkan" or "vk" => "vulkan",
@@ -188,7 +188,7 @@ namespace OpenSmash.Launcher
             _ => "auto",
         };
 
-        // The renderer the game starts with, from display.ini's renderer and renderer_menu lines (runtime/gpu_display.c,
+        // The renderer the game starts with, from display.ini's renderer and renderer_menu lines (engine/gpu_display.c,
         // #429): "renderer = d3d11" is what the v0.3.0 alphas' launcher writes at every Play, so under it the in-game
         // menu's last choice (renderer_menu) stands. Any other renderer value is taken as it is.
         public static string RendererShown(string? renderer, string? rendererMenu) =>

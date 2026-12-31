@@ -1,6 +1,6 @@
-"""Builds a program out of pieces of the rollback's C (runtime/hle_rb_state.c, runtime/hle_rb_core.c) taken from the source, for the tests
-that run them on made-up memory: clang-cl on Windows; elsewhere clang with the platform layer the game has there (runtime/linux/win32.c, with
-runtime/macos/'s memory and platform parts on macOS), as tests/test_kernel_map_memory.py builds maptest.c."""
+"""Builds a program out of pieces of the rollback's C (engine/hle_rb_state.c, engine/hle_rb_core.c) taken from the source, for the tests
+that run them on made-up memory: clang-cl on Windows; elsewhere clang with the platform layer the game has there (engine/linux/win32.c, with
+engine/macos/'s memory and platform parts on macOS), as tests/test_kernel_map_memory.py builds maptest.c."""
 from pathlib import Path
 import os
 import platform
@@ -29,8 +29,8 @@ def build(code, folder, name):
     else:
         exe = os.path.join(folder, name)
         code = code.replace('#include <intrin.h>\n', '')
-        mac = sys.platform == 'darwin'   # (runtime/macos/include has Arm's <emmintrin.h>: on x86-64 looked in last, for <windows_base.h> alone)
-        layer = ['runtime/linux/win32.c'] + (['runtime/macos/memory.c', 'runtime/macos/platform.c'] if mac else ['-lpthread'])
-        cmd = ['clang', '-O2', '-w', *(['-I', 'runtime/macos/include'] if mac else ['-idirafter', 'runtime/macos/include']), '-I', 'runtime/linux/include', '-I', 'runtime', src, *layer, '-o', exe]
+        mac = sys.platform == 'darwin'   # (engine/macos/include has Arm's <emmintrin.h>: on x86-64 looked in last, for <windows_base.h> alone)
+        layer = ['engine/linux/win32.c'] + (['engine/macos/memory.c', 'engine/macos/platform.c'] if mac else ['-lpthread'])
+        cmd = ['clang', '-O2', '-w', *(['-I', 'engine/macos/include'] if mac else ['-idirafter', 'engine/macos/include']), '-I', 'engine/linux/include', '-I', 'engine', src, *layer, '-o', exe]
     Path(src).write_text(code, encoding='utf-8')
     return subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True), exe

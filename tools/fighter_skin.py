@@ -7,7 +7,7 @@ Usage:
 A skin mod for, say, Ganondorf has its files at Ganondorf's paths (fighter/ganon/model/body/c00/...,
 effect/fighter/ganon/ef_ganon_c00.eff, sound/bank/fighter_voice/vc_ganon_c00.nus3audio,
 ui/replace/chara/chara_0/chara_0_ganon_00.bntx). A new fighter made from Ganondorf (SSBU_CHARACTERS\\<name>,
-fighter.json "donor": "ganon") plays from its own folder under its own name (runtime/hle_fighter_registry.c,
+fighter.json "donor": "ganon") plays from its own folder under its own name (engine/hle_fighter_registry.c,
 tools/fighter_mod.py). This copies the skin's files into the fighter's folder with the donor's name
 replaced by the fighter's in the folders and in the file names the game builds from it (a model's own files,
 its textures, keep their names: the materials name them):

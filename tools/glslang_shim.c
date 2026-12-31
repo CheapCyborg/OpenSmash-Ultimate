@@ -8,7 +8,7 @@
  * while the program is C with the static one. This file and that release make the DLL; the program
  * only calls the two functions below, and without the DLL (or the Visual C++ runtime it needs) the
  * Vulkan back end says it has no translator and Direct3D 11 draws. ssbu-recomp's renderer did the
- * same (its vk_glslang_shim.c, GLSL there). Built by tools/glslang_lib.py (in tools/: the runtime's build compiles every runtime/*.c).
+ * same (its vk_glslang_shim.c, GLSL there). Built by tools/glslang_lib.py (in tools/: the runtime's build compiles every engine/*.c).
  *
  * Thread-safe: glslang's process start is made once; each call has its own shader and program. */
 #include <stdint.h>
@@ -28,7 +28,7 @@
 #include <glslang/Public/resource_limits_c.h>
 #endif
 
-#include "../runtime/gpu_spirv.h"
+#include "../engine/gpu_spirv.h"
 #include "hlsl_spirv.h"
 #include "spirv_simplify.h"
 

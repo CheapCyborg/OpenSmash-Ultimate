@@ -163,7 +163,7 @@ static class NewsChecks
         finally { Directory.Delete(folder, true); surface.ArenaSupported = OpenSmash.Core.ArenaEdition.Here; }
     }
 
-    // A card as the game puts it together, nothing chosen: the buttons (runtime/gpu_menu.c news_buttons) with their words.
+    // A card as the game puts it together, nothing chosen: the buttons (engine/gpu_menu.c news_buttons) with their words.
     static void SaveCard(NewsExport.Card c, string file)
     {
         using var bmp = new SkiaSharp.SKBitmap(new SkiaSharp.SKImageInfo(c.W, c.H, SkiaSharp.SKColorType.Rgba8888, SkiaSharp.SKAlphaType.Unpremul));

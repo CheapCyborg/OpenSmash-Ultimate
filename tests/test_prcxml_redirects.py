@@ -1,7 +1,7 @@
 """A character a mod adds with its ui_chara_db.prcxml alone - no plugin, no CSK Collection call - on
 another fighter's extra costumes (Popple: Mario's c24-c31, "color_start_index" 24). The CSK
 Collection redirects such a character to those costumes on the console; here the runtime's redirect
-(runtime/hle_skyline.c) knew only the characters plugins add, so Popple played as Mario's c00.
+(engine/hle_skyline.c) knew only the characters plugins add, so Popple played as Mario's c00.
 tools/mods.py prcxml_redirects lists them in dump/skyline/prcxml_redirects.txt (ui_chara hash40 and
 first costume), and the runtime adds that list to its redirects. On a made-up tree and with the
 runtime's functions compiled from its source."""
@@ -148,7 +148,7 @@ class RuntimeLoadsTheList(unittest.TestCase):
         compiler = shutil.which('clang') or shutil.which('cc')
         if not compiler:
             raise unittest.SkipTest('C compiler not installed')
-        source = (ROOT / 'runtime/hle_skyline.c').read_text(encoding='utf-8')
+        source = (ROOT / 'engine/hle_skyline.c').read_text(encoding='utf-8')
         cls.tmp = tempfile.TemporaryDirectory(prefix='prcxml redirect test ')
         src = Path(cls.tmp.name) / 'load.c'
         src.write_text(HARNESS % {'load': function_source(source, 'static void load_prcxml_redirects(')}, encoding='utf-8')

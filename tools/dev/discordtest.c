@@ -1,5 +1,5 @@
-/* Offline checks of Discord's sign-in and Rich Presence without the SDK or an account (runtime/net_discord_core.c,
- * and runtime/net_discord.c with no discord_partner_sdk.dll beside the program): the shared token file, the application
+/* Offline checks of Discord's sign-in and Rich Presence without the SDK or an account (engine/net_discord_core.c,
+ * and engine/net_discord.c with no discord_partner_sdk.dll beside the program): the shared token file, the application
  * id file, the presence's text, the join secret, fighter names, SHA-256 / HMAC and the signed requests to the lobby's
  * GSP pages, reading GET /gsp/me's answer and the position in leaderboard.json, the fighters' keys and the lobbies'
  * GET /mastery/me (OpenSmash mastery points) with the presence that shows them, the lobby ticket, and that the game is
@@ -11,7 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "../../runtime/net_discord.h"
+#include "../../engine/net_discord.h"
 
 /* (the game's, which this program leaves out) */
 int net_lobby(void) { return 0; }

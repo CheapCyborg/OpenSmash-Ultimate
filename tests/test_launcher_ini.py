@@ -1,6 +1,6 @@
 """The launcher window's file writer (tools/launcher.ps1: Set-IniValue, Set-LineValue) and its game
 version list, through PowerShell with the script dot-sourced under -NoWindow (no window opens).
-The writer must give the same bytes as the game's own (runtime/hle_settings.c, which the
+The writer must give the same bytes as the game's own (engine/hle_settings.c, which the
 in-game settings menu uses), so the same edits are also made by a small C driver built on it
 with the game's compiler, and the two files compared. Skipped off Windows; the comparison is
 skipped where there is no clang-cl."""
@@ -231,7 +231,7 @@ class LauncherIniTests(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
 
     def test_config_folder(self):
-        """The files where the game reads them (runtime/config_folder.h): config\\ once it has a version.ini;
+        """The files where the game reads them (engine/config_folder.h): config\\ once it has a version.ini;
         online_server.txt config\\'s only once there is one there."""
         names = ('display.ini', 'controllers.ini', 'launcher.ini', 'online_server.txt', 'online_name.txt', 'online_direct.txt')
         script = dot_source(self.dir) + ''.join(f'(Get-ConfigPath {ps_quote(n)}).Substring($Root.Length)\n' for n in names)
@@ -285,7 +285,7 @@ class LauncherParityTests(unittest.TestCase):
     def setUpClass(cls):
         cls.dir = Path(tempfile.mkdtemp())
         src = cls.dir / 'inidriver.c'
-        src.write_text(DRIVER % (ROOT / 'runtime' / 'hle_settings.c').as_posix())
+        src.write_text(DRIVER % (ROOT / 'engine' / 'hle_settings.c').as_posix())
         cls.exe = cls.dir / 'inidriver.exe'
         r = subprocess.run([cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, str(src), '/Fe' + str(cls.exe),
                             '/Fo' + str(cls.dir / 'inidriver.obj'), '/link', *cc.LINK_OPTIONS], capture_output=True, text=True)

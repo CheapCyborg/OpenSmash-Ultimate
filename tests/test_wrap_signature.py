@@ -60,16 +60,16 @@ class Signature(unittest.TestCase):
 
 
 def runtime_with(source):
-    """A stand-in repository root whose runtime/ holds one file, wraps.c, with this text."""
+    """A stand-in repository root whose engine/ holds one file, wraps.c, with this text."""
     tmp = tempfile.TemporaryDirectory()
-    (Path(tmp.name) / 'runtime').mkdir()
-    (Path(tmp.name) / 'runtime' / 'wraps.c').write_text(source, encoding='utf-8')
+    (Path(tmp.name) / 'engine').mkdir()
+    (Path(tmp.name) / 'engine' / 'wraps.c').write_text(source, encoding='utf-8')
     return tmp
 
 
 class HleWraps(unittest.TestCase):
     def wraps(self, source):
-        with runtime_with(source) as root, mock.patch.object(recomp.source_inventory, 'ENGINE', str(Path(root) / 'runtime')):
+        with runtime_with(source) as root, mock.patch.object(recomp.source_inventory, 'ENGINE', str(Path(root) / 'engine')):
             return recomp.hle_wraps()
 
     def test_reads_the_count_and_hash(self):
@@ -92,7 +92,7 @@ class HleWraps(unittest.TestCase):
     # Hooks still waiting for theirs (tools/recomp.py wrap-sig prints it, from the game): the fight
     # test switches' frame end and player record builder, and their hooks by exported name: the
     # fighters' frame line, the system tick (both names) and the SDK's random bytes
-    # (runtime/hle_fight_test.c; the frame end and the frame line in runtime/hle_each_frame.c).
+    # (engine/hle_fight_test.c; the frame end and the frame line in engine/hle_each_frame.c).
     AWAITING = {0x71038701e0, 0x71017880c0}
     AWAITING_EXPORTS = {'_ZN7lua2cpp16L2CFighterCommon31sys_line_system_control_fighterEv', '_ZN2nn2os13GetSystemTickEv',
                         'nnosGetSystemTick', '_ZN2nn2os19GenerateRandomBytesEPvm'}
@@ -125,7 +125,7 @@ class ResolveWraps(unittest.TestCase):
 
     def resolve(self, signature_line, words=WORDS):
         with runtime_with(f'{signature_line}\nHLE_WRAP({self.BASE + 0x40:x}) {{}}\n') as root, \
-                mock.patch.object(recomp.source_inventory, 'ENGINE', str(Path(root) / 'runtime')):
+                mock.patch.object(recomp.source_inventory, 'ENGINE', str(Path(root) / 'engine')):
             mod = FakeModule([0] * 16 + words)
             return recomp.resolve_wraps(mod, self.BASE, {0x40: 4 * len(words)}, 'main')
 
@@ -153,7 +153,7 @@ class ResolveWraps(unittest.TestCase):
             self.resolve(self.comment(), WORDS[:4])   # its first 4 words match, but the hash is of 11
 
     def test_no_function_there_stops_the_build(self):
-        with runtime_with(f'HLE_WRAP({self.BASE + 0x44:x}) {{}}\n') as root, mock.patch.object(recomp.source_inventory, 'ENGINE', str(Path(root) / 'runtime')):
+        with runtime_with(f'HLE_WRAP({self.BASE + 0x44:x}) {{}}\n') as root, mock.patch.object(recomp.source_inventory, 'ENGINE', str(Path(root) / 'engine')):
             with self.assertRaises(SystemExit) as e:
                 recomp.resolve_wraps(FakeModule(WORDS), self.BASE, {0x40: 44}, 'main')
         self.assertIn('no function starts there', str(e.exception))

@@ -1,5 +1,5 @@
-"""The online lobby's wire protocol (SN, versions 2 and 3) as the game's netplay client speaks it (runtime/net.h,
-runtime/net_relay.c), for the tests that play a lobby by hand, plus where the lobby server itself is.
+"""The online lobby's wire protocol (SN, versions 2 and 3) as the game's netplay client speaks it (engine/net.h,
+engine/net_relay.c), for the tests that play a lobby by hand, plus where the lobby server itself is.
 
 The lobby server (ssbu_relay.py, ssbu_online_lobby.py and the game server, nex/) is not part of this repository.
 Tests that run a game's client against the real lobby, or compare the in-game NEX server with it, need a checkout

@@ -3,7 +3,7 @@ using Tmds.DBus.Protocol;
 
 namespace OpenSmash;
 
-// Linux: the desktop's performance power profile, held once for all the games this launcher starts (runtime/linux/power_profile.c
+// Linux: the desktop's performance power profile, held once for all the games this launcher starts (engine/linux/power_profile.c
 // says why a fight needs it, and does the same for a game started without the launcher). Each game used to ask for it by itself:
 // a change at every start and at every end, and Fedora's service (tuned) stopped answering after a few. The hold belongs to the
 // connection to the system bus, kept open until the launcher ends, however it ends. Not asked for on battery or with the power

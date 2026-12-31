@@ -1,4 +1,4 @@
-"""The game's own reader (runtime/hle_fs.c rom_crypt_open, rom_src_read) against each list the launcher's Relink can leave behind
+"""The game's own reader (engine/hle_fs.c rom_crypt_open, rom_src_read) against each list the launcher's Relink can leave behind
 (OpenSmash.Core/GameSource.cs), and against lists that are wrong: the game's data is read right, or refused with a message. Never
 encrypted bytes taken for the game's: a region decrypted twice is encrypted again."""
 import os
@@ -23,7 +23,7 @@ CLANG = shutil.which(cc.CLANG) or not WIN and (shutil.which('clang') or shutil.w
 MAIN = r'''
 #ifdef _WIN32
 #include <windows.h>
-#else   /* the few calls of Windows the reader makes (the game's own stand-ins: runtime/linux/win32.c, runtime/macos/platform.c) */
+#else   /* the few calls of Windows the reader makes (the game's own stand-ins: engine/linux/win32.c, engine/macos/platform.c) */
 #include <fcntl.h>
 #include <strings.h>
 #include <unistd.h>
@@ -73,7 +73,7 @@ class RomCryptLines(unittest.TestCase):
     def setUpClass(cls):
         cls.built = tempfile.TemporaryDirectory()
         cls.addClassCleanup(cls.built.cleanup)
-        with open(os.path.join(ROOT, 'runtime', 'hle_fs.c'), encoding='utf-8') as f:
+        with open(os.path.join(ROOT, 'engine', 'hle_fs.c'), encoding='utf-8') as f:
             s = f.read()
         src, cls.exe = os.path.join(cls.built.name, 'rom.c'), os.path.join(cls.built.name, 'rom.exe')
         with open(src, 'w', encoding='utf-8') as f:

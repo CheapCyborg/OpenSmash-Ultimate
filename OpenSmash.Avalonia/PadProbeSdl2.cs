@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 namespace OpenSmash.Launcher
 {
     // Linux: the game links SDL2 (SSBU_HAVE_SDL2) and reads its GameController API. Name, type and GUID as its
-    // sdl_open does (runtime/hle_pad.c): SDL_GameControllerName, sdl2_type, SDL_JoystickGetGUIDString of the
+    // sdl_open does (engine/hle_pad.c): SDL_GameControllerName, sdl2_type, SDL_JoystickGetGUIDString of the
     // device index's GUID, so [device <GUID>] and the type's section are the ones the game reads.
     internal sealed class Sdl2PadSource : IPadSource
     {
@@ -40,7 +40,7 @@ namespace OpenSmash.Launcher
         bool started;
         public string Problem { get; } = "";
 
-        // runtime/hle_pad.c sdl2_type: SDL2's SDL_GameControllerType as SDL3 names it (controllers.ini's [device <type>]).
+        // engine/hle_pad.c sdl2_type: SDL2's SDL_GameControllerType as SDL3 names it (controllers.ini's [device <type>]).
         internal static string TypeName(int type) => type switch
         {
             1 => "xbox360", 2 => "xboxone", 3 => "ps3", 4 => "ps4", 7 => "ps5", 5 => "switchpro",

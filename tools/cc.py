@@ -17,7 +17,7 @@ import progress
 import source_inventory
 from ladder import CRASH_SIGNS, RETRY, crash_cause, crash_report, crashed  # noqa: F401 (the crash retry's, here before)
 
-# The folder as Windows spells it on disk (realpath there): the compile commands name it (runtime/, deps/), and
+# The folder as Windows spells it on disk (realpath there): the compile commands name it (engine/, deps/), and
 # objcache.py keys each object on its command, so a build started from a folder typed in other capitals
 # (C:\users\... for C:\Users\..., as a WSL shell or a typed cd gives) compiled the whole game again.
 ROOT = os.path.dirname(os.path.dirname((os.path.realpath if os.name == "nt" else os.path.abspath)(__file__)))
@@ -135,15 +135,15 @@ BASE_CFLAGS = base_cflags(ISA)
 # The game's stores mark what they write (tools/marks.py): in GAME_CFLAGS, and recomp.py's link adds it to CFLAGS for the runtime. Not in
 # CFLAGS itself: a small program of a few of the runtime's files (the tests') has no table for the marks.
 STORE_MARKS = ["/DSSBU_STORE_MARKS"] if marks.on() else []
-# Windows: no 32-byte moves in the game's and the runtime's code (runtime/upper_halves.h: a page fault can lose the upper
+# Windows: no 32-byte moves in the game's and the runtime's code (engine/upper_halves.h: a page fault can lose the upper
 # halves of the registers there). The second one: pairs and constants it joined into 32 bytes all the same. Not the codec
 # libraries', which write their own memory. SSBU_UPPER_HALVES=1: as before.
 NARROW = [] if sys.platform != "win32" or os.environ.get("SSBU_UPPER_HALVES", "0").strip() not in ("", "0") else ["/clang:-mprefer-vector-width=128", "/clang:-fno-slp-vectorize"]
-# The runtime's own: P and G2H (runtime/rt_marks.h) give pointers to const, and one handed to what writes is an error. With -w clang says
+# The runtime's own: P and G2H (engine/rt_marks.h) give pointers to const, and one handed to what writes is an error. With -w clang says
 # nothing even of a warning made an error; -Wno-everything turns off the others alone. Not in the game's flags, which would compile it again.
 CONST_KEPT = ["-Wno-everything", "-Werror=incompatible-pointer-types-discards-qualifiers"]
 CFLAGS = [*(x for f in BASE_CFLAGS for x in (CONST_KEPT if f == "-w" else [f])), *NARROW, "/I", RUNTIME, "/I", os.path.join(ROOT, "third_party", "enet", "include")]
-# runtime/cpu_check.c's: for any x64 processor, as it checks the processor before anything else runs
+# engine/cpu_check.c's: for any x64 processor, as it checks the processor before anything else runs
 CHECK_CFLAGS = [*base_cflags(isa.ANY), "/I", RUNTIME]
 # The generated C's flags: it includes recomp.h or module.h, which read none of the runtime's defines and
 # include folders added to CFLAGS below (SDL3, libopus, libvpx). So their coming and going compiles the
@@ -208,7 +208,7 @@ else:
     SDL3_DLL = None
 EXTRA_LIBS = OPUS_LIBS + VPX_LIBS + (["/NODEFAULTLIB:msvcrt.lib"] if EXTERNAL_LIBS else [])
 # The Vulkan headers (Khronos', third_party/vulkan-headers) for the Vulkan back end in development
-# (runtime/gpu_vulkan.c; docs/TECHNICAL.md, "A second back end: Vulkan"). Headers only: the program
+# (engine/gpu_vulkan.c; docs/TECHNICAL.md, "A second back end: Vulkan"). Headers only: the program
 # links no Vulkan library and loads the system's loader (vulkan-1.dll) at run time, so no Vulkan SDK
 # is needed to build and none to play. Without the folder, gpu_vulkan.c says it has no Vulkan.
 VULKAN_INCLUDE = os.path.join(ROOT, "third_party", "vulkan-headers", "include")
@@ -216,7 +216,7 @@ HAVE_VULKAN = os.path.exists(os.path.join(VULKAN_INCLUDE, "vulkan", "vulkan.h"))
 if HAVE_VULKAN:
     CFLAGS += ["/DSSBU_HAVE_VULKAN", "/I", VULKAN_INCLUDE]
 # vkd3d-shader (Wine's, LGPL-2.1), which turns the shaders' DXBC into SPIR-V for that back end
-# (runtime/gpu_spirv.c): linked when tools/vkd3d_lib.py has built it into deps/vkd3d (from the
+# (engine/gpu_spirv.c): linked when tools/vkd3d_lib.py has built it into deps/vkd3d (from the
 # Linux build's pinned source). Without it the program is the same as before, its Vulkan back end
 # without a shader translator. (Runtime flags only: the game's C is not compiled again.)
 HAVE_VKD3D = vkd3d_lib.have()
@@ -281,7 +281,7 @@ def compile_each(jobs_list, jobs=16, started=None, finished=None, log=print, com
 
 
 def link_map(out):
-    """The linker's option for the program's map (build/ssbu.map, 0.8 GB: only runtime/debug_profile.c's profiler
+    """The linker's option for the program's map (build/ssbu.map, 0.8 GB: only engine/debug_profile.c's profiler
     reads it, for names). SSBU_LINK_MAP=0: none written, and one left by an earlier link removed (it would name
     another program's addresses)."""
     path = out[:-4] + ".map"

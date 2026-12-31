@@ -101,7 +101,7 @@ class Sources(Folder):
 
     def setUp(self):
         super().setUp()
-        self.runtime = os.path.join(self.top, 'runtime')
+        self.runtime = os.path.join(self.top, 'engine')
         for rel in ('host.c', 'smoke.c', 'new.c', 'host.h', '._host.c', 'posix/win32.c', 'posix/eh.cpp', 'gfx/d3d11/linux/window.c',
                     'macos/fiber.c', 'macos/fiber.S', 'macos/window.m', 'core/moved.c', 'posix/include/stray.c'):
             os.makedirs(os.path.dirname(os.path.join(self.runtime, rel)), exist_ok=True)

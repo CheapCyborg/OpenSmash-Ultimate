@@ -1,4 +1,4 @@
-"""A direct path that does not open must never cost the room (runtime/net_relay.c, "rescue"): two games' netplay clients
+"""A direct path that does not open must never cost the room (engine/net_relay.c, "rescue"): two games' netplay clients
 (tools/dev/netv3test.c) and a small lobby in here on 127.0.0.1, which introduces them to each other at an address where nobody
 answers and, in the case that was seen between two home computers, hears one of them no more after the try. And what the
 system does not send is said (send_failed). Made-up data only, no lobby server needed; about half a minute."""

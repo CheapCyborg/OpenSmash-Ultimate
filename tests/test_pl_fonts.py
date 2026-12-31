@@ -1,10 +1,10 @@
-"""The system's shared fonts (runtime/hle_pl.c) through tools/dev/pltest.c: the font area laid out
+"""The system's shared fonts (engine/hle_pl.c) through tools/dev/pltest.c: the font area laid out
 from made-up firmware fonts (.bfttf, each with a key of its own) and the open ones of
 third_party/fonts_open, or made-up ones - the firmware's for every type, for none, for some, a
 firmware file that is no font or does not fit - and what nn::pl tells the game of each type.
 An open font comes with U+25A1 added to its character map; the rest of it, and every firmware
 font, as they were. No game files. Built with the platform's compiler: clang-cl on Windows,
-clang elsewhere (the Windows types from runtime/macos/include and runtime/linux/include);
+clang elsewhere (the Windows types from engine/macos/include and engine/linux/include);
 skipped where there is none, and on hosts the platform layer is not written for (Linux on
 x86-64 and macOS on Apple silicon only, as the game)."""
 from pathlib import Path
@@ -165,7 +165,7 @@ def build(folder):
                '/link', *cc.LINK_OPTIONS]
     else:
         exe = os.path.join(folder, 'pltest')
-        cmd = ['clang', '-O1', '-w', '-I', 'runtime/macos/include', '-I', 'runtime/linux/include', '-I', 'runtime', src, '-o', exe]
+        cmd = ['clang', '-O1', '-w', '-I', 'engine/macos/include', '-I', 'engine/linux/include', '-I', 'engine', src, '-o', exe]
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     if r.returncode:
         raise AssertionError('pltest.c did not build:\n' + r.stdout + r.stderr)
@@ -365,7 +365,7 @@ class SharedFontTests(unittest.TestCase):
 class OpenFontFilesTests(unittest.TestCase):
     def test_every_type_has_its_open_font(self):
         """third_party/fonts_open holds a font for each name hle_pl.c asks for, with its licences."""
-        with open(ROOT / 'runtime' / 'hle_pl.c', encoding='utf-8') as f:
+        with open(ROOT / 'engine' / 'hle_pl.c', encoding='utf-8') as f:
             source = f.read()
         for name in NAMES:
             self.assertIn('"%s"' % name, source)

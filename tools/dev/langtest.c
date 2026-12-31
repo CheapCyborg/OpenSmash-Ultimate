@@ -1,9 +1,9 @@
-/* Offline checks of runtime/language.h: the game's language code for system language names and
+/* Offline checks of engine/language.h: the game's language code for system language names and
  * codes typed by hand. Built and run by tests/test_language.py (any C compiler: no runtime).
  * Prints "<n> checks, 0 failed" and exits 0 when every check passes. */
 #include <stdio.h>
 #include <string.h>
-#include "../../runtime/language.h"
+#include "../../engine/language.h"
 
 int main(void) {
     static const char *const cases[][2] = {

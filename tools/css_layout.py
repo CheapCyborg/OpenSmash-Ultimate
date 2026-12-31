@@ -23,7 +23,7 @@ for N up to 91 and 91 tiles in its layout. Here:
   - the screen's layout gets the tiles 91 .. N-1: copies of tile 0's two panes, each picture with a
     copy of its material (the game colours each tile's own).
 The game's own code only walks tiles 0..90 when it sets the tiles up and hides the ones not used:
-runtime/hle_select_screen.c does that for the others.
+engine/hle_select_screen.c does that for the others.
 
 Nothing of the game is in this file: the files are made from the player's own copies of them."""
 import argparse

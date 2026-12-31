@@ -1,8 +1,8 @@
 """The test-run tools (docs/TESTING-RUNS.md) through tools/dev/testruntest.c, on made-up sequences
-and numbers: SSBU_SEQ's parser and step machine (runtime/hle_input_seq.c: parse errors, exact holds,
-waits, the steps hook, the end), SSBU_SPEED's pacing and SSBU_SKIP_MOVIES' count (runtime/testrun.h)
-and the game address mapping (runtime/game_addr.h); and the documentation's example sequence, which
-must parse; and that SSBU_SPEED gives a refresh only for a frame shown (runtime/ipc_vi.c). Plain
+and numbers: SSBU_SEQ's parser and step machine (engine/hle_input_seq.c: parse errors, exact holds,
+waits, the steps hook, the end), SSBU_SPEED's pacing and SSBU_SKIP_MOVIES' count (engine/testrun.h)
+and the game address mapping (engine/game_addr.h); and the documentation's example sequence, which
+must parse; and that SSBU_SPEED gives a refresh only for a frame shown (engine/ipc_vi.c). Plain
 C: clang-cl on Windows (skipped without it), clang elsewhere."""
 from pathlib import Path
 import os
@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 import cc  # noqa: E402
 
-SOURCES = [ROOT / 'tools' / 'dev' / 'testruntest.c', ROOT / 'runtime' / 'hle_input_seq.c']
+SOURCES = [ROOT / 'tools' / 'dev' / 'testruntest.c', ROOT / 'engine' / 'hle_input_seq.c']
 DOC = ROOT / 'docs' / 'TESTING-RUNS.md'
 POSIX_CLANG = shutil.which('clang')
 if os.name == 'nt':
@@ -81,15 +81,15 @@ class TestRunToolTests(unittest.TestCase):
 
 
 class SpeedLoopTests(unittest.TestCase):
-    """SSBU_SPEED has no clock of refreshes (docs/TESTING-RUNS.md): runtime/ipc_vi.c's speed loop
+    """SSBU_SPEED has no clock of refreshes (docs/TESTING-RUNS.md): engine/ipc_vi.c's speed loop
     signals the game's vsync event in one place only, right after it showed a frame. A refresh
     with no frame (as an idle refresh after a stall would be) counts as a dropped frame in the
     game and runs an extra logic frame."""
 
     def test_one_refresh_per_frame_shown(self):
-        text = (ROOT / 'runtime' / 'ipc_vi.c').read_text(encoding='utf-8')
+        text = (ROOT / 'engine' / 'ipc_vi.c').read_text(encoding='utf-8')
         m = re.search(r'^static void speed_loop\(void\) \{\n(.*?)^\}\n', text, re.S | re.M)
-        self.assertIsNotNone(m, 'no speed_loop in runtime/ipc_vi.c')
+        self.assertIsNotNone(m, 'no speed_loop in engine/ipc_vi.c')
         body = m.group(1)
         self.assertEqual(body.count('kernel_signal_event('), 1, body)
         self.assertRegex(body, r'if \(oldest >= 0\) \{\s*show\(\);\s*frames\+\+;\s*kernel_signal_event\(queue\.vsync_event\);')
@@ -110,12 +110,12 @@ class DocumentedTests(unittest.TestCase):
         doc, technical = DOC.read_text(encoding='utf-8'), (ROOT / 'docs' / 'TECHNICAL.md').read_text(encoding='utf-8')
         for name, source in self.SWITCHES.items():
             with self.subTest(name):
-                self.assertIn('getenv("%s")' % name, (ROOT / 'runtime' / source).read_text(encoding='utf-8'))
+                self.assertIn('getenv("%s")' % name, (ROOT / 'engine' / source).read_text(encoding='utf-8'))
                 self.assertIn('`%s=' % name, doc)
                 self.assertIn('`%s`' % name, technical)
 
     def test_every_fight_switch_is_listed(self):
-        text = (ROOT / 'runtime' / 'hle_fight_test.c').read_text(encoding='utf-8')
+        text = (ROOT / 'engine' / 'hle_fight_test.c').read_text(encoding='utf-8')
         read = set(re.findall(r'getenv\("(SSBU_\w+)"\)', text))
         self.assertEqual(read - set(self.SWITCHES), set())
         self.assertEqual(len(read), 12)

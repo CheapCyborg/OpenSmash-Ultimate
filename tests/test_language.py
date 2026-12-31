@@ -1,4 +1,4 @@
-"""The game's language choice (runtime/language.h, used by hle_env.c's nn::oe::GetDesiredLanguage
+"""The game's language choice (engine/language.h, used by hle_env.c's nn::oe::GetDesiredLanguage
 and the settings menu), through tools/dev/langtest.c: system language names and hand-typed codes
 mapped to the codes the game knows. No game files; built with clang-cl on Windows, clang elsewhere,
 and skipped where there is neither."""

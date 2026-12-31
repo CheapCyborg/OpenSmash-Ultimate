@@ -376,7 +376,7 @@ class HdrOnly(unittest.TestCase):
             skyline.write_list(str(self.root), lambda s: None)
         self.assertEqual(listed(), ['arcropolis', 'smashline_', 'nro_hook_', 'the_csk_collection_'])
         # (the game keeps its own stand-in out when the real Smashline is listed, under either name)
-        source = (ROOT / 'runtime' / 'hle_skyline.c').read_text(encoding='utf-8')
+        source = (ROOT / 'engine' / 'hle_skyline.c').read_text(encoding='utf-8')
         self.assertIn('strncmp(line, "smashline", 9) && !line[9 + strspn(line + 9, "_")]', source)
     def test_os_mods_switches_play_mods_in_hdr_mode(self):
         import os_mods

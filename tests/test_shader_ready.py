@@ -181,8 +181,8 @@ class Answers(Folder):
         self.assertEqual((s["state"], s["why"]), ("failed", "1 shader files could not be written"))
 
     def test_what_the_windowless_start_says_is_missing(self):
-        """The words of runtime/gpu_vk.c, as the preparation reads them."""
-        source = (ROOT / "runtime" / "gpu_vk.c").read_text(encoding="utf-8")
+        """The words of engine/gpu_vk.c, as the preparation reads them."""
+        source = (ROOT / "engine" / "gpu_vk.c").read_text(encoding="utf-8")
         for words in ("[vulkan] load all: missing %s vs", "listed are ready; %u without a file, %u refused, %u the driver stops at, %u not loaded", "[vulkan] warm only: ready, %u given up",
                       "[vulkan] warm start: passed over, "):
             self.assertIn(words, source)
@@ -379,7 +379,7 @@ class LinuxProgress(Folder):
                           (part, 65000, 65253, 14567), (part, 65253, 65253, 14820)])
 
     def test_the_lines_are_the_programs_own(self):
-        source = (ROOT / "runtime" / "gpu_d3d11.c").read_text(encoding="utf-8")
+        source = (ROOT / "engine" / "gpu_d3d11.c").read_text(encoding="utf-8")
         for words in ("[warm] %ld/%u drawn (%ld finished,", "[warm] all %ld drawn; waiting for the last batch (%ld finished,", "[warm] all %ld drawn; writing the shader caches",
                       "[warm] %u shaders to draw on %s (%u already done)", "[warm] all %u shaders were drawn by an earlier run"):
             self.assertIn(words, source)
@@ -407,7 +407,7 @@ class StateCall(Folder):
 
     def setUp(self):
         super().setUp()
-        for name in ("runtime/gpu_shader_cache.h", "tools/glslang_shim.c"):
+        for name in ("engine/gpu_shader_cache.h", "tools/glslang_shim.c"):
             os.makedirs(os.path.join(self.d, os.path.dirname(name)), exist_ok=True)
             Path(self.d, name).write_bytes((ROOT / name).read_bytes())
         os.makedirs(os.path.join(self.d, "media"))
@@ -479,7 +479,7 @@ class StateCall(Folder):
         with mock.patch.object(S, "state_parts", side_effect=RuntimeError("boom")):
             s = self.said()
         self.assertEqual((s["state"], s["code"]), ("needed", "other"))
-        os.remove(os.path.join(self.d, "runtime", "gpu_shader_cache.h"))
+        os.remove(os.path.join(self.d, "engine", "gpu_shader_cache.h"))
         self.assertEqual(self.said()["state"], "needed")
 
     def test_macos_without_a_pass_of_its_own(self):

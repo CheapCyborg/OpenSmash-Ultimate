@@ -6,7 +6,7 @@ not the compiler's version (another clang makes other code that fits as well; wo
 the player's mods, not a path.
 
 It is written into the library and beside it (ssbu_game.id), and compiled into the engine. The engine compares the small
-file first, so a stale library is refused before a gigabyte is mapped (runtime/host.c game_open)."""
+file first, so a stale library is refused before a gigabyte is mapped (engine/host.c game_open)."""
 import ast
 import functools
 import hashlib

@@ -1,4 +1,4 @@
-"""runtime/crash_blame.h: which guest modules a crash report's first line may name as a plugin (host.c crash_blame,
+"""engine/crash_blame.h: which guest modules a crash report's first line may name as a plugin (host.c crash_blame,
 SSBU_CRASH_BLAME): any but the game's own (main, sdk, subsdk<n>, rtld, lua2cpp_<name>), and never an address; and the
 known crashes (known_crash, SSBU_CRASH_BLAME_KNOWN): the CSK Collection's null read in the game's code, named only with
 the plugin (or a copy of it) loaded, a read below 0x1000, and its frames among the innermost five."""
@@ -73,7 +73,7 @@ class CrashBlame(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='crashblame ') as tmp:
             src, exe = os.path.join(tmp, 'crashblame.c'), os.path.join(tmp, 'crashblame.exe')
             Path(src).write_text(SOURCE)
-            r = subprocess.run([cc.CLANG, '/nologo', *cc.LINK_FLAGS, '/I', str(ROOT / 'runtime'), src, '/Fe' + exe,
+            r = subprocess.run([cc.CLANG, '/nologo', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src, '/Fe' + exe,
                                 '/Fo' + tmp + os.sep, '/link', *cc.LINK_OPTIONS], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             r = subprocess.run([exe], capture_output=True, text=True, timeout=30)

@@ -43,7 +43,7 @@ class TokenFile(unittest.TestCase):
             self.assertIsNone(da.load(root))
 
     def test_the_games_file_reads(self):
-        """(the format runtime/net_discord_core.c writes, CRLF and spaces too)"""
+        """(the format engine/net_discord_core.c writes, CRLF and spaces too)"""
         t = da.parse("# c\r\n access_token = x \r\nexpires_at=12\r\nother=1\r\n")
         self.assertEqual((t["access_token"], t["expires_at"]), ("x", 12))
         self.assertIsNone(da.parse("# nothing\n"))

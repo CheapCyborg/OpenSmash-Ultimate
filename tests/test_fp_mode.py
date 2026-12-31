@@ -1,4 +1,4 @@
-"""runtime/fp_mode.h: a thread of the game's whose floating point mode was changed (by a driver, an overlay) is told and put back to the
+"""engine/fp_mode.h: a thread of the game's whose floating point mode was changed (by a driver, an overlay) is told and put back to the
 console's: round to nearest, small numbers kept, nothing trapped. Built with this system's compiler, warnings as errors, and run."""
 from pathlib import Path
 import os
@@ -70,21 +70,21 @@ class FpMode(unittest.TestCase):
             src, exe = os.path.join(d, 't.c'), os.path.join(d, 't.exe')
             Path(src).write_text(TEST)
             if os.name == 'nt':
-                cmd = [CLANG, '/nologo', '/O2', '/W4', '/WX', *cc.LINK_FLAGS, '/I', str(ROOT / 'runtime'), src, '/Fe' + exe, '/link', *cc.LINK_OPTIONS]
+                cmd = [CLANG, '/nologo', '/O2', '/W4', '/WX', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src, '/Fe' + exe, '/link', *cc.LINK_OPTIONS]
             else:
-                cmd = [CLANG, '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror', '-I', str(ROOT / 'runtime'), src, '-o', exe]
+                cmd = [CLANG, '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror', '-I', str(ROOT / 'engine'), src, '-o', exe]
             r = subprocess.run(cmd, capture_output=True, text=True, cwd=d, timeout=120)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             r = subprocess.run([exe], capture_output=True, text=True, timeout=60)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_the_runtime_looks_at_each_place(self):
-        kernel = (ROOT / 'runtime' / 'kernel.c').read_text(encoding='utf-8')
+        kernel = (ROOT / 'engine' / 'kernel.c').read_text(encoding='utf-8')
         self.assertIn('fp_look(c->thread, "system call", n);', kernel)
         self.assertRegex(kernel, r'    system_call\(c, n\);[\s\S]{0,600}?fp_look\(c->thread, "the end of system call", n\);\s+}')  # (what a driver left goes before the game computes)
-        self.assertEqual((ROOT / 'runtime' / 'hle_fiber.c').read_text(encoding='utf-8').count('fp_look('), 3)  # (its declaration, a fiber's start, one going on)
+        self.assertEqual((ROOT / 'engine' / 'hle_fiber.c').read_text(encoding='utf-8').count('fp_look('), 3)  # (its declaration, a fiber's start, one going on)
         self.assertRegex(kernel, r'fp_look\(t, "its start[^\n]*\n(?:    (?:else )?if \(t->entry == TEST_[^\n]*\n)*    (?:else )?rt_call\(t->cpu, t->entry\);')
-        self.assertIn('fp_look(c->thread, "logic frame", key);', (ROOT / 'runtime' / 'hle_rb_core.c').read_text(encoding='utf-8'))
+        self.assertIn('fp_look(c->thread, "logic frame", key);', (ROOT / 'engine' / 'hle_rb_core.c').read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

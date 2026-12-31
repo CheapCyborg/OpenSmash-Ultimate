@@ -82,9 +82,9 @@ class ModPlugins(unittest.TestCase):
                 mock.patch.dict('std_plugins.PLUGINS', clear=True):
             self.assertEqual(skyline.game_link_reason(self.tree), f"{MOD}'s plugin isn't in the game")
             self.assertIsNone(skyline.game_link_reason(self.tree, mods=False))
-            os.makedirs(os.path.join(self.tree, 'runtime'))
-            open(os.path.join(self.tree, 'runtime', 'host.c'), 'w').close()
-            self.assertEqual(skyline.game_link_reason(self.tree, mods=False), 'runtime/host.c is newer than the game')
+            os.makedirs(os.path.join(self.tree, 'engine'))
+            open(os.path.join(self.tree, 'engine', 'host.c'), 'w').close()
+            self.assertEqual(skyline.game_link_reason(self.tree, mods=False), 'engine/host.c is newer than the game')
 
     def test_a_new_game_without_mods_asks_for_no_plugins(self):
         """macOS and Linux: the installers fetch no community plugins. No mod on: no question at the launcher's first opening;

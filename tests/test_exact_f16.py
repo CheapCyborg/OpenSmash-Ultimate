@@ -1,4 +1,4 @@
-"""The exact f32tof16 written into glslang's HLSL on AMD cards (runtime/gpu_shader.c F32TOF16_HLSL, #353): every
+"""The exact f32tof16 written into glslang's HLSL on AMD cards (engine/gpu_shader.c F32TOF16_HLSL, #353): every
 float gives the half the processor's own conversion gives (F16C, round to nearest even; out of range: infinity), and a
 NaN stays a NaN of its sign. The HLSL is compiled as C, as it is written in gpu_shader.c. Windows with clang-cl only."""
 from pathlib import Path
@@ -18,7 +18,7 @@ HAVE_CLANG = os.name == 'nt' and (os.path.exists(cc.CLANG) or shutil.which(cc.CL
 
 
 def hlsl_function():
-    text = (ROOT / 'runtime' / 'gpu_shader.c').read_text(encoding='utf-8')
+    text = (ROOT / 'engine' / 'gpu_shader.c').read_text(encoding='utf-8')
     block = re.search(r'static const char F32TOF16_HLSL\[\] =\n(.*?);\n', text, re.S).group(1)
     return ''.join(eval(line.strip()) for line in block.splitlines() if line.strip())   # (C string literals)
 

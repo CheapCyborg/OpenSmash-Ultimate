@@ -19,7 +19,7 @@ static class ChangeChecks
     public static void Tracker(string root)
     {
         Front();
-        string fixture=Path.Combine(root,"change-tracker");Directory.CreateDirectory(Path.Combine(fixture,"runtime"));Directory.CreateDirectory(Path.Combine(fixture,"tools"));File.WriteAllText(Path.Combine(fixture,"tools","os_mods.py"),"");
+        string fixture=Path.Combine(root,"change-tracker");Directory.CreateDirectory(Path.Combine(fixture,"engine"));Directory.CreateDirectory(Path.Combine(fixture,"tools"));File.WriteAllText(Path.Combine(fixture,"tools","os_mods.py"),"");
         var project=new Project(fixture,Project.CurrentPlatform);var changes=new ModChanges(project);
         string mods=project.PathIn("mods");Directory.CreateDirectory(Path.Combine(mods,"existing"));
         Check(changes.Scan().Length==0,"first scan seeds existing unindexed mods");
@@ -33,7 +33,7 @@ static class ChangeChecks
         changes.Remember(["new moveset"]);Check(new ModChanges(project).Scan().Length==0,"successful operation acknowledgement survives restart");
         Directory.Delete(Path.Combine(mods,"existing"));changes.Scan();Directory.CreateDirectory(Path.Combine(mods,"existing"));
         Check(changes.Scan().SequenceEqual(["existing"]),"removed then externally re-added mod is detected again");
-        string first=project.PathIn("first-indexed");Directory.CreateDirectory(Path.Combine(first,"runtime"));Directory.CreateDirectory(Path.Combine(first,"tools"));File.WriteAllText(Path.Combine(first,"tools","os_mods.py"),"");Directory.CreateDirectory(Path.Combine(first,"mods","old"));Directory.CreateDirectory(Path.Combine(first,"mods","dropped"));File.WriteAllText(Path.Combine(first,"mods","mods.json"),"{\"mods\":{\"old\":{}}}");
+        string first=project.PathIn("first-indexed");Directory.CreateDirectory(Path.Combine(first,"engine"));Directory.CreateDirectory(Path.Combine(first,"tools"));File.WriteAllText(Path.Combine(first,"tools","os_mods.py"),"");Directory.CreateDirectory(Path.Combine(first,"mods","old"));Directory.CreateDirectory(Path.Combine(first,"mods","dropped"));File.WriteAllText(Path.Combine(first,"mods","mods.json"),"{\"mods\":{\"old\":{}}}");
         Check(new ModChanges(new Project(first,Project.CurrentPlatform)).Scan().SequenceEqual(["dropped"]),"first shared-launcher scan detects additions absent from existing index");
     }
     static Task Invoke(MainWindow window,string method,params object[] arguments)
@@ -52,7 +52,7 @@ static class ChangeChecks
     static void StoppedUpdate(MainWindow window,Project p,Action<string,string,string> status)
     {
         var surface=window.Surface;string mark=UpdateState.GameMarker(p),ran=p.PathIn("installer.txt"),calls=p.PathIn("calls.txt");
-        const string changed="runtime/audio.h changed since the game was built";
+        const string changed="engine/audio.h changed since the game was built";
         if(p.Platform==DesktopPlatform.Windows)File.WriteAllText(p.PathIn("tools","install_opensmash.ps1"),"param([switch]$BuildAfterUpdate)\n$r=Split-Path $PSScriptRoot\nAdd-Content -LiteralPath (Join-Path $r 'installer.txt') \"after update: $BuildAfterUpdate\"\nif(Test-Path -LiteralPath (Join-Path $r 'fail')){'ERROR: the made-up compiler stopped';exit 1}\nif(-not(Test-Path -LiteralPath (Join-Path $r 'plugin-left'))){Set-Content -LiteralPath (Join-Path $r 'status.json') '{\"mods\":[]}'}\nexit 0\n");
         else
         {
@@ -83,7 +83,7 @@ static class ChangeChecks
     static void Finish(Task task){PumpUntil(()=>task.IsCompleted);task.GetAwaiter().GetResult();}
     public static void Controller(string root)
     {
-        string fixture=Path.Combine(root,"change-controller");Directory.CreateDirectory(Path.Combine(fixture,"runtime"));Directory.CreateDirectory(Path.Combine(fixture,"tools"));
+        string fixture=Path.Combine(root,"change-controller");Directory.CreateDirectory(Path.Combine(fixture,"engine"));Directory.CreateDirectory(Path.Combine(fixture,"tools"));
         File.WriteAllText(Path.Combine(fixture,"tools","os_mods.py"),"""
 import json,sys,pathlib,time
 root=pathlib.Path(__file__).resolve().parent.parent

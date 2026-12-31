@@ -57,7 +57,7 @@ static class StandIn
             case "stops": Say("*** stopped during start: cannot open the game's RomFS at D:\\gone\\data.arc"); return 3;
             case "refuses": Say("Some libraries the game needs are not installed:"); Say("example.dll"); return 1;
             case "hangs": Hang(root); return 0;
-            case "restarts":   // (as runtime/hle_settings.c settings_restart: a new process, then this one ends)
+            case "restarts":   // (as engine/hle_settings.c settings_restart: a new process, then this one ends)
                 Say("[gfx] window ready (stand-in)"); Thread.Sleep(800); File.WriteAllText(Path.Combine(root, "game"), "window");
                 Say("[settings] starting the game again"); var i = new ProcessStartInfo(me); i.UseShellExecute = false; Process.Start(i); return 0;
             case "window": Window(root, 2500); return 0;

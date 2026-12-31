@@ -1,4 +1,4 @@
-"""The album (runtime/hle_album.c): the pictures the game saves (the Vault's snapshots) kept as
+"""The album (engine/hle_album.c): the pictures the game saves (the Vault's snapshots) kept as
 files in the port's album folder, listed and loaded back for the Vault, through tools/dev/albumtest.c
 in a made-up album folder. Built with the game's compiler; skipped where there is no clang-cl."""
 from pathlib import Path

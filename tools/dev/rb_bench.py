@@ -18,7 +18,7 @@ Usage:
     back <lag> - <delay> + 1 frames (2 by default); pads and arrivals are drawn from the fight's frame, so every run
     has the same rollback schedule. The fight hash runs every frame (as an online fight's);
   - in every fight a warm-up of --warm real frames, then a segment of --meas real frames measured: one "BENCH" line per
-    stage, then "BENCH SUMMARY" (runtime/hle_rb_core.c, SSBU_RB_STDBENCH);
+    stage, then "BENCH SUMMARY" (engine/hle_rb_core.c, SSBU_RB_STDBENCH);
   - the menus are pressed through by an input sequence (SSBU_SEQ: A and + until the bench's mark rbb_fight<n>);
   - its save is a copy of --save (default build\\rb_bench\\save_snap), taken fresh every run: every run starts alike.
 ONE GAME PER STAGE by default: each stage's game ends by itself at its segment's end (BENCH SUMMARY, exit), so no

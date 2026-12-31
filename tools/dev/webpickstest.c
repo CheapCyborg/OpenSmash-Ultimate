@@ -1,15 +1,15 @@
-/* runtime/hle_web_picks.c on its own, for tests/test_web_picks.py: a page (and the script beside it) read as hle_applet.c
+/* engine/hle_web_picks.c on its own, for tests/test_web_picks.py: a page (and the script beside it) read as hle_applet.c
  * reads a plugin's offline web page, and the URL made from picks.
  *
- *   Windows: clang-cl /O1 <cc.BASE_CFLAGS> tools/dev/webpickstest.c runtime/hle_web_picks.c
- *   Linux, macOS: clang -O1 -I runtime tools/dev/webpickstest.c runtime/hle_web_picks.c
+ *   Windows: clang-cl /O1 <cc.BASE_CFLAGS> tools/dev/webpickstest.c engine/hle_web_picks.c
+ *   Linux, macOS: clang -O1 -I runtime tools/dev/webpickstest.c engine/hle_web_picks.c
  *
  *   webpickstest PAGE SCRIPT|- [PLAY CYCLE ON...]
  * prints "picks OK N NCYCLE MAX|TITLE", then "toggle ID|LABEL|HELP" a switch and "cycle ID|LABEL|HELP" an overhaul;
  * with PLAY (1 Play, 0 backed out), CYCLE (the overhaul's place) and the places of the switches on, "url URL" and "names NAMES".
  * Made-up pages only. */
 #define _CRT_SECURE_NO_WARNINGS
-#include "../../runtime/hle_web_picks.h"
+#include "../../engine/hle_web_picks.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

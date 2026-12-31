@@ -1,4 +1,4 @@
-"""The performance power profile while the game is open (runtime/linux/power_profile.c): asked for on a connection of the
+"""The performance power profile while the game is open (engine/linux/power_profile.c): asked for on a connection of the
 game's own, which must stay open; not asked for with SSBU_POWER_PROFILE=0; without a bus or the service one line and on."""
 import os
 import shutil
@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCE = ROOT / 'runtime' / 'linux' / 'power_profile.c'
+SOURCE = ROOT / 'engine' / 'linux' / 'power_profile.c'
 MAIN = '''#include <stdlib.h>
 #include <unistd.h>
 void rt_power_profile_hold(void);
@@ -19,7 +19,7 @@ int main(void) { rt_power_profile_hold(); usleep(700000); return 0; }
 
 class PowerProfileTests(unittest.TestCase):
     def test_the_game_asks_once_its_window_is_there(self):
-        window = (ROOT / 'runtime' / 'linux' / 'window.c').read_text(encoding='utf-8')
+        window = (ROOT / 'engine' / 'linux' / 'window.c').read_text(encoding='utf-8')
         self.assertLess(window.index('window ready'), window.index('rt_power_profile_hold();'))
 
     @unittest.skipUnless(sys.platform == 'linux' and shutil.which('clang'), 'needs clang on Linux')

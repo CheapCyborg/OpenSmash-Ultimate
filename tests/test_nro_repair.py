@@ -81,8 +81,8 @@ class NeedsBuild(unittest.TestCase):
         import skyline
         if os.name == "nt":
             self.assertTrue("tools/linux/build_linux.py".startswith(skyline.NOT_BUILT))
-            self.assertTrue("runtime/linux/x.c".startswith(skyline.NOT_BUILT))
-        self.assertFalse("runtime/kernel.c".startswith(skyline.NOT_BUILT))
+            self.assertTrue("engine/linux/x.c".startswith(skyline.NOT_BUILT))
+        self.assertFalse("engine/kernel.c".startswith(skyline.NOT_BUILT))
         self.assertTrue("tools/nro_repair.py".startswith(skyline.NOT_BUILT))
 
 

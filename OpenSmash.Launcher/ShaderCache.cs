@@ -7,7 +7,7 @@ namespace OpenSmash.Launcher
 {
     // Settings > Storage > REBUILD SHADERS: what goes from this install's dump\shadercache before Prepare Shaders runs again.
     // tools/shader_aot.py compiles only the keys not in the cache yet, so a rebuild removes the translated shaders too.
-    // Everything is named by the game's own patterns (runtime/gpu_shader_cache.h, gpu_vk.c, gpu_d3d11.c, gpu_nvcache.c);
+    // Everything is named by the game's own patterns (engine/gpu_shader_cache.h, gpu_vk.c, gpu_d3d11.c, gpu_nvcache.c);
     // a file the list does not know (drawn_keys.txt: the pairings the game found at a first draw, which shader_aot.py
     // reads back) stays, and so does vulkan_<card>.warm: the pipelines this player's own games drew. It is no shader but the list
     // to make them by, and without it each would be missing at its first use once more. Only the top level of the cache folder and its nvidia\ folder; never anything outside it.

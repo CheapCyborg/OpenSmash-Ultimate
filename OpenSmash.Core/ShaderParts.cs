@@ -2,11 +2,11 @@
 // Which of Prepare Shaders' parts this PC needs (tools/shader_aot.py dxbc_skip, 0.6.4): the Vulkan renderer's SPIR-V
 // always; Direct3D 11's DXBC (about 50 minutes of fxc and 1.7 GB) only when the game draws with Direct3D 11 here. With
 // renderer = auto that is when the last game fell back to it ("[gfx] Direct3D 11 ready" at the start of build\play.log,
-// else play.prev.log) or auto gave Vulkan up (dump\shadercache\vulkan_auto_trial2.txt, 2 strikes: runtime/gpu_vk.c).
+// else play.prev.log) or auto gave Vulkan up (dump\shadercache\vulkan_auto_trial2.txt, 2 strikes: engine/gpu_vk.c).
 // A count of a version up to 0.6.4-rc.4 (vulkan_auto_trial.txt) held starts that had not failed: such a PC's next game tries
 // Vulkan once more, so neither that file nor the log of a game it gave Direct3D 11 to says that this PC draws with it.
 // The launcher then finds the shaders not prepared for it and runs Prepare Shaders again, which makes the DXBC; until
-// then the game makes each Direct3D 11 shader at its first use (runtime/gpu_d3d11.c).
+// then the game makes each Direct3D 11 shader at its first use (engine/gpu_d3d11.c).
 using System;
 using System.IO;
 using System.Text;

@@ -1,15 +1,15 @@
-/* The frame hooks (runtime/frame_hooks.h, runtime/hle_each_frame.c) with made-up handlers and a
+/* The frame hooks (engine/frame_hooks.h, engine/hle_each_frame.c) with made-up handlers and a
  * made-up game function behind each wrap: what runs with nothing registered, the order handlers
  * nest in, the arguments and results each one sees, the two points kept apart, the limits, a
  * registration made while a call runs, and registrations from several threads while the wraps run.
  *
  *   Windows: clang-cl /nologo /O1 tools\dev\framehooktest.c /Febuild\framehooktest.exe   (with cc.BASE_CFLAGS)
- *   Linux, macOS: clang -O1 -Wall -Werror -pthread -I runtime/macos/include -I runtime/linux/include \
+ *   Linux, macOS: clang -O1 -Wall -Werror -pthread -I engine/macos/include -I engine/linux/include \
  *                 -I runtime tools/dev/framehooktest.c -o framehooktest
  *
  * Prints "<n> checks, 0 failed" and exits 0 when every check passes (tests/test_frame_hooks.py). */
 #include <stdio.h>
-#include "../../runtime/hle_each_frame.c"
+#include "../../engine/hle_each_frame.c"
 #ifndef _WIN32
 #include <pthread.h>
 #endif

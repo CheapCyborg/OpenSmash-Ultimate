@@ -2,7 +2,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
-#include "../../runtime/ui_utf8.h"
+#include "../../engine/ui_utf8.h"
 
 int main(void) {
     const char *han = "\347\225\214\351\235\242\350\257\255\350\250\200";

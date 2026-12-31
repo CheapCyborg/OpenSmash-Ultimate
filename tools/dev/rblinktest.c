@@ -1,4 +1,4 @@
-/* Rollback netplay's link, runtime/hle_rb_link.c (from Piaka11's WindowSmash PR #103, GPL-3.0).
+/* Rollback netplay's link, engine/hle_rb_link.c (from Piaka11's WindowSmash PR #103, GPL-3.0).
  * M6: hle_rb_link.c alone, on this PC's loopback: a game waiting to be found ("*") learns the other's
  * address from its first valid message and answers there; a game given an address follows the other
  * to another port (a router's doing), and messages from any other address are dropped unread.
@@ -6,7 +6,7 @@
  * rbl_send_to one only, a player's slot not taken by another address.
  * Built and run by tests/test_rb_net.py on Windows (no game), with SSBU_RB_BIND=127.0.0.1 so that
  * no firewall asks about a program listening on the network:
- *   clang-cl /nologo /O2 tools\dev\rblinktest.c runtime\hle_rb_link.c /Febuild\rblinktest.exe /link ws2_32.lib ole32.lib oleaut32.lib */
+ *   clang-cl /nologo /O2 tools\dev\rblinktest.c engine\hle_rb_link.c /Febuild\rblinktest.exe /link ws2_32.lib ole32.lib oleaut32.lib */
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <stdio.h>

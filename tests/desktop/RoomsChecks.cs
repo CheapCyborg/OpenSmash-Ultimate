@@ -28,7 +28,7 @@ static class RoomsChecks
     static void Rows(string temporary)
     {
         string repo=Path.Combine(temporary,"rooms-rows");
-        foreach(string dir in new[]{"tools","runtime","config"})Directory.CreateDirectory(Path.Combine(repo,dir));
+        foreach(string dir in new[]{"tools","engine","config"})Directory.CreateDirectory(Path.Combine(repo,dir));
         File.WriteAllText(Path.Combine(repo,"tools","os_mods.py"),"");File.WriteAllText(Path.Combine(repo,"config","version.ini"),"version = 1");
         string exe=new OpenSmash.Core.Project(repo,OpenSmash.Core.Project.CurrentPlatform).GameExecutable;   // (built: the launcher, not setup)
         Directory.CreateDirectory(Path.GetDirectoryName(exe)!);File.WriteAllText(exe,"synthetic fixture");
@@ -98,7 +98,7 @@ static class RoomsChecks
 
     public static void Run(string temporary)
     {
-        string repo=Path.Combine(temporary,"rooms");Directory.CreateDirectory(Path.Combine(repo,"tools"));Directory.CreateDirectory(Path.Combine(repo,"runtime"));File.WriteAllText(Path.Combine(repo,"tools","os_mods.py"),"");
+        string repo=Path.Combine(temporary,"rooms");Directory.CreateDirectory(Path.Combine(repo,"tools"));Directory.CreateDirectory(Path.Combine(repo,"engine"));File.WriteAllText(Path.Combine(repo,"tools","os_mods.py"),"");
         var settings=new YuzuRoomSettings{Server="room.example:24872",Nickname="TestGuest"};
         Check(settings.Validate()==null,"valid room settings");
         Check(settings.Validate(new string('密',43))!=null,"room password UTF-8 byte limit");

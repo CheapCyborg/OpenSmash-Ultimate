@@ -1,7 +1,7 @@
 """The launcher's settings (OpenSmash.Launcher/SettingDefaults.cs, PadProfile.cs) against the game's own defaults and
 names, read from the runtime's sources: the default display.ini and the display settings' starting values
-(runtime/gpu_display.c, renderer.h), controllers.ini's [general] (runtime/hle_pad.c), the master volume
-(runtime/ipc_audio.c), the online files and the lists the in-game settings menu cycles through (runtime/gpu_menu.c),
+(engine/gpu_display.c, renderer.h), controllers.ini's [general] (engine/hle_pad.c), the master volume
+(engine/ipc_audio.c), the online files and the lists the in-game settings menu cycles through (engine/gpu_menu.c),
 and controllers.ini's button and control names. A setting changed on one side only fails here, so a fresh download's
 launcher never shows (or writes) something other than what the game does. Text only: runs anywhere."""
 from pathlib import Path
@@ -10,7 +10,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parent.parent
 LAUNCHER = ROOT / 'OpenSmash.Launcher'
-RUNTIME = ROOT / 'runtime'
+RUNTIME = ROOT / 'engine'
 
 
 def read(path):
@@ -266,7 +266,7 @@ class LauncherDefaultsTests(unittest.TestCase):
 
     def test_menu_settings(self):
         """The in-game menu's own settings the launchers show too (SettingDefaults.MenuTable): the same defaults, files and
-        lists as runtime/gpu_menu.c, gpu_display.c, language.h and hle_online_delay.c."""
+        lists as engine/gpu_menu.c, gpu_display.c, language.h and hle_online_delay.c."""
         text = read(LAUNCHER / 'SettingDefaults.cs')
         block = text[text.index('MenuTable ='):text.index('};', text.index('MenuTable ='))]
         menu = {(f, k): d for f, _s, k, d in re.findall(r'\("([^"]+)", "([^"]*)", "([^"]*)", "([^"]*)"\)', block)}

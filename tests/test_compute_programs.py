@@ -115,7 +115,7 @@ class MakeTests(unittest.TestCase):
                 self.assertIn("compute programs: 2 found (0 of the ", r.stdout)
                 self.assertIn(made, r.stdout)
             names = sorted(os.listdir(cache))
-            infos = [n for n in names if n.startswith("shader_infos")]   # (runtime/gpu_shader_info.h: one file, a record a program)
+            infos = [n for n in names if n.startswith("shader_infos")]   # (engine/gpu_shader_info.h: one file, a record a program)
             names = [n for n in names if n not in infos]
             self.assertEqual(len(infos), 1)
             with open(os.path.join(cache, infos[0]), "rb") as f:
@@ -195,7 +195,7 @@ class LoadTests(unittest.TestCase):
                                     "/link", *cc.LINK_OPTIONS], capture_output=True, text=True)
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
                 return subprocess.run([exe], capture_output=True, text=True, check=True).stdout
-            text = run("text.c", LOADS_TEXT % (ROOT / "runtime" / "gpu_shader.c").as_posix(), *cc.CFLAGS)
+            text = run("text.c", LOADS_TEXT % (ROOT / "engine" / "gpu_shader.c").as_posix(), *cc.CFLAGS)
             self.assertIn("uint4 gload4_(", text)
             text = re.sub(r"= uint([24])\(", r"= u\1(", text.replace("[loop]", ""))
             self.assertEqual(run("run.cpp", LOADS_RUN % text), "0 different, enough of them whole")

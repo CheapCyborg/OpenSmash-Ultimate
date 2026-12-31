@@ -1,15 +1,15 @@
-"""The game's netplay client (runtime/net_relay.c) in protocol SN versions 2 and 3, through
+"""The game's netplay client (engine/net_relay.c) in protocol SN versions 2 and 3, through
 tools/dev/netv3test.c (the client with no game around it, driven line by line), against the real
 lobby (the lobby server, on 127.0.0.1 with free ports: tests/netproto.py), the lobby as it was before version 3, a
 private room's relay in another netv3test, and a fake lobby that checks every byte: without
 SSBU_NET_PROTOCOL the client's packets are version 2's, as before; with SSBU_NET_PROTOCOL=3 its JOIN
-says the simulation version (runtime/sim_version.h) and a mod set of none, two games of one key meet
+says the simulation version (engine/sim_version.h) and a mod set of none, two games of one key meet
 (matchmaking, direct connections in version 3) and games of another simulation version or of
 version 2 don't, the room browser says why a room can't be joined, and a lobby or relay of version 2
 gets the game in version 2. Made-up data only, loopback only; waits are for conditions.
 
 Built with the platform's compiler as tests/test_kernel_threads.py builds kerneltest.c: clang-cl on
-Windows, clang with the platform layer elsewhere (runtime/linux/win32.c, with runtime/macos/'s memory
+Windows, clang with the platform layer elsewhere (engine/linux/win32.c, with engine/macos/'s memory
 and platform parts on macOS). Skipped where there is no such compiler, and on hosts the platform
 layer is not written for (Linux on x86-64 and macOS on Apple silicon only, as the game)."""
 from pathlib import Path
@@ -46,10 +46,10 @@ if os.name == 'nt':
 else:
     HAVE_CLANG = shutil.which('clang') is not None and platform.machine() in (('arm64',) if sys.platform == 'darwin' else ('x86_64', 'AMD64'))
 
-SIM = int(re.search(r'#define SIM_VERSION (\d+)u', (ROOT / 'runtime' / 'sim_version.h').read_text()).group(1))
+SIM = int(re.search(r'#define SIM_VERSION (\d+)u', (ROOT / 'engine' / 'sim_version.h').read_text()).group(1))
 V2_TAIL = b'WS' + struct.pack('>I', SIM) + b'\0'   # (a JOIN of version 2's end: this game's simulation version, a mod set of none)
-CLIENT_LEVEL = int(re.search(r'(?m)^#define NET_CLIENT_LEVEL (\d+)', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'runtime', 'net.h')).read()).group(1))
-CV = b'CV' + struct.pack('>H', CLIENT_LEVEL)   # (every JOIN's last block: the online level, runtime/net.h NET_CLIENT_LEVEL; lobbies before it ignore it)
+CLIENT_LEVEL = int(re.search(r'(?m)^#define NET_CLIENT_LEVEL (\d+)', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'engine', 'net.h')).read()).group(1))
+CV = b'CV' + struct.pack('>H', CLIENT_LEVEL)   # (every JOIN's last block: the online level, engine/net.h NET_CLIENT_LEVEL; lobbies before it ignore it)
 LDN = R.LDN_PORT
 GAME = 12345
 BCAST = R.BROADCASTS[0]
@@ -64,12 +64,12 @@ def build(folder):
                '/link', *cc.LINK_OPTIONS]
     else:
         exe = os.path.join(folder, 'netv3test')
-        layer = ['runtime/linux/win32.c']   # (the platform layer)
+        layer = ['engine/linux/win32.c']   # (the platform layer)
         if sys.platform == 'darwin':
-            layer += ['runtime/macos/memory.c', 'runtime/macos/platform.c']
+            layer += ['engine/macos/memory.c', 'engine/macos/platform.c']
         else:
             layer += ['-lpthread']
-        cmd = ['clang', '-O1', '-w', '-I', 'runtime/macos/include', '-I', 'runtime/linux/include', '-I', 'runtime', src, *layer, '-o', exe]
+        cmd = ['clang', '-O1', '-w', '-I', 'engine/macos/include', '-I', 'engine/linux/include', '-I', 'engine', src, *layer, '-o', exe]
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     if r.returncode:
         raise AssertionError('netv3test.c did not build:\n' + r.stdout + r.stderr)

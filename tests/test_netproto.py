@@ -1,5 +1,5 @@
 """tests/netproto.py, the lobby protocol the client tests speak by hand: the same numbers as the lobby server's
-(ssbu_relay.py, when a checkout of it is there: OPENSMASH_SERVER_DIR) and as the game's client (runtime/net.h)."""
+(ssbu_relay.py, when a checkout of it is there: OPENSMASH_SERVER_DIR) and as the game's client (engine/net.h)."""
 from pathlib import Path
 import re
 import sys
@@ -19,8 +19,8 @@ NAMES = ('PROTOCOL', 'JOIN', 'WELCOME', 'REJECT', 'PING', 'PONG', 'DATA', 'MEMBE
 
 class Protocol(unittest.TestCase):
     def test_client_header(self):
-        """The game's own numbers for the versions (runtime/net.h)."""
-        h = (ROOT / 'runtime' / 'net.h').read_text(encoding='utf-8')
+        """The game's own numbers for the versions (engine/net.h)."""
+        h = (ROOT / 'engine' / 'net.h').read_text(encoding='utf-8')
         self.assertEqual(int(re.search(r'#define NET_PROTOCOL_V3 (\d+)', h).group(1)), P.V3)
 
     @unittest.skipUnless(P.HAVE_LOBBY, P.NO_LOBBY)

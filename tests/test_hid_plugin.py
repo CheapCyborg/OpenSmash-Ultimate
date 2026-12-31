@@ -1,4 +1,4 @@
-"""The keyboard, mouse and plural npad reads only Skyline plugins make (runtime/hle_hid.c, issue #618), with synthetic
+"""The keyboard, mouse and plural npad reads only Skyline plugins make (engine/hle_hid.c, issue #618), with synthetic
 pads; no game files or SDL required."""
 import os
 from pathlib import Path
@@ -15,7 +15,7 @@ class HidPluginTests(unittest.TestCase):
         compiler = shutil.which('clang') or shutil.which('cc')
         if not compiler:
             self.skipTest('C compiler not installed')
-        source = (ROOT / 'runtime/hle_hid.c').read_text()
+        source = (ROOT / 'engine/hle_hid.c').read_text()
         begin = source.index('static int hid_plugin_on(void)')
         harness = r'''
 #define _CRT_SECURE_NO_WARNINGS
@@ -120,7 +120,7 @@ int main(void) {
             self.assertIn('answered natively', run.stderr)
 
     def test_switch_off_runs_the_sdk_code(self):
-        source = (ROOT / 'runtime/hle_hid.c').read_text()
+        source = (ROOT / 'engine/hle_hid.c').read_text()
         tail = source[source.index('static int hid_plugin_on(void)'):]
         self.assertIn('getenv("SSBU_HID_PLUGIN")', tail)
         wraps = [line for line in tail.splitlines() if line.startswith('HLE_WRAP_EXPORT(')]

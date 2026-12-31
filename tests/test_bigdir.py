@@ -1,5 +1,5 @@
 """Listing big folders without the files' short 8.3 names (one player folder took 200 s to give them): tools/bigdir.py, the
-installer's Get-FolderBytes and runtime/find_files.h each give what the ordinary way gives, on a small folder."""
+installer's Get-FolderBytes and engine/find_files.h each give what the ordinary way gives, on a small folder."""
 from pathlib import Path
 import ast
 import json
@@ -129,7 +129,7 @@ class NobodyListsItSlowlyTests(unittest.TestCase):
             self.assertEqual(slow_listings(text), [], text)
 
     def test_game_and_installer(self):
-        for f in sorted((ROOT / "runtime").glob("gpu*.[ch]")):   # (what reads the shaders' folder: find_files.h's find_first_file)
+        for f in sorted((ROOT / "engine").glob("gpu*.[ch]")):   # (what reads the shaders' folder: find_files.h's find_first_file)
             self.assertNotIn("FindFirstFile", f.read_text(encoding="utf-8", errors="replace").replace("FindFirstFileExA(pattern, FindExInfoBasic", ""), f.name)
         for f in sorted((ROOT / "tools").glob("*.ps1")):
             for i, line in enumerate(f.read_text(encoding="utf-8-sig").splitlines(), 1):
@@ -223,7 +223,7 @@ class BigFolderTests(unittest.TestCase):
     def test_game_both_ways(self):
         with tempfile.TemporaryDirectory(prefix="bigdir test ") as d:
             Path(d, "t.c").write_text(C_TEST, encoding="utf-8")
-            r = subprocess.run([cc.CLANG, "/nologo", "/O1", *cc.LINK_FLAGS, *cc.CFLAGS, "/I" + str(ROOT / "runtime"), os.path.join(d, "t.c"),
+            r = subprocess.run([cc.CLANG, "/nologo", "/O1", *cc.LINK_FLAGS, *cc.CFLAGS, "/I" + str(ROOT / "engine"), os.path.join(d, "t.c"),
                                 "/Fe" + os.path.join(d, "t.exe"), "/Fo" + d + os.sep, "/link", *cc.LINK_OPTIONS], cwd=ROOT, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             for pattern, files in ((f"{self.cache}/v1002_*.dxbc", 2), (f"{self.cache}\\*", 710), (f"{self.cache}\\none*", 0)):

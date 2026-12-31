@@ -35,7 +35,7 @@ public static class GameExitReport
         ? opened && exitCode == 1 || unchecked((uint)exitCode) is 0xFFFFFFFF or 0xC000013A or 0x40010004
         : exitCode is 129 or 130 or 143;
 
-    // The game's own words when it gave up by itself: "*** stopped during <what>: <why>" (runtime/host.c rt_fatal), or the
+    // The game's own words when it gave up by itself: "*** stopped during <what>: <why>" (engine/host.c rt_fatal), or the
     // reasons it has for not starting, which stand on lines of their own.
     static string? Reason(string[] log)
     {

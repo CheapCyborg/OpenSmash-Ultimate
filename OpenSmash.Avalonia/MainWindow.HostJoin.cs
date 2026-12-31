@@ -38,7 +38,7 @@ public sealed partial class MainWindow
         return File.Exists(p.ConfigFile("upnp_warn_off.txt"));
     }
 
-    // The game copies its room's code on Windows only (runtime/gpu_display.c display_clipboard_copy): elsewhere this launcher does,
+    // The game copies its room's code on Windows only (engine/gpu_display.c display_clipboard_copy): elsewhere this launcher does,
     // hidden behind it, as soon as the game has written the code down.
     async Task CopyRoomCode(string file, CancellationToken over)
     {

@@ -74,7 +74,7 @@ for line in sys.stdin:
     static void Measure()
     {
         string root = Path.Combine(Path.GetTempPath(), "OpenSmash pad ' & é " + Guid.NewGuid().ToString("N")[..8]); string In(string file) => Path.Combine(root, file.Replace('/', '\\'));
-        foreach (string d in new[] { "tools/modmanager", "runtime", "build", "config", "dump/modules", "skyline/plugins", "mods" }) Directory.CreateDirectory(In(d));
+        foreach (string d in new[] { "tools/modmanager", "engine", "build", "config", "dump/modules", "skyline/plugins", "mods" }) Directory.CreateDirectory(In(d));
         string? repo = AppContext.BaseDirectory; while (repo != null && !File.Exists(Path.Combine(repo, "tools", "os_mods.py"))) repo = Path.GetDirectoryName(repo);
         if (repo == null || Environment.GetEnvironmentVariable("OPENSMASH_TEST_SDL") is not { Length: > 0 } sdl) { Console.WriteLine("SKIP real pad: not in the repository, or no OPENSMASH_TEST_SDL"); return; }
         foreach (string part in new[] { "tools", "tools/modmanager" }) foreach (string f in Directory.GetFiles(Path.Combine(repo, part), "*.py")) File.Copy(f, Path.Combine(In(part), Path.GetFileName(f)), true);

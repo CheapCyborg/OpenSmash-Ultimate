@@ -92,7 +92,7 @@ class WindowsLauncherTests(unittest.TestCase):
 
     def project(self, name='install', built=False):
         root = self.dir / name
-        (root / 'runtime').mkdir(parents=True)
+        (root / 'engine').mkdir(parents=True)
         (root / 'tools').mkdir()
         (root / 'tools' / 'os_mods.py').write_text('')
         (root / 'tools' / 'install_opensmash.ps1').write_text('# installer')

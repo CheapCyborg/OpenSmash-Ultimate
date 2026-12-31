@@ -5,17 +5,17 @@ using System.Text;
 
 namespace OpenSmash.Launcher
 {
-    // controllers.ini's [device ...] sections, read and written the way the game reads them (runtime/hle_pad.c):
+    // controllers.ini's [device ...] sections, read and written the way the game reads them (engine/hle_pad.c):
     // a section's name is taken up to its ']' before any comment (pads' names carry a '#', "XInput Controller #1"),
     // runs of spaces count as one, and a pad takes [device default], then its type's section, its name's and its
     // GUID's, each later one changing only the keys it has. The remap page writes [device <GUID>]: that model of pad
     // on any port, whatever number Windows gives its name.
     static class PadProfile
     {
-        // The console's buttons, as controllers.ini names them (runtime/hle_pad.c NPAD_BUTTON_NAMES), in the page's order.
+        // The console's buttons, as controllers.ini names them (engine/hle_pad.c NPAD_BUTTON_NAMES), in the page's order.
         public static readonly string[] Buttons = { "A", "B", "X", "Y", "L", "R", "ZL", "ZR", "PLUS", "MINUS", "LSTICK", "RSTICK", "UP", "DOWN", "LEFT", "RIGHT" };
 
-        // What a pad has, as SDL names it (runtime/hle_pad.c RAW_BUTTON_NAMES, in SDL_GamepadButton order, then the triggers).
+        // What a pad has, as SDL names it (engine/hle_pad.c RAW_BUTTON_NAMES, in SDL_GamepadButton order, then the triggers).
         public static readonly string[] Sources = {
             "south", "east", "west", "north", "back", "guide", "start", "leftstick", "rightstick", "leftshoulder",
             "rightshoulder", "dpup", "dpdown", "dpleft", "dpright", "misc1", "rightpaddle1", "leftpaddle1", "rightpaddle2",

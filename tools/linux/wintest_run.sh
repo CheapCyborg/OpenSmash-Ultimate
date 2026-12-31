@@ -19,7 +19,7 @@ cp -r "$PORT/save" "$RUN/root/save"
 # (as the Linux package ships it: what the game has used, dated as it is - the start's prewarm
 # makes every file dated after 2002, and the ahead-of-time compiler's are dated 2001)
 # (the Direct3D 11 files' version: gpu_shader_cache.h's SHADER_CACHE_DXBC_VERSION, SHADER_CACHE_VERSION * 100 + its revision)
-H="$HERE/../../runtime/gpu_shader_cache.h"
+H="$HERE/../../engine/gpu_shader_cache.h"
 DXBC_VER=$(( $(sed -n 's/^#define SHADER_CACHE_VERSION \([0-9]*\).*/\1/p' "$H") * 100 + $(sed -n 's/^#define SHADER_CACHE_DXBC_VERSION (SHADER_CACHE_VERSION \* 100 + \([0-9]*\)).*/\1/p' "$H") ))
 [ "$CACHE" = copy ] && find "$PORT/dump/shadercache" -maxdepth 1 -name "v${DXBC_VER}_*" -newermt 2002-01-01 -exec cp -p -t "$RUN/cache/" {} + 2>/dev/null
 cd "$RUN"

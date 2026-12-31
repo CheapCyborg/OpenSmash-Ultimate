@@ -16,7 +16,7 @@ static class OddFilesChecks
     static string Dir(params string[] parts) => Directory.CreateDirectory(Path.Combine(parts)).FullName;
     static object? Do(MainWindow w, string name, params object?[] with) => typeof(MainWindow).GetMethod(name, Any)!.Invoke(w, with);
     static string Title(SetupChecks.Page p) => p.Get<object?>("_modalShown") is { } box ? (string)box.GetType().GetField("Title")!.GetValue(box)! : "";
-    static string NewProject(params string[] parts) { string root = Dir(parts); Dir(root, "runtime"); Dir(root, "config"); File.WriteAllText(Put(root, "tools", "os_mods.py"), ""); return root; }
+    static string NewProject(params string[] parts) { string root = Dir(parts); Dir(root, "engine"); Dir(root, "config"); File.WriteAllText(Put(root, "tools", "os_mods.py"), ""); return root; }
     static void Until(Func<bool> done, string what)
     {
         var clock = Stopwatch.StartNew(); while (!done()) { if (clock.Elapsed.TotalSeconds > 20) throw new Exception("FAIL odd files: waited for " + what); Avalonia.Threading.Dispatcher.UIThread.RunJobs(); Thread.Sleep(10); }

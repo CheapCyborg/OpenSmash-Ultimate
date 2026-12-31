@@ -136,7 +136,7 @@ class Settings(unittest.TestCase):
         self.assertEqual(s["name"], "Luigi")
 
     def test_always_use_the_relay(self):
-        """online_rooms_relay.txt, the game's file (runtime/net_relay.c): kept whatever lobby is chosen after it."""
+        """online_rooms_relay.txt, the game's file (engine/net_relay.c): kept whatever lobby is chosen after it."""
         path = os.path.join(self.root, "online_rooms_relay.txt")
         self.assertEqual(launcher.read_settings(self.root)["rooms_relay"], "on")   # (not asked yet)
         self.assertEqual(launcher.write_settings(self.root, {"lobby": "public", "rooms_relay": "on"})["rooms_relay"], "on")
@@ -223,7 +223,7 @@ class Settings(unittest.TestCase):
         self.assertEqual(os.path.getmtime(display), 1000000, "the same value: the file is not written again")
 
     def test_lobby_lines_as_the_game_reads_them(self):
-        # (runtime/gpu_menu.c net_load / net_save_server; the same table as tests/launcher_settings' Lobby)
+        # (engine/gpu_menu.c net_load / net_save_server; the same table as tests/launcher_settings' Lobby)
         pub = launcher.PUBLIC_LOBBY
         for line, lobby, back in (("", "public", "auto"), ("off", "offline", "off"), ("auto", "public", "auto"),
                                   ("na", "public", "auto"), ("eos", "public", "auto"), ("lan", "lan", "lan"), (pub, "public", "auto"),

@@ -1,4 +1,4 @@
-"""Run-ahead's trace (SSBU_RA_TRACE, runtime/hle_rb_core.c): the delay from a press to its picture, and
+"""Run-ahead's trace (SSBU_RA_TRACE, engine/hle_rb_core.c): the delay from a press to its picture, and
 whether run-ahead changed the game.
 
     python tools/runahead_trace.py <trace> [<reference trace>]

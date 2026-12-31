@@ -50,7 +50,7 @@ int main(void) {
 
 class SlowPresentTests(unittest.TestCase):
     def test_when_it_speaks(self):
-        source = (ROOT / 'runtime/gpu_vk.c').read_text(encoding='utf-8')
+        source = (ROOT / 'engine/gpu_vk.c').read_text(encoding='utf-8')
         start = source.index('#define PS_WINDOW')
         code = source[start:source.index('static u64 ps_t[', start)]
         with tempfile.TemporaryDirectory() as directory:
@@ -67,7 +67,7 @@ class SlowPresentTests(unittest.TestCase):
             self.assertEqual(run.returncode, 0, 'check %d is wrong' % run.returncode)
 
     def test_every_part_is_timed(self):
-        source = (ROOT / 'runtime/gpu_vk.c').read_text(encoding='utf-8')
+        source = (ROOT / 'engine/gpu_vk.c').read_text(encoding='utf-8')
         start = source.index('static void vk_present_(u64 guest, u32 width, u32 height) {')
         body = source[start:source.index('\n}\n', start)]
         order = ['ps_t[1 + PS_BEFORE]', 'vkAcquireNextImageKHR(', 'ps_t[1 + PS_ACQUIRE]', 'ps_t[1 + PS_RECORD]', 'submit(f->acquired',

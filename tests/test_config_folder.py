@@ -1,4 +1,4 @@
-"""The settings folder (runtime/hle_config.c, config_folder.h): config/ with its version.ini, made on the
+"""The settings folder (engine/hle_config.c, config_folder.h): config/ with its version.ini, made on the
 first start from WindowSmash's files in the port's folder and an ssbu-recomp install's in its build
 folder, once; and controllers.ini read in either port's schema (hle_pad.c), rewritten from
 ssbu-recomp's in this port's terms. Through tools/dev/configtest.c, on made-up folders: a new
@@ -116,19 +116,19 @@ SERVER = b'# the lobby (made up)\nlobby.example:39421\n'
 
 
 def build(folder):
-    srcs = ['tools/dev/configtest.c', 'runtime/hle_config.c', 'runtime/hle_settings.c']
+    srcs = ['tools/dev/configtest.c', 'engine/hle_config.c', 'engine/hle_settings.c']
     if os.name == 'nt':
         exe = os.path.join(folder, 'configtest.exe')
         cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, *srcs, '/Fe' + exe, '/Fo' + folder + os.sep,
                '/link', *cc.LINK_OPTIONS]
     else:
         exe = os.path.join(folder, 'configtest')
-        layer = ['runtime/linux/win32.c']   # (the platform layer)
+        layer = ['engine/linux/win32.c']   # (the platform layer)
         if sys.platform == 'darwin':
-            layer += ['runtime/macos/memory.c', 'runtime/macos/platform.c']
+            layer += ['engine/macos/memory.c', 'engine/macos/platform.c']
         else:
             layer += ['-lpthread']
-        cmd = ['clang', '-O1', '-w', '-I', 'runtime/macos/include', '-I', 'runtime/linux/include', '-I', 'runtime', *srcs, *layer,
+        cmd = ['clang', '-O1', '-w', '-I', 'engine/macos/include', '-I', 'engine/linux/include', '-I', 'engine', *srcs, *layer,
                '-lm', '-o', exe]
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     if r.returncode:

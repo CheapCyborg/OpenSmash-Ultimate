@@ -62,7 +62,7 @@ before its place, and every block matched. What is still unconfirmed after step 
 guess and is listed in romfs.unverified.txt, each block with what it holds; the install goes on
 (a player's console dumps the game already updated, so most players have only a merged base),
 with a warning: the build says how many blocks, the runtime logs it, and every crash report
-carries that line (runtime/hle_fs.c, host.c).
+carries that line (engine/hle_fs.c, host.c).
 
 The hash tree is part of the patched image too, so an update could reuse the original release's
 hashes for blocks that are the same as in that release. 13.0.5 carries a hash of its own for
@@ -1256,7 +1256,7 @@ def on_disk(path):
 
 
 def _is(a, b):
-    """One file, as runtime/hle_fs.c rom_same_path has it."""
+    """One file, as engine/hle_fs.c rom_same_path has it."""
     return a.replace("/", "\\").lower() == b.replace("/", "\\").lower()
 
 

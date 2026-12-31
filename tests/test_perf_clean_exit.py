@@ -1,4 +1,4 @@
-"""runtime/debug_perf_session.c: the session's summary (reports/perf_session.json) says clean_exit true when the game
+"""engine/debug_perf_session.c: the session's summary (reports/perf_session.json) says clean_exit true when the game
 ends by the player's or its own choice (perf_session_clean_exit: the settings menu's Quit, the settings' restart,
 svcExitProcess), false from the 30 s writes; OPENSMASH_CLEAN_EXIT=0 writes nothing there, as before."""
 from pathlib import Path
@@ -38,8 +38,8 @@ class PerfCleanExit(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='perfclean ') as tmp:
             src, exe = os.path.join(tmp, 'perfclean.c'), os.path.join(tmp, 'perfclean.exe')
             Path(src).write_text(SOURCE)
-            r = subprocess.run([cc.CLANG, '/nologo', '-D_CRT_SECURE_NO_WARNINGS', *cc.LINK_FLAGS, '/I', str(ROOT / 'runtime'), src,
-                                str(ROOT / 'runtime' / 'debug_perf_session.c'), '/Fe' + exe, '/Fo' + tmp + os.sep, '/link',
+            r = subprocess.run([cc.CLANG, '/nologo', '-D_CRT_SECURE_NO_WARNINGS', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src,
+                                str(ROOT / 'engine' / 'debug_perf_session.c'), '/Fe' + exe, '/Fo' + tmp + os.sep, '/link',
                                 *cc.LINK_OPTIONS], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             summary = os.path.join(tmp, 'reports', 'perf_session.json')
@@ -62,7 +62,7 @@ class PerfCleanExit(unittest.TestCase):
 
 class MacWindowClose(unittest.TestCase):
     def test_close_ends_as_quit(self):   # (it ended without either: a crash in the numbers, and what Metal had compiled was forgotten)
-        s = (ROOT / 'runtime' / 'macos' / 'window.m').read_text(encoding='utf-8')
+        s = (ROOT / 'engine' / 'macos' / 'window.m').read_text(encoding='utf-8')
         close = s[s.index('case SDL_EVENT_QUIT:'):]
         close = close[:close.index('ExitProcess(0);')]
         self.assertIn('perf_session_clean_exit();', close)
@@ -71,7 +71,7 @@ class MacWindowClose(unittest.TestCase):
 
 class LinuxWindowClose(unittest.TestCase):
     def test_close_ends_as_quit(self):   # (it ended without: every session closed with the window's X was a crash in the numbers, and the fight under way was lost)
-        s = (ROOT / 'runtime' / 'linux' / 'window.c').read_text(encoding='utf-8')
+        s = (ROOT / 'engine' / 'linux' / 'window.c').read_text(encoding='utf-8')
         close = s[s.index('case SDL_QUIT:'):]
         close = close[:close.index('ExitProcess(0);')]
         self.assertIn('perf_session_clean_exit();', close)

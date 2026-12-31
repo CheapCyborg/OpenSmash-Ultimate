@@ -49,7 +49,7 @@ static class PlaceEdgeChecks
 
     static void Folders(string temporary)
     {
-        string root = Path.Combine(temporary, Odd); Directory.CreateDirectory(Path.Combine(root, "runtime")); Directory.CreateDirectory(Path.Combine(root, "tools")); File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), "");
+        string root = Path.Combine(temporary, Odd); Directory.CreateDirectory(Path.Combine(root, "engine")); Directory.CreateDirectory(Path.Combine(root, "tools")); File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), "");
         var window = new MainWindow(["--project", root], temporary, enableBackgroundActions: false); window.Show();
         Check(window.Surface.Project?.Root == root && !window.Surface.HasPrompt, "folder: an install with an unusual name opens"); window.Close();
         string drive = Path.GetPathRoot(temporary)!, place = Path.Combine(temporary, "games' place");
@@ -78,7 +78,7 @@ static class PlaceEdgeChecks
         Check(CommunityPoll.Due(asked, SteadyClock.UtcNow, TimeSpan.FromMinutes(5)) && !CommunityPoll.Due(asked, SteadyClock.UtcNow, TimeSpan.FromMinutes(7)), "clock: set back by five hours, what is asked for every five minutes still is");
         pc += TimeSpan.FromHours(8); Check(CommunityPoll.Due(asked, SteadyClock.UtcNow, TimeSpan.FromHours(8)), "clock: and hours asleep are hours gone by");
 
-        string root = Path.Combine(temporary, "clock"); Directory.CreateDirectory(Path.Combine(root, "runtime")); Directory.CreateDirectory(Path.Combine(root, "tools")); File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), "");
+        string root = Path.Combine(temporary, "clock"); Directory.CreateDirectory(Path.Combine(root, "engine")); Directory.CreateDirectory(Path.Combine(root, "tools")); File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), "");
         var window = new MainWindow(["--project", root], root, enableBackgroundActions: false); window.Show(); var s = window.Surface; s.FrozenTime = 5;
         DateTime Of(string field) => (DateTime)typeof(ClassicSurface).GetField(field, Any)!.GetValue(s)!;
         s.BeginInstall(); s.ReceiveInstallLine("[1/2] Check the tools");

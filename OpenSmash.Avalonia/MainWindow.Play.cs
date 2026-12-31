@@ -107,7 +107,7 @@ public sealed partial class MainWindow
     internal static bool AsksAboutRooms = true;   // (tests: their stand-in games start unasked)
     bool _roomsJustAsked;
     /// <summary>Said once, before the first online start of OpenSmash or SSBU Arena: rooms are direct, and the others then see
-    /// the address. Until there is an answer both games relay everything (runtime/net_relay.c; SSBU Arena's rooms_relay), and
+    /// the address. Until there is an answer both games relay everything (engine/net_relay.c; SSBU Arena's rooms_relay), and
     /// so they do when it cannot be saved: the start goes on. false: turned down (Back), nothing starts and it is asked again.</summary>
     async Task<bool> RoomsAnswered(string root)
     {
@@ -120,7 +120,7 @@ public sealed partial class MainWindow
     }
 
     internal static bool AsksForController = true;   // (tests: a machine without one starts its stand-in games unasked)
-    /// <summary>The keyboard plays for nobody until it is given a player (runtime/hle_pad.c), so without a controller the game
+    /// <summary>The keyboard plays for nobody until it is given a player (engine/hle_pad.c), so without a controller the game
     /// would open and answer to nothing. Asked until one of the two is chosen; "Start anyway" is remembered.</summary>
     async Task<bool> SomethingToPlayWith(Project p)
     {

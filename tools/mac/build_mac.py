@@ -9,9 +9,9 @@ The recompiled game is the C tools/recomp.py generates into <tree>/build/{main,s
 compiles and links it, with the runtime, into <out> (default <tree>/build-mac). <tree> is a game tree, a folder with dump/ and build/ at its top: the port's
 own (the default), or another laid out the same way (tools/mac/boottest's made-up game). Files
 with exception landing
-sites (guest C++ try/catch) are compiled as C++ (see recomp.h). The runtime is runtime/*.c without
-the Direct3D 11 renderer, the POSIX parts of the Linux platform layer (runtime/linux) and the
-macOS one (runtime/macos: memory, fibers, window, the Metal renderer); it links against
+sites (guest C++ try/catch) are compiled as C++ (see recomp.h). The runtime is engine/*.c without
+the Direct3D 11 renderer, the POSIX parts of the Linux platform layer (engine/linux) and the
+macOS one (engine/macos: memory, fibers, window, the Metal renderer); it links against
 SDL3.framework (deps/SDL3) and libopus and libvpx, built from third_party/ (tools/codec_libs.py).
 The program is an app: <out>/OpenSmash.app, with SDL3.framework in it, signed (ad hoc) as a
 whole; <out>/ssbu.syms names its functions for the profiler. With --game-dll the game's modules are
@@ -429,7 +429,7 @@ def overlay_font():
     os.makedirs(GEN, exist_ok=True)
     header = os.path.join(GEN, "overlay_font.h")
     tool_src = os.path.join(HERE, "make_overlay_font.m")
-    if not needs(header, tool_src, os.path.join(REPO, "runtime", "ui_catalog.generated.h")) and overlay_font_sized(header):
+    if not needs(header, tool_src, os.path.join(REPO, "engine", "ui_catalog.generated.h")) and overlay_font_sized(header):
         return
     tool = os.path.join(GEN, "make_overlay_font")
     code, out = run([CLANG, *TARGET, "-O1", "-fobjc-arc", "-w", tool_src, "-o", tool,

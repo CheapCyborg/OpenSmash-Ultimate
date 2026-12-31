@@ -208,7 +208,7 @@ class UnverifiedFilesTests(unittest.TestCase):
                                 f'{stream} {stream * BS:#x}', '  listed stream data.arc+0x200 (0x100 bytes): hash40 0x1f00000001, '
                                 'music or a movie'])
         self.assertIn('# 3 blocks, 1 inside files the game loads', lines)
-        # (the runtime counts the lines that start with a digit: runtime/hle_fs.c rom_unverified_note)
+        # (the runtime counts the lines that start with a digit: engine/hle_fs.c rom_unverified_note)
         self.assertEqual(sum(1 for l in lines if l[:1].isdigit()), 3)
         self.assertEqual(update.report_unverified(str(self.cfg), [], BS, str(self.report)), [])
         self.assertFalse(self.report.exists())   # (every block confirmed: no report)

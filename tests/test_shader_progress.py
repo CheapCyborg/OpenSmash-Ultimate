@@ -48,12 +48,12 @@ class ProgressTests(unittest.TestCase):
             self.assertFalse(S.forget_stale_marker(root, 'g1002.01100600', log=said.append))   # (no marker at all)
             self.assertIn('g1001.01100600', said[0])
         # (the header's SPIR-V and DXBC versions are read as the game's file names have them)
-        header = (ROOT / 'runtime' / 'gpu_shader_cache.h').read_text(encoding='utf-8')
+        header = (ROOT / 'engine' / 'gpu_shader_cache.h').read_text(encoding='utf-8')
         self.assertIsNotNone(S.SPV_VERSION.search(header))
         self.assertIsNotNone(S.DXBC_VERSION.search(header))
 
     def test_dxbc_version_only_bumps_dxbc_cache(self):
-        header = (ROOT / 'runtime' / 'gpu_shader_cache.h').read_text(encoding='utf-8')
+        header = (ROOT / 'engine' / 'gpu_shader_cache.h').read_text(encoding='utf-8')
         self.assertEqual(S.cache_version(), 10)
         self.assertEqual(S.dxbc_version(), 1002)
         spv = S.SPV_VERSION.search(header)

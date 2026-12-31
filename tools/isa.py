@@ -9,7 +9,7 @@ build is arm64 and has none of this):
 
 The lifter's C asks for no extension by name: fma() (ARM's fused multiply-add, one rounding on
 every target), __builtin_roundeven and the bit counts are plain C, and half floats and TBL are
-done in software (runtime/recomp.h). So the choice is only the compile flags: CLANG_CL (tools/cc.py),
+done in software (engine/recomp.h). So the choice is only the compile flags: CLANG_CL (tools/cc.py),
 CLANG (tools/linux/toolchain.py) and opus's defines (tools/codec_libs.py). x86-64-v2 is the floor:
 below it the rounding functions become library calls too, and Windows' C runtime has no roundeven.
 
@@ -27,14 +27,14 @@ build compiles with (adopts: the folder built for today's target, and that targe
 versions' own, LEGACY_CLANG_CL and LEGACY_CLANG). No target's flags are theirs today, so such a
 folder is compiled again whole, once (tools/recomp.py's plan, tools/linux/build_linux.py's game_jobs).
 
-The program checks the processor itself before anything else of it runs (runtime/cpu_check.c): one
+The program checks the processor itself before anything else of it runs (engine/cpu_check.c): one
 built for AVX2 on a processor without it says what is missing and what to do, instead of crashing."""
 import os
 import sys
 
 TARGETS = ("avx2", "x86-64-v2")
 DEFAULT = "avx2"
-ANY = "x86-64"   # (not a target: what runtime/cpu_check.c is compiled for, so that it runs on any x86-64 processor)
+ANY = "x86-64"   # (not a target: what engine/cpu_check.c is compiled for, so that it runs on any x86-64 processor)
 # what each needs of the processor, in the names cpu_features gives
 V2 = ("sse3", "ssse3", "sse4.1", "sse4.2", "popcnt", "cx16")
 NEEDS = {"avx2": V2 + ("avx", "avx2", "fma", "bmi1", "bmi2", "lzcnt"), "x86-64-v2": V2}
@@ -77,7 +77,7 @@ def windows_features(build, present, xstate):
     """The extensions Windows says the processor has (present(PF number), xstate(): the enabled XSTATE
     mask), or None before build 19041, which cannot be asked about SSSE3 to AVX2. Windows has no flag
     for POPCNT, FMA, BMI1, BMI2 or LZCNT: every processor with SSE4.2 has POPCNT and every one with
-    AVX2 the rest (runtime/cpu_check.c asks the processor about each as the game starts)."""
+    AVX2 the rest (engine/cpu_check.c asks the processor about each as the game starts)."""
     if build < 19041:
         return None
     has = {name for pf, name in PF.items() if present(pf)}

@@ -1,4 +1,4 @@
-"""Cheaper savestates (runtime/hle_rb_state.c "the fight's state map", docs/TECHNICAL.md): what ties them into the
+"""Cheaper savestates (engine/hle_rb_state.c "the fight's state map", docs/TECHNICAL.md): what ties them into the
 runtime, read from the sources. Proven on the game headless (fight hash logs and run-ahead traces against a run
 without run-ahead, SSBU_RB_CHECKLOAD): see the PR and plan/JOURNAL.md; these checks keep the pieces in place.
 
@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def src(name):
-    return (ROOT / 'runtime' / name).read_text(encoding='utf-8')
+    return (ROOT / 'engine' / name).read_text(encoding='utf-8')
 
 
 class StateMap(unittest.TestCase):
@@ -82,7 +82,7 @@ class Cooling(unittest.TestCase):
 
 
 class Owners(unittest.TestCase):
-    """The state map by owner (runtime/hle_rb_map.c): jemalloc's entry points hooked, the census, the sites left out
+    """The state map by owner (engine/hle_rb_map.c): jemalloc's entry points hooked, the census, the sites left out
     and their live blocks kept with each state."""
     def test_hooks_and_list(self):
         m, fs = src('hle_rb_map.c'), src('hle_fs.c')

@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 
 namespace OpenSmash.Launcher
 {
-    // A connected pad as the game sees it: SDL's name, type and GUID (runtime/hle_pad.c sdl_open), so the section the
+    // A connected pad as the game sees it: SDL's name, type and GUID (engine/hle_pad.c sdl_open), so the section the
     // remap page writes is the one the game picks for it.
     internal sealed record PadDevice(uint Id, string Name, string Type, string Guid);
 

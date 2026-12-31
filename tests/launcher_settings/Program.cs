@@ -157,7 +157,7 @@ static partial class Tests
         Check(ShaderCache.RebuildTargets(repo).Count == 0, "rebuild: a second run finds nothing");
     }
 
-    // online_server.txt's lines as the game's settings menu reads and writes them (runtime/gpu_menu.c net_load / net_save_server)
+    // online_server.txt's lines as the game's settings menu reads and writes them (engine/gpu_menu.c net_load / net_save_server)
     static void Lobby()
     {
         string pub = SettingDefaults.PublicLobby;
@@ -208,7 +208,7 @@ static partial class Tests
             Check(SettingDefaults.RegionShown(install, "auto") == "lobby.example:39421" && SettingDefaults.RegionShown(install, "eu") == "lobby.example:39421", "an install's own official server is shown instead");
         }
         finally { try { Directory.Delete(install, true); } catch (IOException) { } }
-        Check(SettingDefaults.Renderer("d3d11") == "auto" && SettingDefaults.Renderer("DX11") == "direct3d11" && SettingDefaults.Renderer("vk") == "vulkan", "renderer names as runtime/renderer.h");
+        Check(SettingDefaults.Renderer("d3d11") == "auto" && SettingDefaults.Renderer("DX11") == "direct3d11" && SettingDefaults.Renderer("vk") == "vulkan", "renderer names as engine/renderer.h");
     }
 
     // The Online rows (OpenSmash.Core.OnlineSettings): the official lobby hides AND resets the lobby code, the server of
@@ -371,7 +371,7 @@ static partial class Tests
         }
     }
 
-    // One source of truth with the game's settings menu (Esc): the launcher writes a key as runtime/hle_settings.c does
+    // One source of truth with the game's settings menu (Esc): the launcher writes a key as engine/hle_settings.c does
     // (in place, comment and unknown keys kept, line ends kept, nothing written when unchanged), shows the renderer the
     // game will start with (#429's renderer_menu), and reads the files again when the game (or anyone) changed them.
     static void SameFilesAsTheGame(string repo)
@@ -574,7 +574,7 @@ static partial class Tests
         }
     }
 
-    // A game started again from its settings (runtime/hle_settings.c settings_restart) is a new process with the same output,
+    // A game started again from its settings (engine/hle_settings.c settings_restart) is a new process with the same output,
     // after the first has ended: its lines go on into play.log, and the game's end (GameFolder.Ended, where the launcher
     // sends a crash report) is the restarted game's. (proc's Exited came with the first's: the report was looked for, and
     // play.log read, at "[settings] starting the game again".) A made-up game: cmd scripts, the second started by the first.

@@ -1,9 +1,9 @@
 /* Offline checks of the test-run tools (docs/TESTING-RUNS.md), on made-up sequences and numbers:
- * SSBU_SEQ's parser and step machine (runtime/hle_input_seq.c), the arithmetic of SSBU_SPEED and
- * SSBU_SKIP_MOVIES (runtime/testrun.h) and the game address table's mapping (runtime/game_addr.h).
+ * SSBU_SEQ's parser and step machine (engine/hle_input_seq.c), the arithmetic of SSBU_SPEED and
+ * SSBU_SKIP_MOVIES (engine/testrun.h) and the game address table's mapping (engine/game_addr.h).
  * Plain C, no runtime: any compiler.
  *
- *   clang -I runtime tools/dev/testruntest.c runtime/hle_input_seq.c -o testruntest && ./testruntest
+ *   clang -I runtime tools/dev/testruntest.c engine/hle_input_seq.c -o testruntest && ./testruntest
  *
  * Prints "<n> checks, 0 failed" and exits 0 when every check passes; "testruntest <file>" only
  * reads the sequence in the file. tests/test_test_runs.py builds and runs it. */
@@ -11,9 +11,9 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "../../runtime/game_addr.h"
-#include "../../runtime/input_seq.h"
-#include "../../runtime/testrun.h"
+#include "../../engine/game_addr.h"
+#include "../../engine/input_seq.h"
+#include "../../engine/testrun.h"
 
 static int failures, checks;
 #define CHECK(cond, ...) do { checks++; if (!(cond)) { failures++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)

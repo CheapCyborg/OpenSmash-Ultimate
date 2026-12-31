@@ -50,7 +50,7 @@ if(args.Contains("--moves"))
 if(args.Contains("--pad-faults"))
 {   // (only a controller while something else happens, PadFaultChecks.cs)
     string only=Directory.CreateTempSubdirectory("opensmash-pad-faults-").FullName;
-    Directory.CreateDirectory(Path.Combine(only,"runtime"));Directory.CreateDirectory(Path.Combine(only,"tools"));File.WriteAllText(Path.Combine(only,"tools","os_mods.py"),"");
+    Directory.CreateDirectory(Path.Combine(only,"engine"));Directory.CreateDirectory(Path.Combine(only,"tools"));File.WriteAllText(Path.Combine(only,"tools","os_mods.py"),"");
     AppBuilder.Configure<App>().With(OpenSmash.Program.OwnFont).UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions{UseHeadlessDrawing=false}).SetupWithoutStarting();
     try{PadFaultChecks.Run(only);}finally{Directory.Delete(only,true);}
     return;
@@ -58,7 +58,7 @@ if(args.Contains("--pad-faults"))
 if(args.Contains("--odd-pads"))
 {   // (only controllers that are not one healthy one, OddPadChecks.cs)
     string only=Directory.CreateTempSubdirectory("opensmash-odd-pads-").FullName;
-    Directory.CreateDirectory(Path.Combine(only,"runtime"));Directory.CreateDirectory(Path.Combine(only,"tools"));File.WriteAllText(Path.Combine(only,"tools","os_mods.py"),"");
+    Directory.CreateDirectory(Path.Combine(only,"engine"));Directory.CreateDirectory(Path.Combine(only,"tools"));File.WriteAllText(Path.Combine(only,"tools","os_mods.py"),"");
     AppBuilder.Configure<App>().With(OpenSmash.Program.OwnFont).UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions{UseHeadlessDrawing=false}).SetupWithoutStarting();
     try{OddPadChecks.Run(only);}finally{Directory.Delete(only,true);}
     return;
@@ -80,7 +80,7 @@ if(args.Contains("--odd-rooms"))
 if(args.Contains("--pad-menu"))
 {   // (only the launcher's menus with a controller, PadMenuChecks.cs)
     string only=Directory.CreateTempSubdirectory("opensmash-pad-menu-").FullName;
-    Directory.CreateDirectory(Path.Combine(only,"runtime"));Directory.CreateDirectory(Path.Combine(only,"tools"));File.WriteAllText(Path.Combine(only,"tools","os_mods.py"),"");
+    Directory.CreateDirectory(Path.Combine(only,"engine"));Directory.CreateDirectory(Path.Combine(only,"tools"));File.WriteAllText(Path.Combine(only,"tools","os_mods.py"),"");
     AppBuilder.Configure<App>().With(OpenSmash.Program.OwnFont).UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions{UseHeadlessDrawing=false}).SetupWithoutStarting();
     try{PadMenuChecks.Run(only);SettingsChecks.Run(only);}finally{Directory.Delete(only,true);}
     return;
@@ -187,7 +187,7 @@ if(args.Contains("--keyboard"))
 {   // (only the keyboard on Controls, KeyboardChecks.cs)
     string only=Directory.CreateTempSubdirectory("opensmash-keyboard-").FullName;
     AppBuilder.Configure<App>().With(OpenSmash.Program.OwnFont).UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions{UseHeadlessDrawing=false}).SetupWithoutStarting();
-    foreach(string folder in new[]{"tools","runtime","build","mods","config"})Directory.CreateDirectory(Path.Combine(only,folder));
+    foreach(string folder in new[]{"tools","engine","build","mods","config"})Directory.CreateDirectory(Path.Combine(only,folder));
     File.WriteAllText(Path.Combine(only,"tools","os_mods.py"),"");
     try{KeyboardChecks.Run(only);}finally{Directory.Delete(only,true);}
     return;
@@ -241,7 +241,7 @@ if(args.Contains("--access"))
 if(args.Contains("--arena"))
 {   // (only SSBU Arena's pages, ArenaChecks.cs; its pictures go to the folder named after it)
     string only=Directory.CreateTempSubdirectory("opensmash-arena-").FullName;
-    Directory.CreateDirectory(Path.Combine(only,"runtime"));Directory.CreateDirectory(Path.Combine(only,"tools"));File.WriteAllText(Path.Combine(only,"tools","os_mods.py"),"");
+    Directory.CreateDirectory(Path.Combine(only,"engine"));Directory.CreateDirectory(Path.Combine(only,"tools"));File.WriteAllText(Path.Combine(only,"tools","os_mods.py"),"");
     var built=new Project(only,Project.CurrentPlatform);Directory.CreateDirectory(Path.GetDirectoryName(built.GameExecutable)!);File.WriteAllText(built.GameExecutable,"synthetic test fixture");
     AppBuilder.Configure<App>().With(OpenSmash.Program.OwnFont).UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions{UseHeadlessDrawing=false}).SetupWithoutStarting();
     try{ArenaChecks.Run(only,args[^1]=="--arena"?null:args[^1]);SettingsChecks.HeadingsLeave(only,args[^1]=="--arena"?null:args[^1]);}finally{Directory.Delete(only,true);}
@@ -250,7 +250,7 @@ if(args.Contains("--arena"))
 if(args.Contains("--ranked"))
 {   // (only the player's rank on Ranked's page, RankChecks.cs; its pictures go to the folder named after it)
     string only=Directory.CreateTempSubdirectory("opensmash-ranked-").FullName;
-    Directory.CreateDirectory(Path.Combine(only,"runtime"));Directory.CreateDirectory(Path.Combine(only,"tools"));File.WriteAllText(Path.Combine(only,"tools","os_mods.py"),"");
+    Directory.CreateDirectory(Path.Combine(only,"engine"));Directory.CreateDirectory(Path.Combine(only,"tools"));File.WriteAllText(Path.Combine(only,"tools","os_mods.py"),"");
     var built=new Project(only,Project.CurrentPlatform);Directory.CreateDirectory(Path.GetDirectoryName(built.GameExecutable)!);File.WriteAllText(built.GameExecutable,"synthetic test fixture");
     AppBuilder.Configure<App>().With(OpenSmash.Program.OwnFont).UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions{UseHeadlessDrawing=false}).SetupWithoutStarting();
     try{RankChecks.Run(only,args[^1]=="--ranked"?null:args[^1]);}finally{Directory.Delete(only,true);}
@@ -416,7 +416,7 @@ static void Check(bool condition, string message)
 string root = Path.Combine(Path.GetTempPath(), "OpenSmash desktop test ' & space " + Guid.NewGuid().ToString("N"));
 // (v0.5.5) a setup error report made by a check is written beside the test's folders, never sent (SetupReportChecks.cs)
 Environment.SetEnvironmentVariable(SetupReport.TestVariable,Path.Combine(root,"setup_report_test.json"));
-Directory.CreateDirectory(Path.Combine(root, "runtime"));
+Directory.CreateDirectory(Path.Combine(root, "engine"));
 Directory.CreateDirectory(Path.Combine(root, "tools"));
 File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), "");
 try
@@ -866,7 +866,7 @@ try
     Check(moved.Surface.IsFirstRun,"moving the launcher to an empty folder shows download setup, regardless of working directory");moved.Close();
     var local=new MainWindow([],root,enableBackgroundActions:false);
     Check(local.Surface.CurrentView=="play","placing the launcher beside a built game shows the regular launcher");local.Close();
-    string fresh=Path.Combine(root,"new-project");Directory.CreateDirectory(Path.Combine(fresh,"runtime"));Directory.CreateDirectory(Path.Combine(fresh,"tools"));File.WriteAllText(Path.Combine(fresh,"tools","os_mods.py"),"");
+    string fresh=Path.Combine(root,"new-project");Directory.CreateDirectory(Path.Combine(fresh,"engine"));Directory.CreateDirectory(Path.Combine(fresh,"tools"));File.WriteAllText(Path.Combine(fresh,"tools","os_mods.py"),"");
     var unbuilt=new MainWindow([],fresh,enableBackgroundActions:false);
     Check(unbuilt.Surface.CurrentView=="installer:setup","placing the launcher beside an unbuilt project shows the installer");unbuilt.Close();
     ChangeChecks.Controller(root);

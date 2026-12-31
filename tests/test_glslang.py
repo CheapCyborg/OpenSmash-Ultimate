@@ -29,7 +29,7 @@ class GlslangTests(unittest.TestCase):
         if not glslang_lib.build(cls.dll, log=lambda *_: None):
             raise AssertionError('ssbu_glslang.dll did not build')
         cls.exe = os.path.join(cls.folder, 'glslangtest.exe')
-        r = subprocess.run([cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, 'tools/dev/glslangtest.c', 'runtime/gpu_shader.c',
+        r = subprocess.run([cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, 'tools/dev/glslangtest.c', 'engine/gpu_shader.c',
                             '/Fe' + cls.exe, '/Fo' + cls.folder + os.sep, '/link', *cc.LINK_OPTIONS, 'd3dcompiler.lib'],
                            cwd=ROOT, capture_output=True, text=True)
         if r.returncode:

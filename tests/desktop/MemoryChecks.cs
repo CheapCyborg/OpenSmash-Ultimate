@@ -63,7 +63,7 @@ static class MemoryChecks
     static void Measure(bool large, bool detail)
     {
         string root = Path.Combine(Path.GetTempPath(), "OpenSmash memory " + Guid.NewGuid().ToString("N"));
-        foreach (string d in new[] { "tools", "runtime", "build" }) Directory.CreateDirectory(Path.Combine(root, d));
+        foreach (string d in new[] { "tools", "engine", "build" }) Directory.CreateDirectory(Path.Combine(root, d));
         File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), ""); File.WriteAllText(Path.Combine(root, "display.ini"), "volume = 4\n");
         string game = new Project(root, Project.CurrentPlatform).GameExecutable; Directory.CreateDirectory(Path.GetDirectoryName(game)!); File.WriteAllText(game, "stand-in");
         MenuSounds.Heard = _ => { };

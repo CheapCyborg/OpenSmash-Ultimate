@@ -1,4 +1,4 @@
-"""runtime/gpu_vk_leftovers.h: the half-written pipeline cache files of games cut short go, and nothing else in the shader
+"""engine/gpu_vk_leftovers.h: the half-written pipeline cache files of games cut short go, and nothing else in the shader
 cache does. Made-up files in a folder of its own, no game files."""
 from pathlib import Path
 import os
@@ -44,7 +44,7 @@ class Leftovers(unittest.TestCase):
         d = temp.name
         src, cls.exe = Path(d, 't.c'), Path(d, 't.exe')
         src.write_text(SOURCE)
-        made = subprocess.run([cc.CLANG, '/nologo', '/W3', '/WX', *cc.LINK_FLAGS, '/I' + str(ROOT / 'runtime'), str(src), '/Fo' + d + os.sep,
+        made = subprocess.run([cc.CLANG, '/nologo', '/W3', '/WX', *cc.LINK_FLAGS, '/I' + str(ROOT / 'engine'), str(src), '/Fo' + d + os.sep,
                                '/Fe' + str(cls.exe), '/link', *cc.LINK_OPTIONS], capture_output=True, text=True)
         assert made.returncode == 0, made.stdout + made.stderr
 
@@ -108,7 +108,7 @@ class Leftovers(unittest.TestCase):
                 self.assertEqual(self.names(), set())
 
     def test_the_name_is_the_one_the_save_writes(self):
-        text = (ROOT / 'runtime' / 'gpu_vk.c').read_text(encoding='utf-8')
+        text = (ROOT / 'engine' / 'gpu_vk.c').read_text(encoding='utf-8')
         self.assertIn('"%s/vulkan_%04x_%04x.pipelines", cache_dir()', text)
         self.assertIn('snprintf(tmp, sizeof tmp, "%s.%lu.tmp", pipeline_cache_path, GetCurrentProcessId());', text)
 

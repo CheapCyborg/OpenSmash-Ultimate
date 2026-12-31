@@ -1,4 +1,4 @@
-"""runtime/rb_dcdefer.h: SSBU_RB_DCDEFER's page bits (kernel.c). Pages the game gives back in a rollback fight stay
+"""engine/rb_dcdefer.h: SSBU_RB_DCDEFER's page bits (kernel.c). Pages the game gives back in a rollback fight stay
 committed (KEPT); a page given back in the fight (ZERO) is cleared when the game maps it anew, also when a load
 brought back a frame from before an earlier clear; at the fight's end the KEPT pages not mapped again are
 decommitted (=2: they stay). Made-up page numbers and a made-up memory map, no game files."""
@@ -149,7 +149,7 @@ class DcDeferBits(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='dcdefer ') as tmp:
             src, exe = os.path.join(tmp, 'dcdefer.c'), os.path.join(tmp, 'dcdefer.exe')
             Path(src).write_text(SOURCE)
-            r = subprocess.run([cc.CLANG, '/nologo', *cc.LINK_FLAGS, '/I', str(ROOT / 'runtime'), src, '/Fe' + exe,
+            r = subprocess.run([cc.CLANG, '/nologo', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src, '/Fe' + exe,
                                 '/Fo' + tmp + os.sep, '/link', *cc.LINK_OPTIONS], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             r = subprocess.run([exe], capture_output=True, text=True, timeout=30)
@@ -159,7 +159,7 @@ class DcDeferBits(unittest.TestCase):
 class BeforeTheFight(unittest.TestCase):
     """hle_rb_core.c SSBU_RB_DCDEFER_PRE: on before the set-up's copy (its threads read while the guest's run), the
     fight takes it over, a set-up no fight follows lets it go (read from the source: the copies need the game)."""
-    source = (ROOT / 'runtime' / 'hle_rb_core.c').read_text(encoding='utf-8')
+    source = (ROOT / 'engine' / 'hle_rb_core.c').read_text(encoding='utf-8')
 
     def body(self, head):
         a = self.source.index(head)
@@ -184,9 +184,9 @@ class BeforeTheFight(unittest.TestCase):
 class DcDeferAllSource(unittest.TestCase):
     """SSBU_DCDEFER_ALL's wiring, checked against the sources (the give-backs need the game)."""
     def test_wiring(self):
-        k = (ROOT / 'runtime' / 'kernel.c').read_text(encoding='utf-8')
-        st = (ROOT / 'runtime' / 'hle_rb_state.c').read_text(encoding='utf-8')
-        core = (ROOT / 'runtime' / 'hle_rb_core.c').read_text(encoding='utf-8')
+        k = (ROOT / 'engine' / 'kernel.c').read_text(encoding='utf-8')
+        st = (ROOT / 'engine' / 'hle_rb_state.c').read_text(encoding='utf-8')
+        core = (ROOT / 'engine' / 'hle_rb_core.c').read_text(encoding='utf-8')
         self.assertIn('getenv("SSBU_DCDEFER_ALL")', k)
         self.assertIn("dcd_all = !(e && *e == '0')", k)                       # on unless 0
         self.assertIn('dcd_keep_policy(dcd_mode, fight, dcd_all, dcd_held', k)

@@ -133,7 +133,7 @@ static class OddAnswerChecks
 
     static void Made(string root)
     {
-        foreach (string d in new[] { "tools", "runtime", "config", "build" }) Directory.CreateDirectory(Path.Combine(root, d));
+        foreach (string d in new[] { "tools", "engine", "config", "build" }) Directory.CreateDirectory(Path.Combine(root, d));
         File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), "");
         string exe = new Project(root, Project.CurrentPlatform).GameExecutable; Directory.CreateDirectory(Path.GetDirectoryName(exe)!); File.WriteAllText(exe, "stand-in");
     }

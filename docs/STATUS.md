@@ -70,6 +70,6 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
 
 ## Next action
 
-B1's moves: `runtime/` becomes `engine/`, then its folders, then the check of which folder may include which. The owner's answers: the app
-knows an install by `engine/` alone, no fallback to `runtime/`; the folders stay simple; today's wrong includes go on a list, in batches, that may
+B1's moves: `engine/` becomes `engine/`, then its folders, then the check of which folder may include which. The owner's answers: the app
+knows an install by `engine/` alone, no fallback to `engine/`; the folders stay simple; today's wrong includes go on a list, in batches, that may
 only get shorter; Windows and Linux first, macOS kept in mind. Still open from A2: runs on an AMD card, a two-card laptop and a Steam Deck.

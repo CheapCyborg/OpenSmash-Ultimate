@@ -1,7 +1,7 @@
 /* Real Windows overlay atlas and quads, without a device, window, or game. */
 #include <assert.h>
 #include <math.h>
-#include "../../runtime/gpu_overlay.c"
+#include "../../engine/gpu_overlay.c"
 
 int menu_visible(void) { return 0; }
 int menu_tab_visible(void) { return 0; }

@@ -368,7 +368,7 @@ int4 tld_(int4 v, uint k) { float s = tsc_(k); return int4(tc_(v.x, s), tc_(v.y,
     @unittest.skipUnless(PACK.exists(), 'no dump/aot/programs.pack (tools/shader_aot.py --dry makes it)')
     def test_pack_sample(self):
         exe = os.path.join(self.folder, 'glslangtest.exe')
-        r = subprocess.run([cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, 'tools/dev/glslangtest.c', 'runtime/gpu_shader.c',
+        r = subprocess.run([cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, 'tools/dev/glslangtest.c', 'engine/gpu_shader.c',
                             '/Fe' + exe, '/Fo' + self.folder + os.sep, '/link', *cc.LINK_OPTIONS, 'd3dcompiler.lib'], cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         for exact, by in itertools.product('01', ('glslang', 'own')):   # (other cards' text, AMD's)

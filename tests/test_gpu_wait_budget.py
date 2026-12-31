@@ -1,4 +1,4 @@
-"""runtime/gpu_wait_budget.h: a frame's waits for new shaders and pipelines (gpu_vk.c) share one
+"""engine/gpu_wait_budget.h: a frame's waits for new shaders and pipelines (gpu_vk.c) share one
 budget, each wait also kept to its own cap, and a new frame starts with the whole budget again."""
 from pathlib import Path
 import os
@@ -44,7 +44,7 @@ class WaitBudget(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='waitbudget ') as tmp:
             src, exe = os.path.join(tmp, 'waitbudget.c'), os.path.join(tmp, 'waitbudget.exe')
             Path(src).write_text(SOURCE)
-            r = subprocess.run([cc.CLANG, '/nologo', *cc.LINK_FLAGS, '/I', str(ROOT / 'runtime'), src, '/Fe' + exe,
+            r = subprocess.run([cc.CLANG, '/nologo', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src, '/Fe' + exe,
                                 '/Fo' + tmp + os.sep, '/link', *cc.LINK_OPTIONS], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             r = subprocess.run([exe], capture_output=True, text=True, timeout=30)

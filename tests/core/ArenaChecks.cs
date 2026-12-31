@@ -213,7 +213,7 @@ static class ArenaChecks
         public string SumsExe;                       // null: the right one
         public bool NoSums;
         string Sha(byte[] b) => Convert.ToHexString(SHA256.HashData(b)).ToLowerInvariant();
-        public string Manifest => "{\"version\":\"0.2.80\",\"commit\":\"" + new string('b', 40) + "\",\"launcher\":{\"file\":\"SSBU-Arena.exe\",\"sha256\":\"" + Sha(Exe) + "\"},\"runtime\":{\"file\":\"r.zip\",\"sha256\":\"" + new string('0', 64) + "\"}}";
+        public string Manifest => "{\"version\":\"0.2.80\",\"commit\":\"" + new string('b', 40) + "\",\"launcher\":{\"file\":\"SSBU-Arena.exe\",\"sha256\":\"" + Sha(Exe) + "\"},\"engine\":{\"file\":\"r.zip\",\"sha256\":\"" + new string('0', 64) + "\"}}";
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage rq, CancellationToken cancel)
         {

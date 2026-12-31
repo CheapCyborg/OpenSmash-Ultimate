@@ -3,7 +3,7 @@
     python tools/latency_trace.py <trace> [--game G] [--json]
     python tools/latency_trace.py --calibrate <trace> <pictures> <reference trace> <reference pictures>
 
-<trace>: SSBU_LAT_TRACE of a run (runtime/ipc_vi.c). Every line carries the game's own logic frame (its frame counter,
+<trace>: SSBU_LAT_TRACE of a run (engine/ipc_vi.c). Every line carries the game's own logic frame (its frame counter,
 read on the thread that reads the pads or submits the work), never a count of pictures shown, so two runs, two back
 ends or two display modes are compared frame for frame whatever their pacing:
   R <ms> <ms of the refresh>                 a refresh signalled to the game (low_latency holds it after the refresh)
@@ -13,7 +13,7 @@ ends or two display modes are compared frame for frame whatever their pacing:
   S <ms before present> <ms after> <shown> <fight frame> <logic frame now> <picture's logic frame> <known>
   C <ms> <logic frame> <status> <motion>     the first fighter's status or motion changed (with SSBU_FIGHT_HASH)
 A picture's logic frame is the frame the game was on when it submitted the last draw into the target shown
-(runtime/gpu.c), noted when the back end composes it: how old what is on screen is, measured, not inferred.
+(engine/gpu.c), noted when the back end composes it: how old what is on screen is, measured, not inferred.
 
 What it gives (fight frames only):
 - picture age: present time minus the pad read of the picture's logic frame, in ms and in frames of 1/60 s, and how

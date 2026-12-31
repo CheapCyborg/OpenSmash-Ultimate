@@ -1,5 +1,5 @@
 """Linux: a write that faults reaches the handlers registered with AddVectoredExceptionHandler
-(runtime/linux/win32.c rt_veh_fault, called by host.c's signal handler), as the rollback's state map
+(engine/linux/win32.c rt_veh_fault, called by host.c's signal handler), as the rollback's state map
 needs: the one that knows the page opens it and the write goes on, with errno and the last error as
 they were; an address no handler knows is left to the crash report. Nothing on that way allocates.
 And VirtualQuery's two ways, the kernel's PROCMAP_QUERY and /proc/self/maps read by hand, give the
@@ -111,8 +111,8 @@ class FaultHandlerTests(unittest.TestCase):
     def test_a_fault_reaches_the_handlers_and_a_crash_stays_one(self):
         with tempfile.TemporaryDirectory() as d:
             src, exe = Path(d, 't.c'), Path(d, 't')
-            src.write_text('#include <setjmp.h>\n' + SRC % (ROOT / 'runtime' / 'linux' / 'win32.c'))
-            r = subprocess.run(['clang', '-O1', '-w', '-D_GNU_SOURCE', '-I', str(ROOT / 'runtime' / 'macos' / 'include'), '-I', str(ROOT / 'runtime' / 'linux' / 'include'), '-I', str(ROOT / 'runtime'),
+            src.write_text('#include <setjmp.h>\n' + SRC % (ROOT / 'engine' / 'linux' / 'win32.c'))
+            r = subprocess.run(['clang', '-O1', '-w', '-D_GNU_SOURCE', '-I', str(ROOT / 'engine' / 'macos' / 'include'), '-I', str(ROOT / 'engine' / 'linux' / 'include'), '-I', str(ROOT / 'engine'),
                                 str(src), '-lpthread', '-o', str(exe)], capture_output=True, text=True, timeout=120)
             self.assertEqual(r.returncode, 0, r.stderr)
             r = subprocess.run([str(exe)], capture_output=True, text=True, timeout=60)

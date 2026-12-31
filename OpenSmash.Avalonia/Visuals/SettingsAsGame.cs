@@ -1,4 +1,4 @@
-// display.ini as the game reads it (runtime/gpu_display.c load_once, ipc_audio.c audio_master_volume): a value written by hand or by
+// display.ini as the game reads it (engine/gpu_display.c load_once, ipc_audio.c audio_master_volume): a value written by hand or by
 // another version shows in Settings as what the game does with it, a list's in the spelling the list has. Only shown: the file keeps
 // its own words until the row is changed.
 using System.Globalization;

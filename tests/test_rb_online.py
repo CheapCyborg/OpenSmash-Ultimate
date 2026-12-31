@@ -1,4 +1,4 @@
-"""Rollback netplay in the game's own Online mode (SSBU_RB_NET=online: runtime/hle_rb_core.c "the game's Online
+"""Rollback netplay in the game's own Online mode (SSBU_RB_NET=online: engine/hle_rb_core.c "the game's Online
 mode", docs/MULTIPLAYER.md "Rollback in Online mode"): what ties it into the runtime, read from the sources.
 Proven on the game headless (two games on one PC, Quickplay through the Online menu against a local lobby with the
 NEX game server: both reach the fight, the final fight hashes of both games identical frame by frame, the results
@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def src(name):
-    return (ROOT / 'runtime' / name).read_text(encoding='utf-8')
+    return (ROOT / 'engine' / name).read_text(encoding='utf-8')
 
 
 class OnlineMatch(unittest.TestCase):

@@ -1,8 +1,8 @@
 """The instruction set the game is compiled for (tools/isa.py): which one, from made-up processors and
 SSBU_ISA; the build folder's record, and a change of it building again; each one's flags, and what the
-compilers make of them (runtime/cpu_check.h's bits); opus without its AVX2 code at x86-64-v2. Then,
+compilers make of them (engine/cpu_check.h's bits); opus without its AVX2 code at x86-64-v2. Then,
 where this machine can build and run x86-64 code (Windows and Linux on x86-64; Rosetta on a Mac):
-runtime/cpu_check.c compiled for any x86-64 processor and run before main, and hand-assembled
+engine/cpu_check.c compiled for any x86-64 processor and run before main, and hand-assembled
 instruction words lifted (tools/lift.py) and compiled at x86-64-v2 - no AVX instruction, the same
 results as at avx2, and fma() exactly rounded. Made-up processors and instruction words only."""
 from fractions import Fraction
@@ -24,7 +24,7 @@ import time
 import unittest
 
 ROOT = Path(__file__).resolve().parent.parent
-RUNTIME = ROOT / 'runtime'
+RUNTIME = ROOT / 'engine'
 sys.path.insert(0, str(ROOT / 'tools'))
 import cc  # noqa: E402
 import codec_libs  # noqa: E402
@@ -233,7 +233,7 @@ class BuildIsCurrentTests(unittest.TestCase):
 
 # ---- the flags -----------------------------------------------------------------------------------
 def cpu_bits():
-    """runtime/cpu_check.h: macro -> its RT_CPU_ bit, and the bits by name."""
+    """engine/cpu_check.h: macro -> its RT_CPU_ bit, and the bits by name."""
     text = (RUNTIME / 'cpu_check.h').read_text(encoding='utf-8')
     bits = {name: 1 << int(n) for name, n in re.findall(r'#define RT_CPU_(\w+)\s+\(1u << (\d+)\)', text)}
     return {macro: bits[name] for macro, name in re.findall(r'#ifdef (\w+)\n\s+\| RT_CPU_(\w+)', text)}, bits
@@ -254,7 +254,7 @@ HAVE_CLANG_CL = os.name == 'nt' and (os.path.exists(cc.CLANG) or shutil.which(cc
 class FlagTests(unittest.TestCase):
     def test_flag_sets(self):
         every = [f for flags in (*isa.CLANG_CL.values(), *isa.CLANG.values()) for f in flags]
-        self.assertNotIn('-mf16c', every)   # (half floats are done in software: runtime/recomp.h)
+        self.assertNotIn('-mf16c', every)   # (half floats are done in software: engine/recomp.h)
         self.assertEqual(isa.CLANG_CL['avx2'], ('/arch:AVX2', '-mfma', '-mno-movbe', '-mno-f16c'))
         self.assertEqual(isa.CLANG['avx2'], ('-mavx2', '-mfma', '-mbmi', '-mbmi2', '-mlzcnt', '-mpopcnt'))
         self.assertEqual(isa.CLANG_CL['x86-64-v2'], ('/clang:-march=x86-64-v2',))
@@ -300,7 +300,7 @@ class FlagTests(unittest.TestCase):
 
     def test_what_the_compilers_make_of_them(self):
         """Each target's macros as clang (Linux) and clang-cl (Windows) define them, and the processor check's
-        bits (runtime/cpu_check.h) they make: x86-64-v2 exactly RT_CPU_V2; avx2 what isa.NEEDS says, on both;
+        bits (engine/cpu_check.h) they make: x86-64-v2 exactly RT_CPU_V2; avx2 what isa.NEEDS says, on both;
         nothing for the check itself."""
         if not CLANG and not HAVE_CLANG_CL:
             self.skipTest('no clang')

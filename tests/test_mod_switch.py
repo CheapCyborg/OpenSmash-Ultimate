@@ -1,6 +1,6 @@
 """Every mod's switch and ARCropolis' code patches' (mods/mods.json), as the game's settings menu,
 the launcher and the build see them:
-  - runtime/mod_switch.h and runtime/mod_diff.h through tools/dev/modswitchtest.c (mods.json read in
+  - engine/mod_switch.h and engine/mod_diff.h through tools/dev/modswitchtest.c (mods.json read in
     its order, with titles and escapes; the code patches' rule; what differs between two mod sets);
   - tools/os_mods.py: "switch" (the menu's: mods.json only, an apply asked for the next start), "--all",
     enable/disable of ":code_patches" (the launcher's, no apply), and the code patches' rule;

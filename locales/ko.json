@@ -1823,7 +1823,7 @@
     "Accept Microsoft's license terms in Options before installing the compiler, or install the build tools yourself first.": "컴파일러를 설치하기 전에 옵션에서 Microsoft 라이선스 조건에 동의하거나, 먼저 빌드 도구를 직접 설치하세요.",
     "The project was installed. Setup can continue in this window.": "프로젝트를 설치했습니다. 이 창에서 설치를 계속할 수 있습니다.",
     "The installed launcher did not start.": "설치된 런처가 시작되지 않았습니다.",
-    "Choose the OpenSmash project folder containing tools and runtime.": "tools와 runtime이 들어 있는 OpenSmash 폴더를 선택하세요.",
+    "Choose the OpenSmash project folder containing tools and engine.": "tools와 engine이 들어 있는 OpenSmash 폴더를 선택하세요.",
     "Choose an OpenSmash project folder first.": "먼저 OpenSmash 폴더를 선택하세요.",
     "Choose OpenSmash project": "OpenSmash 폴더 선택",
     "Choose where to create the OpenSmash folder": "OpenSmash 폴더를 만들 위치 선택",

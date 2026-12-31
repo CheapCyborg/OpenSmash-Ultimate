@@ -1,10 +1,10 @@
-/* Offline checks of the rollback ring (runtime/hle_rollback_ring.c) and of the write watch the
- * kernel shares between it and the renderer (runtime/kernel.c, kernel_watch.h), on made-up memory
+/* Offline checks of the rollback ring (engine/hle_rollback_ring.c) and of the write watch the
+ * kernel shares between it and the renderer (engine/kernel.c, kernel_watch.h), on made-up memory
  * mapped through the kernel's system calls, with no game.
  *
  *   Windows: clang-cl /nologo /O1 tools\dev\ringtest.c /Febuild\ringtest.exe   (with cc.BASE_CFLAGS; /link /HIGHENTROPYVA:NO)
- *   Linux:   clang -O1 -I runtime/macos/include -I runtime/linux/include -I runtime tools/dev/ringtest.c runtime/linux/win32.c -lpthread -o build/ringtest
- *   macOS:   the same with runtime/macos/memory.c and runtime/macos/platform.c in place of -lpthread
+ *   Linux:   clang -O1 -I engine/macos/include -I engine/linux/include -I runtime tools/dev/ringtest.c engine/linux/win32.c -lpthread -o build/ringtest
+ *   macOS:   the same with engine/macos/memory.c and engine/macos/platform.c in place of -lpthread
  *
  *   SSBU_ROLLBACK_RING=4 SSBU_MAP_GUARD=1 ringtest
  *       the switch read (4 frames), the ring's frame end handler registered outside the fight
@@ -30,9 +30,9 @@
  *
  * Prints "<n> checks, 0 failed" and exits 0 when every check passes (tests/test_rollback_ring.py). */
 #include <stdarg.h>
-#include "../../runtime/kernel.c"
-#include "../../runtime/hle_rollback_ring.c"
-#include "../../runtime/clock.h"
+#include "../../engine/kernel.c"
+#include "../../engine/hle_rollback_ring.c"
+#include "../../engine/clock.h"
 #ifndef _WIN32
 #include <signal.h>
 #endif

@@ -1,4 +1,4 @@
-"""Run-ahead (runtime/runahead.h, runtime/hle_rb_core.c "Run-ahead"; docs/TECHNICAL.md): its schedule on a toy game
+"""Run-ahead (engine/runahead.h, engine/hle_rb_core.c "Run-ahead"; docs/TECHNICAL.md): its schedule on a toy game
 through tools/dev/ratest.c, with no game - the real logic frames the same as without run-ahead, each picture the
 one without run-ahead n frames on (always with n = 1), a press drawn in its own frame shown instead of the next,
 the pause, a refused save or load. Then what ties it into the runtime, read from the sources: the switch
@@ -24,7 +24,7 @@ else:
 
 
 def src(name):
-    return (ROOT / 'runtime' / name).read_text(encoding='utf-8')
+    return (ROOT / 'engine' / name).read_text(encoding='utf-8')
 
 
 @unittest.skipUnless(HAVE_CLANG, 'needs clang-cl on Windows (deps\\llvm, or Visual Studio\'s C++ Clang tools), or clang')

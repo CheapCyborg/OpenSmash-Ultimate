@@ -1,6 +1,6 @@
 # yuzu 房间客户端兼容：可行性与实施方案
 
-评估日期：2026-11-05。评估对象：仓库根目录的主运行时，入口为 runtime/hle_net.c 与 runtime/net_relay.c。本文记录方案评估与实施进度。已实现 Windows 实验性连接端、客户端启动入口及自动测试。2026-11-05，用户在 UDP 枚举修复后报告：与 Eden（此前确认为 0.2.0）及另一个未具名的 yuzu 兼容客户端进行了多场完整对局，均可用。使用方式见 YUZU_CLIENT.md。
+评估日期：2026-11-05。评估对象：仓库根目录的主运行时，入口为 engine/hle_net.c 与 engine/net_relay.c。本文记录方案评估与实施进度。已实现 Windows 实验性连接端、客户端启动入口及自动测试。2026-11-05，用户在 UDP 枚举修复后报告：与 Eden（此前确认为 0.2.0）及另一个未具名的 yuzu 兼容客户端进行了多场完整对局，均可用。使用方式见 YUZU_CLIENT.md。
 
 ## 1. 建议与结论
 
@@ -66,7 +66,7 @@
 
 ### 必须处理的具体问题
 
-1. **地址过滤会直接阻断数据。** runtime/hle_net.c 的 sendto 检查目的地址必须在 NET_SUBNET/NET_MASK 中；GetCurrentIpAddress、网络配置和广播判断也引用固定常量。只换 net_send 而不修改这些位置，会把 yuzu 地址当成不可达。
+1. **地址过滤会直接阻断数据。** engine/hle_net.c 的 sendto 检查目的地址必须在 NET_SUBNET/NET_MASK 中；GetCurrentIpAddress、网络配置和广播判断也引用固定常量。只换 net_send 而不修改这些位置，会把 yuzu 地址当成不可达。
 2. **不要在未知游戏载荷里做简单地址替换。** 游戏可能把地址写进应用数据。优先把房间分配的虚拟地址直接提供给游戏。按字节数组、宿主整数、客体内存和网络端点分别约定表示，统一用转换函数。
 3. **端口常量不是线上的枚举。** 对照源码 Domain::INET 的值是 0，Protocol::UDP 是 2。不能把 Windows AF_INET=2、IPPROTO_UDP=17 直接写到对应字段。
 4. **压缩是游戏代理载荷层的一部分。** ProxySocket::SendPacket 使用 Zstd；收包会解压。ENet 握手成功而缺少这层，会出现房间正常、对战数据无法解析。要限制解压窗口、输出长度、排队字节数，并核对截断及坏包行为。ENet 协议自身的压缩与这层 Zstd 是不同事项。
@@ -95,14 +95,14 @@ SN v2/v3、现有大厅/P2P                ENet + yuzu 房间编码
 
 | 文件或区域 | 计划修改 |
 | --- | --- |
-| runtime/net_backend.h、net_relay.c 的后端分流 | 后端选择、能力声明、动态地址参数、启动/关闭 |
-| runtime/net_relay.c | 保留现有实现，通过接口包装，不重写已验证的数据路径 |
-| runtime/net_yuzu.c | ENet 客户端生命周期、外连握手、状态、收发队列和成员信息；不实现服务器监听与转发 |
-| runtime/net_yuzu_wire.c、yuzu_wire.h | 有界序列化与反序列化，明确线上的枚举和大小端 |
-| runtime/hle_net.c | 客体 HLE 与线上 LDN 编码解耦；修改固定网段判断和投递入口 |
-| runtime/hle_net.c 的 LDN 适配 | Scan/Connect/SyncNetwork 等控制流程，复用现有客体状态和事件，不另建第二套游戏状态 |
-| runtime/hle_online.c 的既有能力判断 | 新后端不提供原大厅地址，复用现有网关判断隔离 NEX，无需修改该文件 |
-| runtime/gpu_menu.c、启动器、配置 | 提供后端、服务器、端口、昵称、密码；显示支持的功能 |
+| engine/net_backend.h、net_relay.c 的后端分流 | 后端选择、能力声明、动态地址参数、启动/关闭 |
+| engine/net_relay.c | 保留现有实现，通过接口包装，不重写已验证的数据路径 |
+| engine/net_yuzu.c | ENet 客户端生命周期、外连握手、状态、收发队列和成员信息；不实现服务器监听与转发 |
+| engine/net_yuzu_wire.c、yuzu_wire.h | 有界序列化与反序列化，明确线上的枚举和大小端 |
+| engine/hle_net.c | 客体 HLE 与线上 LDN 编码解耦；修改固定网段判断和投递入口 |
+| engine/hle_net.c 的 LDN 适配 | Scan/Connect/SyncNetwork 等控制流程，复用现有客体状态和事件，不另建第二套游戏状态 |
+| engine/hle_online.c 的既有能力判断 | 新后端不提供原大厅地址，复用现有网关判断隔离 NEX，无需修改该文件 |
+| engine/gpu_menu.c、启动器、配置 | 提供后端、服务器、端口、昵称、密码；显示支持的功能 |
 | tools/cc.py 及其他平台构建脚本 | 构建并链接 ENet/Zstd，分别核对静态库、DLL 和平台依赖 |
 | tools/dev 与 tests | 独立协议测试、LDN 测试和原有后端回归 |
 
@@ -174,11 +174,11 @@ HLE 保持一份游戏可见状态，不做两套互不一致的状态机。先�
 
 本项目：
 
-- runtime/net.h：现有虚拟网段、传输和大厅接口。
-- runtime/net_relay.c：现有 SN 客户端、中继、P2P 与大厅功能。
-- runtime/hle_net.c：nn::ldn 状态、NetworkInfo 偏移、心跳、虚拟 UDP 收发。
-- runtime/hle_online.c：NEX 流与现有大厅网关耦合。
-- runtime/hle_rb_relay.c：回滚专有的中继链路。
+- engine/net.h：现有虚拟网段、传输和大厅接口。
+- engine/net_relay.c：现有 SN 客户端、中继、P2P 与大厅功能。
+- engine/hle_net.c：nn::ldn 状态、NetworkInfo 偏移、心跳、虚拟 UDP 收发。
+- engine/hle_online.c：NEX 流与现有大厅网关耦合。
+- engine/hle_rb_relay.c：回滚专有的中继链路。
 
 对照镜像（均在 build/yuzu-network-review/sources 下）：
 

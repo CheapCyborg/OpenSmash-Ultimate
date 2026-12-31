@@ -12,8 +12,8 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "../../runtime/ui_catalog.generated.h"
-#include "../../runtime/ui_utf8.h"
+#include "../../engine/ui_catalog.generated.h"
+#include "../../engine/ui_utf8.h"
 
 #define CELL_W 24
 #define CELL_H 48

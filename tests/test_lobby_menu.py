@@ -1,4 +1,4 @@
-"""The settings menu (runtime/gpu_menu.c): its pages as tabs switched with L / R, every row reachable with a
+"""The settings menu (engine/gpu_menu.c): its pages as tabs switched with L / R, every row reachable with a
 pad (Restart game and Quit game under each page's rows), the text grid the game's software keyboard is
 typed on (the one the menu's own names use: pad and keyboard), and its Lobby page: the online lobby's room browser and
 matchmaking in netplay version 3, and Online > Netplay version (online_protocol.txt), through
@@ -8,8 +8,8 @@ line by line), against fake lobbies that answer by hand and the real one (the lo
 version 2's "needs netplay version 3"), what its keys do and send, which version the game asks for,
 and that the other pages keep their rows. Made-up data only, loopback only; waits are for conditions.
 
-Built as tests/test_net_client_v3.py builds netv3test.c, with runtime/net_relay.c and
-runtime/hle_settings.c beside it; off Windows with a stand-in d3d11.h (gpu_overlay.h names three of
+Built as tests/test_net_client_v3.py builds netv3test.c, with engine/net_relay.c and
+engine/hle_settings.c beside it; off Windows with a stand-in d3d11.h (gpu_overlay.h names three of
 its types). Skipped where that test is."""
 from pathlib import Path
 import os
@@ -41,18 +41,18 @@ NO_ANSWER = 'no answer from the lobby (A: ask again)'
 
 
 def build(folder, yuzu=False):
-    src = ['tools/dev/lobbymenutest.c', 'runtime/net_relay.c', 'runtime/net_region.c', 'runtime/hle_settings.c']
+    src = ['tools/dev/lobbymenutest.c', 'engine/net_relay.c', 'engine/net_region.c', 'engine/hle_settings.c']
     if yuzu:
-        src += ['runtime/net_yuzu.c', 'runtime/net_yuzu_wire.c']
+        src += ['engine/net_yuzu.c', 'engine/net_yuzu_wire.c']
     if os.name == 'nt':   # (as tests/test_net_client_v3.py builds netv3test.c)
         exe = os.path.join(folder, 'lobbymenutest.exe')
         cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, *src, '/Fe' + exe, '/Fo' + folder + os.sep, '/link', *cc.LINK_OPTIONS]
     else:
         exe = os.path.join(folder, 'lobbymenutest')
         Path(folder, 'd3d11.h').write_text(D3D11_STAND_IN)
-        layer = ['runtime/linux/win32.c']
-        layer += ['runtime/macos/memory.c', 'runtime/macos/platform.c'] if sys.platform == 'darwin' else ['-lpthread', '-lm']
-        cmd = ['clang', '-O1', '-w', '-I', folder, '-I', 'runtime/macos/include', '-I', 'runtime/linux/include', '-I', 'runtime', *src, *layer,
+        layer = ['engine/linux/win32.c']
+        layer += ['engine/macos/memory.c', 'engine/macos/platform.c'] if sys.platform == 'darwin' else ['-lpthread', '-lm']
+        cmd = ['clang', '-O1', '-w', '-I', folder, '-I', 'engine/macos/include', '-I', 'engine/linux/include', '-I', 'engine', *src, *layer,
                '-o', exe]
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     if r.returncode:
@@ -536,7 +536,7 @@ class Pages(MenuTest):
     @unittest.skipIf(sys.platform == 'darwin', 'the Mac program has no Renderer row (Metal only)')
     def test_renderer_row(self):
         """Display > Renderer: auto (since 0.6.4 on Linux too), then direct3d11, then Vulkan, saved in display.ini for
-        the next start (runtime/renderer.h's names). macOS has Metal alone, and no such row."""
+        the next start (engine/renderer.h's names). macOS has Metal alone, and no such row."""
         own = 'Auto (Direct3D 11)' if os.name == 'nt' else 'Auto (DXVK)'   # (auto says which one this start drew with)
         m = self.menu()   # (#429: the row shows without the advanced switch)
         m.key('ESC')
@@ -1292,7 +1292,7 @@ class Version(MenuTest):
 
 
 class Region(MenuTest):
-    """Online > Server region (config/server_region.txt, runtime/net_region.c): Auto with its pick and the pick's ping,
+    """Online > Server region (config/server_region.txt, engine/net_region.c): Auto with its pick and the pick's ping,
     or a region; shown with the official lobby only; an install's own official server instead. Nothing is sent to a
     lobby: the answer times are SSBU_REGION_TEST_PINGS's."""
     def online(self, server='auto', files=None, **more):

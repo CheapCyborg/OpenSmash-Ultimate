@@ -1,4 +1,4 @@
-"""runtime/monitor_rate.h: the monitor's refresh rate asked on a thread of its own (gpu_display.c, SSBU_MONITOR_RATE_THREAD).
+"""engine/monitor_rate.h: the monitor's refresh rate asked on a thread of its own (gpu_display.c, SSBU_MONITOR_RATE_THREAD).
 A made-up monitor that takes 400 ms to answer: the thread that shows the pictures never waits for it, a slow call is said
 in the log, a change is seen, many questions at once are few calls. No game files."""
 from pathlib import Path
@@ -69,7 +69,7 @@ class MonitorRate(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='monitor rate ') as tmp:
             src, exe = os.path.join(tmp, 'rate.c'), os.path.join(tmp, 'rate.exe')
             Path(src).write_text(SOURCE)
-            r = subprocess.run([cc.CLANG, '/nologo', *cc.LINK_FLAGS, '/I', str(ROOT / 'runtime'), src, '/Fe' + exe,
+            r = subprocess.run([cc.CLANG, '/nologo', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src, '/Fe' + exe,
                                 '/Fo' + tmp + os.sep, '/link', *cc.LINK_OPTIONS], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             r = subprocess.run([exe], capture_output=True, text=True, timeout=60)

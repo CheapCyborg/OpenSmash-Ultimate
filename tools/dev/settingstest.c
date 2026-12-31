@@ -1,4 +1,4 @@
-/* Offline checks of the settings files' writer (runtime/hle_settings.c), as the settings menu
+/* Offline checks of the settings files' writer (engine/hle_settings.c), as the settings menu
  * uses it on display.ini, controllers.ini and the online_*.txt files: values changed in place
  * with their comments kept, keys added to and removed from sections, line ends kept, nothing
  * written when nothing changes, and the one-line files read as Play SSBU.bat reads them.
@@ -7,7 +7,7 @@
  *   build\settingstest.exe
  *
  * (tests/test_settings.py builds and runs it.) Exit code 0 when every check passes. */
-#include "../../runtime/hle_settings.c"
+#include "../../engine/hle_settings.c"
 
 static int failures, checks;
 #define CHECK(cond, ...) do { checks++; if (!(cond)) { failures++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)

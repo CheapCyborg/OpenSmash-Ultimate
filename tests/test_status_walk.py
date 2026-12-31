@@ -1,4 +1,4 @@
-"""The walk of a stopped thread's stack (runtime/host.c unwind: the [status] lines every 30 s): a thread stopped between a function's last pops
+"""The walk of a stopped thread's stack (engine/host.c unwind: the [status] lines every 30 s): a thread stopped between a function's last pops
 and its ret, with a vzeroupper there, makes Windows read past the stack's top. The walk ends there with the frames it has. unwind()'s own code."""
 from pathlib import Path
 import os
@@ -101,7 +101,7 @@ int main(void) {
 @unittest.skipUnless(os.name == "nt" and os.path.exists(cc.CLANG), "Windows' own stack walk")
 class StatusWalkTests(unittest.TestCase):
     def test_walk(self):
-        source = (ROOT / "runtime" / "host.c").read_text(encoding="utf-8")
+        source = (ROOT / "engine" / "host.c").read_text(encoding="utf-8")
         at = source.index("static int unwind(CONTEXT ctx")
         walk = source[at:source.index("\n}\n", at) + 3]
         with tempfile.TemporaryDirectory() as d:
