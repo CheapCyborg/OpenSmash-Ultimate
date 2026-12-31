@@ -26,7 +26,7 @@
 #include "core/host.h"
 #include "input/input_seq.h"
 #include "input/pad.h"
-#include "game/fight_test/perf_fight.h"
+#include "core/perf_fight.h"
 
 #define FD(s) "_ZN3app8lua_bind" s "EPNS_26BattleObjectModuleAccessorE"
 #define FIGHTER_MANAGER "_ZN3lib9SingletonIN3app14FighterManagerEE9instance_E"

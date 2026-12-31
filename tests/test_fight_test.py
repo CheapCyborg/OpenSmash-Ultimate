@@ -152,7 +152,7 @@ def build_logic(out):
         return [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, src, '/Fe' + exe, '/Fo' + out + os.sep,
                 '/link', *cc.LINK_OPTIONS], exe
     exe = os.path.join(out, 'fighttest')
-    return [POSIX_CLANG, '-O1', '-Wall', '-Werror', src, '-o', exe], exe
+    return [POSIX_CLANG, '-O1', '-Wall', '-Werror', '-I', str(ROOT / 'engine'), src, '-o', exe], exe
 
 
 @unittest.skipUnless(HAVE, WHY)

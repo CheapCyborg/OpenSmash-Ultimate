@@ -74,7 +74,7 @@
 #include "gfx/win32/gpu_overlay.h"
 #include "net/net.h"
 #include "input/pad.h"
-#include "game/fight_test/perf_fight.h"
+#include "core/perf_fight.h"
 
 #define VK_NO_PROTOTYPES
 #ifdef _WIN32

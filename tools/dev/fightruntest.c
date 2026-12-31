@@ -23,7 +23,7 @@
 #include "game/fight_test/fight_test.h"
 #include "input/input_seq.h"
 #include "input/pad.h"
-#include "game/fight_test/perf_fight.h"
+#include "core/perf_fight.h"
 
 static int failures, checks;
 #define CHECK(cond, ...) do { checks++; if (!(cond)) { failures++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)

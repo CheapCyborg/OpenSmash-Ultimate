@@ -90,7 +90,7 @@ int rb_fight_counts(long long *frame, long long *rollbacks) { *frame = 0; *rollb
 #include "cpu/fp_mode.h"
 #include "kernel/kernel_watch.h"   /* (kernel_rb_switch) */
 #include "rollback/runahead.h"
-#include "game/fight_test/perf_fight.h"   /* (a pre-release's fight by fight: debug_perf_session.c) */
+#include "core/perf_fight.h"   /* (a pre-release's fight by fight: debug_perf_session.c) */
 #include "net/net_backend.h"
 #include "game/competitive/net_results.h"   /* (the lobby's count of matches played: online_report_match) */
 #include "game/mastery/mastery_tag.h"   /* (the results' tag shows mastery points: hle_mastery_tag.c) */

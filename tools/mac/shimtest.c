@@ -1295,7 +1295,7 @@ static void test_profiler(void) {
 /* ---- the loader and kernel, on a made-up game (-DSHIMTEST_HOST) -------------------------- */
 #ifdef SHIMTEST_HOST
 #include "core/host.h"
-#include "game/fight_test/fight_test.h"   /* (SSBU_FIXED_SEED's entropy) */
+#include "core/fixed_seed.h"   /* (SSBU_FIXED_SEED's entropy) */
 
 int rt_host_main(int argc, char **argv);   /* (engine/core/host.c's main, renamed) */
 u64 rt_guest_copy(const void *data, size_t size);

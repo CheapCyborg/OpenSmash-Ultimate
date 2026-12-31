@@ -37,7 +37,7 @@ HAVE_CLANG = os.name == 'nt' and (os.path.exists(cc.CLANG) or shutil.which(cc.CL
 SEED = b'opensmash-nex-c'
 DATETIME = (2026 << 26) | (11 << 22) | (11 << 17) | (12 << 12) | (34 << 6) | 56
 ROUND_BASE = 0x6900000000000
-SOURCES = ['tools/dev/nextest.c', 'engine/net/nex/net_nex_core.c', 'engine/net/nex/net_nex_match.c', 'engine/game/competitive/net_nex_ranked.c']
+SOURCES = ['tools/dev/nextest.c', 'engine/net/nex/net_nex_core.c', 'engine/net/nex/net_nex_match.c', 'engine/net/nex/net_nex_ranked.c']
 EXE = None
 
 

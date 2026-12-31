@@ -13,7 +13,7 @@
 #include "core/host.h"
 #include "net/net.h"
 #include "gfx/common/display.h"      /* (display_ini_path) */
-#include "game/fight_test/fight_test.h"   /* (FIXED_TIME) */
+#include "core/fixed_seed.h"   /* (FIXED_TIME) */
 #include "core/language.h"
 #include "core/settings.h"
 

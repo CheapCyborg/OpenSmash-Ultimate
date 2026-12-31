@@ -22,7 +22,7 @@ HAVE = sys.platform == 'win32' and bool(cc.CLANG) and os.path.exists(cc.CLANG)
 SOURCE = r'''#include <windows.h>
 #include <stdio.h>
 #include <string.h>
-#include "game/fight_test/perf_fight.h"
+#include "core/perf_fight.h"
 void perf_frame_shown(void);
 void perf_session_clean_exit(void);
 void h264_ahead_closed(void) {}   /* (gpu_h264.c) */
@@ -204,7 +204,7 @@ HAVE_LAYER = os.name != 'nt' and shutil.which('clang') is not None and platform.
 MAC_TYPES = ['-I' if sys.platform == 'darwin' else '-idirafter', 'engine/platform/macos/include']
 
 FRESH = r'''#include <windows.h>
-#include "game/fight_test/perf_fight.h"
+#include "core/perf_fight.h"
 void perf_frame_shown(void);
 void perf_session_write(int clean);
 void perf_session_clean_exit(void);

@@ -2,17 +2,12 @@
 # In batches, each to be ended as one piece of work in the phase named. The list may only get shorter: never add a line.
 
 [game: only game/ knows game/ (phase D: events and features)]
-diag/debug_perf_session.c -> game/fight_test/perf_fight.h
-gfx/vk/gpu_vk.c -> game/fight_test/perf_fight.h
-kernel/kernel.c -> game/fight_test/fight_test.h
 mods/hle_skyline.c -> game/hle_paramconfig.h
 net/lobby/hle_net.c -> game/discord/net_discord.h
 rollback/hle_rb_core.c -> game/competitive/net_ranked.h
 rollback/hle_rb_core.c -> game/competitive/net_results.h
-rollback/hle_rb_core.c -> game/fight_test/perf_fight.h
 rollback/hle_rb_core.c -> game/mastery/mastery_tag.h
 rollback/hle_rb_net.c -> game/competitive/competitive_rule.h
-sdk/hle_env.c -> game/fight_test/fight_test.h
 
 [menu: the menu's notices, its font, and what the menu reads (phase C: events)]
 audio/ipc_audio.c -> ui/gpu_menu.h
