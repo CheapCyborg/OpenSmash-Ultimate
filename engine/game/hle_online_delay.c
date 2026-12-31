@@ -13,34 +13,21 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "core/match.h"
+#include "core/events.h"
 #include "core/host.h"
 #include "core/config_folder.h"
 #include "core/settings.h"
 #include "net/net.h"
 #include "net/net_backend.h"
-#include "game/competitive/net_results.h"   /* (the lobby's count of matches played) */
-
-#define DELAY_MAX 25
-
-static volatile LONG last_auto = -1;   /* the game's own choice at the last set-up, for the menu */
-
-/* -1: auto (the game's), else 0..25 */
-int online_delay_setting(void) {
-    char line[32] = "";
-    if (!settings_line_read(config_path(CONFIG_ONLINE_DELAY), line, sizeof line) || !line[0]) return -1;
-    if (line[0] < '0' || line[0] > '9') return -1;
-    int v = atoi(line);
-    return v < 0 ? -1 : v > DELAY_MAX ? DELAY_MAX : v;
-}
-
-int online_delay_last_auto(void) { return (int)last_auto; }
+#include "rollback/online_step.h"
 
 /* signature: 16 words, sha256 c50efee7642ad370 */
 HLE_WRAP(71016cc940) {
     u64 self = c->x[0];
     f_71016cc940_orig(c);
     u8 game = ld8(self + 0x41);
-    InterlockedExchange(&last_auto, game);
+    online_delay_auto_note(game);
     int want = online_delay_setting();
     if (want >= 0 && want != game) st8(self + 0x41, (u8)want);
     /* (a line when the choice changes, not at every call) */
@@ -76,9 +63,6 @@ HLE_WRAP(71016cc940) {
  * the step sees the game's own: with the players mapped here while the step ran, the step's pads and its checks told
  * the other game's step a station's players were not its own, and a Quickplay match was cut short, code 2, a few
  * frames after its state 4) */
-static int pads_switched;   /* (the controller put in its local mode for rollback's match now: online_pads_local) */
-/* (hle_rb_core.c's GO! line, #181) 1: the game's pad lockstep is switched off for rollback's Online match now */
-int online_pads_local_now(void) { return pads_switched; }
 static void online_pads_local(u64 self, int after) {
     int rb_online_match_now(void);   /* (hle_rb_core.c: the players of rollback's Online match now, else 0) */
     static int on = -1, switched;
@@ -93,7 +77,7 @@ static void online_pads_local(u64 self, int after) {
         for (u32 i = 0; i < 8; i++) st32(fc + 0x298 + 4 * i, map_was[i]);
     }
     if (switched && (n <= 0 || fc != fc_was)) {
-        switched = 0; pads_switched = 0;
+        switched = 0; online_step_pads_off = 0;
         fprintf(stderr, "[net] rollback's Online match over: the game's pad lockstep back (online mode %u)\n", mode_was);
         return;
     }
@@ -103,7 +87,7 @@ static void online_pads_local(u64 self, int after) {
         fc_was = fc; mode_was = ld32(fc + 8);
         char m[120]; size_t k = 0;
         for (u32 i = 0; i < 8; i++) { map_was[i] = ld32(fc + 0x298 + 4 * i); k += snprintf(m + k, sizeof m - k, " %d", (int)map_was[i]); }
-        switched = 1; pads_switched = 1;
+        switched = 1; online_step_pads_off = 1;
         fprintf(stderr, "[net] rollback's Online match: the game's pad lockstep off (online mode 1 -> local 0, mask %02x), "
                         "players 1-%d on controllers 1-%d (were%s)\n", ld8(fc + 0xD), n, n, m);
     }
@@ -186,20 +170,19 @@ static void online_match_over(void) {
     int n = net_recent_peers(ips, 8, 30000);
     if (n <= 0) return;   /* (no other game heard: nothing to count) */
     ips[n] = net_local_ip();
-    MatchPlayed m = {0};
+    MatchEnd m = {0};
     m.mode = ld8(0x71052C51B0ull);   /* (the match block's melee mode: 14 Quickplay, 20 Battle Arena) */
-    m.id = results_match_id_addresses(ips, n + 1, m.mode);
+    memcpy(m.address, ips, (size_t)(n + 1) * sizeof *ips);
+    m.addresses = n + 1;
     m.players = n + 1;
     m.seconds = (int)(ld32(0x71052c5184ull) / 60);   /* (the logic frame) */
     m.path = net_path_since();
     {   /* (OpenSmash mastery points: what this game saw of it - hle_rb_core.c's reading of the fight, this game's player
          * the human panel the game built as its own; nothing when that is not known) */
-        int rb_mastery_take(MatchMastery *out, int me);
-        rb_mastery_take(&m.mastery, -1);
-        void mastery_tag_match_over(const MatchPlayed *m);   /* (hle_mastery_tag.c: the results' tag) */
-        mastery_tag_match_over(&m);
+        int rb_match_take(MatchSeen *out, int me);
+        rb_match_take(&m.seen, -1);
     }
-    results_match_played(&m);
+    event_raise(EV_MATCH_END, &m);
     fprintf(stderr, "[net] online step: the match goes to the lobby's count of matches played (%d players, the game's own netcode)\n", n + 1);
 }
 
@@ -218,8 +201,6 @@ static void online_match_over(void) {
  * end is the scene's (code 1). Where this game read the fight (hle_rb_core.c, rollback on in the game), its mastery goes
  * with it. The game's own end is left as it is. SSBU_NET_GAME_OVER=0: not counted, as 0.5.8. */
 static int gn_rb_played;   /* (rollback played this match: its step left out at state 4; cleared at the next set-up) */
-static int gn_match;       /* (the step at its match state, the game's own netcode playing the match) */
-int online_gn_match_now(void) { return gn_match; }   /* (hle_rb_core.c: the fight's reading for mastery) */
 static int gn_over_on(void) {
     static int on = -1;
     if (on < 0) { const char *e = getenv("SSBU_NET_GAME_OVER"); on = !(e && *e == '0'); }
@@ -369,7 +350,7 @@ void online_search_frame(void) {
     net_search_now(in, match);
 }
 static u64 penalty_match_k6;   /* (the time of the kind 6 record this online session added: penalty_settle replaces only it) */
-void online_penalty_watch(const char *where) {
+static void online_penalty_watch(const char *where) {
     int on = penalty_log_on();
     int st = penalty_session_state();
     {   /* (the session state the match's end checks before it settles the record: main+0x16acbe0 needs 2) */
@@ -485,7 +466,7 @@ HLE_WRAP(7101705d60) {
  * is there, n kind 6 records added with the game's own call (main+0x1705170, as a match's start adds its provisional
  * one), the game's own ban check and ban's end asked (its originals: what the game would do), then the check as every
  * caller reaches it (the wrap above) and the list counted again. Logged as "[net] penalty test: ...". */
-void online_penalty_test(Cpu *c) {
+static void online_penalty_test(Cpu *c) {
     static int n = -1;
     static long wait, frames;
     static u32 kind = 6;
@@ -537,6 +518,12 @@ void online_penalty_test(Cpu *c) {
     fprintf(stderr, "[net] penalty test: OpenSmash's check (%s): %s, ban's end %lld, %d records left in the list\n",
             penalty_game() ? "SSBU_NET_PENALTY=game" : "the ban off", banned ? "BANNED" : "not banned", (long long)end, in_list);
 }
+static void online_menus(const void *what) {
+    const EvGuest *g = what;
+    if (g->frame % 30 == 0) online_penalty_watch("menus");
+    online_penalty_test(g->c);
+}
+ON_EVENT(EV_ONLINE_MENUS, 10, online_menus)
 
 static void penalty_eval_log(const char *where) {
     u64 e = ld64(PENALTY_EVAL), o = e ? ld64(e) : 0;
@@ -576,9 +563,9 @@ HLE_WRAP(71016d7730) {
     {   /* (#686: which netcode plays this match - gn_match_end, below) */
         int rb_online_match_now(void);
         if (state < 4) gn_rb_played = 0;
-        int was = gn_match;
-        gn_match = state == 4 && !gn_rb_played && rb_online_match_now() <= 0;
-        if (gn_match && !was) net_path_since();   /* (counted from the match's start) */
+        int was = online_step_own_match;
+        online_step_own_match = state == 4 && !gn_rb_played && rb_online_match_now() <= 0;
+        if (online_step_own_match && !was) net_path_since();   /* (counted from the match's start) */
     }
     {   /* (rollback's Online match: the step's own ends of the match. Its end asked is +0x63 - 1 over, main+0x16d5e50 when
          * main+0x16acd30 says so; 2 cut short, main+0x16ce7c0 - counted down at +0x66 to state 6, the step moving on to
@@ -661,7 +648,7 @@ HLE_WRAP(71016d7730) {
             }
         } else if (!keep && rb_online_match_now() > 0 && ld8(self + 0x62) == 4) {
             played = 1; played_self = self; since = 0; late_moved = 0;
-            gn_rb_played = 1; gn_match = 0;
+            gn_rb_played = 1; online_step_own_match = 0;
             if (asked) {
                 if (++undone <= 5 || undone % 600 == 0)
                     fprintf(stderr, "[net] rollback's Online match: the game's own end of the match taken back (kind %u: %s, code %u%s; logic frame %u; %ld so far)\n",

@@ -15,9 +15,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "core/events.h"
 #include "core/host.h"
 #include "net/net.h"
-#include "game/discord/net_discord.h"
 #include "net/online.h"
 #include "input/input_seq.h"
 
@@ -261,7 +261,7 @@ static DWORD WINAPI ldn_agent(LPVOID unused) {   /* advertising, keeping in touc
         int in_room = L.state == LS_AP_CREATED || L.state == LS_CONNECTED, players = L.net[NI_NODE_COUNT], most = L.net[NI_NODE_MAX];
         u32 host_ip = get_u32(L.net + NODE(0));
         ReleaseSRWLockExclusive(&L.lock);
-        if (tick) discord_note_room(in_room, players, most, in_room ? host_ip : 0);   /* (Discord's Rich Presence: net_discord.c) */
+        if (tick) event_raise(EV_ROOM, &(EvRoom){in_room, players, most, in_room ? host_ip : 0});
     }
 }
 

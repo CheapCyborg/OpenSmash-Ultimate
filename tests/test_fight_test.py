@@ -250,6 +250,7 @@ class RuntimeTests(unittest.TestCase):
         rt = ROOT / 'engine'
         r = subprocess.run([POSIX_CLANG, '-O1', '-Wall', '-Werror', '-pthread', '-I', str(rt / 'platform/macos/include'), '-I', str(rt / 'platform/posix/include'),
                             '-I', str(rt), str(ROOT / 'tools' / 'dev' / 'fightruntest.c'), str(rt / 'game/fight_test/hle_fight_test.c'), str(rt / 'core/hle_each_frame.c'),
+                            str(rt / 'core/events.c'), str(rt / 'core/play_state.c'),
                             '-o', cls.exe],
                            capture_output=True, text=True)
         if r.returncode:

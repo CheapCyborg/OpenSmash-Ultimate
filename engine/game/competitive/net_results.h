@@ -4,12 +4,13 @@
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
+#include "core/match.h"
 
 /* (OpenSmash mastery points) what this game saw of the match, for the lobby's points (it computes them: the game says
  * no number). Every game of the match sends it; the lobby gives full points only when they agree. Unknown values are
  * 0 (a place, stocks) or -1 (the player who left), never guessed. */
-enum { MASTERY_END_NORMAL, MASTERY_END_TIME, MASTERY_END_LEFT };
-#define MASTERY_PLAYERS 8
+enum { MASTERY_END_NORMAL = MATCH_END_NORMAL, MASTERY_END_TIME = MATCH_END_TIME, MASTERY_END_LEFT = MATCH_END_LEFT };
+#define MASTERY_PLAYERS MATCH_PLAYERS
 typedef struct {
     int have;          /* 0: no mastery object (the report's data as before 0.5.x: the lobby gives no points) */
     int me;            /* this game's player slot, 0-based */
@@ -35,6 +36,8 @@ typedef struct {
     int path;        /* how its datagrams went (net_path_since): 1 straight, 2 the relay, 3 both, 0 not known */
     MatchMastery mastery;   /* (its "mastery" object; none when mastery.have is 0) */
 } MatchPlayed;
+/* The report of a match as it ended (EV_MATCH_END): its id made, its fighters named. */
+void results_of_match(const MatchEnd *e, MatchPlayed *m);
 /* (game thread) queued, sent by the results' thread (started here if it is not yet) to the official lobby the game
  * plays on, or to SSBU_RESULTS_LOBBY's; nothing with SSBU_RESULTS_LOBBY=off, nor on a server of the player's own */
 void results_match_played(const MatchPlayed *m);

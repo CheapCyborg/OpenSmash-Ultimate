@@ -47,9 +47,11 @@ class EliteSmashOff(unittest.TestCase):
         self.assertIn('if (elite && !elite_game()) c->x[0] = 0;', rows)
         self.assertIn('f_7102309fc0_orig(c);', rows)
         self.assertIn('if (elite_game()) return;', body(text, 'HLE_WRAP(71032793f0) {'))
-        self.assertIn('if (elite_game() ||', body(text, 'void elite_names_off(void) {'))
+        self.assertIn('if (elite_game() ||', body(text, 'static void elite_names_off(const void *none) {'))
         host = src('core/host.c')
-        self.assertLess(host.index('    load(rt_data_dir);'), host.index('    elite_names_off();'))
+        self.assertIn('ON_EVENT(EV_MODULES, 10, elite_names_off)', text)
+        self.assertLess(host.index('{"modules",        start_modules}'), host.index('{"features",       start_features}'))
+        self.assertLess(host.index('{"features",       start_features}'), host.index('{"guest",          start_guest}'))
 
     def test_off_unless_game(self):
         game = body(src('game/hle_online_elite.c'), 'static int elite_game(void) {')

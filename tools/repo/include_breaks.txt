@@ -1,16 +1,7 @@
 # The engine's includes that go against tools/repo/includes.py's rule, as they were when the folders were made (phase B1).
 # In batches, each to be ended as one piece of work in the phase named. The list may only get shorter: never add a line.
 
-[game: only game/ knows game/ (phase D: events and features)]
-mods/hle_skyline.c -> game/hle_paramconfig.h
-net/lobby/hle_net.c -> game/discord/net_discord.h
-rollback/hle_rb_core.c -> game/competitive/net_ranked.h
-rollback/hle_rb_core.c -> game/competitive/net_results.h
-rollback/hle_rb_core.c -> game/mastery/mastery_tag.h
-rollback/hle_rb_net.c -> game/competitive/competitive_rule.h
-
-[menu: the menu's notices, its font, and what the menu reads (phase C: events)]
-audio/ipc_audio.c -> ui/gpu_menu.h
+[menu: the menu drawn by the renderer and given its keys by the window, and what the menu reads (phases C3 and F)]
 gfx/common/gpu_display.c -> ui/gpu_menu.h
 gfx/d3d11/gpu_d3d11.c -> ui/gpu_menu.h
 gfx/metal/gpu_metal.m -> ui/gpu_menu.h
@@ -28,7 +19,7 @@ ui/gpu_menu.c -> audio/audio.h
 ui/gpu_menu.c -> mods/mod_switch.h
 ui/gpu_menu.c -> net/net.h
 
-[picture: the console's side reads the window and the renderer (phase C: stages and events)]
+[picture: the console's side reads the window and the renderer (phases C and F)]
 audio/ipc_audio.c -> gfx/common/display.h
 core/host.c -> gfx/common/display.h
 kernel/kernel.c -> gfx/common/gpu.h
@@ -43,7 +34,7 @@ services/ipc_vi.c -> gfx/common/display.h
 services/ipc_vi.c -> gfx/common/gpu.h
 services/ipc_vi.c -> gfx/common/present.h
 
-[neighbours: the pads, the net and the mods, read from beside or below (phase C: settings and events)]
+[neighbours: the pads, the net and the mods, read from beside or below (phases C3 and F)]
 core/host.c -> input/input_seq.h
 gfx/common/gpu_queue.c -> input/input_seq.h
 gfx/d3d11/gpu_d3d11.c -> input/pad.h

@@ -24,6 +24,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "core/events.h"
+#include "core/play_state.h"
 #include "core/exit.h"
 #include "core/host.h"
 #include "core/config_folder.h"
@@ -79,6 +81,8 @@ static void toast_for(const char *text, unsigned ms)
 }
 
 void menu_toast(const char *text) { toast_for(text, 4000); }
+static void notice(const void *what) { const EvNotice *n = what; toast_for(n->text, n->ms); }
+ON_EVENT(EV_NOTICE, 10, notice)
 const char *menu_text(const char *source)
 {
     if (!ui_locale_initialized) ui_locale_load(display_ini_path());
@@ -109,19 +113,20 @@ int menu_corner_hit(float x, float y)
 static char arena_text[400]; /* (toast_lock) */
 static int arena_kind;
 static volatile ULONGLONG arena_until;
-void menu_arena_note(const char *text, int kind)
+static void arena_note(const void *what)
 {
+    const EvArenaNote *note = what;
+    const char *text = note->text;
     AcquireSRWLockExclusive(&toast_lock);
     snprintf(arena_text, sizeof arena_text, "%s", text ? text : "");
-    arena_kind = kind;
+    arena_kind = note->kind;
     arena_until = text ? GetTickCount64() + 1500 : 0;
     ReleaseSRWLockExclusive(&toast_lock);
 }
+ON_EVENT(EV_ARENA_NOTE, 10, arena_note)
 static int arena_note_up(void) { return arena_until > GetTickCount64(); }
 void menu_toast_for(const char *text, unsigned ms) { toast_for(text, ms); }   /* (a longer message: hle_rb_core.c quit_watch) */
 
-int game_fight_on(void);      /* (hle_fight_test.c) */
-int game_fight_stale(void);
 int menu_too_old(void)
 {
     char why[300], t[480];

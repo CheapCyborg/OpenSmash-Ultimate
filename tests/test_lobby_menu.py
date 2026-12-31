@@ -41,7 +41,7 @@ NO_ANSWER = 'no answer from the lobby (A: ask again)'
 
 
 def build(folder, yuzu=False):
-    src = ['tools/dev/lobbymenutest.c', 'engine/net/net_relay.c', 'engine/net/lobby/net_region.c', 'engine/sdk/hle_settings.c']
+    src = ['tools/dev/lobbymenutest.c', 'engine/net/net_relay.c', 'engine/net/lobby/net_region.c', 'engine/net/net_delay.c', 'engine/core/events.c', 'engine/sdk/hle_settings.c']
     if yuzu:
         src += ['engine/net/lobby/net_yuzu.c', 'engine/net/lobby/net_yuzu_wire.c']
     if os.name == 'nt':   # (as tests/test_net_client_v3.py builds netv3test.c)

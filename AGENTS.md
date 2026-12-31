@@ -41,7 +41,7 @@ Today's layout; the target is in section 6 of the architecture.
 | `dev`, `tools/dev/cli.py`, `tools/build/` | The build: workspace, pinned tools, Ninja, game id, runs, tests, benchmarks |
 | `toolchain.toml` | Every outside tool, with its checksum |
 | `work/` | Everything generated. Not in git |
-| `engine/` | The engine (C), one folder per subsystem. Includes are written from here (`"core/host.h"`); `tools/repo/includes.py` says which folder may use which |
+| `engine/` | The engine (C), one folder per subsystem. Includes are written from here (`"core/host.h"`); `tools/repo/includes.py` says which folder may use which. Only `game/` knows its features: they listen to `core/events.h` |
 | `tools/*.py` | The recompiler, setup, mods. `tools/recomp.py` makes the game's code |
 | `OpenSmash.Avalonia/`, `OpenSmash.Core/` | The desktop app, and its logic without a window |
 | `docs/` | `player/` guides, `dev/` how it is built and works, `architecture/`, `adr/`, `research/`, `reference/` |

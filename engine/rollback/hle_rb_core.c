@@ -18,6 +18,8 @@
  * M1 measures, per fight frame, at that point: the host stack pointer (a state that includes
  * the host stack above it needs it to be the same every frame), how long until every other
  * guest thread is asleep in kwait (kernel_rb_census), which threads were not, and the fibers. */
+#include "rollback/online_step.h"
+int online_step_own_match, online_step_pads_off;
 #if !defined(_WIN32) && !defined(__linux__) && !defined(__APPLE__)
 /* Rollback netplay's savestates copy host stacks and the platform layer's fiber blocks: it is
  * built for Windows, Linux and macOS (on by default online there too since 0.6.4: kernel.c, kernel_rb_auto_allowed).
@@ -25,7 +27,7 @@
  * it off. */
 #include <string.h>
 #include "core/host.h"
-#include "game/competitive/net_results.h"   /* (MatchMastery: rb_mastery_take) */
+#include "core/match.h"
 int rb_on, rb_log;
 int rb_lite_skip(Cpu *c, int group) { (void)c; (void)group; return 0; }
 int rb_vi_catchup(void) { return 0; }
@@ -59,7 +61,7 @@ int rb_sd_hold_now(void) { return 0; }        /* (hle_online_delay.c) */
 int rb_online_match_reported(void) { return 0; }   /* (hle_online_delay.c) */
 int rb_online_self_cut(void) { return 0; }    /* (hle_online_delay.c) */
 int rb_online_arena_decided(void) { return 0; }   /* (hle_online_delay.c) */
-int rb_mastery_take(MatchMastery *out, int me) { (void)me; memset(out, 0, sizeof *out); return 0; }   /* (hle_online_delay.c: no fight read here) */
+int rb_match_take(MatchSeen *out, int me) { (void)me; memset(out, 0, sizeof *out); return 0; }   /* (hle_online_delay.c: no fight read here) */
 int rb_gn_fight_over(void) { return -1; }   /* (hle_online_delay.c, #686: no fight read here) */
 int rb_fight_counts(long long *frame, long long *rollbacks) { *frame = 0; *rollbacks = -1; return 0; }   /* (gpu_vk.c: a lost device's report) */
 #else
@@ -92,8 +94,8 @@ int rb_fight_counts(long long *frame, long long *rollbacks) { *frame = 0; *rollb
 #include "rollback/runahead.h"
 #include "core/perf_fight.h"   /* (a pre-release's fight by fight: debug_perf_session.c) */
 #include "net/net_backend.h"
-#include "game/competitive/net_results.h"   /* (the lobby's count of matches played: online_report_match) */
-#include "game/mastery/mastery_tag.h"   /* (the results' tag shows mastery points: hle_mastery_tag.c) */
+#include "core/events.h"
+#include "core/match.h"
 #include "rollback/hle_rb_autodelay.h"   /* (0.6.0: the Auto input delay rule, SSBU Arena's v5) */
 
 void kernel_rb_census(const void *self, u32 *alive, u32 *waiting, u32 *sleeping, u64 *busy, u32 max, u32 *nbusy);
@@ -1598,7 +1600,6 @@ static double net_w_ms[3], net_w_max[3]; static long long net_w_n[3];
 static void net_work(int k, double t0) { double ms = now_ms() - t0; net_w_ms[k] += ms; if (ms > net_w_max[k]) net_w_max[k] = ms; net_w_n[k]++; }
 int rbl_open(int local, int my_port, const char *host, int peer_port);
 #include "rollback/hle_rb_link.h"   /* (R7: the link through the netplay relay, SSBU_RB_NET=relay) */
-#include "game/competitive/net_ranked.h"
 #include "rollback/hle_mod_play.h"   /* (the two games' mods compared: online_mods_differ) */
 #include "rollback/hle_rb_watch.h"   /* (delayed spectating) */
 #include "rollback/hle_rb_match.h"   /* (an Online match's players and the other one's address: online_setup_try) */
@@ -1900,11 +1901,11 @@ static void desync_first(int p, u32 f, u32 ours, u32 theirs, u32 key);   /* (bel
 static int net_hello_heard(const RbnHello *h) {
     int p = h->player;
     if (h->version != RBN_VERSION) return 0;
-    if (rbn_comp_profile && h->comp_hash != rbn_comp_hash()) {   /* (only a game with the profile on checks: others are as before) */
+    if (rbn_rule_hash && h->comp_hash != rbn_rule_hash) {   /* (only a game with the profile on checks: others are as before) */
         comp_refused = 1;
         static int said;
         if (!said++) fprintf(stderr, "[rb] handshake: the peer's competitive profile hash %08x is not this game's %08x: no agreement (both PCs need SSBU_COMPETITIVE=1 and the same build)\n",
-                             (unsigned)h->comp_hash, (unsigned)rbn_comp_hash());
+                             (unsigned)h->comp_hash, (unsigned)rbn_rule_hash);
         return 0;
     }
     if (net_local == 0 && p == -1) {                 /* (the host: a joiner asking for its number) */
@@ -4264,7 +4265,7 @@ static void net_hello_send(void) {
     for (int p = 0; p < net_n; p++) {
         if (p == net_local || (net_local != 0 && p != 0)) continue;
         RbnHello h = {net_local, RBN_VERSION, hs_agreed, 0, (net_local == 0 && hs_delay_ready) || hs_agreed ? hs_seed : 0};
-        h.comp_hash = rbn_comp_profile ? rbn_comp_hash() : 0;
+        h.comp_hash = rbn_rule_hash;
         if (net_local == 0) { h.players = net_n; h.assign = p + 1; }   /* (Host/Join: its number, every time) */
         if (net_local < 0) {   /* (a joiner with no number yet: its join id) */
             if (!hs_join_id) { LARGE_INTEGER t; QueryPerformanceCounter(&t); hs_join_id = net_mix((u64)t.QuadPart, (u64)GetCurrentProcessId()) | 1; }
@@ -5674,7 +5675,7 @@ static void net_hello_wait(void) {
     double t0 = now_ms();
     while (!hs_agreed && now_ms() - t0 < 600000) {
         net_hello(1);
-        if (rbn_comp_profile && comp_refused && now_ms() - t0 >= 5000) comp_close("the other game is not on this game's competitive profile");
+        if (rbn_rule_hash && comp_refused && now_ms() - t0 >= 5000) comp_close("the other game is not on this game's competitive profile");
         net_wait_say(net_pending ? "Waiting for the room's players..." : net_local == 0 ? "Waiting for players to join..." : "Waiting for the host...");
         Sleep(16);
     }
@@ -5821,8 +5822,7 @@ static void savestates(Cpu *c, u64 frame) {
     if (net_mode == 2 && !S.in_fight && net_online && !online_match) { online_here(); online_arena_note(); }
     if (net_mode == 2 && net_online) online_left_over(S.in_fight || fight_flag());
     if (net_mode == 2 && !S.in_fight) net_seed_global("menus");
-    if (net_mode == 2 && !S.in_fight && frame % 30 == 0) { void online_penalty_watch(const char *where); online_penalty_watch("menus"); }   /* (hle_online_delay.c) */
-    if (net_mode == 2 && !S.in_fight) { void online_penalty_test(Cpu *c); online_penalty_test(c); }   /* (hle_online_delay.c: SSBU_NET_PENALTY_TEST) */
+    if (net_mode == 2 && !S.in_fight) event_raise(EV_ONLINE_MENUS, &(EvGuest){c, (unsigned)frame});
     /* (net mode, from a match set-up until the fight: each frame waits for the game's other threads to be at a
      * wait - loading done - up to SSBU_RB_NET_SETTLE_MS (default 500). The fighters' entrances begin once their
      * files are loaded, checked each frame, so the frame they began on followed each PC's disk: the slower PC
@@ -6341,15 +6341,14 @@ static void online_fight_start(void) {
          * which two games hold differently: a desync with the same pads. hle_online_delay.c puts it in the local mode
          * between the Online step's runs from the step's match state on (online_pads_local); a local melee's is local
          * already. Said once here, read only, so a desync report shows which one the fight started with) */
-        int online_pads_local_now(void);
         u64 fc = ld64(PAD_FRAME_CTRL);   /* (main's data: always mapped) */
         if (!fc || !readable(fc + 8, 4)) fprintf(stderr, "[rb] online: GO!: the pad frame controller not readable (%#llx)\n", (unsigned long long)fc);
         else if (ld32(fc + 8) == 0)
             fprintf(stderr, "[rb] online: GO!: the pad frame controller in its local mode (rollback's pads%s)\n",
-                    online_pads_local_now() ? "; the game's lockstep switched off for rollback's match" : "");
+                    online_step_pads_off ? "; the game's lockstep switched off for rollback's match" : "");
         else fprintf(stderr, "[rb] online: GO!: the pad frame controller in mode %u (%s): if it stays so, the fight reads the game's own "
                              "lockstep pads, not rollback's (#181)\n", ld32(fc + 8),
-                     online_pads_local_now() ? "switched off between the Online step's runs" : "not switched off yet");
+                     online_step_pads_off ? "switched off between the Online step's runs" : "not switched off yet");
     }
     {   /* (this player's picture, in the desync report too: a desync traced to ultrawide or ruled out, docs/adr/0002) */
         float display_aspect(void); int display_view(void), display_uw_online(void);
@@ -6357,7 +6356,7 @@ static void online_fight_start(void) {
                 display_uw_online() ? " (experimental: ultrawide online)" : "");
     }
 }
-/* ---- OpenSmash mastery points: what this game saw of the match (net_results.h MatchMastery) ---------------------------
+/* ---- OpenSmash mastery points: what this game saw of the match (match.h MatchSeen) ---------------------------
  * Read only, nothing of the fight is written. A match is armed by its set-up (player 1's record built from the match
  * set-up's call); its first fight reads the players' fighters (the match block's records, + 0 the ui_chara id: the fight
  * test's record line), the stocks they start with (the match block's + 0x4c, 0 in a time match) and the time limit (+ 0x48,
@@ -6423,14 +6422,10 @@ static void ms_fight_start(void) {
         if (MS.n > MS_PLAYERS) MS.n = MS_PLAYERS;
         MS.stock_start = ld8(MELEE_INFO + 0x4c);
         MS.limit = ld32(MELEE_INFO + 0x48);
-        MS.end = MASTERY_END_LEFT; MS.left = -1;
-        char fs[160]; size_t k = 0; fs[0] = 0;
-        for (int i = 0; i < MS.n && k < sizeof fs - 30; i++) {
-            char key[24];
-            k += (size_t)snprintf(fs + k, sizeof fs - k, "%s%s", i ? ", " : "", results_fighter_key(MS.chara[i], key, sizeof key) ? key : "?");
-        }
-        fprintf(stderr, "[rb] mastery: a match's first fight: %d players (%s), %d stocks each, time limit %u frames\n", MS.n, fs, MS.stock_start, MS.limit);
-        if (online_match) mastery_tag_match_start();   /* (the results' tag: the player's points before this match, hle_mastery_tag.c) */
+        MS.end = MATCH_END_LEFT; MS.left = -1;
+        MatchStart start = {online_match, MS.n, MS.stock_start, MS.limit};
+        memcpy(start.chara, MS.chara, sizeof start.chara);
+        event_raise(EV_MATCH_START, &start);
     } else if (MS.in_match) MS.fight_sd = 1;
     for (int i = 0; i < MS_PLAYERS; i++) { MS.st[i] = -1; MS.out_lf[i] = 0; }
 }
@@ -6477,14 +6472,14 @@ static void ms_fight_end(void) {
             if (lf + slack >= MS.limit && (MS.stock_start == 0 || (read && alive >= 2))) timeout = 1;
         }
         MS.left = -1;
-        if (gone >= 0) { MS.end = MASTERY_END_LEFT; MS.left = gone; }
-        else if (MS.stock_start > 0 && read && alive <= 1) MS.end = MASTERY_END_NORMAL;
-        else if (timeout) MS.end = MASTERY_END_TIME;
-        else MS.end = MASTERY_END_LEFT;
+        if (gone >= 0) { MS.end = MATCH_END_LEFT; MS.left = gone; }
+        else if (MS.stock_start > 0 && read && alive <= 1) MS.end = MATCH_END_NORMAL;
+        else if (timeout) MS.end = MATCH_END_TIME;
+        else MS.end = MATCH_END_LEFT;
         for (int i = 0; i < MS.n; i++) MS.stocks_end[i] = MS.stock_start > 0 && MS.st[i] > 0 ? MS.st[i] : 0;
         /* (places: a stock match's fight decided - one left, or the time limit with the stocks apart; a time match's fight
          * says none here: its score is not read) */
-        int decided = MS.stock_start > 0 && read && (alive <= 1 || MS.end == MASTERY_END_TIME);
+        int decided = MS.stock_start > 0 && read && (alive <= 1 || MS.end == MATCH_END_TIME);
         for (int i = 0; i < MS_PLAYERS; i++) MS.place[i] = decided ? place[i] : 0;
     } else if (read && alive <= 1) memcpy(MS.place, place, sizeof MS.place);   /* (a sudden death decided: its places) */
     MS.ready = 1;
@@ -6569,7 +6564,7 @@ static void perf_net_live(void) {
 }
 /* (#686) An Online match rollback left to the game's own netcode (3 or more players, or the other game's rollback off):
  * its fight read here too, as rollback's (ms_sample from the safe point; nothing written), from the fighters' flag on while
- * the Online step plays the match (hle_online_delay.c online_gn_match_now) to its end; hle_online_delay.c's end of that
+ * the Online step plays the match (online_step.h online_step_own_match) to its end; hle_online_delay.c's end of that
  * match (the scene's, code 1) takes the result for its report. Rollback's net_gone_* say nothing of that match: not read.
  * SSBU_NET_GAME_OVER=0: not read (as 0.5.8). */
 static int ms_gn;   /* (such a fight under way) */
@@ -6583,14 +6578,13 @@ static void ms_gn_end(void) {
     ms_gn_ending = 1;
     ms_fight_end();
     ms_gn_ending = 0;
-    if (MS.ready && MS.n == 2 && (MS.end == MASTERY_END_NORMAL || MS.end == MASTERY_END_TIME)) quit_watch_arm_gn();   /* (a 1-on-1 fight decided) */
+    if (MS.ready && MS.n == 2 && (MS.end == MATCH_END_NORMAL || MS.end == MATCH_END_TIME)) quit_watch_arm_gn();   /* (a 1-on-1 fight decided) */
 }
 static void ms_gn_frame(void) {
-    int online_gn_match_now(void);
     static int on = -1;
     if (on < 0) { const char *e = getenv("SSBU_NET_GAME_OVER"); on = !(e && *e == '0'); }
     if (!on || net_mode != 2 || !net_online) return;
-    int f = !net_armed && online_gn_match_now() && fight_flag();
+    int f = !net_armed && online_step_own_match && fight_flag();
     if (f && !ms_gn) {
         ms_gn = 1;
         fprintf(stderr, "[rb] mastery: a fight of the game's own netcode (an Online match left to it): read for its mastery\n");
@@ -6603,19 +6597,19 @@ static void ms_gn_frame(void) {
 int rb_gn_fight_over(void) {
     ms_gn_end();
     if (!MS.ready) return -1;
-    return MS.end == MASTERY_END_NORMAL || MS.end == MASTERY_END_TIME;
+    return MS.end == MATCH_END_NORMAL || MS.end == MATCH_END_TIME;
 }
-/* The match's result for its report (net_results.h): me, this game's slot (-1: the one human panel the game built as
+/* The match's result for its report (match.h): me, this game's slot (-1: the one human panel the game built as
  * this game's own). 1 filled (and taken: one report a match), 0 nothing to say. */
-int rb_mastery_take(MatchMastery *out, int me) {
+int rb_match_take(MatchSeen *out, int me) {
     memset(out, 0, sizeof *out);
     if (!MS.ready || MS.n < 1) return 0;
     MS.ready = 0;
     if (me < 0) for (int i = 0, k = 0; i < MS.n; i++) if (MS.local[i]) { me = k++ ? -2 : i; }
     if (me < 0 || me >= MS.n) { fprintf(stderr, "[rb] mastery: this game's own player is not known: no mastery in the report\n"); return 0; }
     out->have = 1; out->me = me; out->end = MS.end; out->left = MS.left; out->stock_start = MS.stock_start; out->n = MS.n;
-    for (int i = 0; i < MS.n && i < MASTERY_PLAYERS; i++) {
-        results_fighter_key(MS.chara[i], out->p[i].fighter, sizeof out->p[i].fighter);
+    for (int i = 0; i < MS.n && i < MATCH_PLAYERS; i++) {
+        out->p[i].chara = MS.chara[i];
         out->p[i].stocks = MS.stocks_end[i];
         out->p[i].place = MS.place[i];
     }
@@ -6625,30 +6619,27 @@ int rb_mastery_take(MatchMastery *out, int me) {
  * tools/nex/matches.py): its id from the handshake's match seed, the same on every game of this match alone, so the
  * lobby counts it once whichever game's report comes first. Quickplay, Battle Arenas and Local Wireless rooms alike. */
 u64 rb_match_seed(void) { return hs_seed; }
-/* the fight's hashes at every RANKED_CHECK_EVERY-th frame, as final on this game (0: not taken there): both games' reports are
+/* the fight's hashes at every MATCH_CHECK_EVERY-th frame, as final on this game (0: not taken there): both games' reports are
  * compared by the referee, which trusts neither */
 int rb_match_checks(u32 *out, int cap) {
     int n = 0;
     if (!net_final) return 0;
-    for (u32 i = RANKED_CHECK_EVERY; n < cap && i < 1u << 20 && net_key0 + i <= net_checked; i += RANKED_CHECK_EVERY) out[n++] = (u32)net_final[i];
+    for (u32 i = MATCH_CHECK_EVERY; n < cap && i < 1u << 20 && net_key0 + i <= net_checked; i += MATCH_CHECK_EVERY) out[n++] = (u32)net_final[i];
     return n;
 }
 static void online_report_match(void) {
     if (!hs_seed || net_watching) return;   /* (the players report it) */
-    MatchPlayed m = {0};
-    m.id = results_match_id_seed(hs_seed);
-    m.exact = 1;
+    MatchEnd m = {0};
+    m.seed = hs_seed;
     m.mode = online_hdr[0];
     m.players = net_n;
     m.seconds = online_agreed_ms > 0 ? (int)((now_ms() - online_agreed_ms) / 1000.0) : 0;
     m.rollback = 1;
     m.path = net_path_since(); online_reported_path = 0;
-    rb_mastery_take(&m.mastery, net_local);   /* (OpenSmash mastery points: what this game saw of it) */
-    mastery_tag_match_over(&m);               /* (the results' tag: this match's points, hle_mastery_tag.c) */
-    results_match_played(&m);
-    if (rbn_comp_profile && m.mode == ONLINE_MELEE) ranked_report(&m, net_desyncs, net_resyncs);   /* (net_ranked.c) */
+    m.desyncs = net_desyncs; m.resyncs = net_resyncs;
+    rb_match_take(&m.seen, net_local);
     online_reported = 1;
-    fprintf(stderr, "[rb] online: the match goes to the lobby's count of matches played (id %016llx)\n", (unsigned long long)m.id);
+    event_raise(EV_MATCH_END, &m);
 }
 /* (hle_online_delay.c, at the Online step's "over") 1: this match was reported here already; asked once */
 int rb_online_match_reported(void) {
@@ -6667,7 +6658,7 @@ static int arena_decided_now(void) {
     int p = 1 - net_local;
     if (online_lw || online_hdr[0] != ARENA_MELEE || net_n != 2 || net_local < 0 || net_local > 1) return 0;
     if (net_self_cut || (net_gone_after[p] && net_gone_shown[p])) return 0;   /* (as quit_watch_arm) */
-    return MS.ready && MS.end != MASTERY_END_LEFT;
+    return MS.ready && MS.end != MATCH_END_LEFT;
 }
 /* (ring_on) The results read their rows, filled in the fight by record, through each record's own number at + 0x14: with the arena's
  * records back at places 2 and 3 the winner was shown as the loser and the loser's card stayed empty. So the fighters are records 0
@@ -6893,8 +6884,6 @@ static int quit_notice_qp_end(int h, double now, double end, double held_at, int
     return now - held_at < QUIT_QP_LEFT_WAIT_MS ? QUIT_HELD_KEEP : h;
 }
 /* QUIT_NOTICE_063 end */
-void menu_toast_for(const char *text, unsigned ms);   /* (gpu_menu.c) */
-const char *menu_text(const char *source);
 double net_heard_ago(u32 ip);   /* (hle_net.c, net.h) */
 double net_link_heard_ms(void);   /* (net_relay.c, net.h) */
 static double quit_env(const char *name, double otherwise) { const char *e = getenv(name); return e && *e ? atof(e) : otherwise; }
@@ -6922,7 +6911,7 @@ static int quit_look(LONG gen, int from_error) {
     if (r == QUIT_NOTICE_SHOW) {
         fprintf(stderr, "[rb] quit notice: nothing from the other game for %.1f s (last heard %.1f s after the fight's end; this game's relay answered %.0f ms ago)%s: \"%s\" shown\n",
                 (now - last) / 1000, (last - end) / 1000, link, from_error ? " (looked at the game's error)" : "", QUIT_NOTICE_TEXT);
-        menu_toast_for(QUIT_NOTICE_TEXT, 15000);
+        event_raise(EV_NOTICE, &(EvNotice){QUIT_NOTICE_TEXT, 15000});
     } else
         fprintf(stderr, "[rb] quit notice: no notice: the other game %s\n", last <= 0 || last < end - quit_before_ms ? "was not heard just before the fight's end"
                                                                    : now - end > 60000 ? "was not found gone within 60 s (or this game's link was in doubt)" : "is still up after the match");
@@ -7211,7 +7200,6 @@ static void arena_name_rest(RbmHere *h, int n) {
         if (j < k) snprintf(h[i].name, sizeof h[i].name, "%s", all[j++]);
     }
 }
-void menu_arena_note(const char *text, int kind);   /* (gpu_menu.c) */
 /* (a match's fighters are there, from its loading to the end of its results: FighterManager's entry count, impl + 0xa0. The note is the
  * arena's alone: without this it lay over the results screen) */
 static int note_fighters(void) { u64 impl = fm_impl(); u32 n = 0; return impl && peek(impl + 0xa0, &n, 4) && n > 0; }
@@ -7227,7 +7215,7 @@ void rb_off_note(void) {
     if (show != was) { was = show; fprintf(stderr, "[rb] online: the arena's note: this game's own rollback is off (%s)\n", show ? "shown" : "not shown"); }
     if (!show) return;
     snprintf(text, sizeof text, "Rollback: Disabled\n%s: Rollback Set to OFF", name && *name ? name : "Someone");
-    menu_arena_note(text, 0);
+    event_raise(EV_ARENA_NOTE, &(EvArenaNote){text, 0});
 }
 static void online_arena_note(void) {
     static struct { u32 ip; double first, last; int state; } who[8];
@@ -7261,7 +7249,7 @@ static void online_arena_note(void) {
     arena_name_rest(h, n);
     int kind = rbm_arena_note(h, n, text, sizeof text);
     if (kind >= 0 && note_fighters()) kind = -1;   /* (nobody else here: nothing to show, nothing asked) */
-    menu_arena_note(kind < 0 ? NULL : text, kind);
+    event_raise(EV_ARENA_NOTE, &(EvArenaNote){kind < 0 ? NULL : text, kind});
     if (kind != said || strcmp(text, was)) {
         int by[RBH_FULL + 1] = {0};
         said = kind; snprintf(was, sizeof was, "%s", text);
@@ -7303,7 +7291,7 @@ static int online_setup(u64 st) {
     {   const char *e = getenv("SSBU_RB_TEST_LATE_MS"); if (e && atoi(e) > 0) Sleep((DWORD)atoi(e)); }   /* (tests: this set-up comes that much later, nothing said meanwhile) */
     int ok = online_setup_try(st);
     /* ranked plays with rollback or not at all: the game's own netcode has no rule check, no hashes and no referee's report */
-    int ranked_refused = !ok && rbn_comp_profile && ld8(MELEE_INFO) == ONLINE_MELEE;
+    int ranked_refused = !ok && rbn_rule_hash && ld8(MELEE_INFO) == ONLINE_MELEE;
     if (ranked_refused && !online_up.why) comp_close("this match cannot be played with rollback");
     if (ok || !online_up.why) { if (!ok && !online_count_on()) here_quiet_until = now_ms() + 60000.0; return ok; }
     /* a match this game leaves to the game's own netcode: the other game is told, so that it leaves it too and does not wait */
@@ -7406,12 +7394,12 @@ static int online_mods_differ(u32 ip, int arena) {
             mine->ngame, theirs.ngame, mine->game == theirs.game ? "the same" : "DIFFERENT", mine->nmaybe, theirs.nmaybe, mine->maybe == theirs.maybe ? "the same" : "different",
             v == MOD_PLAY_STOP && !arena ? "the match is stopped before its start" : "a warning, the match is played");
     if (v == MOD_PLAY_STOP && !arena) {
-        menu_toast_for(menu_text(MOD_PLAY_STOP_TEXT), 20000);
+        event_raise(EV_NOTICE, &(EvNotice){MOD_PLAY_STOP_TEXT, 20000});
         for (int k = 0; k < 5; k++) { rbl_relay_mods(ip, mine); Sleep(20); }   /* (so that the other game knows why, too) */
         InterlockedExchange(&mods_error_due, 1);
         return 1;
     }
-    menu_toast_for(menu_text(MOD_PLAY_WARN_TEXT), 10000);
+    event_raise(EV_NOTICE, &(EvNotice){MOD_PLAY_WARN_TEXT, 10000});
     return 0;
 }
 static void mods_error_tick(Cpu *c) {   /* (the game's thread, each frame end) */
@@ -7565,7 +7553,7 @@ static int online_setup_try(u64 st) {
     if (!online_count_on()) at = 0;
     int held = peers > 1 && !sure;
     if (!online_take(own, seen[at])) {
-        if (rbn_comp_profile) comp_close("the link to the other game could not be set up");
+        if (rbn_rule_hash) comp_close("the link to the other game could not be set up");
         online_up.why = RBM_LINK;
         fprintf(stderr, "[rb] online: %s: the rollback link could not take this match's players (the link is %s): the game's own netcode plays it\n",
                 what, rbl_relay ? "open" : "not open");
@@ -7616,7 +7604,7 @@ static int online_setup_try(u64 st) {
             }
         }
         double waited = now_ms() - t0, heard = rbl_relay_heard_ago(seen[at]);
-        if (rbn_comp_profile && comp_refused && waited >= 5000) break;   /* (a peer on another profile: no reason to wait the rest) */
+        if (rbn_rule_hash && comp_refused && waited >= 5000) break;   /* (a peer on another profile: no reason to wait the rest) */
         if (waited >= ONLINE_WAIT_MS) {
             if (heard > ONLINE_HEARD_MS || waited >= ONLINE_WAIT_MAX_MS) break;
             if (!extended) {
@@ -7653,14 +7641,14 @@ static int online_setup_try(u64 st) {
         online_up.why = heard > 1e11 ? RBM_NO_ANSWER : RBM_NO_AGREEMENT;
         fprintf(stderr, "[rb] online: no answer from the other game's rollback in %.0f s (%s): %s\n",
                 (now_ms() - t0) / 1000, heard > 1e11 ? "nothing heard from it: rollback off there, or another build" : "heard, but no agreement",
-                rbn_comp_profile ? "competitive: no match is played" : "the game's own netcode plays this match");
+                rbn_rule_hash ? "competitive: no match is played" : "the game's own netcode plays this match");
         int theirs = rbl_relay_other_version(seen[at]);   /* (a room without this project's relay lets every version in) */
         if (theirs) {
             online_up.why = RBM_VERSION;
             fprintf(stderr, "[rb] online: the other game's rollback speaks version %d, this one %d: no rollback between them\n", theirs, RBN_VERSION);
-            menu_toast_for(theirs < RBN_VERSION ? "No rollback: the other player must update OpenSmash" : "No rollback: update OpenSmash, yours is older", 15000);
+            event_raise(EV_NOTICE, &(EvNotice){theirs < RBN_VERSION ? "No rollback: the other player must update OpenSmash" : "No rollback: update OpenSmash, yours is older", 15000});
         }
-        if (rbn_comp_profile) comp_close(comp_refused ? "no agreement with the other game (its competitive profile differs)" : "no agreement with the other game (no competitive rollback there)");   /* (a match on the game's own netcode would run on rules that may differ) */
+        if (rbn_rule_hash) comp_close(comp_refused ? "no agreement with the other game (its competitive profile differs)" : "no agreement with the other game (no competitive rollback there)");   /* (a match on the game's own netcode would run on rules that may differ) */
         online_forget("no rollback on the other side");
         return 0;
     }
@@ -7828,7 +7816,7 @@ static void record_before_steps(Cpu *c) {
         if (c->x[30] == MATCH_SETUP_CALLER) { void ra_set_up(void); watchdog_note("rollback: record_before -> ra_set_up"); ra_set_up(); }   /* (run-ahead: its first save's copy in the loading) */
         if (net_mode == 2) {
             if (sd_holding && c->x[30] == MATCH_SETUP_CALLER) sd_hold_end("a new match is set up");
-            if (c->x[30] == MATCH_SETUP_CALLER && (!net_online || net_match_on())) { void gfx_match_setup(void), game_fight_next(void); game_fight_next(); gfx_match_setup(); }   /* (gpu_vk.c: the shader threads stop now) */
+            if (c->x[30] == MATCH_SETUP_CALLER && (!net_online || net_match_on())) { void gfx_match_setup(void); event_raise(EV_MATCH_SETUP, NULL); gfx_match_setup(); }   /* (gpu_vk.c: the shader threads stop now) */
             net_armed = c->x[30] == MATCH_SETUP_CALLER; net_armed_at = S.fights;
             watchdog_note("rollback: record_before -> online_setup (the other game's rollback, up to 15-45 s)");
             if (net_online) net_armed = net_armed && online_setup(st);   /* (Online mode: only its own matches, agreed) */

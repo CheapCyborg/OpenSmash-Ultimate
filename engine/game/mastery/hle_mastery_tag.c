@@ -21,6 +21,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "core/events.h"
 #include "core/host.h"
 #include "game/mastery/mastery_tag.h"
 #include "game/discord/net_discord.h"
@@ -61,8 +62,8 @@ static DWORD WINAPI tag_fetch(LPVOID arg) {
     InterlockedExchange(&tag_fetching, 0);
     return 0;
 }
-void mastery_tag_match_start(void) {
-    if (!mastery_tag_on()) return;
+static void mastery_tag_match_start(const void *what) {
+    if (!((const MatchStart *)what)->online || !mastery_tag_on()) return;   /* (the player's points before this match) */
     AcquireSRWLockExclusive(&tag_lock);
     tag.pending = 0; tag.fetched = 0; tag.gen++;
     unsigned gen = tag.gen;
@@ -72,8 +73,11 @@ void mastery_tag_match_start(void) {
     if (th) CloseHandle(th);
     else InterlockedExchange(&tag_fetching, 0);
 }
-void mastery_tag_match_over(const MatchPlayed *m) {
-    if (!mastery_tag_on() || !m || !m->mastery.have) return;
+ON_EVENT(EV_MATCH_START, 20, mastery_tag_match_start)
+static void mastery_tag_match_end(const void *what) {
+    MatchPlayed played, *m = &played;
+    if (!mastery_tag_on() || !((const MatchEnd *)what)->seen.have) return;
+    results_of_match(what, m);
     const MatchMastery *x = &m->mastery;
     if (x->me < 0 || x->me >= x->n || x->me >= MASTERY_PLAYERS || !x->p[x->me].fighter[0]) return;
     int gained = mastery_tag_estimate(x, m->mode, m->players, m->seconds);
@@ -94,6 +98,7 @@ void mastery_tag_match_over(const MatchPlayed *m) {
     fprintf(stderr, "[mastery] tag: this match, player %d (%s): +%d points by the lobbies' formula (mode %d, %d players, %d s)%s\n",
             x->me + 1, x->p[x->me].fighter, gained, m->mode, m->players, m->seconds, fetched ? "" : "; the points before not here yet");
 }
+ON_EVENT(EV_MATCH_END, 10, mastery_tag_match_end)
 /* the tag of this match, 1 when it can be shown (the points before here) */
 static int tag_now(MasteryTag *t) {
     memset(t, 0, sizeof *t);
@@ -110,8 +115,6 @@ static int tag_now(MasteryTag *t) {
     return t->ready;
 }
 #else   /* (Linux, macOS: no rollback, so no match read and no mastery data: the game's own numbers) */
-void mastery_tag_match_start(void) {}
-void mastery_tag_match_over(const MatchPlayed *m) { (void)m; }
 static int tag_now(MasteryTag *t) { memset(t, 0, sizeof *t); return 0; }
 #endif
 

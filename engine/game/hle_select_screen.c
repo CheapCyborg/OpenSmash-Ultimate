@@ -34,6 +34,7 @@
 #include <windows.h>
 #endif
 
+#include "core/events.h"
 #include "core/host.h"
 
 #define GRID        0x71019eb840ull   /* the select screen's grid */
@@ -122,8 +123,9 @@ static void grid(Cpu *c) {
                       tiles, ld32(screen + 0x1d4), ld32(screen + 0x1d8), ld32(screen + 0x1dc), ld32(screen + 0x1d0));
 }
 
-/* (hle_fs.c, when the game mounts its data: before the mods' DLLs load) */
-void select_screen_install(void) {
+/* (before the mods' DLLs load) */
+static void select_screen_install(const void *guest) {
+    (void)guest;
     static int done;
     if (done) return;
     done = 1;
@@ -139,3 +141,4 @@ void select_screen_install(void) {
     if (!getenv("N10_GRID_MAX")) { _putenv("N10_GRID_MAX=0"); SetEnvironmentVariableA("N10_GRID_MAX", "0"); }
 #endif
 }
+ON_EVENT(EV_GAME_LOADED, 10, select_screen_install)

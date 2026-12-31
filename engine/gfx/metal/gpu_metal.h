@@ -7,6 +7,7 @@
  * return one), and Objective-C's is BOOL. */
 #pragma once
 #define BOOL WINDOWS_BOOL
+#include "core/play_state.h"
 #include "diag/debug_profile.h"
 #include "gfx/common/gpu_backend.h"
 #include "gfx/common/gpu_shader.h"

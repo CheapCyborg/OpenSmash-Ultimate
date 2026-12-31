@@ -11,6 +11,7 @@
  * not follow the copy in memory. Native texture pixel payloads are also replaced in their GPU
  * backing memory; the renderer's existing write watch uploads them again on their next use.
  */
+#include "core/play_state.h"
 #include "core/frame_hooks.h"
 #include "kernel/kernel_watch.h"
 #include "input/pad.h"
@@ -430,11 +431,10 @@ static void refresh(Cpu *c) {
     ReleaseSRWLockExclusive(&snapshot_lock);
 }
 
-int competitive_on(void);   /* (hle_competitive.c: SSBU_COMPETITIVE=1: no mod files to reload) */
 static int mod_refresh_enabled(void) {
     /* Read once per game launch, before allocating the snapshot. Missing/invalid is off. */
     static int enabled = -1;
-    if (enabled < 0 && competitive_on()) enabled = 0;
+    if (enabled < 0 && game_alone()) enabled = 0;
     if (enabled < 0) {
         char value[32];
         enabled = settings_ini_get(config_path(CONFIG_LAUNCHER), "opensmash",

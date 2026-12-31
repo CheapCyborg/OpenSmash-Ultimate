@@ -182,7 +182,7 @@ class OnlineMatch(unittest.TestCase):
         self.assertEqual(len(re.findall(r'penalty_settle\(c\);\s+arena_scene_end\(c, self\);', step)), 2, 'both of its places')
         self.assertEqual(step.count('arena_scene_end(c, self);'), 2)
         d = core[core.index('static int arena_decided_now('):core.index('static void online_restore(void) {')]
-        for x in ('online_lw', 'online_hdr[0] != ARENA_MELEE', 'net_n != 2', 'net_self_cut', 'net_gone_shown[p]', 'MS.end != MASTERY_END_LEFT'):
+        for x in ('online_lw', 'online_hdr[0] != ARENA_MELEE', 'net_n != 2', 'net_self_cut', 'net_gone_shown[p]', 'MS.end != MATCH_END_LEFT'):
             self.assertIn(x, d)
         r = core[core.index('static void online_restore(void) {'):]
         self.assertLess(r.index('arena_decided_now()'), r.index('online_report_match();'), 'read before the report takes it')

@@ -7,12 +7,12 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "core/play_state.h"
 #include "gfx/common/display.h"
 #include "gfx/common/gpu_aspect.h"
 
 int aspect_native(void);   /* (host.c: the game draws the 3D wide itself) */
 int hud_wide_on(void);     /* (host.c: in a fight's scene the HUD reaches the picture's edges) */
-int game_fight_on(void);   /* (hle_fight_test.c) */
 extern u64 gfx_stat_presented;   /* (the back end's: frames shown) */
 
 float aspect_widening(u32 w, u32 h) {

@@ -44,8 +44,9 @@ static int gfx_window_focused(void) { return 1; }
 static int keyboard_slot(void) { return -1; }
 static u64 keyboard_buttons(i32*x,i32*y,i32*z,i32*w) { (void)x;(void)y;(void)z;(void)w; return 0; }
 static int menu_blocks_input(void) { return menu; }
-static int bench_on(void) { return 0; }
-static int bench_pads(void) { return 0; }
+typedef struct { int (*pads)(void); u64 (*buttons)(i32 *lx, i32 *ly); } TestPlayer;   /* (core/play_state.h) */
+static const TestPlayer *test_player(void) { return 0; }
+static int test_plays(void) { return 0; }
 static int rb_slot_remote(u32 id) { (void)id; return remote; }
 static u32 rb_slot_phys(u32 id) { return id; }
 /* (no rb_pad, rb_pad_sampling, seq_player_poll, InterlockedIncrement64 of the game's sampling: the plugin's reads must

@@ -5,7 +5,6 @@
 #include <stdlib.h>
 #include "rollback/hle_rb_net.h"
 #include "rollback/hle_rb_autodelay.h"   /* (0.6.0: rbn_auto_v5_delay) */
-#include "game/competitive/competitive_rule.h"
 
 #define MASK (RBN_RING - 1)
 
@@ -257,11 +256,7 @@ int rbn_parse(const uint8_t *b, size_t len, RbnMsg *m) {
     return i == m->count;
 }
 
-int rbn_comp_profile;
-uint32_t rbn_comp_integrity;
-/* (profile 1 hashed the list of the offsets it cleared; profile 2 hashes the values it enforces and the game's integrity:
- * competitive_rule.h) */
-uint32_t rbn_comp_hash(void) { return cr_profile_hash(rbn_comp_profile, CR_IMAGE, rbn_comp_integrity); }
+uint32_t rbn_rule_hash;
 size_t rbn_hello_build(uint8_t *b, size_t cap, const RbnHello *h) {
     if (cap < RBN_HELLO_BYTES || h->player < -1 || h->player >= RBN_PLAYERS) return 0;   /* (-1: a joiner with no number yet) */
     memset(b, 0, RBN_HELLO_BYTES);

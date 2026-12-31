@@ -17,9 +17,9 @@
  * rule stays identical); both write the image, in a networked match only. No thread, no polling. The rule editor still shows and saves the player's
  * choices: it works on its own buffer, and the save's rule sets are never written here.
  * Both players of a rollback match must run it (the rules must match): the rollback hello carries the profile hash
- * (hle_rb_net.c rbn_comp_hash, which covers the values enforced and the integrity below: the build, no mods or plugins,
+ * (hle_rb_net.h rbn_rule_hash, which covers the values enforced and the integrity below: the build, no mods or plugins,
  * the game data), and a flagged game refuses a peer without the same one. The profile also loads no mod and no plugin
- * (competitive_on, below).
+ * (competitive_options, below: core/play_state.h game_alone).
  *
  * At each fight's start the rule really played is read back and hashed (cr_hash, the layout of Arena's rule hash, so the
  * official rule gives CR_OFFICIAL_HASH as on Arena) and logged once; competitive_rule_last() keeps it for a later report. */
@@ -28,11 +28,14 @@
 #include <string.h>
 
 #include "game/competitive/competitive_rule.h"
+#include "core/play_state.h"
+#include "core/events.h"
 #include "core/frame_hooks.h"
 #include "core/game_addr.h"
 #include "rollback/hle_rb_net.h"
 #include "core/host.h"
 
+enum { COMP_PROFILE = 3 };   /* (1 hashed the offsets it cleared, 2 the values it enforces and the game's integrity) */
 enum { COMP_ORDER = 300 };   /* (after rollback, netplay and the fight test: it only writes rule bytes) */
 static const u64 rule_copy[3] = {0x710530454cull, 0x7105309924ull, 0x710530f49cull};   /* 13.0.4's; game_addr() moves them */
 
@@ -173,7 +176,6 @@ static void comp_record_after(Cpu *c, const u64 args[8], void *ctx) {
     comp_stage_hazards("the records");
 }
 
-int game_fight_on(void);   /* (hle_fight_test.c: the game's ready-go flag, read at each frame end) */
 /* the rule a match really plays, read back at its fight's start (read only) */
 static void comp_played(void) {
     CrPlayed p; memset(&p, 0, sizeof p);
@@ -209,17 +211,20 @@ int competitive_rule_last(uint32_t *hash) {
     return 1;
 }
 
-/* Whether the profile is on. Asked before competitive_start too, as the game starts: under the profile the mod and plugin
- * loaders load nothing (hle_mod_switch.c mods_start, hle_fs.c rom_open and the mods' list, hle_skyline.c's plugins,
- * host.c's plugin DLLs, hle_native_mods.c, hle_fighter_registry.c, hle_fighter_src.c, hle_mod_refresh.c): the game's own
- * files only, the player's mod setup left on disk as it is for the next start without the flag. */
 int competitive_on(void) {
     static int on = -1;
     if (on < 0) { const char *e = getenv("SSBU_COMPETITIVE"); on = e && e[0] == '1'; }
     return on;
 }
+/* With the profile on, the mod and plugin loaders load nothing, for they all ask game_alone: the game's own files only, the player's mod
+ * setup left on disk as it is for the next start without the flag. */
+static void competitive_options(const void *none) {
+    (void)none;
+    if (competitive_on()) game_alone_set("competitive profile (SSBU_COMPETITIVE=1)");
+}
+ON_EVENT(EV_OPTIONS, 10, competitive_options)
 
-/* The profile's integrity (folded into the hello's hash, rbn_comp_integrity): FNV-1a 32 over
+/* The profile's integrity (folded into the hello's hash, rbn_rule_hash): FNV-1a 32 over
  *   - the build: the program's commit (tools/build_commit.py stamps it at every link). Not the program's bytes: every
  *     player builds the game on their own PC (their compiler, instruction set, mod hooks), so two good builds of one
  *     commit differ. Not the game library's commit either (logged only): an update that changes only the runtime keeps
@@ -272,14 +277,15 @@ static u32 comp_integrity(void) {
     return h;
 }
 
-/* (main, before the game runs) */
-void competitive_start(void) {
+static void competitive_start(const void *none) {
+    (void)none;
     if (!competitive_on()) return;
-    rbn_comp_profile = 3;   /* (the rollback handshake compares its hash: hle_rb_net.h) */
-    rbn_comp_integrity = comp_integrity();
+    u32 hash = cr_profile_hash(COMP_PROFILE, CR_IMAGE, comp_integrity());
+    rbn_rule_hash = hash ? hash : 1;   /* (the rollback handshake compares it, 0 is no rule: hle_rb_net.h) */
     char t[240]; cr_describe(CR_IMAGE, t, sizeof t);
     fprintf(stderr, "[competitive] SSBU_COMPETITIVE=1 (profile %d, hash %08x): every online match plays the competitive rule (offline ones the player's own): %s\n",
-            rbn_comp_profile, rbn_comp_hash(), t);
+            COMP_PROFILE, rbn_rule_hash, t);
     frame_hook_add(FRAME_HOOK_RECORD, COMP_ORDER, comp_record_before, comp_record_after, NULL);
     frame_hook_add(FRAME_HOOK_END, COMP_ORDER, comp_frame_end, NULL, NULL);
 }
+ON_EVENT(EV_MODULES, 50, competitive_start)

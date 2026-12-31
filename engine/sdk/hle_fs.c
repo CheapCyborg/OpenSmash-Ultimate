@@ -17,6 +17,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "core/play_state.h"
+#include "core/events.h"
 #include "core/host.h"
 #include "core/language.h"     /* (the save's text language) */
 #include "mods/mod_refresh.h"
@@ -537,12 +539,11 @@ static void rom_unverified_note(void) {
 
 /* romfs.cfg: "<file>\n<byte offset>\n" (the image in place in one file), or "layered\n<layer
  * map>\n<source 0>\n<source 1>...\n" (tools/update.py). */
-int competitive_on(void);   /* (hle_competitive.c: SSBU_COMPETITIVE=1) */
 static void rom_open(void) {
     char cfg[1024], path[1024];
     snprintf(cfg, sizeof cfg, "%s/romfs.cfg", rt_data_dir);
-    if (competitive_on()) {
-        /* (the competitive profile: the game's own data. romfs.cfg is the mods' layers when mods are applied; the game's
+    if (game_alone()) {
+        /* (the game's own data. romfs.cfg is the mods' layers when mods are applied; the game's
          * own config is kept beside it the first time they are (tools/mods.py vanilla_cfg), and until then romfs.cfg is it) */
         char own[1024];
         snprintf(own, sizeof own, "%s/romfs_vanilla.cfg", rt_data_dir);
@@ -552,9 +553,9 @@ static void rom_open(void) {
         FILE *c = fopen(cfg, "r");
         if (c) { size_t n = fread(text, 1, sizeof text - 1, c); text[n] = 0; fclose(c); }
         if (strstr(text, "romfs_mods.layers"))
-            rt_fatal("competitive profile (SSBU_COMPETITIVE=1): the game's data here is the mods' (%s) and the game's own config "
-                     "(romfs_vanilla.cfg) is not there. Turn the mods off once in the launcher, or start without SSBU_COMPETITIVE.", cfg);
-        fprintf(stderr, "[fs] competitive profile: the game's own data, no mod's files (%s)\n", cfg);
+            rt_fatal("%s: the game's data here is the mods' (%s) and the game's own config "
+                     "(romfs_vanilla.cfg) is not there. Turn the mods off once in the launcher, or start without it.", game_alone(), cfg);
+        fprintf(stderr, "[fs] %s: the game's own data, no mod's files (%s)\n", game_alone(), cfg);
     }
     FILE *f = fopen(cfg, "r");
     if (!f || !fgets(path, sizeof path, f)) rt_fatal("cannot read %s", cfg);
@@ -759,7 +760,7 @@ static char **mods_list;   /* (any number, any length: a big modpack has hundred
 static int mods_count = -1;
 
 static void load_mods_list(void) {
-    if (mods_count < 0 && competitive_on()) mods_count = 0;   /* (the competitive profile: no mod) */
+    if (mods_count < 0 && game_alone()) mods_count = 0;
     if (mods_count < 0) {
         char path[1024], line[4096];
         snprintf(path, sizeof path, "%s/../skyline/mods.txt", rt_data_dir);
@@ -1797,8 +1798,6 @@ void fs_mount_sd(void) {
     add_mount("mods", M_HOST, root, NULL, 0);   /* (host_path: the mods' files) */
 }
 int skyline_provides(const char *path);
-void select_screen_install(void);   /* (hle_select_screen.c) */
-void replay_video_install(void);    /* (hle_offline.c) */
 #ifdef _WIN32
 void rb_map_install(void);   /* (hle_rb_map.c) */
 #else
@@ -1808,7 +1807,7 @@ static void rb_map_install(void) {}
 HLE(_ZN2nn2fs8MountRomEPKcPvm) {
     ready();
     u32 r = add_mount(P(char, c->x[0]), M_ROM, "", NULL, 0);
-    if (!r) { select_screen_install(); replay_video_install(); skyline_load_plugins(c); native_mods_load(); rb_map_install(); mod_play_start(); }   /* (rb_map_install: hle_rb_map.c, the rollback state map's allocator hooks) */   /* (more select-screen tiles: hle_select_screen.c; the fighter SDK's hook.h mods: hle_native_mods.c) */
+    if (!r) { event_raise(EV_GAME_LOADED, &(EvGuest){c}); skyline_load_plugins(c); native_mods_load(); rb_map_install(); mod_play_start(); }   /* (rb_map_install: hle_rb_map.c, the rollback state map's allocator hooks) */   /* (the fighter SDK's hook.h mods: hle_native_mods.c) */
     c->x[0] = r;
 }
 HLE(_ZN2nn2fs17MountCacheStorageEPKc) {

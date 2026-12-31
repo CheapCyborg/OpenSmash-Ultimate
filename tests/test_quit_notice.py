@@ -346,7 +346,7 @@ class QuitNoticeWiring(unittest.TestCase):
         deliver = net[net.index('void vsock_deliver(u32 src_ip'):]
         self.assertEqual(deliver.split('\n')[1].strip(), 'heard_note(src_ip);')
         self.assertIn('double net_heard_ago(u32 ip);', read('engine/net/net.h'))
-        self.assertIn('void menu_toast_for(const char *text, unsigned ms)', read('engine/ui/gpu_menu.c'))
+        self.assertIn('ON_EVENT(EV_NOTICE, 10, notice)', read('engine/ui/gpu_menu.c'))
 
 
 if __name__ == '__main__':

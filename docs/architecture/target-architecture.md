@@ -460,10 +460,19 @@ need. The other five are in reach, and returning to the menus from a match goes 
 
 ### Events instead of calls by name
 
-Core systems publish; features subscribe. `engine/core/events.h`: `EV_FRAME`, `EV_GAME_LOADED`,
-`EV_MATCH_START`, `EV_MATCH_END`, `EV_PEER_LEFT`, `EV_DESYNC`, `EV_SETTINGS_CHANGED`, `EV_SHUTDOWN`. The
-rollback engine raises `EV_MATCH_END` with a result structure; it no longer knows a ranked mode exists
-(today: `hle_rb_core.c:1844, 5546, 6941-6949, 7039, 7125, 6444`).
+Core systems publish; features subscribe in their own file (`ON_EVENT(EV_MATCH_END, 30, ranked_match_end)`), so a feature's file taken out
+takes the feature out. `engine/core/events.h` lists the events, what each carries and on which thread it comes. A subscriber runs at once, in a
+fixed order, and must not wait. The rollback engine raises `EV_MATCH_END` with what it saw of the match; it does not know that a ranked mode exists.
+
+Three things are not events:
+
+- **A question** ("is a fight on?", "does the game run alone, without mods?", "does a test play?") is a value core owns and whoever knows writes:
+  `core/play_state.h`.
+- **Each frame, with the game's registers:** `core/frame_hooks.h`.
+- **The end of the program:** a stage's stop (`core/exit.h`).
+
+`tools/repo/events.py`, run by the tests, fails when a file outside `game/` names something that `game/` defines (also when it declares it by hand, which
+the include rule cannot see), when two subscribers have the same order, and when an event is raised or heard by nobody. Run by hand it lists who listens.
 
 ### Settings, logging, diagnostics
 
@@ -1115,7 +1124,7 @@ C5 needs C2: a match's end is an event. It is likely the largest part: `rollback
 - **Simpler than section 6:** `sdk/` is one folder until an area of it has several files; `game/` has a folder only for a feature of
   several files; `net/link/` waits for `net_relay.c` to be split. Nothing was renamed and nothing split (phase F).
 - **Its own rule:** `mods/` may use `loader/` and `sdk/`. Section 6's drawing does not say.
-- **Not clean yet:** 78 of the engine's 445 includes go the wrong way. They are in `tools/repo/include_breaks.txt`, in batches, with the phase
+- **Not clean yet:** 78 of the engine's 445 includes went the wrong way (66 since C2). They are in `tools/repo/include_breaks.txt`, in batches, with the phase
   that ends each.
 - **The game id changed once,** because the recompiler and the interface headers named the engine's folder; they no longer do.
 
@@ -1128,6 +1137,17 @@ C5 needs C2: a match's end is an event. It is likely the largest part: `rollback
   (`--warm-shaders`, `--write-dump`, `--drawing-card`, `--game-library`), which return from `main`.
 - **Not covered by a time limit:** Windows' own end of the process, which tells every library.
 - **The list of includes that go the wrong way did not get shorter:** `host.c` still reads the picture and the pads for code that phase F moves out.
+
+### Phase C2 as built
+
+- **Exists:** the events, `play_state.h` and the check. No file outside `game/` names anything in `game/`: not by an include, not by a declaration of its own.
+- **Not made:** `EV_PEER_LEFT`, `EV_DESYNC` and `EV_SETTINGS_CHANGED` have no listener today, so nothing raises them. Each comes with its first one.
+- **What the includes marked "events" turned out to be:** those to `game/` are gone, and the notices are events. The other 46 are no announcements:
+  the renderer draws the menu, the window gives it keys, and settings or states are read from beside. C3 (settings) and F (the split of the large
+  files) end those; `include_breaks.txt` says which.
+- **Moved for it:** `net_nex_ranked.c` to `net/nex/` (it is the game's own online protocol, no feature), `perf_fight.h` and `fixed_seed.h` to `core/`.
+- **Left:** rollback's handshake still says "competitive" in its messages and in the name of one field. It compares a number and knows no rule.
+- **Changed in the log:** two lines about a match's start and its report begin with `[results]`, not `[rb]`.
 
 ### Decided by the owner (2026-12-30)
 

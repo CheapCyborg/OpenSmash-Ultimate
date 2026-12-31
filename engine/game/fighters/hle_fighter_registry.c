@@ -42,6 +42,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "core/play_state.h"
+#include "core/events.h"
 #include "core/host.h"
 
 #ifdef _WIN32
@@ -182,12 +184,11 @@ const int rt_main_kind_room_unknown = -1;
 #pragma comment(linker, "/alternatename:rt_main_kind_room=rt_main_kind_room_unknown")
 #endif
 
-/* (hle_native_mods.c, before it reads SSBU_MODS; and ssbu_registry()) */
-int competitive_on(void);   /* (hle_competitive.c: SSBU_COMPETITIVE=1: no new fighter) */
+/* (EV_MODS_LOADING: it may set SSBU_MODS; and ssbu_registry()) */
 void fighter_registry_scan(void) {
     static LONG done;
     if (InterlockedExchange(&done, 1)) return;
-    if (competitive_on()) return;
+    if (game_alone()) return;
     const char *root = getenv("SSBU_CHARACTERS");
     if (!root || !root[0]) return;
     if (rt_main_kind_room >= 0 && rt_main_kind_room <= 0x5e) {
@@ -925,3 +926,5 @@ __declspec(dllexport) const SsbuRegistry *ssbu_registry(void) {
 #else
 void fighter_registry_scan(void) {}
 #endif
+static void registry_mods(const void *none) { (void)none; fighter_registry_scan(); }
+ON_EVENT(EV_MODS_LOADING, 10, registry_mods)

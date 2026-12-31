@@ -45,7 +45,7 @@ class OnlineBanOff(unittest.TestCase):
 
     def test_list_kept_empty(self):
         step = src('game/hle_online_delay.c')
-        watch = body(step, 'void online_penalty_watch(const char *where) {')
+        watch = body(step, 'static void online_penalty_watch(const char *where) {')
         self.assertIn('if (!penalty_game()) { penalty_clear(p, where); return; }', watch)
         clear = body(step, 'static int penalty_clear(u64 p, const char *where) {')
         self.assertIn('for (int i = 0; i < PENALTY_RECORDS; i++) {', clear)
@@ -64,13 +64,14 @@ class OnlineBanOff(unittest.TestCase):
 
     def test_the_test_switch(self):
         step = src('game/hle_online_delay.c')
-        test = body(step, 'void online_penalty_test(Cpu *c) {')
+        test = body(step, 'static void online_penalty_test(Cpu *c) {')
         self.assertIn('getenv("SSBU_NET_PENALTY_TEST")', test)
         self.assertIn('rt_call(c, PENALTY_ADD);', test)
         self.assertIn('f_7101705be0_orig(c);', test)
         self.assertIn('rt_call(c, 0x7101705be0ull);', test)
         core = src('rollback/hle_rb_core.c')
-        self.assertIn('if (net_mode == 2 && !S.in_fight) { void online_penalty_test(Cpu *c); online_penalty_test(c); }', core)
+        self.assertIn('if (net_mode == 2 && !S.in_fight) event_raise(EV_ONLINE_MENUS, &(EvGuest){c, (unsigned)frame});', core)
+        self.assertIn('online_penalty_test(g->c);', body(step, 'static void online_menus(const void *what) {'))
 
 
 if __name__ == '__main__':

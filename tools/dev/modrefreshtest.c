@@ -7,6 +7,7 @@ static SIZE_T material_query(LPCVOID address, MEMORY_BASIC_INFORMATION *info, SI
 }
 #define VirtualQuery material_query
 #include "../../engine/mods/hle_mod_material.c"
+#include "../../engine/core/play_state.c"
 #undef VirtualQuery
 
 static char test_build_id[] = "21450C647B8C5940ED5B68218EA128FD3C5D597D";
@@ -55,7 +56,6 @@ void rt_call(Cpu *c, u64 addr) {
 }
 int frame_hook_add(int p, int o, FrameHookFn *b, FrameHookFn *a, void *ctx) { return 1; }
 int menu_blocks_input(void) { return blocked; }
-int competitive_on(void) { return 0; }   /* (hle_competitive.c: SSBU_COMPETITIVE, off) */
 int pad_get(u32 slot, PadState *out) { memset(out, 0, sizeof *out); out->buttons = buttons; return slot == 0; }
 void kernel_memory_hold(void) {}
 void kernel_memory_release(void) {}

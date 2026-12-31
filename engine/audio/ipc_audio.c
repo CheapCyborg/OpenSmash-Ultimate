@@ -34,7 +34,7 @@
 #include "audio/audio.h"
 #include "gfx/common/display.h"    /* (display_ini_path) */
 #include "core/settings.h"
-#include "ui/gpu_menu.h"   /* (menu_toast_for) */
+#include "core/events.h"
 #ifdef _WIN32
 #define COBJMACROS
 #include <mmsystem.h>   /* after windows.h */
@@ -509,7 +509,7 @@ static void open_device(void) {
             HANDLE late = CreateThread(NULL, 0, late_thread, null_t, 0, NULL);
             if (late) {
                 CloseHandle(late);
-                menu_toast_for("No sound device found: the sound starts by itself once there is one", 8000);
+                event_raise(EV_NOTICE, &(EvNotice){"No sound device found: the sound starts by itself once there is one", 8000});
             } else {
                 CloseHandle(null_t);
             }

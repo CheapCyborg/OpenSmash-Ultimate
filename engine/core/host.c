@@ -14,6 +14,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "core/play_state.h"
+#include "core/events.h"
 #include "core/exit.h"
 #include "core/host.h"
 char rt_romfs_warning[320];   /* (hle_fs.c fills it: unconfirmed game data, for crash reports) */   /* (every platform) */
@@ -81,10 +83,6 @@ extern u64 gpu_stat_batches, gpu_stat_lists, gpu_stat_draws, gpu_stat_dispatches
     gfx_stat_shaders, gfx_stat_shader_failures, gfx_stat_textures, gfx_stat_unpacked, gfx_stat_watch_us, gfx_skip_shader, gfx_skip_topology,
     gfx_skip_target, gfx_stat_unmap_dropped;
 u64 present_frames(void);
-void movie_start(void);   /* (hle_movie.c) a movie decoder is not closed twice */
-void movie_test_start(void);   /* (hle_movie_skip.c) SSBU_SKIP_MOVIES, SSBU_SEQ's mark movie */
-void competitive_start(void);   /* (hle_competitive.c) SSBU_COMPETITIVE=1: rule bytes cleared each frame */
-void test_fight_start(void);   /* (hle_fight_test.c) SSBU_FIGHT_HASH, SSBU_DETERMINISTIC, SSBU_DEBUG_MATCH... */
 void gfx_report_compiles(void (*line)(const char *text));
 void gfx_status_lines(void);
 int vk_drawing_card_main(void);   /* (gpu_vk_card.c: ssbu --drawing-card) */
@@ -473,14 +471,13 @@ void camera_hunt_watch(u64 guest) { (void)guest; }   /* (SSBU_DEBUG_CAMERA_HUNT:
  * width (+0x164). Game camera manager M (main+0x52b8f00): the stage's camera range (+0xc20: left,
  * right, top, bottom), the blast zones (+0xc30), the visible range's centre (+0xeb0) and half height
  * (+0xf38 x +0xf68), its width / height (+0xf58). */
-long long fight_test_frame0(void);   /* (hle_fight_test.c) */
 static int wide_style_stage(void);   /* (below) */
 static void cam_trace(Cpu *c, const u64 args[8], void *ctx) {
     (void)c; (void)args; (void)ctx;
     static long long last = -1;
     static int every = -1;
     if (every < 0) { every = atoi(getenv("SSBU_DEBUG_CAM_TRACE")); if (every < 1) every = 10; }
-    long long f = fight_test_frame0();
+    long long f = game_first_fighter_frame;
     if (f <= 0 || f == last || f % every) return;
     last = f;
     u64 a = *P(u64, 0x7105337ce8ull), m = *P(u64, 0x71052b8f00ull);
@@ -522,7 +519,7 @@ static void framing_dump(Cpu *c) {
     static long long last = -1;
     static int every = -1;
     if (every < 0) { const char *e = getenv("SSBU_DEBUG_FRAMING_DUMP"); every = e ? atoi(e) : 0; if (e && every < 1) every = 30; }
-    long long f = fight_test_frame0();
+    long long f = game_first_fighter_frame;
     if (every > 0 && f > 0 && f != last && f % every == 0) {
         last = f;
         u64 cam = c->x[0], src = *P(u64, cam + 0x8);
@@ -567,7 +564,6 @@ static int line_on(void) { return fight_line_at && rt_now_ns() - fight_line_at <
 /* A pause is still the fight: the line stops, the ready-go flag stays on (dropping the views there made
  * the picture jump to the game's own camera, most near the stage's edge, and the next frames start the
  * zoomed view's shadow camera afresh). */
-int game_fight_on(void);   /* (hle_fight_test.c) */
 static int in_fight(void) { return line_on() || (fight_line_at && game_fight_on()); }
 /* The offset is on the block only while the frame is prepared for drawing (from this copy until the
  * scene set-up, f_7103747820, returns): game logic may ask where things are on screen (scripts have
@@ -656,7 +652,7 @@ static void wide_copy(Cpu *c) {
     if (!in_fight() || !view_on()) { wide_now[0] = wide_now[1] = wide_now[2] = 0; shadow_k = 1; return; }
     static int cycle = -1;   /* SSBU_TEST_VIEW_CYCLE=<n> (test): the next view every n fight frames, as the menu would */
     if (cycle < 0) { const char *e = getenv("SSBU_TEST_VIEW_CYCLE"); cycle = e ? atoi(e) : 0; }
-    if (cycle > 0) { long long f = fight_test_frame0(); if (f > 0) display_set_view((int)(f / cycle % 3)); }
+    if (cycle > 0) { long long f = game_first_fighter_frame; if (f > 0) display_set_view((int)(f / cycle % 3)); }
     if (wide_style_stage()) stage_fit(dst);   /* (sets wide_goal_offset and shadow_k) */
     else if (!wide_style_shadow()) {   /* the wide view: the game's own camera, the side areas added */
         shadow_k = 1;
@@ -2127,10 +2123,6 @@ u64 rt_wrap_symbol(const char *name, GuestFn *fn) {
     return real;
 }
 
-#ifdef __APPLE__
-void discord_init(void);   /* (macos/discord.c) */
-#endif
-
 /* ---- loading --------------------------------------------------------------------- */
 int main(int argc, char **argv);
 static DWORD WINAPI guest_main(LPVOID unused);
@@ -2290,9 +2282,7 @@ static void load(const char *dir) {
         fprintf(stderr, "cannot map the native-function region\n");
         rt_exit(RT_EXIT_USAGE, "no memory at the place of the native functions");
     }
-#ifdef __APPLE__
-    discord_init();   /* (before the modules are linked: it wraps some of main's exports) */
-#endif
+    event_raise(EV_EXPORTS, NULL);
     for (u32 m = 0; m < module_count; m++) relocs += bind_module(m);
     printf("loaded %u modules: %u functions, %u exported symbols, %u symbol relocations; "
            "%u symbols bound to native code, %u left undefined (%u NROs recompiled for loading later)\n",
@@ -2318,10 +2308,9 @@ static int nro_linked(const RtModule *mod) {
     return 0;
 }
 
-int competitive_on(void);   /* (hle_competitive.c: SSBU_COMPETITIVE=1: no mod's plugin) */
 static void load_plugin_dlls(void) {
 #ifdef _WIN32
-    if (competitive_on()) return;
+    if (game_alone()) return;
     char list[1200], line[1200], root[1024];
     snprintf(list, sizeof list, "%s/../skyline/plugin_dlls.txt", rt_data_dir);
     FILE *f = fopen(list, "r");
@@ -2383,7 +2372,6 @@ static u64 load_nro(Cpu *c, const char *id, const char *name);
 void skyline_module_loaded(const char *name, u64 base);   /* (hle_skyline.c: the plugins' hooks into it) */
 void rtld_module_loaded(u64 base, u64 size);               /* (hle_rtld.c: nn::ro's lists) */
 void native_mods_module_loaded(void);                      /* (hle_native_mods.c) */
-void fighter_src_module_loaded(const char *module, u64 base); /* (hle_fighter_src.c) */
 
 u64 rt_load_nro(Cpu *c, u64 image) {
     char id[65];
@@ -2423,7 +2411,7 @@ static u64 load_nro(Cpu *c, const char *id, const char *name) {
     if (mod->init != mod->base) rt_call(c, mod->init);
     skyline_module_loaded(mod->name, mod->base);
     native_mods_module_loaded();   /* (hle_native_mods.c: hooks by name waiting for this module) */
-    fighter_src_module_loaded(mod->name, mod->base);   /* (hle_fighter_src.c: its fighter library's C++ scripts) */
+    event_raise(EV_MODULE_LOADED, &(EvModule){mod->name, mod->base});
     return mod->base;
 }
 
@@ -3085,6 +3073,7 @@ static int start_options(void) {
         if (!strcmp(start_argv[i], "--status") && i + 1 < start_argc) status_every = atoi(start_argv[++i]);
     }
     settings_args(start_argc, start_argv);   /* --online: the netplay settings from online_*.txt (hle_settings.c) */
+    event_raise(EV_OPTIONS, NULL);
     return 0;
 }
 
@@ -3115,9 +3104,9 @@ static int start_mods(void) {
     return 0;
 }
 
-static int start_discord(void) {
-    void discord_start(void);   /* (net_discord.c: Discord's sign-in and Rich Presence, when its SDK is beside the program) */
-    discord_start();
+/* What needs neither the kernel nor the game's code: the features' own services. */
+static int start_services(void) {
+    event_raise(EV_START, NULL);
     return 0;
 }
 
@@ -3131,14 +3120,10 @@ static int start_modules(void) {
     load(rt_data_dir);
     void mod_refresh_init(void);
     mod_refresh_init();   /* material lifetime hooks, before guest threads start */
-    void elite_names_off(void);
-    elite_names_off();   /* (hle_online_elite.c: a replay's label) */
     return 0;
 }
 
 static int start_movies(void) {
-    movie_start();
-    movie_test_start();
     void h264_open_ahead(const char *folder);   /* (gpu_h264.c: a movie's decoder, whose first opening is slow) */
     const char *warm_only = getenv("SSBU_VK_WARM_ONLY"), *shaders = getenv("SSBU_SHADER_CACHE");
     if (!(warm_only && *warm_only == '1') && !getenv("SSBU_SKYLINE_PROBE")) {   /* (Prepare Shaders' pass, the plugins' test: no movies) */
@@ -3150,11 +3135,9 @@ static int start_movies(void) {
     return 0;
 }
 
-static int start_test_switches(void) {
-    test_fight_start();
-    competitive_start();
-    void ranked_start(void);   /* (net_ranked.c) */
-    ranked_start();
+/* The features' hooks into the modules, before a guest thread runs. */
+static int start_features(void) {
+    event_raise(EV_MODULES, NULL);
     return 0;
 }
 
@@ -3213,11 +3196,11 @@ static const RtStage STAGES[] = {
     {"options",        start_options},
     {"crash reports",  start_crash_reports},
     {"mods",           start_mods},
-    {"discord",        start_discord},
+    {"services",       start_services},
     {"kernel",         start_kernel,        stop_kernel,             2000,        0},
     {"modules",        start_modules},
     {"movies",         start_movies},
-    {"test switches",  start_test_switches},
+    {"features",       start_features},
     {"lobby",          0,                   net_closing,             3000,        1},   /* (it starts when the game first asks for it) */
     {"rollback link",  0,                   rbl_upnp_close,          3000,        1},   /* (the same) */
     {"window",         start_window},

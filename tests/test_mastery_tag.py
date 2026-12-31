@@ -66,9 +66,12 @@ class TagWrap(unittest.TestCase):
 
     def test_match_hooks(self):
         core = src('rollback/hle_rb_core.c')
-        self.assertIn('if (online_match) mastery_tag_match_start();', core)
-        self.assertIn('mastery_tag_match_over(&m);', body(core, 'static void online_report_match(void) {'))
-        self.assertIn('mastery_tag_match_over(&m);', src('game/hle_online_delay.c'))
+        self.assertIn('event_raise(EV_MATCH_START, &start);', core)
+        self.assertIn('event_raise(EV_MATCH_END, &m);', body(core, 'static void online_report_match(void) {'))
+        self.assertIn('event_raise(EV_MATCH_END, &m);', src('game/hle_online_delay.c'))
+        tag = src('game/mastery/hle_mastery_tag.c')
+        self.assertIn('ON_EVENT(EV_MATCH_START, 20, mastery_tag_match_start)', tag)
+        self.assertIn('ON_EVENT(EV_MATCH_END, 10, mastery_tag_match_end)', tag)
 
 
 class SelectPanel(unittest.TestCase):
@@ -104,7 +107,7 @@ class SelectPanel(unittest.TestCase):
         self.assertIn('c->x[10] == TAG_TABLE', w)
 
     def test_points_asked_at_a_game_netcode_end(self):
-        o = body(src('game/mastery/hle_mastery_tag.c'), 'void mastery_tag_match_over(const MatchPlayed *m) {')
+        o = body(src('game/mastery/hle_mastery_tag.c'), 'static void mastery_tag_match_end(const void *what) {')
         self.assertIn('if (!fetched && InterlockedCompareExchange(&tag_fetching, 1, 0) == 0) {', o, 'no rollback fight start: asked at the end')
 
 

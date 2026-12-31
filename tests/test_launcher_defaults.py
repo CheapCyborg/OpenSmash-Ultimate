@@ -294,7 +294,7 @@ class LauncherDefaultsTests(unittest.TestCase):
         self.assertEqual(len(re.findall(r'"[^"]+"', labels)), len(self.choices['language']))
         # the online input delay: online_delay.txt, auto or 0 to DELAY_MAX
         self.assertIn('online_delay.txt', read(RUNTIME / 'core/config_folder.h'))
-        delay_c = read(RUNTIME / 'game/hle_online_delay.c')
+        delay_c = read(RUNTIME / 'net/net_delay.c')
         top = int(re.search(r'#define DELAY_MAX (\d+)', delay_c).group(1))
         self.assertEqual(int(re.search(r'OnlineDelayMax = (\d+);', text).group(1)), top)
         self.assertIn(f'if (d > {top})', self.menu_c)

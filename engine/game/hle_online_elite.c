@@ -36,6 +36,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "core/events.h"
 #include "core/host.h"
 
 static int elite_game(void) {
@@ -100,11 +101,13 @@ HLE_WRAP(71032793f0) {
     }
     if (to != end) *PW(u64, out + 8) = to;
 }
-/* The replays' label of an Elite Smash match, cut to Quickplay's (host.c, before the game's threads start) */
+/* The replays' label of an Elite Smash match, cut to Quickplay's */
 #define REPLAY_ELITE 0x43ad282ull
-void elite_names_off(void) {
+static void elite_names_off(const void *none) {
+    (void)none;
     static const char elite[] = "mnu_replay_detail_anyone_vip";
     u64 at = rt_module_main.base + REPLAY_ELITE;
     if (elite_game() || rt_module_main.image_size < REPLAY_ELITE + sizeof elite || memcmp(P(char, at), elite, sizeof elite)) return;
     *PW(char, at + sizeof elite - 1 - 4) = 0;
 }
+ON_EVENT(EV_MODULES, 10, elite_names_off)

@@ -38,6 +38,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "core/events.h"
 #include "game/discord/net_discord.h"
 
 #ifdef _WIN32
@@ -605,3 +606,8 @@ int discord_signed_in(void) { return 0; }
 void discord_note_room(int in_room, int players, int max_players, uint32_t host_ip) { (void)in_room; (void)players; (void)max_players; (void)host_ip; }
 int discord_mastery_fetch(DiscordMastery *out) { memset(out, 0, sizeof *out); return 0; }   /* (no mastery data off Windows: no rollback) */
 #endif
+
+static void discord_begin(const void *none) { (void)none; discord_start(); }
+ON_EVENT(EV_START, 10, discord_begin)
+static void discord_room(const void *what) { const EvRoom *r = what; discord_note_room(r->in, r->players, r->most, r->host); }
+ON_EVENT(EV_ROOM, 10, discord_room)

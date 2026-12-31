@@ -53,6 +53,8 @@ static BOOL test_move(LPCSTR from, LPCSTR to, DWORD flags) {
     return r;
 }
 #define MoveFileExA test_move
+#include "../../engine/core/events.c"
+#include "../../engine/core/play_state.c"
 #include "../../engine/sdk/hle_fs.c"
 char rt_romfs_warning[320];   /* (host.c's, not linked here) */
 unsigned rt_romfs_blocks_open;   /* (debug_perf_session.c's) */
@@ -67,13 +69,10 @@ static int texture_snapshots;
 void mod_refresh_file_opened(const char *path) { (void)path; texture_snapshots++; }
 void native_mods_load(void) {}   /* (hle_native_mods.c: no mods here) */
 void mod_play_start(void) {}
-void select_screen_install(void) {}   /* (hle_select_screen.c: no game here) */
-void replay_video_install(void) {}   /* (hle_offline.c: no game here) */
 int skyline_provides(const char *path) { (void)path; return 0; }
 void skyline_mods_mounted(void) {}
 u64 rt_symbol(const char *name) { (void)name; return 0; }
 int kernel_rb_switch(void) { return 0; }   /* (kernel.c: rollback's savestates, off) */
-int competitive_on(void) { return 0; }   /* (hle_competitive.c: SSBU_COMPETITIVE, off: the mods' data and list as always) */
 int (*kernel_rb_io_enter)(void *kthread, const char *what);   /* (kernel.c: the rollback barrier's hooks, unset here) */
 void (*kernel_rb_io_leave)(int token);
 void rb_guest_writing(void *p, u64 n) { (void)p; (void)n; }   /* (hle_rb_state.c: the state map, off) */

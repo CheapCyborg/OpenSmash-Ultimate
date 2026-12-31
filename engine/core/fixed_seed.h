@@ -31,3 +31,7 @@ static inline void fixed_fill(uint64_t *state, void *buf, uint64_t size) {
 /* The kernel's random entropy (svcGetInfo 11, sub-id sub): one number for each, as the console
  * keeps one set for the process. */
 static inline uint64_t fixed_entropy(uint64_t n, uint64_t sub) { return fixed_mix(fixed_stream(n) + FIXED_GOLDEN * (sub + 1)); }
+
+/* Whether the clock read at this return address gives the constant (FIXED_TICK, FIXED_TIME) in this run. NULL: a run without a fixed
+ * seed (play_state.c; hle_fight_test.c sets it). */
+extern int (*fixed_clock)(uint64_t lr);

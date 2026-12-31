@@ -67,6 +67,7 @@
 #include "gfx/vk/gpu_vulkan.h"
 #include "gfx/win32/gpu_watch.h"
 #include "gfx/win32/gpu_window.h"
+#include "core/play_state.h"
 #include "core/exit.h"
 #include "core/cpu_count.h"
 #include "diag/debug_profile.h"
@@ -662,7 +663,6 @@ static void gpu_time_read(Frame *f, double waited_ms) {
     }
 }
 
-extern volatile long long test_fight_frame;   /* (hle_fight_test.c) */
 static double ft_fight_ms;                    /* (the status line: the card's time over the frames of the fights so far) */
 static u64 ft_fight_n;
 /* The GPU's time per frame shown (display.h: gpu_frame_time_push; SSBU_GPU_TIMESTAMPS=0: off). Two timestamps a slot - its
@@ -732,7 +732,7 @@ static void ft_read(Frame *f) {   /* (cmd(), the slot's fence waited for) */
     ft_sum[slot] += (double)((t1 - t0) & ft_mask) * ft_period / 1e6;
     if (!ft_present[slot]) return;
     gpu_frame_time_push(ft_sum[slot], ft_submit_qpc[slot], ft_end_qpc(t1));
-    if (test_fight_frame > 0) { ft_fight_ms += ft_sum[slot]; ft_fight_n++; }
+    if (game_fight_frame > 0) { ft_fight_ms += ft_sum[slot]; ft_fight_n++; }
     ft_sum[slot] = 0;
 }
 static void ft_forget(Frame *f) { u32 slot = (u32)(f - frames); ft_written[slot] = 0; ft_sum[slot] = 0; }   /* (a part left behind in a slot: a new swap chain) */
@@ -1212,10 +1212,8 @@ static void release_surface(Surface *s) {
     memset(s, 0, sizeof *s);
 }
 
-int game_fight_on(void);   /* (hle_fight_test.c) */
 static void match_out_tick(void);  /* (the draws a match left out: with the match's wait) */
 int net_match_now(void);   /* (host.c: an online match set up or under way) */
-int game_fight_stale(void);   /* (hle_fight_test.c: the flag is still set, but its scene has been left) */
 static int fight_now(void) { return game_fight_on() && !game_fight_stale(); }
 /* The render scale display.ini asks for (auto: the picture's height in the window now over the game's
  * 1080), as gpu_d3d11.c's scale_wanted: taken at the start and, when it changes (the menu, the window's
@@ -1675,7 +1673,6 @@ static void readback_save(Readback *rb) {
 /* SSBU_CAPTURE=<dir> (with SSBU_CAPTURE_MAX, SSBU_CAPTURE_EVERY, and SSBU_CAPTURE_FROM / SSBU_CAPTURE_TO, a span of
  * a test fight's frames), as gpu_d3d11.c: the path of this frame's picture, or NULL. The same fight frame captured
  * under both back ends compares their pictures. */
-extern volatile long long test_fight_frame;
 static const char *capture_path(char *path, size_t size) {
     static const char *dir;
     static int checked, count, most = 40;
@@ -1690,11 +1687,11 @@ static const char *capture_path(char *path, size_t size) {
     }
     if (!dir || !*dir || count >= most || rt_now_ns() - last < every) return NULL;
     static long long fought;   /* (the fight's last frame: the span goes on after it ends - TIME!, GAME!) */
-    if (test_fight_frame) fought = test_fight_frame;
+    if (game_fight_frame) fought = game_fight_frame;
     if ((from && fought < from) || (to && fought > to)) return NULL;
     last = rt_now_ns();
     snprintf(path, size, "%s/vk_frame_%03d.bmp", dir, count);
-    if (test_fight_frame) fprintf(stderr, "[capture] vk_frame_%03d.bmp at fight frame %lld\n", count, test_fight_frame);
+    if (game_fight_frame) fprintf(stderr, "[capture] vk_frame_%03d.bmp at fight frame %lld\n", count, game_fight_frame);
     count++;
     return path;
 }
@@ -3253,7 +3250,6 @@ static size_t pc_size_of(VkPipelineCache pc) {
 static __thread u64 pipe_make_ns;     /* (what the driver took for this thread's last one) */
 static volatile LONG compiled_anew;    /* (pipelines that took the driver COMPILED_NS or more: not from a cache) */
 #define COMPILED_NS 5000000
-int game_fight_on(void);   /* (hle_fight_test.c) */
 static int game_fight_on_vk(void) { return fight_now(); }
 
 typedef struct TranslationHeader {
@@ -5353,7 +5349,6 @@ static volatile LONG warm_busy;      /* (threads making one right now) */
 static volatile LONG warm_parked;    /* (1: from a match's loading to its end; 2: a networked match is being set up, before that) */
 static volatile LONG evict_asked;
 static u64 warm_budget, warm_bytes0, warm_t0;
-int game_fight_on(void);   /* hle_fight_test.c: a fight is on (its ready-go flag) */
 /* A match under way: from its set-up (a networked one's from before the games agree on it: vk_match_setup) until a second after
  * its fight's scene has been left, or ten seconds after its fight when the scene stays (the results; a tie goes on with a sudden
  * death some 200 frames after its fight's end, in the same scene and with no new set-up: hle_rb_core.c), or, when no fight comes, three
@@ -9834,7 +9829,6 @@ static void *vk_display_output(void) {
 /* The pipeline cache to its file (written aside, then put in place): by a maker at most once a minute while
  * new pipelines are made, never during a fight (the driver's export of a 100 MB cache competes with the
  * fight's own pipeline making), and at the end. */
-int game_fight_on(void);   /* (hle_fight_test.c) */
 
 static volatile LONG pc_state, pc_lost;   /* (SSBU_VK_CACHE_DROP, below: 0 the file's cache in use, 1 dropping, 2 dropped, 3 restoring) */
 /* Is there nothing in the cache (size: the driver's, asked with no pipeline being made) that the file has not? The same size as when the

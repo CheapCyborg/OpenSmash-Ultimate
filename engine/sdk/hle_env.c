@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <time.h>
 
+#include "core/events.h"
 #include "core/host.h"
 #include "net/net.h"
 #include "gfx/common/display.h"      /* (display_ini_path) */
@@ -154,7 +155,6 @@ static void calendar(u64 out, u64 info, i64 posix) {
 HLE(_ZN2nn4time10InitializeEv) { c->x[0] = 0; }
 HLE(_ZN2nn4time8FinalizeEv) { c->x[0] = 0; }
 HLE(_ZN2nn4time13IsInitializedEv) { c->x[0] = 1; }
-int test_fixed_clock(u64 lr);   /* (hle_fight_test.c) SSBU_FIXED_SEED: a clock read that seeds a generator */
 /* (#181, SSBU Arena 7587eca's idea) FIXCLOCK: while this game is paired with others for online rollback
  * (hle_rb_core.c rb_net_fixed_clock), every game reads the same time of day, in UTC: the real clock and time zone
  * enter the simulation (Smashville's time of day: hour, minute, day), so two PCs with other clocks or zones went out
@@ -162,7 +162,7 @@ int test_fixed_clock(u64 lr);   /* (hle_fight_test.c) SSBU_FIXED_SEED: a clock r
 int rb_net_fixed_clock(void);
 #define NET_FIXED_TIME (FIXED_TIME + 50400ull)   /* (a day's afternoon, the same on every PC) */
 static u64 time_now(Cpu *c) {
-    if (test_fixed_clock(c->x[30])) return FIXED_TIME;
+    if (fixed_clock && fixed_clock(c->x[30])) return FIXED_TIME;
     return rb_net_fixed_clock() ? NET_FIXED_TIME : (u64)time(NULL);
 }
 HLE(_ZN2nn4time23StandardUserSystemClock14GetCurrentTimeEPNS0_9PosixTimeE) { st64(c->x[0], time_now(c)); c->x[0] = 0; }
@@ -406,7 +406,6 @@ HLE(_ZN2nn3nsd9ResolveExEPNS0_4FqdnERKS1_) { memcpy(G2W(c->x[0], 256), P(void, c
  * and at most 3 a run: a game that keeps failing (a network gone) is not a wall of boxes. */
 void watchdog_pause(int on);   /* debug_watchdog.c */
 void *gfx_window_handle(void);
-void menu_toast(const char *text);   /* gpu_menu.h */
 int menu_lobby_refused(void);
 static void error_dialog(u32 category, u32 number) {
     /* (2306: the game's online service - most often its login at the start, when the lobby's game server does not
@@ -417,11 +416,11 @@ static void error_dialog(u32 category, u32 number) {
         char t[160];
         snprintf(t, sizeof t, "Online: the game server didn't answer (error %04u-%04u). Offline play works; online, check online_server.txt.",
                  category, number);
-        menu_toast(t);
+        event_raise(EV_NOTICE, &(EvNotice){t, 4000});
         return;
     }
     if (category == 2214 && number == 101) {   /* (hle_offline.c: the video maker) */
-        menu_toast("Replays can't be turned into videos in OpenSmash yet.");
+        event_raise(EV_NOTICE, &(EvNotice){"Replays can't be turned into videos in OpenSmash yet.", 4000});
         return;
     }
 #ifdef _WIN32

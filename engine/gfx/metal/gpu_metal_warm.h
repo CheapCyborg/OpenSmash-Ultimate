@@ -363,7 +363,6 @@ static void warm_make(struct Compiler *me, u32 i, int keep) {
 }
 
 /* ---- what is made next ------------------------------------------------------------------ */
-int game_fight_on(void), game_fight_stale(void);   /* (hle_fight_test.c; stale: the flag is set, but its match was left) */
 static int fight_now(void) { return game_fight_on() && !game_fight_stale(); }   /* (as gpu_vk.c's) */
 
 /* (under warm_lock) a group's next record, or -1 */

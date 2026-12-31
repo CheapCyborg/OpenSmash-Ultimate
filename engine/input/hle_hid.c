@@ -9,6 +9,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 
+#include "core/play_state.h"
 #include "core/exit.h"
 #include "input/pad.h"
 #include "input/input_seq.h"
@@ -55,7 +56,7 @@ static BOOL CALLBACK seq_start(PINIT_ONCE once, PVOID param, PVOID *ctx) {
     if (!text) return TRUE;
     char why[200];
     int n = seq_parse(&seq, text, why, sizeof why);
-    if (n < 0) {   /* (at start-up: main asks first, through movie_test_start) */
+    if (n < 0) {   /* (at start-up: asked first at EV_MODULES, by hle_movie_skip.c) */
         fprintf(stderr, "[seq] SSBU_SEQ: %s\n", why);
         rt_exit(RT_EXIT_USAGE, "SSBU_SEQ cannot be read");
     }
@@ -153,9 +154,8 @@ static void seq2_player_poll(u64 *buttons, i32 *lx, i32 *ly) {
 static int seq_player(u32 id) { return (id == NPAD_NO1 && input_seq_on()) || (id == 1 && input_seq_on() && seq2_on); }
 int input_seq2_on(void) { return input_seq_on() && seq2_on; }
 static int keyboard_slot(void) { return input_seq_on() && !seq_keyboard ? -1 : pad_keyboard_slot(); }
-int bench_on(void);                         /* (hle_bench.c: a test run drives player 1 alone) */
-int bench_pads(void);                       /* (... unless its play mode hands the match to the pads) */
-u64 bench_buttons(i32 *lx, i32 *ly);
+/* A test run drives player 1 alone now (unless it hands the match to the pads). */
+static int test_plays(void) { const TestPlayer *t = test_player(); return t && !t->pads(); }
 
 /* (rollback build, M6: 1 for the other PC's player in net mode, hle_rb_core.c. That slot is a Pro
  * Controller here whatever is plugged in: its moves come from the other PC (rb_pad), and a slot with
@@ -174,7 +174,7 @@ static int pad_connected(u32 id) {
     static int scripted = -1;
     if (scripted < 0) scripted = getenv("SSBU_INPUT") != NULL || input_seq_on();
     if (id >= PAD_SLOTS) return 0;
-    if (bench_on() && !bench_pads()) return id == NPAD_NO1;
+    if (test_plays()) return id == NPAD_NO1;
     PadState p;
     u32 ph = rb_slot_phys(id);   /* (rollback: the game's slot reads this PC's slot ph; id itself with SSBU_RB unset) */
     return (!seq_player(ph) && pad_get(ph, &p)) || (int)ph == keyboard_slot() || (ph == NPAD_NO1 && scripted) || (ph == 1 && seq_player(ph)) || rb_slot_remote(id);
@@ -184,7 +184,7 @@ static int pad_connected(u32 id) {
 static u32 pad_style(u32 id) {
     if (rb_slot_remote(id)) return rb_slot_remote_gc(id) ? STYLE_GC : STYLE_FULLKEY;   /* (as on the other PC) */
     if (!pad_connected(id)) return 0;
-    if (bench_on() && !bench_pads()) return STYLE_FULLKEY;
+    if (test_plays()) return STYLE_FULLKEY;
     PadState p;
     u32 ph = rb_slot_phys(id);
     return !seq_player(ph) && pad_get(ph, &p) && p.gc ? STYLE_GC : STYLE_FULLKEY;
@@ -264,17 +264,17 @@ static void npad_state(u64 out, u32 id, u32 style) {
         attributes = ATTR_CONNECTED | ATTR_WIRED;
         PadState p;
         u32 ph = rb_slot_phys(id);
-        if (bench_on() && !bench_pads()) {
-            if (id == NPAD_NO1) buttons = bench_buttons(&lx, &ly);
+        if (test_plays()) {
+            if (id == NPAD_NO1) buttons = test_player()->buttons(&lx, &ly);
         } else if (seq_player(ph)) { if (ph == NPAD_NO1) seq_player_poll(&buttons, &lx, &ly); else seq2_player_poll(&buttons, &lx, &ly); }
         else if (pad_get(ph, &p) && (pad_background() || gfx_window_focused())) {
             buttons = p.buttons;
             lx = p.lx; ly = p.ly; rx = p.rx; ry = p.ry;
             lt = p.lt; rt = p.rt;
         }
-        if (ph == NPAD_NO1 && !bench_on()) buttons |= scripted_buttons(&lx, &ly);
-        if ((int)ph == keyboard_slot() && (!bench_on() || bench_pads())) buttons |= keyboard_buttons(&lx, &ly, &rx, &ry);
-        if (menu_blocks_input() || (input_gate && !bench_on() && !input_seq_on() && !getenv("SSBU_INPUT"))) {
+        if (ph == NPAD_NO1 && !test_player()) buttons |= scripted_buttons(&lx, &ly);
+        if ((int)ph == keyboard_slot() && !test_plays()) buttons |= keyboard_buttons(&lx, &ly, &rx, &ry);
+        if (menu_blocks_input() || (input_gate && !test_player() && !input_seq_on() && !getenv("SSBU_INPUT"))) {
             buttons = 0; lx = ly = rx = ry = 0;   /* (the menu, or the shader preparation, has them; still connected) */
         }
         web_modes_pad(id, &buttons);
@@ -501,12 +501,12 @@ static void npad_peek(u64 out, u32 id, u32 style, u32 size) {
         attributes = ATTR_CONNECTED | ATTR_WIRED;
         PadState p;
         u32 ph = rb_slot_phys(id);
-        if (!seq_player(ph) && !(bench_on() && !bench_pads()) && pad_get(ph, &p) && (pad_background() || gfx_window_focused())) {
+        if (!seq_player(ph) && !test_plays() && pad_get(ph, &p) && (pad_background() || gfx_window_focused())) {
             buttons = p.buttons;
             lx = p.lx; ly = p.ly; rx = p.rx; ry = p.ry;
             lt = p.lt; rt = p.rt;
         }
-        if ((int)ph == keyboard_slot() && !bench_on()) buttons |= keyboard_buttons(&lx, &ly, &rx, &ry);
+        if ((int)ph == keyboard_slot() && !test_player()) buttons |= keyboard_buttons(&lx, &ly, &rx, &ry);
         if (menu_blocks_input() || input_gate) { buttons = 0; lx = ly = rx = ry = lt = rt = 0; }
     }
     st64(out, (u64)InterlockedIncrement64(&plugin_sampling));

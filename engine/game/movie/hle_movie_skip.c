@@ -20,6 +20,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 
+#include "core/events.h"
 #include "core/host.h"
 #include "input/input_seq.h"
 #include "core/testrun.h"
@@ -86,7 +87,8 @@ static void read_sample(Cpu *c) {
     }
 }
 
-void movie_test_start(void) {
+static void movie_test_start(const void *none) {
+    (void)none;
     static const struct { int slot; const char *name; GuestFn *fn; } TAKEN[] = {
         {EXT_SOURCE_PATH, "_ZN5movie9Extractor13SetDataSourceE", source_path},
         {EXT_SOURCE_MEMORY, "_ZN5movie9Extractor13SetDataSourceE", source_memory},
@@ -116,3 +118,4 @@ void movie_test_start(void) {
     }
     if (keep) fprintf(stderr, "[movie] SSBU_SKIP_MOVIES: each movie's stream ends after %ld samples\n", keep);
 }
+ON_EVENT(EV_MODULES, 30, movie_test_start)

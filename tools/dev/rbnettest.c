@@ -198,19 +198,16 @@ int main(int argc, char **argv) {
         /* (the profile's rule: the official rule hashes to Arena's pinned value, so the played-rule hash means the same on both
          * products; the hello's hash changes with the profile number and with any one value of the image) */
         if (cr_official_hash() != CR_OFFICIAL_HASH) { fprintf(stderr, "FAIL: the official rule's hash %08x is not %08x\n", cr_official_hash(), CR_OFFICIAL_HASH); return 1; }
-        rbn_comp_profile = 1; uint32_t h1 = rbn_comp_hash();
-        rbn_comp_profile = 2; uint32_t h2 = rbn_comp_hash();
-        rbn_comp_profile = 0;
-        if (h1 == h2 || h2 != cr_profile_hash(2, CR_IMAGE, 0)) { fprintf(stderr, "FAIL: the profile hash does not follow the profile number\n"); return 1; }
+        if (rbn_rule_hash) { fprintf(stderr, "FAIL: a rule before anybody set one\n"); return 1; }
+        uint32_t h1 = cr_profile_hash(1, CR_IMAGE, 0), h2 = cr_profile_hash(2, CR_IMAGE, 0);
+        if (h1 == h2) { fprintf(stderr, "FAIL: the profile hash does not follow the profile number\n"); return 1; }
         for (int k = 0; k < CR_LEN; k++) {
             uint8_t img[CR_LEN]; memcpy(img, CR_IMAGE, CR_LEN); img[k] ^= 1;
             if (cr_profile_hash(2, img, 0) == h2) { fprintf(stderr, "FAIL: the profile hash does not change with the rule's byte + 0x%x\n", CR_OFF + k); return 1; }
         }
         /* (the integrity - build, mods, game data - is in it too: another one never agrees) */
-        rbn_comp_profile = 2; rbn_comp_integrity = 0x12345678u; uint32_t hi = rbn_comp_hash();
-        rbn_comp_integrity = 0x12345679u;
-        if (hi == h2 || rbn_comp_hash() == hi || hi != cr_profile_hash(2, CR_IMAGE, 0x12345678u)) { fprintf(stderr, "FAIL: the profile hash does not follow the integrity\n"); return 1; }
-        rbn_comp_profile = 0; rbn_comp_integrity = 0;
+        uint32_t hi = cr_profile_hash(2, CR_IMAGE, 0x12345678u);
+        if (hi == h2 || cr_profile_hash(2, CR_IMAGE, 0x12345679u) == hi) { fprintf(stderr, "FAIL: the profile hash does not follow the integrity\n"); return 1; }
         /* (Host/Join: a joiner with no number yet, its join id in the seed; the host's answer saying its number) */
         RbnHello j = {-1, RBN_VERSION, 0, 0, 0xfeedfacecafebeefull}, k;
         n = rbn_hello_build(b, sizeof b, &j);

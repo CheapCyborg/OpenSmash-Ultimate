@@ -11,7 +11,12 @@ Where the project stands. This file says what is true now; history is in git, fi
 ## Phase
 
 **Phases A (build), A2 (shaders), B1 (engine source organisation) and C1 (start and stop of the engine) are finished. The owner played C1 and accepted
-it on 2026-12-31.** Phase C has five parts, in section 21 of the architecture; only C1 was approved. A2 has not been run on other cards yet.
+it on 2026-12-31. C2 (events) is built and checked, not yet accepted.** Phase C has five parts, in section 21 of the architecture; C3 to C5 are not
+approved. A2 has not been run on other cards yet.
+
+C2: core systems say what happened (`engine/core/events.h`), and the features under `engine/game/` listen, each in its own file. No file outside `game/`
+names a feature any more; `tools/repo/events.py`, run by the tests, keeps it so, and run by hand lists who listens to what. What was left and why: "Phase C2
+as built" in the architecture.
 
 C1: the engine starts through one list of stages (`engine/core/host.c`) and ends through `rt_exit` (`engine/core/exit.h`). What it changed for players
 and what it left: "Phase C1 as built" in the architecture. **Upstream's v0.6.7 is merged** (2026-12-31); the owner wants to stay up to date with upstream.
@@ -23,8 +28,8 @@ B1, in short:
 - `runtime/` is `engine/`, one folder per subsystem. Moves only: nothing renamed, nothing split.
 - Every build takes its sources from `tools/source_inventory.py`, by folder. No source is named in a list.
 - The app knows an install by `engine/` alone. One with `runtime/` is not taken any more.
-- `tools/repo/includes.py`, run by the tests, says which folder may include which. 78 includes already went the wrong way: they are in
-  `tools/repo/include_breaks.txt`, in seven batches, and the list may only get shorter.
+- `tools/repo/includes.py`, run by the tests, says which folder may include which. 78 includes went the wrong way then, 66 do now: they are in
+  `tools/repo/include_breaks.txt`, in batches, and the list may only get shorter.
 
 **A first cleanup is done (2026-12-31), part of B5 taken early.** The root has 17 files instead of 30: the install, play, mods and launcher
 scripts are gone, and so is `launchers/`. The few the app needs on Linux and macOS are in `tools/linux/` and `tools/mac/` (`install.sh`,
@@ -66,6 +71,13 @@ The merge of v0.6.7 and phase C1, on the same PC, 2026-12-31:
   program using a third to half of the graphics card, up to 12 % of the frames were late, with the engine from before C1 too.
 - 293 engine test files pass, 35 skip themselves; the app's tests pass on the merge. Linux, in a container: both builds and the tests of what changed.
 
+Phase C2, on the same PC, 2026-12-31:
+
+- The benchmark fight is the same, line for line, before and after (1,634 lines). The game id is unchanged: no game library is built again.
+- `dev bench compare` against `be4b0a2d`: startup and match within the thresholds; no late frame.
+- The engine's test files pass, and the app's `tests/core`. `tests/desktop` was not run.
+- Linux, in a container: the changed sources compile (four that need Direct3D's or SDL's headers were not tried), and the tests of what changed pass, with those that Windows skips.
+
 What `dev` shows while it runs ([`dev/building.md`](dev/building.md)), on the same PC, 2026-12-31:
 
 - In a terminal: `dev run` with the real game (hidden, Vulkan), `dev log` beside it, `--console`, `dev test`, `dev bench startup`, and `dev app` with lines added to its log by hand. No line was lost.
@@ -80,6 +92,8 @@ A new person's start, on the same PC, 2026-12-31: a fresh clone and a plain Pyth
 
 ## Not verified
 
+- **C2:** no online match was played on it. A match's end, its report, the mastery tag, the arena's note and Discord's room are events now, and only
+  tests have seen them. macOS (Metal, its Discord) was not compiled, and nothing was linked or run on Linux.
 - **C1:** a real lobby told goodbye and a real router's port given back (only against a made-up lobby); a fatal error in the middle of a match; a save of shaders that takes
   long; macOS (not compiled); the real game on Linux.
 - **What v0.6.7 brought for online play** (Max ping, mods compared, arenas with spectators): its tests pass, no match between two PCs was played.
@@ -118,5 +132,6 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
 
 ## Next action
 
-The owner chooses the next phase; none is approved yet. C2 (events) comes after C1, and C5 (lifetimes) needs C2; B2 to B5 are independent of one another, but B4 needs B3. Still open
+The owner accepts C2 or not; an online match between two PCs is the best way to try it. Then the owner chooses the next phase: C3 (settings), C4 (logs) or
+C5 (lifetimes, which C2 opened); B2 to B5 are independent of one another, but B4 needs B3. Still open
 from A2: runs on an AMD card, a two-card laptop and a Steam Deck.

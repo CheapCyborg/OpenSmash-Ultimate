@@ -17,6 +17,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "kernel/kernel_sleep.h"
 #include "core/exit.h"
 #include "core/host.h"
 #include "gfx/common/gpu.h"   /* (gpu_memory_unmapping) */
@@ -1704,6 +1705,8 @@ static void signal_condition(u64 key, i32 count) {
     if (!t) st32(key, 0);
 }
 
+int (*kernel_sleep_skip)(u64 ns);
+
 static void system_call(Cpu *c, u32 n) {
     KThread *me = c->thread;
     KObject *o;
@@ -1711,11 +1714,10 @@ static void system_call(Cpu *c, u32 n) {
     if (rt_trace) fprintf(stderr, "[svc %#04x] thread %llu x0=%#llx x1=%#llx x2=%#llx x3=%#llx\n", n, me->id, x[0], x[1], x[2], x[3]);
 
     void skyline_note_sleep(unsigned long long ns);
-    int movie_preroll_skip(u64 ns);
     /* calls that never touch shared kernel state */
     switch (n) {
     case 0x0B:   /* SleepThread(ns): non-positive values are yield requests */
-        if ((i64)x[0] > 0 && movie_preroll_skip(x[0])) {   /* (hle_movie.c: a movie's pre-roll with nothing left to wait for) */
+        if ((i64)x[0] > 0 && kernel_sleep_skip && kernel_sleep_skip(x[0])) {
             SwitchToThread();
             return;
         }

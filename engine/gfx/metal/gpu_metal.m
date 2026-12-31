@@ -4089,7 +4089,6 @@ static void save_sampled(void) {
  * SSBU_CAPTURE_WINDOW too, the window's picture as well, as fitted into it (window_N.bmp, saved
  * by gfx_present once it is drawn: capture_window names it). */
 static char capture_window[1100];
-extern volatile long long test_fight_frame;
 static void capture(void) {
     static const char *dir;
     static int checked, count;
@@ -4113,9 +4112,9 @@ static void capture(void) {
         }
     }
     if (nat > 0) {
-        if (!dir || next_at >= nat || !test_fight_frame || test_fight_frame < at[next_at]) return;
-        while (next_at < nat && at[next_at] <= test_fight_frame) next_at++;
-        fprintf(stderr, "[capture] frame_%03d.bmp at fight frame %lld\n", count, test_fight_frame);
+        if (!dir || next_at >= nat || !game_fight_frame || game_fight_frame < at[next_at]) return;
+        while (next_at < nat && at[next_at] <= game_fight_frame) next_at++;
+        fprintf(stderr, "[capture] frame_%03d.bmp at fight frame %lld\n", count, game_fight_frame);
     } else if (!dir || count >= most || rt_now_ns() - last < every) return;
     last = rt_now_ns();
     char path[1024];

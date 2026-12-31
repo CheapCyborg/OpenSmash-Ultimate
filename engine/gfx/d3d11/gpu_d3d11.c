@@ -12,6 +12,7 @@
 
 #include "diag/debug_profile.h"
 #include "gfx/common/display.h"
+#include "core/play_state.h"
 #include "core/exit.h"
 #include "core/find_files.h"
 #include "gfx/common/gpu_aspect.h"
@@ -1511,7 +1512,6 @@ static void *prewarm_take(const Shader *s) {
  * 2026-11-10). SSBU_SHADER_PREWARM_THREADS sets prewarm_after (0: the prewarm stops there; what is left loads at
  * first use). */
 #define PREWARM_FULL_MS 30000
-int game_fight_on(void);   /* (hle_fight_test.c) */
 int net_match_now(void);   /* (host.c: an online match set up or under way) */
 static LONG prewarm_after = 1;
 static LONG prewarm_running;   /* (under jobs_lock) */
@@ -6655,7 +6655,6 @@ static void save_bmp(ID3D11Texture2D *back, const char *path) {
 
 /* SSBU_CAPTURE_FROM / SSBU_CAPTURE_TO=<fight frame>: captures only inside that span of a fight
  * (with SSBU_DEBUG_MATCH or SSBU_DEBUG_END set, which count the fight frames). */
-extern volatile long long test_fight_frame;
 static int capture_fight_window(void) {
     static int read; static long long from, to;
     if (!read++) {
@@ -6663,7 +6662,7 @@ static int capture_fight_window(void) {
         from = f ? atoll(f) : 0; to = t ? atoll(t) : 0;
     }
     static long long last;   /* (the fight's last frame: the span goes on after it ends - TIME!, GAME!) */
-    if (test_fight_frame) last = test_fight_frame;
+    if (game_fight_frame) last = game_fight_frame;
     if (from && last < from) return 0;
     if (to && last > to) return 0;
     return 1;
@@ -6694,8 +6693,8 @@ static void capture(ID3D11Texture2D *back, ID3D11Texture2D *window) {
         }
     }
     if (nat > 0) {
-        if (!dir || next_at >= nat || !test_fight_frame || test_fight_frame < at[next_at]) return;
-        while (next_at < nat && at[next_at] <= test_fight_frame) next_at++;
+        if (!dir || next_at >= nat || !game_fight_frame || game_fight_frame < at[next_at]) return;
+        while (next_at < nat && at[next_at] <= game_fight_frame) next_at++;
     } else {
         if (!dir || count >= most || rt_now_ns() - last < every) return;
         if (!capture_fight_window()) return;
@@ -6704,7 +6703,7 @@ static void capture(ID3D11Texture2D *back, ID3D11Texture2D *window) {
     char path[1024];
     snprintf(path, sizeof path, "%s/frame_%03d.bmp", dir, count);
     save_bmp(back, path);
-    if (test_fight_frame) fprintf(stderr, "[capture] frame_%03d.bmp at fight frame %lld\n", count, test_fight_frame);
+    if (game_fight_frame) fprintf(stderr, "[capture] frame_%03d.bmp at fight frame %lld\n", count, game_fight_frame);
     if (window && getenv("SSBU_CAPTURE_WINDOW")) {
         snprintf(path, sizeof path, "%s/window_%03d.bmp", dir, count);
         save_bmp(window, path);
@@ -6748,7 +6747,7 @@ static void present_hash(ID3D11Texture2D *tex) {
     u64 cell = (u64)(sw / 16) * (sh / 9) * 3;
     for (int i = 0; i < 16 * 9; i++) snprintf(gs + i * 2, 3, "%02x", (unsigned)(cell ? (grid[i] / cell > 255 ? 255 : grid[i] / cell) : 0));
     extern volatile u32 gpu_lat_shown_tick; extern volatile int gpu_lat_shown_known;   /* (SSBU_LAT_TRACE: the picture's logic frame) */
-    fprintf(out, "%llu %lld %d %016llx %s %u %d\n", (unsigned long long)n++, test_fight_frame, hid, (unsigned long long)h, gs,
+    fprintf(out, "%llu %lld %d %016llx %s %u %d\n", (unsigned long long)n++, game_fight_frame, hid, (unsigned long long)h, gs,
             gpu_lat_shown_tick, gpu_lat_shown_known);
     fflush(out);
 }
@@ -7532,14 +7531,13 @@ void d3d11_present(u64 guest, u32 width, u32 height) {
     }
     {   /* SSBU_F4_AT=<fight frame> (test runs, with SSBU_DEBUG_MATCH or SSBU_DEBUG_END): F4 at that frame of the fight */
         static long long f4_at = -1;
-        extern volatile long long test_fight_frame;
         if (f4_at == -1) f4_at = getenv("SSBU_F4_AT") ? atoll(getenv("SSBU_F4_AT")) : 0;
-        if (f4_at > 0 && test_fight_frame >= f4_at) { f4_at = 0; keys |= 8; }
+        if (f4_at > 0 && game_fight_frame >= f4_at) { f4_at = 0; keys |= 8; }
         /* SSBU_F4_AFTER_END=<frames shown>: F4 that many frames after the fight's last one (TIME!, GAME!) */
         static long long after = -1, seen, since;
         if (after == -1) after = getenv("SSBU_F4_AFTER_END") ? atoll(getenv("SSBU_F4_AFTER_END")) : 0;
         if (after > 0) {
-            if (test_fight_frame) { seen = 1; since = 0; }
+            if (game_fight_frame) { seen = 1; since = 0; }
             else if (seen && ++since == after) { after = 0; keys |= 8; }
         }
     }

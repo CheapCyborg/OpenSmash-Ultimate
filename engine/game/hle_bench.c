@@ -20,6 +20,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "core/play_state.h"
+#include "core/events.h"
 #include "core/exit.h"
 #include "core/host.h"
 
@@ -40,7 +42,7 @@ static u32 seen_n;
 
 static DWORD WINAPI bench_watch(void *unused);
 
-int bench_on(void) {
+static int bench_on(void) {
     if (on >= 0) return on;
     const char *s = getenv("SSBU_BENCH");
     on = s && *s;
@@ -86,7 +88,7 @@ static DWORD WINAPI bench_watch(void *unused) {
 
 /* A fighter record the game makes a fighter from (kind at +8, costume at +0x19, entry at +0xa7):
  * the bench's fighters instead. */
-void bench_fighter_setup(u64 rec) {
+static void bench_fighter_setup(u64 rec) {
     int entry = *P(u8, rec + 0xa7);
     if (!bench_on() || entry > 1 || !want[entry].name[0]) return;
     if (want[entry].kind < 0) {
@@ -101,7 +103,7 @@ void bench_fighter_setup(u64 rec) {
 }
 
 /* A fighter's frame (its status line ran: hle_skyline.c), name and costume slot. */
-void bench_fighter_frame(const char *name, int slot) {
+static void bench_fighter_frame(const char *name, int slot) {
     if (!bench_on()) return;
     double t = now_s();
     if (match_at < 0) { match_at = t; LOG("the match runs"); }
@@ -113,7 +115,7 @@ void bench_fighter_frame(const char *name, int slot) {
     if (seen_n < 8) { snprintf(seen[seen_n++], sizeof *seen, "%s", d); LOG("fighter %s plays", d); }
 }
 
-void bench_note(const char *event) {
+static void bench_note(const char *event) {
     static char names[16][32];
     static int counts[16];
     if (!bench_on()) return;
@@ -160,9 +162,9 @@ static const struct { int button, dir; double hold; } MOVES[] = {
 };
 
 /* Whether the pads play now (hle_hid.c): in play mode, once the match runs. */
-int bench_pads(void) { return play && match_at >= 0; }
+static int bench_pads(void) { return play && match_at >= 0; }
 
-u64 bench_buttons(i32 *lx, i32 *ly) {
+static u64 bench_buttons(i32 *lx, i32 *ly) {
     double t = now_s();
     u64 buttons = 0;
     if (match_at >= 0) {
@@ -191,3 +193,14 @@ u64 bench_buttons(i32 *lx, i32 *ly) {
     }
     return buttons;
 }
+
+/* ---- what the rest of the engine asks and says ---- */
+static const TestPlayer PLAYER = {bench_pads, bench_buttons, bench_fighter_setup};
+static void bench_start(const void *none) { (void)none; if (bench_on()) test_player_set(&PLAYER); }
+ON_EVENT(EV_MODULES, 70, bench_start)
+static void bench_frame(const void *what) { const EvFighter *f = what; bench_fighter_frame(f->name, f->costume); }
+ON_EVENT(EV_FIGHTER_FRAME, 10, bench_frame)
+static void bench_records(const void *none) { (void)none; bench_note("pre-battle set-up"); }
+ON_EVENT(EV_MATCH_RECORDS, 10, bench_records)
+static void bench_picture(const void *what) { (void)what; bench_note("portrait path asked"); }
+ON_EVENT(EV_PICTURE_ASKED, 20, bench_picture)

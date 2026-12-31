@@ -42,6 +42,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "core/play_state.h"
 #include "core/config_folder.h"
 #include "gfx/common/display.h"
 #include "ui/gpu_menu.h"
@@ -417,7 +418,6 @@ int net_match_now(void);     /* (host.c: a networked match set up or under way) 
  * (both games count one main-loop pass a logic frame: rollback's safe points, its fixed clock, the delay netcode's
  * frames), with SSBU_SPEED (its refresh per frame shown) and with run-ahead (SSBU_RUNAHEAD: a pass is a logic frame). */
 volatile int display_frame_rate_refused;   /* (hle_frame_rate.c: not this game's build or speed table: 60 stays) */
-int game_fight_on(void);     /* (hle_fight_test.c) */
 /* A movie (a Final Smash's, the menus') while frame_rate is above 60: the game's movie player is paced by its main loop's
  * passes as at 60, so at 240 refreshes a second it decoded 8 pictures a second instead of 24 and the movie crawled (and
  * ran too fast when a heavy stage made the PC miss refreshes): 2026-11-28 play.log, [movie] pace. So while the video
@@ -440,7 +440,6 @@ int display_movie_playing(void) {
     }
     return playing;
 }
-int game_fight_stale(void);  /* (hle_fight_test.c: a fight left from its pause menu keeps its flag) */
 int display_refresh_mult(void) {
     load();
     int fps = display_frame_rate(), m = fps >= 240 ? 4 : fps >= 120 ? 2 : 1;
@@ -464,7 +463,6 @@ int display_renderer(void) { load(); return cfg.renderer; }
 /* The picture shape (display.ini aspect, SSBU_ASPECT over it): "W:H", a number, or auto (the primary
  * monitor's shape); 16:9 for anything not wider, at most 32:9 (the widest supported). 16:9 for online
  * matches (display_aspect_take) and, for the whole session, on macOS (Metal not ported yet): display_shape_locked. */
-int game_fight_on(void);     /* (hle_fight_test.c) */
 static void window_follow_shape(void);   /* (the window section: a windowed window takes the new shape) */
 static volatile LONG size_pending;       /* (the menu's window size: the window's timer takes it, after an online fight) */
 static volatile LONG window_sizing;      /* (Windows: the window or its edge being dragged) */

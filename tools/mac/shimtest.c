@@ -67,9 +67,6 @@ extern char **environ;
 
 /* host.c's crash blame asks hle_skyline.c (not linked here) whether a plugin was built for 13.0.4: never, in this test */
 int skyline_plugin_built_for_1304(const char *name, size_t n) { (void)name; (void)n; return 0; }
-/* host.c starts hle_movie.c's hook (not linked here: this test's made-up game plays no movie) */
-void movie_start(void);
-void movie_start(void) {}
 
 /* (engine/platform/macos: not in windows.h, the shim's own) */
 int rt_ww_fault(void *address);
@@ -1317,8 +1314,6 @@ void settings_args(int argc, char **argv) { (void)argc; (void)argv; }   /* (hle_
 void display_dpi_aware(void) {}
 int input_seq_on(void) { return 0; }   /* (hle_hid.c's SSBU_SEQ, and hle_movie_skip.c's movies: none here) */
 void input_seq_mark(const char *what) { (void)what; }
-void movie_test_start(void) {}
-void elite_names_off(void) {}   /* (hle_online_elite.c: a replay's label; no game's text here) */
 void rb_shadow_note(u64 at, u64 size) { (void)at; (void)size; }   /* (hle_rb_*.c: no rollback here) */
 void rb_thread_record(void *kthread) { (void)kthread; }
 void *rb_thread_ended(void) { return 0; }
@@ -1326,9 +1321,6 @@ void rb_wait_point(Cpu *c) { (void)c; }
 int rb_net_fight_now(void) { return 0; }
 volatile LONG rb_vi_point;
 void zstd_native_install(void) {}   /* (hle_zstd.c: no game code to unpack for here) */
-void test_fight_start(void) {}   /* (hle_fight_test.c's switches: none here) */
-void competitive_start(void) {}   /* (hle_competitive.c's SSBU_COMPETITIVE: no match here, and its frame hooks and rollback hello are not linked) */
-int competitive_on(void) { return 0; }   /* (host.c's plugin DLLs ask it) */
 void fiber_counts(u32 *slots, u32 *finalized, u64 *made) { *slots = *finalized = 0; *made = 0; }
 void fiber_host_counts(u32 *alive, u64 *back, u64 *bytes) { *alive = 0; *back = *bytes = 0; }
 void *ipc_connect(const char *port) { return !strcmp(port, "sm:") ? (void *)&checks : NULL; }
@@ -1341,12 +1333,8 @@ GuestFn *rt_detour_entry(GuestFn *body, GuestFn *hook, int allow_new, u32 room) 
 u64 rt_moved_in_13_0_5(u64 at) { return at; }
 void skyline_module_loaded(const char *name, u64 base) { (void)name; (void)base; }
 void native_mods_module_loaded(void) {}
-void fighter_src_module_loaded(const char *module, u64 base) { (void)module; (void)base; }
 void skyline_note_sleep(unsigned long long ns) { (void)ns; }
-int movie_preroll_skip(u64 ns) { (void)ns; return 0; }
 void rtld_module_loaded(u64 base, u64 size) { (void)base; (void)size; }
-void discord_init(void) {}
-void discord_start(void) {}
 void mods_start(const char *data_dir) { (void)data_dir; }
 void mod_refresh_init(void) {}   /* (hle_mod_refresh.c: no mods here) */
 

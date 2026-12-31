@@ -20,6 +20,8 @@
 #include <stdio.h>
 
 #include "game/fight_test/fight_test.h"
+#include "core/play_state.h"
+#include "core/events.h"
 #include "core/exit.h"
 #include "core/frame_hooks.h"
 #include "core/game_addr.h"
@@ -89,10 +91,8 @@ int net_match_now(void);   /* (host.c) */
 /* (gpu_overlay.c's ping badge: hidden while a fight is on) Read on the game's thread at each frame end and kept
  * here: the overlay runs on the presenting thread, which must not take the kernel's lock (kernel_read64) - the
  * game's thread holds it while it waits for the renderer, and the first try froze the game that way. */
-static volatile LONG fight_flag;
 /* (the frame line, below: a fight has ended since its fighters were listed - the next fighter seen starts the next fight) */
 static volatile LONG fight_ended;
-int game_fight_on(void) { return (int)fight_flag; }
 int rb_ra_predicting(void);   /* (hle_rb_core.c: a run-ahead frame, thrown away at the load) */
 /* The flag as a pre-release's test data takes it (debug_perf_session.c), and only that. The controls screen's test area
  * (stage 309, "settingstage" in the game's stage table) sets the ready-go flag too, and leaving the screen does not clear
@@ -112,12 +112,10 @@ static int scene_name(u64 name[2]) {
  * while must not leave a real fight without its quiet - but not once the next match has been set up (game_fight_next). A scene that cannot be read says nothing. */
 #define STALE_EVERY 30
 #define STALE_TIMES 4
-static volatile LONG flag_stale;
 static volatile LONG stale_kept;   /* (a match has been set up since: the flag is the left one's until the game clears it) */
-int game_fight_stale(void) { return (int)flag_stale; }   /* (any thread, any renderer, all systems: the flag is set, but its fight's scene has been left) */
-/* (shaders_end below and hle_rb_core.c, the game's thread, any renderer) The next match reaches the scene the left one had while it loads, before the game clears the
+/* (shaders_end below and EV_MATCH_SETUP, the game's thread, any renderer) The next match reaches the scene the left one had while it loads, before the game clears the
  * flag: that is no fight coming back. */
-void game_fight_next(void) { if (flag_stale) InterlockedExchange(&stale_kept, 1); }
+static void game_fight_next(void) { if (game_fight_stale()) InterlockedExchange(&stale_kept, 1); }
 /* SSBU_FIGHT_SCENE=0: the scene is not looked at, as before. */
 static int stale_on(void) {
     static int on = -1;
@@ -129,18 +127,18 @@ static void stale_look(int on) {
     static u64 scene[2];
     u64 now[2];
     if (!stale_on()) return;
-    if (!on) { frame = other = 0; scene[0] = 0; flag_stale = stale_kept = 0; return; }
+    if (!on) { frame = other = 0; scene[0] = 0; game_fight_stale_set(0); stale_kept = 0; return; }
     if (++frame % STALE_EVERY || !scene_name(now)) return;
     if (!scene[0]) { scene[0] = now[0]; scene[1] = now[1]; return; }
     if (now[0] == scene[0] && now[1] == scene[1]) {   /* (back in it: a fight after all) */
         other = 0;
         if (stale_kept) return;
-        if (flag_stale) fprintf(stderr, "[fight] the match's scene is back: its fight counts again\n");
-        flag_stale = 0;
+        if (game_fight_stale()) fprintf(stderr, "[fight] the match's scene is back: its fight counts again\n");
+        game_fight_stale_set(0);
         return;
     }
-    if (flag_stale || ++other < STALE_TIMES) return;
-    flag_stale = 1;
+    if (game_fight_stale() || ++other < STALE_TIMES) return;
+    game_fight_stale_set(1);
     fprintf(stderr, "[fight] the match was left with the game's ready-go still set (scene %.16s, now %.16s)\n", (const char *)scene, (const char *)now);
 }
 static void data_flag(int on) {
@@ -165,10 +163,10 @@ static void data_flag(int on) {
 }
 static void fight_flag_hook(Cpu *c, const u64 args[8], void *unused) {
     (void)c; (void)args; (void)unused;
-    LONG on = ready_go(), was = InterlockedExchange(&fight_flag, on);
+    LONG on = ready_go(), was = game_fight_set((int)on);
     stale_look((int)on);
     { void online_search_frame(void); online_search_frame(); }   /* (hle_online_delay.c: is a Quickplay search on) */
-    data_flag(on && !flag_stale);   /* (a pre-release's fight by fight, over too once its scene has been left; fight_flag, which the rest of the runtime reads, is the game's own) */
+    data_flag(on && !game_fight_stale());   /* (a pre-release's fight by fight, over too once its scene has been left; game_fight_on(), which the rest of the runtime reads, is the game's own) */
     /* (only a ready-go that stays cleared ends the fight: one cleared on a predicted frame, or by a "GAME!" a rollback
      * undoes, is set again at the next frame end and takes the end back) */
     if (rb_ra_predicting()) return;
@@ -194,7 +192,6 @@ static u64 rng_base(void) {
 /* ---- SSBU_FIGHT_HASH, SSBU_DETERMINISTIC --------------------------------------------------- */
 static int hash_on, det, det_off;
 static FILE *hash_out;
-void (*fight_lat_status)(int st, unsigned long long mot);   /* (SSBU_LAT_TRACE, ipc_vi.c: the first fighter's status and motion) */
 static u64 hash_run = FIGHT_FNV_BASIS;
 static struct { u64 boma; int entry; volatile long long frame; } fighters[8];
 static volatile int fighter_count;
@@ -315,6 +312,7 @@ static void frame_line(Cpu *c) {
         }
     }
     FightFrame fr = {++fighters[k].frame, fighters[k].entry};
+    if (k == 0) game_first_fighter_frame = fr.f;
     if (final_first && fr.f >= final_first) {   /* (one fighter at a time, in turn: SSBU_DEBUG_FINAL above) */
         long long gap = final_every ? final_every : 600, t = fr.f - final_first - (long long)k * gap;
         if (t >= 0 && t % (gap * fighter_count) == 0) give_final(c, boma, fighters[k].entry, fr.f);
@@ -322,7 +320,7 @@ static void frame_line(Cpu *c) {
     if (!hash_out) return;
     fr.st = (int)getter(c, FD("30StatusModule__status_kind_impl"), boma, 0, NULL);
     fr.mot = getter(c, FD("30MotionModule__motion_kind_impl"), boma, 0, NULL);
-    if (k == 0 && fight_lat_status) fight_lat_status(fr.st, fr.mot);   /* (SSBU_LAT_TRACE: ipc_vi.c sets it) */
+    if (k == 0) event_raise(EV_FIGHTER_STATUS, &(EvStatus){(int)fr.st, fr.mot});
     getter(c, FD("24MotionModule__frame_impl"), boma, 0, &fr.mf);
     getter(c, FD("25PostureModule__pos_x_impl"), boma, 0, &fr.x);
     getter(c, FD("25PostureModule__pos_y_impl"), boma, 0, &fr.y);
@@ -372,10 +370,6 @@ static int seq_steps(void) {
     if (!fighter_count) return 1;
     return (int)fight_steps(&steps, fighters[0].frame, ready_go());
 }
-
-/* The first fighter's fight frame, as SSBU_FIGHT_HASH's lines number it (0: no fight seen). For
- * SSBU_DEBUG_CAM_TRACE (host.c), whose lines join the hash log's on it. */
-long long fight_test_frame0(void) { return fighter_count ? fighters[0].frame : 0; }
 
 /* ---- SSBU_FIXED_SEED -------------------------------------------------------------------- */
 static int fixed_on;
@@ -515,13 +509,12 @@ static DWORD WINAPI end_watch(LPVOID unused) {
 
 /* The vsync thread, at each frame shown (ipc_vi.c): the fight frames SSBU_DEBUG_END counts, and
  * the debug match's line when a fight starts. */
-volatile long long test_fight_frame;   /* the current fight's frame (0 outside fights): SSBU_CAPTURE_FROM / _TO */
 void test_fight_presented(void) {
     if (!end_limit && !match_on) return;
     shown++;
     int ended;
     long long n = dm_end_frame(&end, ready_go(), &ended);
-    test_fight_frame = n;
+    game_fight_frame = n;   /* (SSBU_CAPTURE_FROM / _TO) */
     if (ended) fprintf(stderr, "[fight] fight off (the game's ready-go cleared) at frame %lld shown, after %lld fight frames\n", shown, end.frames);
     if (n == 1) {
         u64 block = GAME_ADDR(MATCH_BLOCK), sel = stage_choice();
@@ -548,18 +541,21 @@ void gfx_match_wait(void);
 void gfx_warm_hint(unsigned long long key, int pick);
 static volatile LONG shaders_pending;
 static u64 shaders_stage_seen;
-/* (hle_skyline.c ui_path: the game asks for a fighter's picture) A fighter under a select screen's cursor has its pictures
+/* (EV_PICTURE_ASKED) A fighter under a select screen's cursor has its pictures
  * asked in a burst of its own, within a frame; the screen's grid asks for every fighter's at once. So the few fighters of
  * one frame are the ones being looked at: their pipelines are made next, seconds before the match is set up
  * (shaders_end). SSBU_CSS_LOG=1 lists what is asked. Any thread; nothing in a fight. */
 #define PICTURE_GRID 6   /* (more fighters than this in a frame: the grid) */
 static u64 pictures[PICTURE_GRID];
 static volatile LONG pictures_n;
-void shaders_picture(unsigned long long chara, unsigned colour, unsigned kind) {
+static void shaders_picture(const void *what) {
+    const EvPicture *p = what;
+    u64 chara = p->chara;
+    unsigned colour = p->colour, kind = p->kind;
     static int say = -1;
-    if (fight_flag && !flag_stale) return;
+    if (game_fight_on() && !game_fight_stale()) return;
     if (say < 0) { const char *e = getenv("SSBU_CSS_LOG"); say = e && *e && *e != '0'; }
-    if (say) fprintf(stderr, "[css] picture asked: fighter %010llx colour %u kind %u\n", chara, colour, kind);
+    if (say) fprintf(stderr, "[css] picture asked: fighter %010llx colour %u kind %u\n", (unsigned long long)chara, colour, kind);
     if (kind != 1 || !chara) return;
     LONG n = pictures_n;
     for (LONG i = 0; i < n && i < PICTURE_GRID; i++)
@@ -567,6 +563,7 @@ void shaders_picture(unsigned long long chara, unsigned colour, unsigned kind) {
     n = InterlockedIncrement(&pictures_n) - 1;
     if (n < PICTURE_GRID) pictures[n] = chara;
 }
+ON_EVENT(EV_PICTURE_ASKED, 10, shaders_picture)
 static void pictures_hint(void) {   /* (the frame end) */
     LONG n = InterlockedExchange(&pictures_n, 0);
     static int on = -1;
@@ -596,7 +593,7 @@ static void shaders_record(Cpu *c, const u64 args[8], void *ctx) {
 static void shaders_end(Cpu *c, const u64 args[8], void *ctx) {
     (void)c; (void)args; (void)ctx;
     if (shaders_pending && InterlockedExchange(&shaders_pending, 0)) { game_fight_next(); gfx_match_wait(); }
-    else if (!fight_flag || flag_stale) {
+    else if (!game_fight_on() || game_fight_stale()) {
         if (pictures_n) pictures_hint();
         u64 choice = ld64(stage_choice());
         if (choice >> 56 == 0x69 && (choice & 0xFFFFFFFFFFull) != shaders_stage_seen) {
@@ -642,6 +639,7 @@ void test_fight_start(void) {
     if (det && !(det_off & DET_OFF_STEPS)) input_seq_set_steps(seq_steps);
     if (fixed_seed_parse(getenv("SSBU_FIXED_SEED"), &n)) {
         fixed_on = 1;
+        fixed_clock = test_fixed_clock;
         fixed_state = fixed_stream(n);
         fprintf(stderr, "[fight] SSBU_FIXED_SEED %llu: the clock reads at %llx, %llx, %llx, %llx give a constant; random bytes from the seed\n",
                 (unsigned long long)n, (unsigned long long)GAME_ADDR(CLOCK_READ_1), (unsigned long long)GAME_ADDR(CLOCK_READ_2),
@@ -658,3 +656,11 @@ void test_fight_start(void) {
         CloseHandle(CreateThread(NULL, 0, end_watch, NULL, 0, NULL));
     }
 }
+
+/* ---- what tells this file ------------------------------------------------------------------ */
+static void fight_start(const void *none) { (void)none; test_fight_start(); }
+ON_EVENT(EV_MODULES, 40, fight_start)
+static void fight_shown(const void *none) { (void)none; test_fight_presented(); }
+ON_EVENT(EV_PICTURE_SHOWN, 10, fight_shown)
+static void fight_setup(const void *none) { (void)none; game_fight_next(); }
+ON_EVENT(EV_MATCH_SETUP, 10, fight_setup)

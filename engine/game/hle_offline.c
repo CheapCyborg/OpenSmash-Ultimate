@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "core/events.h"
 #include "core/host.h"
 
 #define R_UNAVAILABLE RESULT(124, 300)
@@ -62,12 +63,14 @@ static void replay_to_video(Cpu *c) {
     rt_call(c, replay_to_video_original);
     st8(screen + MOVIE_MAKER_READY, 0);
 }
-void replay_video_install(void) {   /* (hle_fs.c, when the game mounts its data) */
+static void replay_video_install(const void *guest) {
+    (void)guest;
     static int done;
     if (done++) return;
     replay_to_video_original = rt_hook_function(REPLAY_TO_VIDEO, rt_native(replay_to_video, "replay to video"));
     if (!replay_to_video_original) fprintf(stderr, "[game] replay to video: the hook missed\n");
 }
+ON_EVENT(EV_GAME_LOADED, 20, replay_video_install)
 HLE(_ZN2nn5album20InitializeMovieMakerEPvm) { c->x[0] = R_NO_MOVIE; }
 HLE(_ZN2nn5album25PrecheckToStartMovieMakerEm) { c->x[0] = R_NO_MOVIE; }
 HLE(_ZN2nn5album20OpenAlbumMovieStreamEPNS0_17MovieStreamHandleERKNS0_14AlbumFileEntryE) FAIL

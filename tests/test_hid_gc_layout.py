@@ -64,9 +64,9 @@ static u32 rb_slot_phys(u32 id) { return id; }
 static void rb_pad(u32 id,u64*b,i32*lx,i32*ly,i32*rx,i32*ry,i32*lt,i32*rt) { (void)id;(void)b;(void)lx;(void)ly;(void)rx;(void)ry;(void)lt;(void)rt; }
 static void web_modes_pad(u32 id,u64*b) { (void)id;(void)b; }   /* (hle_applet.c: no list of modes open) */
 static int rb_pad_sampling(u64*s) { (void)s; return 0; }
-static int bench_on(void) { return 0; }
-static int bench_pads(void) { return 0; }
-static u64 bench_buttons(i32*x,i32*y) { (void)x;(void)y;return 0; }
+typedef struct { int (*pads)(void); u64 (*buttons)(i32 *lx, i32 *ly); } TestPlayer;   /* (core/play_state.h) */
+static const TestPlayer *test_player(void) { return 0; }
+static int test_plays(void) { return 0; }
 void vi_lat_poll(u64 b) { (void)b; }   /* (ipc_vi.c's SSBU_LAT_TRACE: off) */
 '''
         harness += source[begin:end]

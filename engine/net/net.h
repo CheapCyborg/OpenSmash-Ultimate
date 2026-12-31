@@ -124,10 +124,11 @@ int net_sign_in_first(char *why, size_t n);   /* the lobby refused this game: it
  * online_server.txt not "off"), and online_rollback.txt (the settings menu's Online > Rollback
  * netcode) not "off". Read from the files and variables alone, so it may be asked before main. */
 int net_rollback_default(void);
-/* (hle_online_delay.c) The game's own netcode's online input delay: the setting (-1 auto, else 0-25 frames,
+/* (net_delay.c) The game's own netcode's online input delay: the setting (-1 auto, else 0-25 frames,
  * config/online_delay.txt) and the game's own choice at the last match set-up (-1 none yet). */
 int online_delay_setting(void);
 int online_delay_last_auto(void);
+void online_delay_auto_note(int frames);   /* (hle_online_delay.c, as the game chooses) */
 /* "Max ping" (net_maxping.h): the setting (config/online_max_ping.txt; 0 off, else 25-200 ms), what the game's state says of
  * the search (hle_online_delay.c, the guest's thread), and the limit the lobby's server holds now: 1 while there is one, with
  * the seconds until the search is open to everyone. net_search_again: 1 while the lobby wants this game, alone in its waiting

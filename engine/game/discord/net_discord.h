@@ -8,7 +8,7 @@ void discord_start(void);        /* (once, at the start) */
 int discord_on(void);            /* the SDK runs */
 int discord_signed_in(void);     /* a Discord account is connected */
 
-/* (hle_net.c, every second) the player's Local Wireless room: in one, its players and most, its host's address */
+/* (EV_ROOM) the player's Local Wireless room: in one, its players and most, its host's address */
 void discord_note_room(int in_room, int players, int max_players, uint32_t host_ip);
 
 /* (OpenSmash mastery points) GET /mastery/me with the account's lobby ticket on each region's official lobby (a test

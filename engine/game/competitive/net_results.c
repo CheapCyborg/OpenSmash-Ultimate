@@ -23,6 +23,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "core/events.h"
 #include "game/competitive/net_results.h"
 #include "game/discord/net_discord_core.h"
 
@@ -77,6 +78,19 @@ int results_fighter_key(uint64_t ui_chara, char *out, size_t cap) {
         return 0;
     }
     return 0;
+}
+void results_of_match(const MatchEnd *e, MatchPlayed *m) {
+    memset(m, 0, sizeof *m);
+    m->exact = e->seed != 0;
+    m->id = e->seed ? results_match_id_seed(e->seed) : results_match_id_addresses(e->address, e->addresses, e->mode);
+    m->mode = e->mode; m->players = e->players; m->seconds = e->seconds; m->rollback = e->rollback; m->path = e->path;
+    m->mastery.have = e->seen.have; m->mastery.me = e->seen.me; m->mastery.end = e->seen.end; m->mastery.left = e->seen.left;
+    m->mastery.stock_start = e->seen.stock_start; m->mastery.n = e->seen.n;
+    for (int i = 0; i < e->seen.n && i < MATCH_PLAYERS; i++) {
+        results_fighter_key(e->seen.p[i].chara, m->mastery.p[i].fighter, sizeof m->mastery.p[i].fighter);
+        m->mastery.p[i].stocks = e->seen.p[i].stocks;
+        m->mastery.p[i].place = e->seen.p[i].place;
+    }
 }
 /* the "mastery" object, appended at out (cap left): its length, 0 when it does not fit */
 static size_t mastery_json(const MatchMastery *x, char *out, size_t cap) {
@@ -321,3 +335,21 @@ void results_match_played(const MatchPlayed *m) {
 #else
 void results_match_played(const MatchPlayed *m) { (void)m; }
 #endif
+
+static void results_match_start(const void *what) {
+    const MatchStart *s = what;
+    char fs[160]; size_t k = 0; fs[0] = 0;
+    for (int i = 0; i < s->n && k < sizeof fs - 30; i++) {
+        char key[24];
+        k += (size_t)snprintf(fs + k, sizeof fs - k, "%s%s", i ? ", " : "", results_fighter_key(s->chara[i], key, sizeof key) ? key : "?");
+    }
+    fprintf(stderr, "[results] a match's first fight: %d players (%s), %d stocks each, time limit %u frames\n", s->n, fs, s->stock_start, s->limit);
+}
+ON_EVENT(EV_MATCH_START, 10, results_match_start)
+static void results_match_end(const void *what) {
+    MatchPlayed m;
+    results_of_match(what, &m);
+    results_match_played(&m);
+    fprintf(stderr, "[results] the match goes to the lobby's count of matches played (id %016llx)\n", (unsigned long long)m.id);
+}
+ON_EVENT(EV_MATCH_END, 20, results_match_end)

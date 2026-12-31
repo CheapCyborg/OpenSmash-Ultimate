@@ -244,7 +244,7 @@ class ModPlay(unittest.TestCase):
         self.assertLess(core.index('if (online_mods_differ(seen[at]'), core.index('[rb] online: agreed after'))
         stop = core[core.index('static int online_mods_differ'):core.index('static int online_setup_try(u64 st) {')]
         self.assertIn('v == MOD_PLAY_STOP && !arena', stop)
-        self.assertIn('menu_toast_for(menu_text(MOD_PLAY_STOP_TEXT)', stop)
+        self.assertIn('event_raise(EV_NOTICE, &(EvNotice){MOD_PLAY_STOP_TEXT, 20000});', stop)
 
 
 if __name__ == '__main__':

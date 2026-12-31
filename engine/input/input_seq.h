@@ -72,7 +72,7 @@ long seq_poll(Seq *s, SeqStepsFn *steps, long draws, SeqSeenFn *seen, SeqLogFn *
 
 /* ---- the runtime's side (hle_hid.c) ---------------------------------------------------- */
 /* SSBU_SEQ is set and has steps (an empty one is as unset). It is read at the first call, which
- * main makes at start-up through movie_test_start: a sequence that does not parse stops the
+ * hle_movie_skip.c makes at start-up (EV_MODULES): a sequence that does not parse stops the
  * program there. */
 int input_seq_on(void);
 /* Any thread: something the sequence can wait for happened (@<what>). "movie" when a movie's

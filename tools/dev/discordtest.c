@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include "../../engine/game/discord/net_discord.h"
+#include "../../engine/core/events.c"
 
 /* (the game's, which this program leaves out) */
 int net_lobby(void) { return 0; }
@@ -263,10 +264,10 @@ static void leaderboard(void) {
 }
 
 static void without_the_sdk(void) {
-    discord_start();   /* (no discord_partner_sdk.dll beside this program) */
-    discord_start();
+    event_raise(EV_START, NULL);   /* (no discord_partner_sdk.dll beside this program) */
+    event_raise(EV_START, NULL);
     CHECK(!discord_on() && !discord_signed_in(), "off without the SDK");
-    discord_note_room(1, 2, 8, 0x0A0D0007);
+    event_raise(EV_ROOM, &(EvRoom){1, 2, 8, 0x0A0D0007});
 }
 
 int main(int argc, char **argv) {

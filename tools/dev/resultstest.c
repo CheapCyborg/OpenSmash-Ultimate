@@ -8,6 +8,7 @@
 
 #include "../../engine/game/discord/net_discord_core.h"
 #include "../../engine/game/competitive/net_results.h"
+#include "../../engine/core/events.c"
 
 /* (what net_results.c reaches outside itself; never called here) */
 int account_nsa_hex(char out[17]) { out[0] = 0; return 0; }

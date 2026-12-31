@@ -28,10 +28,5 @@ typedef struct {
  * fighter's other parts count as it: Pyra / Mythra, the Pokemon Trainer's three); 0 otherwise (the game's own number). */
 int mastery_tag_panel(const MasteryTag *t, int panel_player, const char *panel_key, int after, uint32_t *out);
 
-/* (hle_rb_core.c) an Online match's first fight starts: the player's points are asked of the lobbies (a thread), and
- * the last match's tag goes */
-void mastery_tag_match_start(void);
-/* (hle_rb_core.c, hle_online_delay.c) the match's report is made: the tag of this match */
-void mastery_tag_match_over(const MatchPlayed *m);
 /* SSBU_MASTERY_TAG=0: the tag shows the game's own number, as before; on by default */
 int mastery_tag_on(void);

@@ -19,7 +19,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "game/hle_paramconfig.h"
+#include "core/play_state.h"
+#include "core/events.h"
 #include "core/exit.h"
 #include "core/host.h"
 
@@ -1313,10 +1314,6 @@ static void status_created_weapon(Cpu *c) { status_created(c, 1); }
  * va_list): smashline's call_line_status_hook), each plugin callback for that agent, or for every
  * fighter or weapon. The other lines' callbacks are inline hooks in Smashline: not yet. */
 #define LINE_STATUS_OFFSET 0x3250
-int bench_on(void);                                      /* (hle_bench.c: the character test bench) */
-void bench_fighter_setup(u64 rec);
-void bench_fighter_frame(const char *name, int slot);
-void bench_note(const char *event);
 static u64 line_status_original;
 
 static void line_status(Cpu *c) {
@@ -1325,7 +1322,7 @@ static void line_status(Cpu *c) {
     u64 result = c->x[0];
     Agent a = agent_of(*P(u64, fighter + 0x38), -1);
     if (!a.hash) return;
-    if (!a.weapon) bench_fighter_frame(a.name, a.slot);
+    if (!a.weapon) event_raise(EV_FIGHTER_FRAME, &(EvFighter){a.name, a.slot});
     u64 common = a.weapon ? WEAPON_HASH : FIGHTER_HASH;
     u32 n = line_n;
     int is_claimed = -1;
@@ -1347,7 +1344,7 @@ static void line_status(Cpu *c) {
 
 /* A module the game loaded (host.c): the hooks that go into it. */
 void skyline_module_loaded(const char *name, u64 base) {
-    if ((!line_n && !bench_on()) || strcmp(name, "lua2cpp_common") || line_status_original) return;
+    if ((!line_n && !test_player()) || strcmp(name, "lua2cpp_common") || line_status_original) return;
     line_status_original = rt_hook_function(base + LINE_STATUS_OFFSET, rt_native(line_status, "smashline line callbacks"));
     LOG("lua2cpp_common loaded: Main line callbacks %s", line_status_original ? "hooked" : "NOT hooked (no function there)");
 }
@@ -1773,7 +1770,7 @@ static void scan_for(const char *what, u64 at, u64 size) {
 
 static void pre_battle(Cpu *c) {
     u64 setup = *P(u64, c->x[0] + 0x28);
-    bench_note("pre-battle set-up");
+    event_raise(EV_MATCH_RECORDS, NULL);
     rt_call(c, pre_battle_original);
     if (!redirect_n || !setup) return;
     u64 list = *P(u64, setup + 0x1010);
@@ -1807,9 +1804,7 @@ static u64 ui_path_original;
 static void ui_path(Cpu *c) {
     u64 h = c->x[0] & 0xFFFFFFFFFFull;
     int color = (int)c->x[1];
-    void shaders_picture(unsigned long long chara, unsigned colour, unsigned kind);   /* hle_fight_test.c */
-    shaders_picture(h, (unsigned)color, (unsigned)c->x[2]);
-    bench_note("portrait path asked");
+    event_raise(EV_PICTURE_ASKED, &(EvPicture){h, (unsigned)color, (unsigned)c->x[2]});
     for (u32 i = 0; i < redirect_n; i++) {
         Redirect *r = &redirects[i];
         if (color < r->start || color >= r->start + 64) continue;
@@ -1916,13 +1911,13 @@ static void load_prcxml_redirects(const char *path) {
 static void fighter_setup(Cpu *c) {
     u64 rec = c->x[0];
     int entry = *P(u8, rec + 0xa7);
-    if (bench_on()) {   /* (the bench's fighter and costume; a new character's portraits by its costume) */
+    if (test_player()) {   /* (the run's fighter and costume; a new character's portraits by its costume) */
         const char *was = guest_name(FIGHTER_NAMES, *P(i8, rec + 8), FIGHTER_COUNT);
         char from[64];
         snprintf(from, sizeof from, "ui_chara_%s", was ? was : "");
-        bench_fighter_setup(rec);
+        test_player()->fighter(rec);
         const char *n = guest_name(FIGHTER_NAMES, *P(i8, rec + 8), FIGHTER_COUNT);
-        if (was && n) {   /* (the select screen's pick, where the record names it: the bench's fighter, for the HUD) */
+        if (was && n) {   /* (the select screen's pick, where the record names it: the run's fighter, for the HUD) */
             char to[64];
             snprintf(to, sizeof to, "ui_chara_%s", n);
             u64 hf = hash40(from, strlen(from)), ht = hash40(to, strlen(to));
@@ -1966,21 +1961,20 @@ static void fighter_setup(Cpu *c) {
 static volatile int plugin_patches_on;
 int rt_plugin_patches_on(void) { return __atomic_load_n(&plugin_patches_on, __ATOMIC_ACQUIRE); }
 
-int competitive_on(void);   /* (hle_competitive.c: SSBU_COMPETITIVE=1) */
 void skyline_load_plugins(Cpu *c) {
     static int done;
     if (done++) return;
-    if (competitive_on()) { fprintf(stderr, "[skyline] competitive profile (SSBU_COMPETITIVE=1): no plugin is loaded (plugins.txt left as it is)\n"); return; }
+    if (game_alone()) { fprintf(stderr, "[skyline] %s: no plugin is loaded (plugins.txt left as it is)\n", game_alone()); return; }
     char path[1200], line[256];
     snprintf(path, sizeof path, "%s/../skyline/plugins.txt", rt_data_dir);
     FILE *f = fopen(path, "r");
-    if (!f && bench_on()) {   /* (no plugins: the bench's own hooks) */
+    if (!f && test_player()) {   /* (no plugins: only what a test player needs) */
         fighter_setup_original = rt_hook_function(MAIN_BASE + FIGHTER_SETUP, rt_native(fighter_setup, "bench fighter set-up"));
         pre_battle_original = rt_hook_function(MAIN_BASE + PRE_BATTLE, rt_native(pre_battle, "csk pre-battle"));
         ui_path_original = rt_hook_function(MAIN_BASE + UI_PATH, rt_native(ui_path, "csk portrait paths"));
         return;
     }
-    if (!f) {   /* (no plugins: only for the select screens' choices, shaders_picture) */
+    if (!f) {   /* (no plugins: only for the select screens' choices, EV_PICTURE_ASKED) */
         ui_path_original = rt_hook_function(MAIN_BASE + UI_PATH, rt_native(ui_path, "csk portrait paths"));
         return;
     }
@@ -2000,9 +1994,7 @@ void skyline_load_plugins(Cpu *c) {
     void rtld_init(void);   /* (hle_rtld.c: nn::ro's module lists, LoadModuleInternal) */
     rtld_init();
     plugin_shims();
-    /* Toml param overrides (config_param.toml) before plugins, so a moveset that links
-     * lib_paramconfig can wrap these hooks and still fall through to the toml table. */
-    paramconfig_install(c);
+    event_raise(EV_PLUGINS_LOADING, &(EvGuest){c});
     /* The real Smashline among the plugins (a standard plugin, tools/skyline.py): it hooks what the
      * native one would, so the native one stays out */
     int real_smashline = 0;

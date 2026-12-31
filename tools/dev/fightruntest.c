@@ -4,8 +4,8 @@
  * mapped at the game addresses it reads (game_addr.h), as the runtime maps the game. The getters
  * answer from made-up fighters. macOS and Linux (the runtime's POSIX headers); not Windows.
  *
- *   clang -pthread -I engine/platform/macos/include -I engine/platform/posix/include -I runtime tools/dev/fightruntest.c \
- *         engine/game/fight_test/hle_fight_test.c engine/core/hle_each_frame.c -o fightruntest && ./fightruntest unset
+ *   clang -pthread -I engine/platform/macos/include -I engine/platform/posix/include -I engine tools/dev/fightruntest.c \
+ *         engine/game/fight_test/hle_fight_test.c engine/core/hle_each_frame.c engine/core/events.c engine/core/play_state.c -o fightruntest && ./fightruntest unset
  *
  * One scenario a run, its switches set by the caller (tests/test_fight_test.py): unset, hash,
  * stdout, det, off, match, list, seed, race, end. Prints "<n> checks, 0 failed" (and the numbers the test works

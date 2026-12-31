@@ -28,6 +28,8 @@
  * buffers itself. */
 #include <stdio.h>
 
+#include "kernel/kernel_sleep.h"
+#include "core/events.h"
 #include "core/host.h"
 
 #define RENDERER_FREE 0x70   /* std::vector<movie::Buffer>: PCM buffers to fill */
@@ -113,8 +115,10 @@ static void close_decoder(Cpu *c) {
     rt_lookup(decoder_close)(c);
 }
 
-/* Once the modules are loaded, before the game's threads start. */
-void movie_start(void) {
+static int movie_preroll_skip(u64 ns);   /* (below) */
+static void movie_start(const void *none) {
+    (void)none;
+    kernel_sleep_skip = movie_preroll_skip;
     static const u32 CODE[] = {0xa9be4ff4, 0xa9017bfd, 0x910043fd, 0xf9408814, 0xaa0003f3, 0x91004280};
     u64 at = rt_module_subsdk0.base + DECODER_CLOSE;
     if (rt_module_subsdk0.text_size <= DECODER_CLOSE) return;   /* (another game: tools/mac/boottest) */
@@ -122,6 +126,7 @@ void movie_start(void) {
         if (ld32(at + i * 4) != CODE[i]) { fprintf(stderr, "[movie] the decoder's closing is not as expected: left alone\n"); return; }
     decoder_close = rt_hook_function(at, rt_native(close_decoder, "a movie decoder's closing"));
 }
+ON_EVENT(EV_MODULES, 20, movie_start)
 
 /* ---- the player's pre-roll ---------------------------------------------------------------
  * The player's Start (main+0x36f26f0) waits, before it starts the audio and video renderers,
@@ -163,9 +168,9 @@ HLE_WRAP(71036f26f0) {
     preroll = outer;
 }
 
-/* From SleepThread (kernel.c): 1 if this sleep is a poll of Start's pre-roll that has nothing
+/* (kernel_sleep.h) 1 if this sleep is a poll of Start's pre-roll that has nothing
  * left to wait for, and is not slept. */
-int movie_preroll_skip(u64 ns) {
+static int movie_preroll_skip(u64 ns) {
     Preroll *p = &preroll;
     if (!p->player || ns != PREROLL_POLL) return 0;
     u64 video = ld64(p->player + PLAYER_VIDEO), audio = ld64(p->player + PLAYER_AUDIO);

@@ -35,7 +35,7 @@ class MatchEndGameNetcode(unittest.TestCase):
         d = src('game/hle_online_delay.c')
         self.assertIn('getenv("SSBU_NET_GAME_OVER")', d)
         self.assertIn('if (end == 2) gn_match_end(self, state);', d)
-        self.assertIn('gn_rb_played = 1; gn_match = 0;', d)      # (the step left out for rollback: its match)
+        self.assertIn('gn_rb_played = 1; online_step_own_match = 0;', d)      # (the step left out for rollback: its match)
 
     def test_fight_read_for_mastery(self):
         core = src('rollback/hle_rb_core.c')
@@ -43,7 +43,7 @@ class MatchEndGameNetcode(unittest.TestCase):
         self.assertIn('int rb_gn_fight_over(void) { return -1; }', core)   # (the stub of builds without rollback)
         self.assertIn('if (net_mode == 2 && !ms_gn_ending)', core)          # (rollback's lost players not read for it)
         f = body(core, 'static void ms_gn_frame(void) {')
-        self.assertIn('!net_armed && online_gn_match_now() && fight_flag()', f)
+        self.assertIn('!net_armed && online_step_own_match && fight_flag()', f)
 
     def test_no_game_rebuild(self):
         # (a runtime change alone: no wrap, hook or native name added, so the game's modules are not generated again)

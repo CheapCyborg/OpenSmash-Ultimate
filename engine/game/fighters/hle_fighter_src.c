@@ -21,6 +21,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "core/play_state.h"
+#include "core/events.h"
 #include "core/host.h"
 
 int rt_is_function(u64 addr);   /* (host.c) */
@@ -92,11 +94,10 @@ static const char *folder(char *buf, size_t n) {
     return buf;
 }
 
-/* (host.c, after a module's init) a script module's fighter library, if it has one */
-int competitive_on(void);   /* (hle_competitive.c: SSBU_COMPETITIVE=1: the game's own scripts, as SSBU_FIGHTER_SRC=0) */
-void fighter_src_module_loaded(const char *module, u64 base) {
+/* a script module's fighter library, if it has one */
+static void fighter_src_module_loaded(const char *module, u64 base) {
     const char *off = getenv("SSBU_FIGHTER_SRC");
-    if ((off && off[0] == '0') || competitive_on() || strncmp(module, "lua2cpp_", 8)) return;
+    if ((off && off[0] == '0') || game_alone() || strncmp(module, "lua2cpp_", 8)) return;
     const char *name = module + 8;
     for (int i = 0; i < nmods; i++)
         if (!strcmp(mods[i]->name, name)) {   /* loaded again: the hooks stand (same addresses) */
@@ -151,7 +152,7 @@ void fighter_src_module_loaded(const char *module, u64 base) {
 int fighter_src_attach_clone(const char *name, const char *path, u64 base, u64 donor_base, u64 donor_size, GuestFn **code, GuestFn **odd,
                              u64 text_size) {
     const char *off = getenv("SSBU_FIGHTER_SRC");
-    if ((off && off[0] == '0') || competitive_on()) return -1;
+    if ((off && off[0] == '0') || game_alone()) return -1;
     for (int i = 0; i < nmods; i++) if (!strcmp(mods[i]->name, name) && mods[i]->base == base) return i;
     if (nmods == MODS) { fprintf(stderr, "[fighter] more than %d fighter libraries: %s left out\n", MODS, path); return -1; }
     if (fls == FLS_OUT_OF_INDEXES) fls = FlsAlloc(NULL);
@@ -195,8 +196,10 @@ const char *fighter_src_function(int lib, int i, u32 *off) {
     return mods[lib]->t.ovr[i].name;
 }
 #else
-void fighter_src_module_loaded(const char *module, u64 base) { (void)module; (void)base; }
+static void fighter_src_module_loaded(const char *module, u64 base) { (void)module; (void)base; }
 int fighter_src_attach_clone(const char *name, const char *path, u64 base, u64 donor_base, u64 donor_size, GuestFn **code, GuestFn **odd,
                              u64 text_size) { return -1; }
 const char *fighter_src_function(int lib, int i, u32 *off) { return NULL; }
 #endif
+static void fighter_module(const void *what) { const EvModule *m = what; fighter_src_module_loaded(m->name, m->base); }
+ON_EVENT(EV_MODULE_LOADED, 10, fighter_module)

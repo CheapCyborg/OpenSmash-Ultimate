@@ -15,6 +15,7 @@
  * fighter's battle object (app::sv_battle_object::kind) - on that guest thread, its registers
  * kept, then makes the call it wrapped. Calls into the game made here go to the functions
  * themselves, not the wrappers. */
+#include "core/events.h"
 #include "core/host.h"
 #include <errno.h>
 #include <pthread.h>
@@ -250,7 +251,8 @@ static void *presence(void *unused) {
 }
 
 /* (the loader, before the modules are linked) on, if discord.txt or SSBU_DISCORD names an app */
-void discord_init(void) {
+static void discord_init(const void *none) {
+    (void)none;
     const char *env = getenv("SSBU_DISCORD");
     char line[128] = "";
     if (env) snprintf(line, sizeof line, "%s", env);
@@ -271,3 +273,4 @@ void discord_init(void) {
     if (pthread_create(&t, NULL, presence, NULL) == 0) pthread_detach(t);
     fprintf(stderr, "[discord] rich presence on (application %s)\n", client_id);
 }
+ON_EVENT(EV_EXPORTS, 10, discord_init)

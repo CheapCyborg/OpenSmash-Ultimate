@@ -20,6 +20,7 @@
 extern char **environ;
 #endif
 
+#include "core/play_state.h"
 #include "core/host.h"
 #include "mods/mod_switch.h"
 
@@ -143,17 +144,16 @@ static int run_python(const char *args, DWORD wait_ms) {
 #endif
 
 /* ---- the game's start ---- */
-int competitive_on(void);   /* (hle_competitive.c: SSBU_COMPETITIVE=1) */
 void mods_start(const char *data_dir) {
     root_from(data_dir);
     char path[1200];
-    if (competitive_on()) {
-        /* (the competitive profile plays the game's own files only: no mod, no plugin, no code patch. Nothing on disk is
+    if (game_alone()) {
+        /* (the game's own files only: no mod, no plugin, no code patch. Nothing on disk is
          * touched - a pending apply stays pending, mods.json and the lists stay as they are - so the next start without
          * the flag runs the player's mods as before) */
         running = 0; code_patches = 0;
-        fprintf(stderr, "[mods] competitive profile (SSBU_COMPETITIVE=1): NO mods, NO plugins and no code patches this run, whatever the "
-                        "mods' settings say; the mod setup on disk is left as it is and runs again at the next start without the flag\n");
+        fprintf(stderr, "[mods] %s: NO mods, NO plugins and no code patches this run, whatever the "
+                        "mods' settings say; the mod setup on disk is left as it is and runs again at the next start without the flag\n", game_alone());
         return;
     }
     snprintf(path, sizeof path, "%s/dump/mods/apply_pending", root);

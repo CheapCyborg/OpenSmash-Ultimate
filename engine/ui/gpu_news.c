@@ -19,11 +19,11 @@
 #include <string.h>
 #include <sys/stat.h>
 
+#include "core/play_state.h"
 #include "core/host.h"
 #include "ui/gpu_news.h"
 #include "input/input_seq.h"
 
-int bench_on(void);   /* (hle_bench.c: the character test bench) */
 
 #define NEWS_DIR "build/work/news/"
 #define NEWS_PIC_W 3840
@@ -589,7 +589,7 @@ void news_start(void) {
     const char *off = getenv("SSBU_NEWS"), *at = getenv("SSBU_NEWS_AT");
     if (off && !strcmp(off, "0")) return;
     const char *scripted = getenv("SSBU_INPUT");
-    if ((scripted && *scripted) || bench_on() || input_seq_on()) return;   /* (the popup takes the scripted input: tests stall at the main menu) */
+    if ((scripted && *scripted) || test_player() || input_seq_on()) return;   /* (the popup takes the scripted input: tests stall at the main menu) */
     DWORD ms = (DWORD)-1;
     if (at && *at) {
         double s = atof(at);

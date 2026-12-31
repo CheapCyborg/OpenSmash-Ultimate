@@ -15,6 +15,7 @@
 #include <d3d11.h>
 #include <d3dcompiler.h>
 
+#include "core/play_state.h"
 #include "gfx/win32/gpu_overlay.h"
 #include "ui/gpu_menu.h"
 #include "gfx/common/display.h"
@@ -310,7 +311,6 @@ static void message_draw(float w, float h) {
 
 /* ---- the frame ---------------------------------------------------------------------- */
 static void hud(const char *detail);
-int game_fight_on(void);   /* (hle_fight_test.c) */
 
 /* The other players' ping in a room, top right, outside fights (on the character select, the stage vote, the
  * results): a dot coloured by the connection's quality and each one's own part of the way (net_ping.h), this player's own

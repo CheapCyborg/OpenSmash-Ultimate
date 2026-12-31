@@ -17,6 +17,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "core/play_state.h"
+#include "core/events.h"
 #include "core/host.h"
 
 #ifdef _WIN32
@@ -167,16 +169,14 @@ static int load_folder(const char *dir) {
     return n;
 }
 
-void fighter_registry_scan(void);   /* (hle_fighter_registry.c) */
 /* (hle_fs.c, when the game mounts its data, after the Skyline plugins) */
 int mods_enabled_names(char names[][128], int max);   /* (hle_mod_switch.c) the mods switched on in mods.json */
-int competitive_on(void);   /* (hle_competitive.c: SSBU_COMPETITIVE=1) */
 void native_mods_load(void) {
     static LONG done;
     if (InterlockedExchange(&done, 1)) return;
-    if (competitive_on()) { fprintf(stderr, "[mod] competitive profile (SSBU_COMPETITIVE=1): no native mod and no new fighter is loaded\n"); return; }
+    if (game_alone()) { fprintf(stderr, "[mod] %s: no native mod and no new fighter is loaded\n", game_alone()); return; }
     int n = 0;
-    fighter_registry_scan();   /* (hle_fighter_registry.c: SSBU_CHARACTERS; it may set SSBU_MODS) */
+    event_raise(EV_MODS_LOADING, NULL);   /* (first: a subscriber may set SSBU_MODS) */
     const char *dir = getenv("SSBU_MODS");
     if (dir && *dir) n += load_folder(dir);
     static char names[256][128];

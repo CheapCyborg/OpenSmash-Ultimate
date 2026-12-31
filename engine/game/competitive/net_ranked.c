@@ -7,13 +7,14 @@
  * their tickets: this one believes what both games say when they agree.
  *
  * The game says what it saw, never a rating: the rule's hash as read back at the fight's start, the end, each player's fighter,
- * stocks and place, and the fight's hashes every RANKED_CHECK_EVERY frames. Answers are text: a state ("wait", "recorded",
+ * stocks and place, and the fight's hashes every MATCH_CHECK_EVERY frames. Answers are text: a state ("wait", "recorded",
  * "forfeit", "nocontest", "void"), then a line to show. "wait": the other game has not reported, asked again a second later. */
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "core/events.h"
 #include "game/competitive/net_ranked.h"
 
 int ranked_referee_port(const char *where) {
@@ -36,6 +37,7 @@ int ranked_referee_port(const char *where) {
 int account_nsa_hex(char out[17]);                       /* hle_env.c */
 void menu_toast_for(const char *text, unsigned ms);      /* gpu_menu.c */
 int rb_match_checks(uint32_t *out, int cap);             /* hle_rb_core.c */
+#define QUICKPLAY 14       /* (MatchEnd.mode) */
 #define ASK_FOR_MS 40000   /* (the referee decides alone 20 s after the first report) */
 
 typedef struct { MatchPlayed m; long long desyncs, resyncs; int have_rule; uint32_t rule; char stage[24]; int n; uint32_t check[RANKED_CHECKS]; } Job;
@@ -99,17 +101,20 @@ static DWORD WINAPI report_thread(LPVOID arg) {
     free(j);
     return 0;
 }
-void ranked_report(const MatchPlayed *m, long long desyncs, long long resyncs) {
-    if (!port) return;
+/* (game thread, the fight over) a ranked match this game just played, queued for the referee; shows its verdict when it comes */
+static void ranked_match_end(const void *what) {
+    const MatchEnd *e = what;
+    if (!port || !e->rollback || e->mode != QUICKPLAY) return;
     Job *j = calloc(1, sizeof *j);
     if (!j) return;
-    j->m = *m; j->desyncs = desyncs; j->resyncs = resyncs;
+    results_of_match(e, &j->m); j->desyncs = e->desyncs; j->resyncs = e->resyncs;
     j->have_rule = competitive_rule_last(&j->rule);
     snprintf(j->stage, sizeof j->stage, "%s", competitive_stage());
     j->n = rb_match_checks(j->check, RANKED_CHECKS);
     HANDLE th = CreateThread(NULL, 0, report_thread, j, 0, NULL);
     if (th) CloseHandle(th); else free(j);
 }
+ON_EVENT(EV_MATCH_END, 30, ranked_match_end)
 static DWORD WINAPI hello_thread(LPVOID arg) {
     (void)arg;
     char player[17], answer[512]; wchar_t path[64];
@@ -120,7 +125,8 @@ static DWORD WINAPI hello_thread(LPVOID arg) {
     menu_toast_for(status == 200 ? answer : "Ranked: no referee, matches are not rated", 8000);
     return 0;
 }
-void ranked_start(void) {
+static void ranked_start(const void *none) {
+    (void)none;
     if (!competitive_on()) return;
     const char *e = getenv("SSBU_RANKED_REFEREE");
     if (!e || !*e) { fprintf(stderr, "[ranked] no referee (SSBU_RANKED_REFEREE): matches are played, not rated\n"); return; }
@@ -129,6 +135,6 @@ void ranked_start(void) {
     if (th) CloseHandle(th);
 }
 #else
-void ranked_report(const MatchPlayed *m, long long desyncs, long long resyncs) { (void)m; (void)desyncs; (void)resyncs; }
-void ranked_start(void) { if (competitive_on()) fprintf(stderr, "[ranked] results are reported on Windows only so far\n"); }
+static void ranked_start(const void *none) { (void)none; if (competitive_on()) fprintf(stderr, "[ranked] results are reported on Windows only so far\n"); }
 #endif
+ON_EVENT(EV_MODULES, 60, ranked_start)

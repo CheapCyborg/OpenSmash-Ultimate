@@ -19,9 +19,10 @@
 #include "gfx/common/display.h"
 #include "gfx/common/gpu.h"   /* (gpu_queue_mark / gpu_queue_wait) */
 #include "input/input_seq.h"
+#include "core/play_state.h"
+#include "core/events.h"
 #include "core/frame_hooks.h"   /* (SSBU_LAT_TRACE: the game's frame ends) */
 
-void test_fight_presented(void);   /* (hle_fight_test.c) SSBU_DEBUG_END's count of fight frames */
 
 #define DISPLAY_ID 1
 #define LAYER_ID 1
@@ -97,7 +98,6 @@ static int speed_mode, report_draws;   /* SSBU_SPEED (not 1), SSBU_SEQ: decided 
  * on when it submitted the last draw into the target shown (gpu.c, gpu_lat_shown_note): how old the picture is,
  * whatever pacing, queue or back end showed it. The file is written out at every frame shown (a run ends with
  * ExitProcess, which writes nothing out). */
-extern volatile long long test_fight_frame;
 static FILE *lat_tf;
 static SRWLOCK lat_lock = SRWLOCK_INIT;
 static volatile u32 lat_pass;
@@ -113,9 +113,9 @@ static void lat_open(void) {
     if (lat_tf) {
         extern volatile int gpu_lat_on;
         if (frame_hook_add(FRAME_HOOK_END, 300, lat_frame_end, NULL, NULL)) {
-            extern void (*fight_lat_status)(int st, unsigned long long mot);   /* (hle_fight_test.c) */
-            void vi_lat_status(int st, unsigned long long mot);
-            fight_lat_status = vi_lat_status;
+            void vi_lat_status(const void *what);
+            static Subscriber status = {10, vi_lat_status};
+            event_subscribe(EV_FIGHTER_STATUS, &status);
             gpu_lat_on = 1;
         }
         else {   /* (every frame would read 0: no trace rather than a wrong one) */
@@ -137,7 +137,9 @@ static void lat_line(const char *fmt, ...) {
 /* (hle_fight_test.c, the fighters' frame line with SSBU_FIGHT_HASH: the first fighter's status and motion) "C <ms> <frame>
  * <status> <motion>" at each change, frames run again included (run-ahead's predicted frames are where a press shows
  * first; a frame's count is the real-time frame it stands in for) */
-void vi_lat_status(int st, unsigned long long mot) {
+void vi_lat_status(const void *what) {
+    int st = ((const EvStatus *)what)->status;
+    unsigned long long mot = ((const EvStatus *)what)->motion;
     static int last_st = -1;
     static unsigned long long last_mot = ~0ull;
     if (!lat_tf || (st == last_st && mot == last_mot)) return;
@@ -153,7 +155,7 @@ void vi_lat_poll(u64 buttons) {
     if (tick != last_tick) { last_tick = tick; lat_line("I %.3f %u\n", lat_ms(), tick); }
     if (buttons == last) return;
     last = buttons;
-    lat_line("P %.3f %llu %lld %llx %u\n", lat_ms(), (unsigned long long)queue.frames, test_fight_frame, (unsigned long long)buttons, tick);
+    lat_line("P %.3f %llu %lld %llx %u\n", lat_ms(), (unsigned long long)queue.frames, game_fight_frame, (unsigned long long)buttons, tick);
 }
 
 /* ---- A queued buffer is shown only once the game has drawn it (on; SSBU_VI_READY=0 turns it off) ----------------------
@@ -207,7 +209,7 @@ extern int rb_on;   /* (hle_rb_core.c) */
 static volatile int ready_grace;   /* (refreshes left after a vi_rb_load) */
 static LONG64 vi_ready_waited;   /* (the last refresh's wait for the card to finish drawing the oldest slot) */
 static int vi_ready_active(void) {
-    int rb_online_match_now(void), rb_net_fight_now(void), game_fight_on(void);   /* (hle_rb_core.c, hle_latency.c) */
+    int rb_online_match_now(void), rb_net_fight_now(void);   /* (hle_rb_core.c, hle_latency.c) */
     /* (offline: in a fight only - the flashbacks were there; menus, movies and loads queue a picture and may submit
      * nothing after it for a while, and the wait would then show nothing new for up to 50 ms a refresh) */
     if ((!rb_net_fight_now() && game_fight_on()) || rb_online_match_now() > 0 || ready_on == 2) return 1;
@@ -347,9 +349,9 @@ static void show_held(int hold) {   /* (hold: the buffer event is left to ll_rel
     extern volatile int gpu_lat_shown_known; extern volatile u32 gpu_lat_shown_tick;
     gpu_lat_shown_known = 0;
     present_frame(shown, shown_size);
-    test_fight_presented();
+    event_raise(EV_PICTURE_SHOWN, NULL);
     { void perf_frame_shown(void); perf_frame_shown(); }   /* (debug_perf_session.c: the session's summary) */
-    if (lat_tf) lat_line("S %.3f %.3f %llu %lld %u %u %d %d %d\n", p0, lat_ms(), (unsigned long long)queue.frames, test_fight_frame,
+    if (lat_tf) lat_line("S %.3f %.3f %llu %lld %u %u %d %d %d\n", p0, lat_ms(), (unsigned long long)queue.frames, game_fight_frame,
                          vi_lat_tick(), gpu_lat_shown_tick, gpu_lat_shown_known, shown_left, shown_slot);
     if (!hold) {
         kernel_signal_event(queue.buffer_event);
@@ -978,7 +980,7 @@ static void transact(u32 code, In *in, Out *out, Cpu *c) {
             queue.slots[slot].state = QUEUED;
             queue.slots[slot].queued_at = rt_now_ns();
             ll_queued();
-            if (lat_tf && rb_fast <= 0) { int game_fight_on(void); extern volatile int lat_draw_entry;   /* (hle_latency.c) */
+            if (lat_tf && rb_fast <= 0) { extern volatile int lat_draw_entry;   /* (hle_latency.c) */
                           lat_line("Q %.3f %u %d %u %d\n", lat_ms(), vi_lat_tick(), game_fight_on(), slot, lat_draw_entry); }
             queue.slots[slot].gpu_mark = gpu_queue_mark();
             {   int interp_probe_on(void); void interp_probe_frame(u64 mark, u32 ticks);

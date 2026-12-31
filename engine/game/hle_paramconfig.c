@@ -12,7 +12,7 @@
 #include <string.h>
 
 #include "game/fight_test/fight_test.h"
-#include "game/hle_paramconfig.h"
+#include "core/events.h"
 #include "core/host.h"
 
 #define MAIN_BASE 0x7100000000ull
@@ -315,8 +315,10 @@ static void load_dump(void) {
     if (n) fprintf(stderr, "[paramconfig] %u override(s) from dump/skyline/paramconfig.json\n", n);
 }
 
-void paramconfig_install(Cpu *c) {
-    (void)c;
+/* Toml param overrides (config_param.toml) before the plugins, so that a moveset which links lib_paramconfig can wrap these hooks and
+ * still falls through to the toml's table. */
+static void paramconfig_install(const void *guest) {
+    (void)guest;
     load_dump();
     if (!entry_n) return;   /* (no overrides: every get_param stays the game's own call) */
     orig_int = rt_hook_function(MAIN_BASE + GET_PARAM_INT, rt_native(hook_int, "paramconfig get_param_int"));
@@ -328,3 +330,4 @@ void paramconfig_install(Cpu *c) {
     else if (entry_n)
         fprintf(stderr, "[paramconfig] get_param hooks installed\n");
 }
+ON_EVENT(EV_PLUGINS_LOADING, 10, paramconfig_install)
