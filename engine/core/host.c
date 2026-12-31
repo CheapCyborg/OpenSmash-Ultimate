@@ -2989,33 +2989,16 @@ static DWORD WINAPI crash_test(void *seconds) {
     return 0;
 }
 
-int main(int argc, char **argv) {
-    const char *dir = argc >= 2 ? argv[1] : NULL;
-#if defined(SSBU_STORE_MARKS) && !defined(__APPLE__)   /* (macOS: once mac_start has opened the window it is in) */
-    marks_reserve();
-#endif
-    int options = 2;   /* (where the options after it start) */
-#ifndef __APPLE__
-    if (argc == 2 && !strcmp(argv[1], "--drawing-card")) return vk_drawing_card_main();   /* (for the shader preparation) */
-#endif
+/* ---- the start, in pieces (main, below, says their order) ---------------------------------------- */
+static int start_argc, start_options_at = 2;   /* (where the options after the folder start) */
+static char **start_argv;
+static HANDLE guest_thread;
 #ifdef _WIN32
-    if (argc == 2 && !strcmp(argv[1], "--yuzu-client-check")) { puts("yuzu-room-client protocol=1"); return 0; }
-    if (argc >= 6 && !strcmp(argv[1], "--write-dump")) return write_dump_main(argv);
-    if (argc >= 3 && !strcmp(argv[1], "--warm-shaders")) return gfx_warm_shaders_main(argv[2], argc >= 4 ? argv[3] : "");
-#elif defined(__linux__) || defined(__APPLE__)
-    /* (macOS: macos/gpu_metal_ready.h) */
-    if (argc >= 3 && !strcmp(argv[1], "--warm-shaders")) return gfx_warm_shaders_main(argv[2], argc >= 4 ? argv[3] : "");
+static int exit_report;   /* (exit_report_on, once) */
 #endif
-#ifdef __APPLE__
-    mac_start(&dir, &options);
-#ifdef SSBU_STORE_MARKS
-    marks_reserve();
-#endif
-#endif
-#ifdef SSBU_GAME_DLL
-    if (argc == 2 && !strcmp(argv[1], "--game-library")) return game_open(1) ? 0 : 4;
-#endif
-    if (!dir) { fprintf(stderr, "usage: ssbu <directory with *.reloc.bin images> [--trace]\n"); return 2; }
+
+/* The process itself: which build this is, how many processors it may use, and the game before it (a restart) waited for. */
+static int start_process(void) {
     display_dpi_aware();
 #ifdef _WIN32
     _setmaxstdio(2048);   /* (fopen's files open at once: 512 without this, mods and logs included) */
@@ -3071,6 +3054,11 @@ int main(int argc, char **argv) {
         fprintf(stderr, "[boot] %s, built %04d-%02d-%02d %02d:%02d\n", exe, tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min);
     }
 #endif
+    return 0;
+}
+
+/* The game library, and that it is the right version's. */
+static int start_library(void) {
 #ifdef SSBU_GAME_DLL
     if (!game_open(0)) return 4;
 #elif defined(SSBU_STORE_MARKS)
@@ -3087,16 +3075,25 @@ int main(int argc, char **argv) {
 #endif
     rt_build_commit_boot();   /* (the commit this build is, and the sources': SSBU_BUILD_COMMIT_CHECK) */
     if (!game_version_ok()) return 4;
-    for (int i = options; i < argc; i++) {
-        if (!strcmp(argv[i], "--trace")) rt_trace = 1;
-        if (!strcmp(argv[i], "--status") && i + 1 < argc) status_every = atoi(argv[++i]);
+    return 0;
+}
+
+/* What the command line and the netplay files say. */
+static int start_options(void) {
+    for (int i = start_options_at; i < start_argc; i++) {
+        if (!strcmp(start_argv[i], "--trace")) rt_trace = 1;
+        if (!strcmp(start_argv[i], "--status") && i + 1 < start_argc) status_every = atoi(start_argv[++i]);
     }
-    settings_args(argc, argv);   /* --online: the netplay settings from online_*.txt (hle_settings.c) */
+    settings_args(start_argc, start_argv);   /* --online: the netplay settings from online_*.txt (hle_settings.c) */
+    return 0;
+}
+
+static int start_crash_reports(void) {
 #ifdef _WIN32
     crash_reporter_start();
     AddVectoredExceptionHandler(1, on_fault);
     protections_line();
-    int exit_report = exit_report_on();
+    exit_report = exit_report_on();
     if (exit_report) {
         AddVectoredExceptionHandler(0, last_chance_first); SetUnhandledExceptionFilter(last_chance_unhandled);
         signal(SIGABRT, on_abort); _set_invalid_parameter_handler(on_invalid_parameter);
@@ -3109,17 +3106,37 @@ int main(int argc, char **argv) {
     fprintf(stderr, "[mem] write watch: %s\n", rt_ww_mode());
 #endif
     if (getenv("SSBU_CRASH_TEST")) CloseHandle(CreateThread(NULL, 0, crash_test, (void *)(uintptr_t)atoi(getenv("SSBU_CRASH_TEST")), 0, NULL));
-    rt_data_dir = dir;
+    return 0;
+}
+
+static int start_mods(void) {
     void mods_start(const char *data_dir);   /* (hle_mod_switch.c: a pending apply of the mods, the code patches' switch) */
-    mods_start(dir);
+    mods_start(rt_data_dir);
+    return 0;
+}
+
+static int start_discord(void) {
     void discord_start(void);   /* (net_discord.c: Discord's sign-in and Rich Presence, when its SDK is beside the program) */
     discord_start();
+    return 0;
+}
+
+static int start_kernel(void) {
     kernel_init();
-    load(dir);
+    return 0;
+}
+
+/* The game's modules, and what changes in them before a guest thread runs. */
+static int start_modules(void) {
+    load(rt_data_dir);
     void mod_refresh_init(void);
     mod_refresh_init();   /* material lifetime hooks, before guest threads start */
     void elite_names_off(void);
     elite_names_off();   /* (hle_online_elite.c: a replay's label) */
+    return 0;
+}
+
+static int start_movies(void) {
     movie_start();
     movie_test_start();
     void h264_open_ahead(const char *folder);   /* (gpu_h264.c: a movie's decoder, whose first opening is slow) */
@@ -3127,12 +3144,20 @@ int main(int argc, char **argv) {
     if (!(warm_only && *warm_only == '1') && !getenv("SSBU_SKYLINE_PROBE")) {   /* (Prepare Shaders' pass, the plugins' test: no movies) */
         char folder[1024];
         if (shaders) snprintf(folder, sizeof folder, "%s", shaders);   /* (the shader cache's folder, as gpu_vk.c's cache_dir) */
-        else snprintf(folder, sizeof folder, "%s/../shadercache", dir);
+        else snprintf(folder, sizeof folder, "%s/../shadercache", rt_data_dir);
         h264_open_ahead(folder);
     }
+    return 0;
+}
+
+static int start_test_switches(void) {
     test_fight_start();
     competitive_start();
     ranked_start();   /* (net_ranked.c) */
+    return 0;
+}
+
+static int start_window(void) {
 #ifndef _WIN32
 #ifndef __APPLE__
     void gfx_nv_cache_early(void);   /* (gpu_d3d11.c, #638: NVIDIA's driver cache path before SDL loads the Vulkan driver) */
@@ -3142,6 +3167,10 @@ int main(int argc, char **argv) {
 #endif
     rt_window_init();   /* (SDL wants its window and events on the main thread, which then runs them) */
 #endif
+    return 0;
+}
+
+static int start_picture(void) {
 #ifndef __APPLE__   /* (ultrawide: Windows and Linux; on Linux after the window, so "auto" knows the monitor) */
     if (!display_shape_locked()) {
         frame_hook_add(FRAME_HOOK_END, 300, NULL, wide_camera, NULL);
@@ -3150,20 +3179,69 @@ int main(int argc, char **argv) {
     }
     if (getenv("SSBU_DEBUG_CAM_TRACE")) frame_hook_add(FRAME_HOOK_END, 300, NULL, cam_trace, NULL);
 #endif
+    return 0;
+}
+
+static int start_guest(void) {
     /* Guest call depth becomes host call depth, so the guest runs on a thread with a large stack. */
-    HANDLE t = CreateThread(NULL, 512ull << 20, guest_main, NULL, STACK_SIZE_PARAM_IS_A_RESERVATION, NULL);
+    guest_thread = CreateThread(NULL, 512ull << 20, guest_main, NULL, STACK_SIZE_PARAM_IS_A_RESERVATION, NULL);
+    return 0;
+}
+
+int main(int argc, char **argv) {
+    const char *dir = argc >= 2 ? argv[1] : NULL;
+#if defined(SSBU_STORE_MARKS) && !defined(__APPLE__)   /* (macOS: once mac_start has opened the window it is in) */
+    marks_reserve();
+#endif
+#ifndef __APPLE__
+    if (argc == 2 && !strcmp(argv[1], "--drawing-card")) return vk_drawing_card_main();   /* (for the shader preparation) */
+#endif
+#ifdef _WIN32
+    if (argc == 2 && !strcmp(argv[1], "--yuzu-client-check")) { puts("yuzu-room-client protocol=1"); return 0; }
+    if (argc >= 6 && !strcmp(argv[1], "--write-dump")) return write_dump_main(argv);
+    if (argc >= 3 && !strcmp(argv[1], "--warm-shaders")) return gfx_warm_shaders_main(argv[2], argc >= 4 ? argv[3] : "");
+#elif defined(__linux__) || defined(__APPLE__)
+    /* (macOS: macos/gpu_metal_ready.h) */
+    if (argc >= 3 && !strcmp(argv[1], "--warm-shaders")) return gfx_warm_shaders_main(argv[2], argc >= 4 ? argv[3] : "");
+#endif
+#ifdef __APPLE__
+    mac_start(&dir, &start_options_at);
+#ifdef SSBU_STORE_MARKS
+    marks_reserve();
+#endif
+#endif
+#ifdef SSBU_GAME_DLL
+    if (argc == 2 && !strcmp(argv[1], "--game-library")) return game_open(1) ? 0 : 4;
+#endif
+    if (!dir) { fprintf(stderr, "usage: ssbu <directory with *.reloc.bin images> [--trace]\n"); return 2; }
+    start_argc = argc;
+    start_argv = argv;
+    int failed = start_process();
+    if (!failed) failed = start_library();
+    if (failed) return failed;
+    start_options();
+    start_crash_reports();
+    rt_data_dir = dir;
+    start_mods();
+    start_discord();
+    start_kernel();
+    start_modules();
+    start_movies();
+    start_test_switches();
+    start_window();
+    start_picture();
+    start_guest();
 #ifdef _WIN32
     if (!exit_report)
-        while (WaitForSingleObject(t, status_every ? status_every * 1000 : INFINITE) == WAIT_TIMEOUT) print_status();
+        while (WaitForSingleObject(guest_thread, status_every ? status_every * 1000 : INFINITE) == WAIT_TIMEOUT) print_status();
     else   /* (v0.5.5: stdout is fully buffered into a pipe or a file on Windows - _IOLBF is _IOFBF there - so its lines are
             * flushed once a second, here, on a thread that does nothing else; a process that dies suddenly (exit_report_on)
             * leaves at most a second of them out of play.log. stderr is unbuffered.) */
-        for (ULONGLONG status_at = GetTickCount64() + (ULONGLONG)status_every * 1000; WaitForSingleObject(t, 1000) == WAIT_TIMEOUT;) {
+        for (ULONGLONG status_at = GetTickCount64() + (ULONGLONG)status_every * 1000; WaitForSingleObject(guest_thread, 1000) == WAIT_TIMEOUT;) {
             fflush(stdout);
             if (status_every && GetTickCount64() >= status_at) { status_at += (ULONGLONG)status_every * 1000; print_status(); }
         }
 #else
-    (void)t;
     if (status_every > 0) CloseHandle(CreateThread(NULL, 0, status_thread, NULL, 0, NULL));
     rt_window_loop(0, NULL);
 #endif
