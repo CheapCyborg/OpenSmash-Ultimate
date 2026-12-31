@@ -24,7 +24,7 @@ ROMFS_MAP=dump/modules/romfs.layers
 SSBU_EXE=${SSBU_EXE:-./ssbu}
 SSBU_DEPS_HINT=${SSBU_DEPS_HINT:-bash install-deps.sh}
 
-# romfs.cfg (engine/hle_fs.c) for the files at the given paths
+# romfs.cfg (engine/sdk/hle_fs.c) for the files at the given paths
 romfs_cfg_text() {
     if [ "$ROMFS_KIND" = layered ]; then
         printf 'layered\n%s\n' "$PWD/$ROMFS_MAP"

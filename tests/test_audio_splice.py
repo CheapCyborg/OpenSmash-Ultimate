@@ -1,4 +1,4 @@
-"""The sound over a rollback (engine/ipc_audio.c: append, feed, audio_rb_save, audio_rb_load), compiled into a small
+"""The sound over a rollback (engine/audio/ipc_audio.c: append, feed, audio_rb_save, audio_rb_load), compiled into a small
 program with a made-up mixer and output device on a clock of its own (Windows: the file's Windows half).
 
 Each sample says where it belongs (left: its place in the mixer's own time) and which run mixed it (right). Whatever
@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / 'tools'))
 import cc
 
 MAIN = r'''
-#include "ipc_audio.c"
+#include "audio/ipc_audio.c"
 #define BUFFER 512        /* frames in one of the game's buffers (10.67 ms), five of them */
 static u64 pcm[8][BUFFER * FRAME / 8], desc[8][5];
 static u64 place;         /* the mixer's own time, in frames (guest state: a load puts it back) */

@@ -9,7 +9,7 @@ version 2's "needs netplay version 3"), what its keys do and send, which version
 and that the other pages keep their rows. Made-up data only, loopback only; waits are for conditions.
 
 Built as tests/test_net_client_v3.py builds netv3test.c, with engine/net_relay.c and
-engine/hle_settings.c beside it; off Windows with a stand-in d3d11.h (gpu_overlay.h names three of
+engine/sdk/hle_settings.c beside it; off Windows with a stand-in d3d11.h (gpu_overlay.h names three of
 its types). Skipped where that test is."""
 from pathlib import Path
 import os
@@ -41,7 +41,7 @@ NO_ANSWER = 'no answer from the lobby (A: ask again)'
 
 
 def build(folder, yuzu=False):
-    src = ['tools/dev/lobbymenutest.c', 'engine/net_relay.c', 'engine/net_region.c', 'engine/hle_settings.c']
+    src = ['tools/dev/lobbymenutest.c', 'engine/net_relay.c', 'engine/net_region.c', 'engine/sdk/hle_settings.c']
     if yuzu:
         src += ['engine/net_yuzu.c', 'engine/net_yuzu_wire.c']
     if os.name == 'nt':   # (as tests/test_net_client_v3.py builds netv3test.c)

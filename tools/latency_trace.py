@@ -3,7 +3,7 @@
     python tools/latency_trace.py <trace> [--game G] [--json]
     python tools/latency_trace.py --calibrate <trace> <pictures> <reference trace> <reference pictures>
 
-<trace>: SSBU_LAT_TRACE of a run (engine/ipc_vi.c). Every line carries the game's own logic frame (its frame counter,
+<trace>: SSBU_LAT_TRACE of a run (engine/services/ipc_vi.c). Every line carries the game's own logic frame (its frame counter,
 read on the thread that reads the pads or submits the work), never a count of pictures shown, so two runs, two back
 ends or two display modes are compared frame for frame whatever their pacing:
   R <ms> <ms of the refresh>                 a refresh signalled to the game (low_latency holds it after the refresh)

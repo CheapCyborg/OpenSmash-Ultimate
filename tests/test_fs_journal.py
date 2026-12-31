@@ -1,4 +1,4 @@
-"""The save data journal (engine/hle_fs.c) through tools/dev/fstest.c, on made-up saves: its
+"""The save data journal (engine/sdk/hle_fs.c) through tools/dev/fstest.c, on made-up saves: its
 checks in one process, then the crash matrix - a commit cut short at each of its steps by a
 process that ends there, the save mounted again by a fresh process, which must find all of the
 old save or all of the new one and nothing of the journal left; and the same once more with

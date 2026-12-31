@@ -21,7 +21,7 @@
 
 #include "core/host.h"
 #include "gpu_news.h"
-#include "input_seq.h"
+#include "input/input_seq.h"
 
 int bench_on(void);   /* (hle_bench.c: the character test bench) */
 

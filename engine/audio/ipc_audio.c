@@ -30,8 +30,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "ipc.h"
-#include "audio.h"
+#include "services/ipc.h"
+#include "audio/audio.h"
 #include "display.h"    /* (display_ini_path) */
 #include "core/settings.h"
 #include "gpu_menu.h"   /* (menu_toast_for) */

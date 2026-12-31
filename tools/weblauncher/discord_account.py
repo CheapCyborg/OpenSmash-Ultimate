@@ -299,7 +299,7 @@ def sign_in(root, client_id, open_url=webbrowser.open, post=_post, user=_user, t
 
 # ---- the player on the lobbies' game server (its board.py) ------------------------------------------------------
 def nsa_id(root):
-    """The install's NSA id as the game's token writes it (engine/hle_env.c): netplay_id.txt's two numbers XORed, 16
+    """The install's NSA id as the game's token writes it (engine/sdk/hle_env.c): netplay_id.txt's two numbers XORed, 16
     hex digits; "" before the game has played online."""
     try:
         with open(os.path.join(root, "netplay_id.txt"), encoding="utf-8") as f:

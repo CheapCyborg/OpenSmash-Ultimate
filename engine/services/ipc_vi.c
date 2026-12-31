@@ -14,11 +14,11 @@
 #include <string.h>
 #include <stdarg.h>
 
-#include "ipc.h"
+#include "services/ipc.h"
 #include "present.h"
 #include "display.h"
 #include "gpu.h"   /* (gpu_queue_mark / gpu_queue_wait) */
-#include "input_seq.h"
+#include "input/input_seq.h"
 #include "core/frame_hooks.h"   /* (SSBU_LAT_TRACE: the game's frame ends) */
 
 void test_fight_presented(void);   /* (hle_fight_test.c) SSBU_DEBUG_END's count of fight frames */

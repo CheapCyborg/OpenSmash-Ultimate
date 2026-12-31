@@ -48,7 +48,7 @@ class StateMap(unittest.TestCase):
         self.assertIn('sm_protect(c->base + ((u64)k << 12), (u64)(e - k) << 12, PAGE_READWRITE);', state)
 
     def test_system_writers(self):
-        fs, net, reg, core = src('hle_fs.c'), src('hle_net.c'), src('hle_fighter_registry.c'), src('hle_rb_core.c')
+        fs, net, reg, core = src('sdk/hle_fs.c'), src('hle_net.c'), src('hle_fighter_registry.c'), src('hle_rb_core.c')
         self.assertIn('rb_guest_writing(buf, size);', fs, 'file reads open their pages')
         self.assertIn('rb_guest_writing(G2V(buf), len);', net, 'socket receives too')
         self.assertIn('if (rb_page_cold(p)) return 1;', reg, 'a cold page is writable for the fighter registry')
@@ -85,7 +85,7 @@ class Owners(unittest.TestCase):
     """The state map by owner (engine/hle_rb_map.c): jemalloc's entry points hooked, the census, the sites left out
     and their live blocks kept with each state."""
     def test_hooks_and_list(self):
-        m, fs = src('hle_rb_map.c'), src('hle_fs.c')
+        m, fs = src('hle_rb_map.c'), src('sdk/hle_fs.c')
         for a in ('0x710392e1f0', '0x710392e290', '0x710392e330', '0x710392eb40'):
             self.assertIn(a, m, 'a jemalloc entry point (13.0.5)')
         self.assertIn('rb_map_install();', fs, 'hooked once the RomFS is mounted')

@@ -13,7 +13,7 @@
 #include "gpu_shader_cache.h"
 #include "gpu_texture.h"
 #include "net.h"
-#include "pad.h"
+#include "input/pad.h"
 #undef BOOL
 #undef interface
 #define GetCurrentThread carbon_GetCurrentThread

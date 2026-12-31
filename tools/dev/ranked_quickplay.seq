@@ -1,4 +1,4 @@
-# From the title to Quickplay's search on 13.0.5 (engine/input_seq.h), for ranked_pair.py --seq.
+# From the title to Quickplay's search on 13.0.5 (engine/input/input_seq.h), for ranked_pair.py --seq.
 # Needs SSBU_SKIP_MOVIES=1 and a save past its announcements, Options > Online and Quickplay's Small Battlefield notice.
 @movie 20 @until:900-9000/30:A+X/60    # the title; the presses go one screen too far, into Smash
 90 0:B/8                               # back to the main menu

@@ -116,7 +116,7 @@ SERVER = b'# the lobby (made up)\nlobby.example:39421\n'
 
 
 def build(folder):
-    srcs = ['tools/dev/configtest.c', 'engine/core/hle_config.c', 'engine/hle_settings.c']
+    srcs = ['tools/dev/configtest.c', 'engine/core/hle_config.c', 'engine/sdk/hle_settings.c']
     if os.name == 'nt':
         exe = os.path.join(folder, 'configtest.exe')
         cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, *srcs, '/Fe' + exe, '/Fo' + folder + os.sep,

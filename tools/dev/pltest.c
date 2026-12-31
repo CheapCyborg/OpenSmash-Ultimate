@@ -1,4 +1,4 @@
-/* Offline checks of the shared fonts (engine/hle_pl.c): the font area laid out from a folder of
+/* Offline checks of the shared fonts (engine/sdk/hle_pl.c): the font area laid out from a folder of
  * firmware fonts and a folder of open ones, as the game's first nn::pl call lays it out, then
  * what nn::pl tells the game of each font type. No game files: tests/test_pl_fonts.py makes up
  * the firmware's, and the open ones are made up or third_party/fonts_open's.
@@ -13,7 +13,7 @@
  *
  * Exit code 0 when it ran. */
 #include <stdarg.h>
-#include "../../engine/hle_pl.c"
+#include "../../engine/sdk/hle_pl.c"
 
 const char *rt_data_dir = ".";
 void kernel_add_region(u64 base, u64 size, u32 state, u32 perm) { (void)base; (void)size; (void)state; (void)perm; }

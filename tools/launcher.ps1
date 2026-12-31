@@ -17,7 +17,7 @@ Play saves only the values changed in the window, then starts what OpenSmash.exe
 with --online, its output in build\play.log. Close starts nothing and saves nothing. The game
 version shown is version.txt's (what the build wrote: 13.0.5).
 
-The ini writer follows the game's own (engine/hle_settings.c, settings_ini_set) byte for byte:
+The ini writer follows the game's own (engine/sdk/hle_settings.c, settings_ini_set) byte for byte:
 tests/test_launcher_ini.py checks the two give the same files.
 
 Exit codes: 0 played or closed, 1 the game isn't built here, 2 the window could not be opened

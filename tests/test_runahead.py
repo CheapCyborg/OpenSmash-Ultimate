@@ -75,7 +75,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('ra_fight_over();', core)
 
     def test_frames(self):
-        core, hid, fight = src('hle_rb_core.c'), src('hle_hid.c'), src('hle_fight_test.c')
+        core, hid, fight = src('hle_rb_core.c'), src('input/hle_hid.c'), src('hle_fight_test.c')
         self.assertIn('if (!tape_on || ra_engaged) return;', core, 'every pad read live in run-ahead')
         self.assertIn('InterlockedExchange(&rb_fast, hide ? 1 : 0);', core, 'hidden frames as a catch-up\'s (their GPU draws left out: test_rb_state_map.py)')
         self.assertIn('if (rb_ra_predicting()) {', hid, 'a predicted frame does not move SSBU_SEQ on')

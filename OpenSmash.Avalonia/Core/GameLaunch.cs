@@ -54,7 +54,7 @@ public static partial class GameLaunch
                 if (!opened && ready != null && (log.Ready || native.Ready)) { opened = true; ready(); }   // (open and over between two looks)
                 if (ready == null) throw new InvalidOperationException($"The game stopped before its window opened (exit {child.ExitCode}). See {logPath} for details.");
                 int exit = child.ExitCode;
-                // (Windows: a game that starts itself again from its settings is a new process, engine/hle_settings.c settings_restart;
+                // (Windows: a game that starts itself again from its settings is a new process, engine/sdk/hle_settings.c settings_restart;
                 // elsewhere it takes this one's place)
                 if (exit != 0 || !log.Restarted || await Successor(command.Executable, child.Id) is not { } next) return exit;
                 log.Restarted = false;

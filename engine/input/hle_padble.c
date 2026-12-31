@@ -27,7 +27,7 @@
 #include <string.h>
 #include <math.h>
 
-#include "padble.h"
+#include "input/padble.h"
 
 #ifndef _WIN32
 int padble_start(int trace) { (void)trace; return 0; }
@@ -35,7 +35,7 @@ void padble_poll(PadBleState out[PADBLE_PORTS]) { memset(out, 0, sizeof(PadBleSt
 void padble_player(int port, int slot) { (void)port; (void)slot; }
 void padble_vibrate(int port, const float motors[2][4]) { (void)port; (void)motors; }
 #else
-#include "switch2_proto.h"
+#include "input/switch2_proto.h"
 
 /* ---- WinRT's ABI, by vtable slot ----------------------------------------------------------------------------------
  * Every WinRT interface is IInspectable's six slots (QueryInterface, AddRef, Release, GetIids, GetRuntimeClassName,

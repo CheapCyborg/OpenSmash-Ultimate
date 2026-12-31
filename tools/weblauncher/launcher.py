@@ -88,7 +88,7 @@ def read_lines(path):
 
 
 def line_end(path):
-    """The file's line end, kept when it is written again (as engine/hle_settings.c keeps it)."""
+    """The file's line end, kept when it is written again (as engine/sdk/hle_settings.c keeps it)."""
     try:
         with open(path, "rb") as f:
             return "\r\n" if b"\r\n" in f.read() else "\n"

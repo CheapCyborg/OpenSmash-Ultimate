@@ -12,7 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "gpu_menu.h"
-#include "hle_web_picks.h"
+#include "sdk/hle_web_picks.h"
 
 void watchdog_pause(int on);   /* debug_watchdog.c */
 int menu_osk_run(const char *title, const char *guide, const char *initial, int min_len, int max_len, char *out, size_t cap);   /* gpu_menu.c */

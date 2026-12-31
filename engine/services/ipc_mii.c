@@ -11,7 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "ipc.h"
+#include "services/ipc.h"
 
 #define SOURCE_DATABASE 1               /* (SourceFlag: which Miis a Get asks for) */
 #define SOURCE_DEFAULT  2

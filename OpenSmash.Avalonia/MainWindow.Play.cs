@@ -120,7 +120,7 @@ public sealed partial class MainWindow
     }
 
     internal static bool AsksForController = true;   // (tests: a machine without one starts its stand-in games unasked)
-    /// <summary>The keyboard plays for nobody until it is given a player (engine/hle_pad.c), so without a controller the game
+    /// <summary>The keyboard plays for nobody until it is given a player (engine/input/hle_pad.c), so without a controller the game
     /// would open and answer to nothing. Asked until one of the two is chosen; "Start anyway" is remembered.</summary>
     async Task<bool> SomethingToPlayWith(Project p)
     {

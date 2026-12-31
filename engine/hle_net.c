@@ -19,7 +19,7 @@
 #include "net.h"
 #include "net_discord.h"
 #include "online.h"
-#include "input_seq.h"
+#include "input/input_seq.h"
 
 #define R_UNAVAILABLE RESULT(124, 300)
 #define R_LDN_STATE   RESULT(203, 32)

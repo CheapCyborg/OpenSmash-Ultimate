@@ -55,7 +55,7 @@ class ExitCodeTests(unittest.TestCase):
                 self.assertEqual(STOPPED in said, crash)
 
     def test_started_again_from_its_settings(self):
-        """A changed language: the game puts itself in its own place (engine/hle_settings.c settings_restart: execv)."""
+        """A changed language: the game puts itself in its own place (engine/sdk/hle_settings.c settings_restart: execv)."""
         again = 'if [ -z "$SECOND" ]; then echo "starting the game again"; SECOND=1 exec "$0" "$@"; fi; echo "second start"; exit '
         got, said, log = self.run_game(again + "0")
         self.assertEqual((got, STOPPED in said), (0, False))

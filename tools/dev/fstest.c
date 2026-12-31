@@ -1,4 +1,4 @@
-/* Offline checks of the save data journal (engine/hle_fs.c), through the nn::fs calls the game
+/* Offline checks of the save data journal (engine/sdk/hle_fs.c), through the nn::fs calls the game
  * makes, on made-up saves in a scratch folder (a made-up RomFS too: hle_fs.c opens one first).
  *
  *   Windows: clang-cl /nologo /O1 tools\dev\fstest.c /Febuild\fstest.exe   (with cc.BASE_CFLAGS)
@@ -53,7 +53,7 @@ static BOOL test_move(LPCSTR from, LPCSTR to, DWORD flags) {
     return r;
 }
 #define MoveFileExA test_move
-#include "../../engine/hle_fs.c"
+#include "../../engine/sdk/hle_fs.c"
 char rt_romfs_warning[320];   /* (host.c's, not linked here) */
 unsigned rt_romfs_blocks_open;   /* (debug_perf_session.c's) */
 #ifndef _WIN32

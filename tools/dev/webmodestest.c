@@ -1,12 +1,12 @@
-/* HDR's custom modes and online play (engine/hle_applet.c), for tests/test_web_picks.py: hle_applet.c itself, with a made-up
+/* HDR's custom modes and online play (engine/sdk/hle_applet.c), for tests/test_web_picks.py: hle_applet.c itself, with a made-up
  * HDR (its three functions, and Minus at the character select asking for its page) and a made-up character select screen.
- *   Windows: clang-cl /O1 <cc.CFLAGS> tools/dev/webmodestest.c engine/hle_web_picks.c
+ *   Windows: clang-cl /O1 <cc.CFLAGS> tools/dev/webmodestest.c engine/sdk/hle_web_picks.c
  * Prints a line for each check that fails and "N checks, M failed". */
 #define _CRT_SECURE_NO_WARNINGS
 #include "../../engine/include/engine/recomp.h"
 static u8 melee_info[16];
 #define MODES_MELEE_INFO ((u64)(uintptr_t)melee_info - RT_MEMBASE)
-#include "../../engine/hle_applet.c"
+#include "../../engine/sdk/hle_applet.c"
 
 static int checks, failed;
 #define CHECK(ok, ...) do { checks++; if (!(ok)) { failed++; printf("FAILED line %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)

@@ -25,7 +25,7 @@
 #include <math.h>
 #include <wchar.h>
 
-#include "padusb.h"
+#include "input/padusb.h"
 
 #if !defined _WIN32 && !defined __APPLE__   /* (macOS: macos/gcadapter.c) */
 const char *padusb_start(void) { return NULL; }

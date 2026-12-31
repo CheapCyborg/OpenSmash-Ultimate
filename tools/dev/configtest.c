@@ -13,11 +13,11 @@
  *
  * Built with engine/core/hle_config.c and hle_settings.c (and the platform layer outside Windows):
  *   clang -O1 -I engine/platform/macos/include -I engine/platform/posix/include -I runtime tools/dev/configtest.c \
- *       engine/core/hle_config.c engine/hle_settings.c engine/platform/posix/win32.c engine/platform/macos/memory.c \
+ *       engine/core/hle_config.c engine/sdk/hle_settings.c engine/platform/posix/win32.c engine/platform/macos/memory.c \
  *       engine/platform/macos/platform.c -o configtest            (macOS; Linux: -lpthread -lm for the last two)
  * Exit code 0 when it did what it was asked. */
-#include "../../engine/hle_pad.c"
-#include "../../engine/hle_padusb.c"
+#include "../../engine/input/hle_pad.c"
+#include "../../engine/input/hle_padusb.c"
 #ifdef __APPLE__   /* (the game's: macos/gcadapter.c, which needs libusb; no adapter here) */
 const char *padusb_start(void) { return NULL; }
 void padusb_poll(PadUsbState out[PADUSB_PORTS]) { memset(out, 0, sizeof(PadUsbState) * PADUSB_PORTS); }

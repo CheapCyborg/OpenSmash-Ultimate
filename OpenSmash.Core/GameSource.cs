@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The game's own file that the game data is read from in place ("Save disk space", on by default since 0.6.4): the
 // .xci / .nsp / .nca the player set up from. dump\modules\romfs.crypt names it (with the bytes of it that are encrypted),
-// as do romfs.cfg, romfs_base.cfg and romfs_vanilla.cfg (tools/nca.py romfs-cfg --in-place, engine/hle_fs.c). If the
+// as do romfs.cfg, romfs_base.cfg and romfs_vanilla.cfg (tools/nca.py romfs-cfg --in-place, engine/sdk/hle_fs.c). If the
 // player moves, renames or deletes that file, or its drive is not connected, the game cannot read its data. The launcher
 // then says so before a game starts and in Verify game files, and offers to pick where the file is now: Relink rewrites
 // those lines to the new place - nothing is downloaded, set up or built again.
@@ -35,7 +35,7 @@ namespace OpenSmash.Core
             catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException) { return false; }
         }
 
-        /// <summary>one place, by the game's own rule (engine/hle_fs.c rom_same_path: either slash, either case, on every system)</summary>
+        /// <summary>one place, by the game's own rule (engine/sdk/hle_fs.c rom_same_path: either slash, either case, on every system)</summary>
         static bool Same(string a, string b)
         {
             try { return string.Equals(Path.GetFullPath(a.Trim()).Replace('/', '\\'), Path.GetFullPath(b.Trim()).Replace('/', '\\'), StringComparison.OrdinalIgnoreCase); }
@@ -126,7 +126,7 @@ namespace OpenSmash.Core
             return -1;
         }
 
-        /// <summary>16 bytes of `f` at `pos` decrypted as engine/hle_fs.c does (AES-128-CTR, the counter's first 8 bytes
+        /// <summary>16 bytes of `f` at `pos` decrypted as engine/sdk/hle_fs.c does (AES-128-CTR, the counter's first 8 bytes
         /// then the block number of pos - nca, big-endian)</summary>
         static byte[] Decrypt16(FileStream f, CryptLine c, long pos)
         {

@@ -10,7 +10,7 @@ tree's dump/, a copy of its save (unless --no-save), the launchers (run.sh goes 
 lobby is in online_server.txt), the guides and the unlock tool, and this checkout's
 third_party/fonts_open as it is, licences and README included: the open fonts the game uses in
 place of each firmware font that dump/fonts lacks (all of them, built without a firmware),
-found where engine/hle_pl.c looks from dump/modules (../../third_party/fonts_open). <port>
+found where engine/sdk/hle_pl.c looks from dump/modules (../../third_party/fonts_open). <port>
 is the tree the build was made from (its port.txt; see build_linux.py), and a package holds one
 tree's game: package another tree's into another <out>, or give
 --replace to start this one over - never one the game was played from. The game's RomFS stays
@@ -64,7 +64,7 @@ def copy_tree(src, dst, keep=lambda name: True, folders=False):
 
 
 FONT_NAMES = ("nintendo_udsg-r_std_003", "nintendo_udsg-r_org_zh-cn_003", "nintendo_udsg-r_ext_zh-cn_003",
-              "nintendo_udjxh-db_zh-tw_003", "nintendo_udsg-r_ko_003", "nintendo_ext_003")   # (engine/hle_pl.c's names)
+              "nintendo_udjxh-db_zh-tw_003", "nintendo_udsg-r_ko_003", "nintendo_ext_003")   # (engine/sdk/hle_pl.c's names)
 OPEN_FONTS = os.path.join(REPO, "third_party", "fonts_open")
 
 
@@ -94,7 +94,7 @@ ROMFS_FILE_VARS = {"romfs_patch.bin": "SSBU_ROMFS_PATCH"}
 
 def romfs_files(cfg_path):
     """What the launchers need to set up the RomFS on Linux, from the Windows romfs.cfg (see
-    engine/hle_fs.c rom_open): (kind, layer map or None, NCA offset or "", files), each file
+    engine/sdk/hle_fs.c rom_open): (kind, layer map or None, NCA offset or "", files), each file
     (its variable, name, size, Windows folder). The files are found by name, so the names must
     differ."""
     with open(cfg_path) as f:

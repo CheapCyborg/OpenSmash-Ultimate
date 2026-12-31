@@ -8,7 +8,7 @@ namespace OpenSmash.Launcher
     // the file or the key is missing (its default). The launcher shows a missing value as this default and writes only
     // what the player changes in it, so a fresh download shows what the game will do and writes nothing.
     // tests/test_launcher_defaults.py reads this table and the runtime's own defaults (engine/gpu_display.c's
-    // default display.ini, engine/hle_pad.c's controllers.ini, engine/gpu_menu.c's lists, engine/ipc_audio.c) and
+    // default display.ini, engine/input/hle_pad.c's controllers.ini, engine/gpu_menu.c's lists, engine/audio/ipc_audio.c) and
     // fails when they differ: change both together.
     static class SettingDefaults
     {

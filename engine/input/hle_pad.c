@@ -38,9 +38,9 @@
 #include <stdio.h>
 
 #include "core/config_folder.h"
-#include "pad.h"
-#include "padusb.h"
-#include "padble.h"
+#include "input/pad.h"
+#include "input/padusb.h"
+#include "input/padble.h"
 #include "core/settings.h"
 #ifdef SSBU_HAVE_SDL3
 #include <SDL3/SDL_init.h>

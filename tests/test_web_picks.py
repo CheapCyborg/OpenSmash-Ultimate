@@ -1,4 +1,4 @@
-"""A plugin's offline web page that is a list of switches (engine/hle_web_picks.c: HDR's custom game modes, as
+"""A plugin's offline web page that is a list of switches (engine/sdk/hle_web_picks.c: HDR's custom game modes, as
 hle_applet.c shows them on the settings menu's page of switches), through tools/dev/webpickstest.c: what is read from
 the page and the script beside it, and the URL the page would have gone to. Made-up pages written in the shape
 HDR 0.50's gamemodes.html and toggles.js have; no plugin files. Skipped where there is no clang."""
@@ -56,7 +56,7 @@ class WebPicksTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.dir = tempfile.mkdtemp()
-        src = [str(ROOT / 'tools' / 'dev' / 'webpickstest.c'), str(ROOT / 'engine' / 'hle_web_picks.c')]
+        src = [str(ROOT / 'tools' / 'dev' / 'webpickstest.c'), str(ROOT / 'engine' / 'sdk/hle_web_picks.c')]
         if os.name == 'nt':
             cls.exe = os.path.join(cls.dir, 'webpickstest.exe')
             cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, *src, '/Fe' + cls.exe, '/Fo' + cls.dir + os.sep,
@@ -147,7 +147,7 @@ class OnlineModesTests(unittest.TestCase):
         the other game which are on (tools/dev/webmodestest.c: hle_applet.c itself, with a made-up HDR)."""
         with tempfile.TemporaryDirectory() as d:
             exe = os.path.join(d, 'webmodestest.exe')
-            src = [str(ROOT / 'tools' / 'dev' / 'webmodestest.c'), str(ROOT / 'engine' / 'hle_web_picks.c')]
+            src = [str(ROOT / 'tools' / 'dev' / 'webmodestest.c'), str(ROOT / 'engine' / 'sdk/hle_web_picks.c')]
             r = subprocess.run([cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, *src, '/Fe' + exe, '/Fo' + d + os.sep,
                                 '/link', *cc.LINK_OPTIONS, 'user32.lib'], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -164,7 +164,7 @@ class OnlineModesTests(unittest.TestCase):
         """hle_applet.c's own hook has hle_rb_core.c's addresses and numbers; and a relay room's match, known as a networked one
         only by rollback, switches them off before its wait for the other game."""
         rb = (ROOT / 'engine' / 'hle_rb_core.c').read_text(encoding='utf-8')
-        applet = (ROOT / 'engine' / 'hle_applet.c').read_text(encoding='utf-8')
+        applet = (ROOT / 'engine' / 'sdk/hle_applet.c').read_text(encoding='utf-8')
         for ours, theirs in (('MODES_MELEE_INFO', 'MELEE_INFO'), ('MODES_SET_UP_CALLER', 'MATCH_SETUP_CALLER')):
             at = [re.search(r'#define ' + n + r' (\w+)', t).group(1) for n, t in ((ours, applet), (theirs, rb))]
             self.assertEqual(at[0], at[1])

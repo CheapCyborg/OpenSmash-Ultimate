@@ -1,7 +1,7 @@
 """The launcher's settings (OpenSmash.Launcher/SettingDefaults.cs, PadProfile.cs) against the game's own defaults and
 names, read from the runtime's sources: the default display.ini and the display settings' starting values
-(engine/gpu_display.c, renderer.h), controllers.ini's [general] (engine/hle_pad.c), the master volume
-(engine/ipc_audio.c), the online files and the lists the in-game settings menu cycles through (engine/gpu_menu.c),
+(engine/gpu_display.c, renderer.h), controllers.ini's [general] (engine/input/hle_pad.c), the master volume
+(engine/audio/ipc_audio.c), the online files and the lists the in-game settings menu cycles through (engine/gpu_menu.c),
 and controllers.ini's button and control names. A setting changed on one side only fails here, so a fresh download's
 launcher never shows (or writes) something other than what the game does. Text only: runs anywhere."""
 from pathlib import Path
@@ -94,7 +94,7 @@ class LauncherDefaultsTests(unittest.TestCase):
                                      'static const char DEFAULT_INI[] =')
         cls.display_ini = ini_values(default_ini)
         cls.display_c = display
-        cls.pad_c = read(RUNTIME / 'hle_pad.c')
+        cls.pad_c = read(RUNTIME / 'input/hle_pad.c')
         cls.menu_c = read(RUNTIME / 'gpu_menu.c')
 
     def test_table_is_read(self):
@@ -135,7 +135,7 @@ class LauncherDefaultsTests(unittest.TestCase):
         self.assertEqual(cfg['renderer'], 'RENDERER_DEFAULT')
 
     def test_volume(self):
-        audio = read(RUNTIME / 'ipc_audio.c')
+        audio = read(RUNTIME / 'audio/ipc_audio.c')
         self.assertIn('"volume"', audio)
         self.assertEqual(re.search(r'atoi\(v\) : (\d+);', audio).group(1), self.table[('display.ini', 'volume')])
 

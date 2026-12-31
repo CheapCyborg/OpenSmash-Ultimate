@@ -2,7 +2,7 @@
  * rates; here every request is granted and the rate reads back as the maximum asked for. */
 #include <string.h>
 
-#include "ipc.h"
+#include "services/ipc.h"
 
 static struct { u32 used, rate; } requests[64];
 

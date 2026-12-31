@@ -579,7 +579,7 @@ def open_source(path, crypt):
 
 
 class RomfsImage:
-    """The game's RomFS image, from the romfs.cfg the runtime reads (engine/hle_fs.c):
+    """The game's RomFS image, from the romfs.cfg the runtime reads (engine/sdk/hle_fs.c):
       plain:   "<file>\\n<byte offset>\\n" - the image in place inside one file (the base NCA)
       layered: "layered\\n<layer map>\\n<source 0>\\n<source 1>...\\n" - the image pieced together
                from several files, as a layer map says (an update over its base: update.py)"""

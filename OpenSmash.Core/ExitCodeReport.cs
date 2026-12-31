@@ -15,7 +15,7 @@
 // file came with them. On Linux and macOS, a death by a crash signal (exit code 128 + the signal: SIGILL, SIGTRAP,
 // SIGABRT, SIGBUS, SIGFPE, SIGSEGV); SIGKILL and SIGTERM are ends from outside (the system's out-of-memory killer
 // included: the log says so) and are not reported.
-// A game started again from its settings (engine/hle_settings.c settings_restart) is another process: the launcher
+// A game started again from its settings (engine/sdk/hle_settings.c settings_restart) is another process: the launcher
 // has the first one's exit code only (0), so a crash of the restarted game without a report is still not sent.
 // OPENSMASH_EXIT_REPORT=0 (or off): no report from the exit code, as before. The game reads it too (engine/core/host.c:
 // play.log's flush once a second, the last-chance line).

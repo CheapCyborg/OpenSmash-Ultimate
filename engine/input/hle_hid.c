@@ -9,8 +9,8 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 
-#include "pad.h"
-#include "input_seq.h"
+#include "input/pad.h"
+#include "input/input_seq.h"
 
 enum { STYLE_FULLKEY = 1u << 0, STYLE_GC = 1u << 5 };
 enum { NPAD_NO1 = 0, NPAD_HANDHELD = 0x20 };
@@ -445,7 +445,7 @@ HLE(_ZN2nn3hid30GetActualVibrationGcErmCommandEPNS0_21VibrationGcErmCommandERKNS
 
 /* ---- what only Skyline plugins ask for: keyboard, mouse, the plural npad reads ----------
  * The game never calls these; a plugin does (imgui: nn::hid::InitializeKeyboard at start, then its input each frame).
- * The SDK's own code for them asks sm for the "hid" service, which nothing provides here (engine/ipc.c), and the
+ * The SDK's own code for them asks sm for the "hid" service, which nothing provides here (engine/services/ipc.c), and the
  * game stops at nnMain with result 0xe15 (sm, not registered): issue #618. Answered here instead: no keyboard and no
  * mouse connected (the keyboard plays as a controller, above), and the npad states as a plugin's look at this PC's
  * own controllers - never the game's reads: no rollback tape (rb_pad), no SSBU_SEQ step, no sampling number of the

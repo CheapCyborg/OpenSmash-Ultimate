@@ -52,7 +52,7 @@ static class ChangeChecks
     static void StoppedUpdate(MainWindow window,Project p,Action<string,string,string> status)
     {
         var surface=window.Surface;string mark=UpdateState.GameMarker(p),ran=p.PathIn("installer.txt"),calls=p.PathIn("calls.txt");
-        const string changed="engine/audio.h changed since the game was built";
+        const string changed="engine/audio/audio.h changed since the game was built";
         if(p.Platform==DesktopPlatform.Windows)File.WriteAllText(p.PathIn("tools","install_opensmash.ps1"),"param([switch]$BuildAfterUpdate)\n$r=Split-Path $PSScriptRoot\nAdd-Content -LiteralPath (Join-Path $r 'installer.txt') \"after update: $BuildAfterUpdate\"\nif(Test-Path -LiteralPath (Join-Path $r 'fail')){'ERROR: the made-up compiler stopped';exit 1}\nif(-not(Test-Path -LiteralPath (Join-Path $r 'plugin-left'))){Set-Content -LiteralPath (Join-Path $r 'status.json') '{\"mods\":[]}'}\nexit 0\n");
         else
         {

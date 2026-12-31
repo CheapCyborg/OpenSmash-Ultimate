@@ -21,7 +21,7 @@ fighter/mario/model/body/c00/def_mario_001_col.nutexb, ui/replace/..., sound/...
 <tree>/mods/mods.json.
 
 How it is applied, with no change to the game or the runtime. The runtime reads the game's RomFS
-through a layer map (romfs.cfg, engine/hle_fs.c): byte ranges of the image from source files.
+through a layer map (romfs.cfg, engine/sdk/hle_fs.c): byte ranges of the image from source files.
 data.arc is the image's last file; the RomFS's own tables follow it. `apply` writes
 <tree>/dump/mods/overlay.bin and a second layer map in which
   - data.arc grows past its old end, and its header points at a new copy of its file table there;
@@ -134,7 +134,7 @@ PATCHES = {".xmsbt": ".msbt", ".prcx": ".prc", ".prcxml": ".prc",
 # ARCropolis' regions, in the order of a regional file's data entries (the game reads to_data + 1 + its
 # region). A file or a patch named <name>+<region>.<ext> (msg_name+us_en.xmsbt) is that region's only
 # (ARCropolis' strip_regional): for a regional file its region's data entry, for any other file only
-# when the game's region is that one - always us_en here (engine/hle_env.c: nn::oe::GetDesiredLanguage)
+# when the game's region is that one - always us_en here (engine/sdk/hle_env.c: nn::oe::GetDesiredLanguage)
 REGIONS = ("jp_ja", "us_en", "us_fr", "us_es", "eu_en", "eu_fr", "eu_es", "eu_de", "eu_nl", "eu_it", "eu_ru", "kr_ko",
            "zh_cn", "zh_tw")
 GAME_REGION = "us_en"
@@ -947,7 +947,7 @@ def play_vanilla(tree, log=print):
 
 def folder_moved(tree):
     """The install's folder was moved, renamed or copied from another PC: the cfgs name the game's data by the old place. The
-    game finds it by itself (engine/hle_fs.c), mods and HDR stopped ("No such file or directory: ... romfs.layers"): named
+    game finds it by itself (engine/sdk/hle_fs.c), mods and HDR stopped ("No such file or directory: ... romfs.layers"): named
     by its place here now, as the build and the shaders' preparation do."""
     try:
         import build_game
@@ -2380,7 +2380,7 @@ def apply(tree, log=print):
     prcxml_redirects(tree, on, log)
     if os.path.exists(os.path.join(tree.root, "skyline", "plugins", "libarcropolis.nro")):
         # the real ARCropolis is among the standard plugins: it reads the turned-on mods from
-        # sd:/ultimate/mods (engine/hle_fs.c) as the game loads, so the game keeps its own data
+        # sd:/ultimate/mods (engine/sdk/hle_fs.c) as the game loads, so the game keeps its own data
         characters_mod(tree, log)
         hide_shadowed_sources(tree, seen(tree, state), log)
         missing_shares(tree, on, log)
@@ -2508,7 +2508,7 @@ def characters_mod(tree, log):
     """With the real ARCropolis: the select-screen entries Skyline plugins add (dump/skyline/csk.json,
     the CSK Collection's API, which runs natively) merged into the game's ui_chara_db / ui_layout_db,
     as files of a mod of their own (mods/.characters, hidden from the menu; the runtime lists it to
-    ARCropolis last, engine/hle_fs.c). The mods' own .prcxml patches go on top, as ARCropolis does."""
+    ARCropolis last, engine/sdk/hle_fs.c). The mods' own .prcxml patches go on top, as ARCropolis does."""
     folder = os.path.join(tree.mods, CHARACTERS)
     entries = csk.load(tree.root)
     shutil.rmtree(folder, ignore_errors=True)
@@ -2613,7 +2613,7 @@ def hide_shadowed_sources(tree, on, log):
     fighter/sonic/motion/body/c120/motion_list.bin and motion_list.yml - has ARCropolis build the
     file from the text, and a .yml of an older format than this ARCropolis reads (missing a field)
     then left the file unloaded and the match crashed. For such a .yml the whole file is what the
-    mod's author tested: it is added to dump/skyline/hidden.txt (engine/hle_fs.c hides it from
+    mod's author tested: it is added to dump/skyline/hidden.txt (engine/sdk/hle_fs.c hides it from
     ARCropolis). A .yml ARCropolis reads stays, as on the console: it is the motion list the mod uses."""
     hidden_path = os.path.join(tree.root, "dump", "skyline", "hidden.txt")
     shadowed = []

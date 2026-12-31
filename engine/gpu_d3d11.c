@@ -20,7 +20,7 @@
 #include "gpu_overlay.h"
 #include "gpu_renderer.h"
 #include "net.h"
-#include "pad.h"
+#include "input/pad.h"
 #include "gpu_shader.h"
 #include "gpu_shader_cache.h"
 #include "gpu_texture.h"

@@ -21,8 +21,8 @@
 #include "core/host.h"
 #include "core/game_addr.h"
 #include "fight_test.h"
-#include "input_seq.h"
-#include "pad.h"
+#include "input/input_seq.h"
+#include "input/pad.h"
 #include "perf_fight.h"
 
 static int failures, checks;

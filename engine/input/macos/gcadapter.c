@@ -26,7 +26,7 @@
 #include <sys/types.h>
 #include <unistd.h>
 
-#include "padusb.h"
+#include "input/padusb.h"
 
 enum { VID = 0x057e, PID = 0x0337, REPORT = 37, EP_IN = 0x81, EP_OUT = 0x02 };   /* (the adapter's two endpoints) */
 enum { ERR_TIMEOUT = -7, ERR_PIPE = -9 };   /* LIBUSB_ERROR_* */

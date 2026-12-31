@@ -1,4 +1,4 @@
-"""A game that starts itself again (engine/hle_settings.c settings_restart, Windows) hands on its log and no other open file. With all of them the
+"""A game that starts itself again (engine/sdk/hle_settings.c settings_restart, Windows) hands on its log and no other open file. With all of them the
 new game held the old one's NVIDIA cache files open itself, and the driver gave it an empty set: everything was compiled again."""
 from pathlib import Path
 import os
@@ -43,7 +43,7 @@ int main(int argc, char **argv) {
 
 class StartAgainHandles(unittest.TestCase):
     def test_the_log_goes_on_and_nothing_else(self):
-        source = (ROOT / 'engine' / 'hle_settings.c').read_text(encoding='utf-8')
+        source = (ROOT / 'engine' / 'sdk/hle_settings.c').read_text(encoding='utf-8')
         start = source.index('static BOOL start_with(')
         self.assertIn('if (!start_with(std, exe, cmd, &si, &pi)) {', source)
         with tempfile.TemporaryDirectory() as folder:

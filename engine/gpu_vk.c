@@ -72,7 +72,7 @@
 #include "gpu_menu.h"
 #include "gpu_overlay.h"
 #include "net.h"
-#include "pad.h"
+#include "input/pad.h"
 #include "perf_fight.h"
 
 #define VK_NO_PROTOTYPES

@@ -54,7 +54,7 @@ internal sealed class PadFile(string path)
     }
 }
 
-// What each of the console's buttons is on a pad, as the game works it out (engine/hle_pad.c dev_configure).
+// What each of the console's buttons is on a pad, as the game works it out (engine/input/hle_pad.c dev_configure).
 internal sealed class PadLayout
 {
     public readonly bool GameCube;   // (it plays as a GameCube controller: L and R are its triggers, Z the console's ZR)

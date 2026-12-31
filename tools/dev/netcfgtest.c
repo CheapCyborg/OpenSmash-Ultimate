@@ -10,7 +10,7 @@
  * (tests/test_settings.py builds and runs it.) Exit code 0 when every check passes. */
 #include "../../engine/net_relay.c"
 #include "../../engine/net_region.c"
-#include "../../engine/hle_settings.c"
+#include "../../engine/sdk/hle_settings.c"
 #include "../../engine/core/hle_config.c"
 
 #pragma comment(lib, "ws2_32.lib")

@@ -1,4 +1,4 @@
-"""romfs.crypt, the list of a file's encrypted regions (tools/nca.py, engine/hle_fs.c): thousands of them read right by every reader, a
+"""romfs.crypt, the list of a file's encrypted regions (tools/nca.py, engine/sdk/hle_fs.c): thousands of them read right by every reader, a
 damaged list refused by every reader, and one package holding the game and its update."""
 import os
 import random
@@ -46,7 +46,7 @@ int main(int argc, char **argv) {
 
 def game_part():
     """the game's own reader, cut out of its source"""
-    with open(os.path.join(ROOT, 'engine', 'hle_fs.c'), encoding='utf-8') as f:
+    with open(os.path.join(ROOT, 'engine', 'sdk/hle_fs.c'), encoding='utf-8') as f:
         s = f.read()
     return s[s.index('/* ---- the RomFS ----'):s.index('static RomDir *rom_dir(u32 off)')]
 

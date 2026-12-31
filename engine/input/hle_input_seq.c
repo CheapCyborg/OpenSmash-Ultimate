@@ -6,7 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "input_seq.h"
+#include "input/input_seq.h"
 
 /* The names SSBU_INPUT takes (hle_hid.c): NpadButton bits 0-15, then the left stick. */
 static const char *const KEY_NAMES[] = {"A", "B", "X", "Y", "LSTICK", "RSTICK", "L", "R", "ZL", "ZR", "PLUS", "MINUS",

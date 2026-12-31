@@ -1481,7 +1481,7 @@ static class Program
             var key = new byte[16]; var ctr = new byte[8]; srcRnd.NextBytes(key); srcRnd.NextBytes(ctr);
             var data = new byte[8192]; srcRnd.NextBytes(data);
             long nca = 1024, image = 4096;
-            // (the RomFS header's first 8 bytes, 0x50, encrypted as engine/hle_fs.c reads them: AES-128-CTR)
+            // (the RomFS header's first 8 bytes, 0x50, encrypted as engine/sdk/hle_fs.c reads them: AES-128-CTR)
             var iv = new byte[16]; Array.Copy(ctr, iv, 8);
             ulong block = (ulong)(image - nca) >> 4;
             for (int i = 0; i < 8; i++) iv[8 + i] = (byte)(block >> (56 - 8 * i));

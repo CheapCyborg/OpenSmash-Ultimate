@@ -13,7 +13,7 @@
  */
 #include "core/frame_hooks.h"
 #include "kernel/kernel_watch.h"
-#include "pad.h"
+#include "input/pad.h"
 #include "core/settings.h"
 #include "core/config_folder.h"
 #include "mod_material.h"

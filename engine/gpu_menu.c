@@ -30,7 +30,7 @@
 #include "gpu_backend.h"   /* (ShaderPrep) */
 #include "gpu_menu.h"
 #include "gpu_news.h"
-#include "audio.h"
+#include "audio/audio.h"
 #include "gpu_overlay.h"
 #include "gpu_renderer.h"
 #include "core/language.h"
@@ -38,8 +38,8 @@
 #include "ui_utf8.h"
 #include "mod_switch.h"
 #include "net.h"
-#include "pad.h"
-#include "padusb.h"
+#include "input/pad.h"
+#include "input/padusb.h"
 #include "core/settings.h"
 #include "core/sim_version.h"
 

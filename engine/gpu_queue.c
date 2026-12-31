@@ -19,7 +19,7 @@
 #include <stdio.h>
 
 #include "gpu.h"
-#include "input_seq.h"
+#include "input/input_seq.h"
 
 #define JOBS 4096        /* submissions queued at most (the submitter waits beyond) */
 #define INLINE 16        /* GPFIFO entries kept in the job itself; more are allocated */

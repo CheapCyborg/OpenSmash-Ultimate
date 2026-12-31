@@ -9,7 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "ipc.h"
+#include "services/ipc.h"
 
 #ifdef SSBU_HAVE_OPUS
 typedef struct OpusDecoder OpusDecoder;

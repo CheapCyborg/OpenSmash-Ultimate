@@ -1,7 +1,7 @@
 /* A plugin's offline web page that is a list of switches (hle_web_picks.h): read from its HTML and the script beside it,
  * and the URL the page itself would go to made from what was picked. No game, no host: tests/test_web_picks.py builds it
  * on its own. Pages as HDR (HewDraw Remix) 0.50 writes them: hle_applet.c says how that was found. */
-#include "hle_web_picks.h"
+#include "sdk/hle_web_picks.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

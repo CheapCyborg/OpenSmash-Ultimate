@@ -17,7 +17,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#include "ipc.h"
+#include "services/ipc.h"
 
 #define SFCI 0x49434653u
 #define SFCO 0x4F434653u

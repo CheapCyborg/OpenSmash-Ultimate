@@ -1,9 +1,9 @@
 /* Offline checks of the test-run tools (docs/TESTING-RUNS.md), on made-up sequences and numbers:
- * SSBU_SEQ's parser and step machine (engine/hle_input_seq.c), the arithmetic of SSBU_SPEED and
+ * SSBU_SEQ's parser and step machine (engine/input/hle_input_seq.c), the arithmetic of SSBU_SPEED and
  * SSBU_SKIP_MOVIES (engine/core/testrun.h) and the game address table's mapping (engine/core/game_addr.h).
  * Plain C, no runtime: any compiler.
  *
- *   clang -I runtime tools/dev/testruntest.c engine/hle_input_seq.c -o testruntest && ./testruntest
+ *   clang -I runtime tools/dev/testruntest.c engine/input/hle_input_seq.c -o testruntest && ./testruntest
  *
  * Prints "<n> checks, 0 failed" and exits 0 when every check passes; "testruntest <file>" only
  * reads the sequence in the file. tests/test_test_runs.py builds and runs it. */
@@ -12,7 +12,7 @@
 #include <string.h>
 
 #include "../../engine/core/game_addr.h"
-#include "../../engine/input_seq.h"
+#include "../../engine/input/input_seq.h"
 #include "../../engine/core/testrun.h"
 
 static int failures, checks;

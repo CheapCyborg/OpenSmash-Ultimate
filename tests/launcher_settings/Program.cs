@@ -371,7 +371,7 @@ static partial class Tests
         }
     }
 
-    // One source of truth with the game's settings menu (Esc): the launcher writes a key as engine/hle_settings.c does
+    // One source of truth with the game's settings menu (Esc): the launcher writes a key as engine/sdk/hle_settings.c does
     // (in place, comment and unknown keys kept, line ends kept, nothing written when unchanged), shows the renderer the
     // game will start with (#429's renderer_menu), and reads the files again when the game (or anyone) changed them.
     static void SameFilesAsTheGame(string repo)
@@ -574,7 +574,7 @@ static partial class Tests
         }
     }
 
-    // A game started again from its settings (engine/hle_settings.c settings_restart) is a new process with the same output,
+    // A game started again from its settings (engine/sdk/hle_settings.c settings_restart) is a new process with the same output,
     // after the first has ended: its lines go on into play.log, and the game's end (GameFolder.Ended, where the launcher
     // sends a crash report) is the restarted game's. (proc's Exited came with the first's: the report was looked for, and
     // play.log read, at "[settings] starting the game again".) A made-up game: cmd scripts, the second started by the first.

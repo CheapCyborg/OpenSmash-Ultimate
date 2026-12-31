@@ -270,7 +270,7 @@ namespace OpenSmash.Launcher
         static string Hex(byte[] b) => Convert.ToHexString(b).ToLowerInvariant();
         static string Hash16(string text) => Hex(SHA256.HashData(Encoding.UTF8.GetBytes(text))).Substring(0, 16);
 
-        // The install's NSA id as the game's token writes it (engine/hle_env.c): netplay_id.txt's two numbers XORed,
+        // The install's NSA id as the game's token writes it (engine/sdk/hle_env.c): netplay_id.txt's two numbers XORed,
         // 16 hex digits; "" before the game has played online.
         public static string NsaId(string repo)
         {

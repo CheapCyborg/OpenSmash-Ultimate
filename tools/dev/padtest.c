@@ -1,4 +1,4 @@
-/* Offline checks of the controller layer (engine/hle_pad.c) without a pad, SDL or the game:
+/* Offline checks of the controller layer (engine/input/hle_pad.c) without a pad, SDL or the game:
  * configuration, button mapping, GameCube controllers, sticks, player slots and rumble pacing.
  *
  *   python -c "import sys; sys.path.insert(0,'tools'); import cc, subprocess; subprocess.run([cc.CLANG, '/nologo', '/O1', *cc.CFLAGS, 'tools/dev/padtest.c', '/Febuild/padtest.exe'], check=True)"
@@ -6,8 +6,8 @@
  *
  * Exit code 0 when every check passes. */
 #include <stdarg.h>
-#include "../../engine/hle_pad.c"
-#include "../../engine/hle_padusb.c"
+#include "../../engine/input/hle_pad.c"
+#include "../../engine/input/hle_padusb.c"
 
 /* (what hle_pad.c reaches outside itself; the file is not read here, and nothing is converted) */
 const char *config_path(enum ConfigFile file) { (void)file; return "controllers.ini"; }

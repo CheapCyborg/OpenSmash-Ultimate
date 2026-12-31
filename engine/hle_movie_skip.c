@@ -21,7 +21,7 @@
 #include <stdio.h>
 
 #include "core/host.h"
-#include "input_seq.h"
+#include "input/input_seq.h"
 #include "core/testrun.h"
 
 enum {   /* the movie::Extractor vtable's slots (byte offsets) */

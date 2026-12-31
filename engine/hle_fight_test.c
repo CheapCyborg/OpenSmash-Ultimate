@@ -23,8 +23,8 @@
 #include "core/frame_hooks.h"
 #include "core/game_addr.h"
 #include "core/host.h"
-#include "input_seq.h"
-#include "pad.h"
+#include "input/input_seq.h"
+#include "input/pad.h"
 #include "perf_fight.h"
 
 #define FD(s) "_ZN3app8lua_bind" s "EPNS_26BattleObjectModuleAccessorE"

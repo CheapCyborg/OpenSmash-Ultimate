@@ -1017,7 +1017,7 @@ def state_now(cache=None):
 
 def folder_moved():
     """The install's folder was renamed or moved: romfs.cfg names its files by the old place, where the game finds them by itself
-    (engine/hle_fs.c) and this could not read them: mended as an update does (build_game.relocate_cfgs)."""
+    (engine/sdk/hle_fs.c) and this could not read them: mended as an update does (build_game.relocate_cfgs)."""
     try:
         import build_game
         build_game.relocate_cfgs(os.path.join(ROOT, "dump", "modules"))

@@ -311,7 +311,7 @@ namespace OpenSmash.Launcher
         }
 
         /// <summary>psi (its output redirected) started, every line it writes appended to log. A game started again from
-        /// its settings (engine/hle_settings.c settings_restart) is a new process with the same output, so its lines go
+        /// its settings (engine/sdk/hle_settings.c settings_restart) is a new process with the same output, so its lines go
         /// on into the same log after proc has ended. (0.6.4) A slow disk never holds the game up: OpenSmash.Core GameLog.cs.</summary>
         internal static Process? StartLogged(ProcessStartInfo psi, string log)
         {

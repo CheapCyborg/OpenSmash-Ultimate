@@ -1,4 +1,4 @@
-"""The system's shared fonts (engine/hle_pl.c) through tools/dev/pltest.c: the font area laid out
+"""The system's shared fonts (engine/sdk/hle_pl.c) through tools/dev/pltest.c: the font area laid out
 from made-up firmware fonts (.bfttf, each with a key of its own) and the open ones of
 third_party/fonts_open, or made-up ones - the firmware's for every type, for none, for some, a
 firmware file that is no font or does not fit - and what nn::pl tells the game of each type.
@@ -365,7 +365,7 @@ class SharedFontTests(unittest.TestCase):
 class OpenFontFilesTests(unittest.TestCase):
     def test_every_type_has_its_open_font(self):
         """third_party/fonts_open holds a font for each name hle_pl.c asks for, with its licences."""
-        with open(ROOT / 'engine' / 'hle_pl.c', encoding='utf-8') as f:
+        with open(ROOT / 'engine' / 'sdk/hle_pl.c', encoding='utf-8') as f:
             source = f.read()
         for name in NAMES:
             self.assertIn('"%s"' % name, source)
