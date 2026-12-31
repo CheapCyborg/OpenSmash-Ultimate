@@ -10,9 +10,9 @@ Where the project stands. This file says what is true now; history is in git, fi
 
 ## Phase
 
-**Phase A, the build foundation, is finished.** The owner put a **phase A2, shaders**, before phase B (2026-12-30): "ready" has to be true, and nothing
-rebuilt without need. It has not begun; its brief is [`research/2026-12-30-phase-a2-shader-brief.md`](research/2026-12-30-phase-a2-shader-brief.md).
-Its research and proposal may start; building it, and phase B, need the owner's go-ahead.
+**Phase A, the build foundation, and phase A2, shaders, are finished; A2 has not been run on other cards yet.** The owner accepted it on 2026-12-30:
+[`architecture/shaders.md`](architecture/shaders.md), measured in [`research/2026-12-30-phase-a2-shader-measurements.md`](research/2026-12-30-phase-a2-shader-measurements.md).
+Phase B needs the owner's go-ahead.
 
 ## Verified
 
@@ -25,8 +25,16 @@ On one Windows PC, 2026-12-30; numbers, methods and gaps in
 - The game starts and plays a CPU match on it: 600 frames, none late.
 - Linux: the engine builds and loads a made-up game library, in a container. The real game was not run there.
 
+Phase A2, on the same PC (RTX 4090), one run each:
+
+- Preparation from nothing 146 s for 84,613 pipelines (163 s for 31,041 before); with nothing to do 4 s (66 s).
+- No draw left out in menus and matches, also with 300 pipelines held back (553 before). Same fight hash as the old engine.
+- A driver's cache that was emptied is noticed at the start and made again before the menus. What was prepared beside an open game is found again.
+- A driver that keeps nothing, or another open game, does not make the game prepare again and again. A game that starts itself again finds what it prepared.
+
 ## Not verified
 
+- **Shaders on AMD, Intel, a two-card laptop, Linux and the Steam Deck:** nothing of A2 was run there. It builds on Linux, but its last changes (`ready_lost`, `driver_keeps`) were not built there. NVIDIA installs need one new preparation after it.
 - **macOS: never built with `dev`.** Only its commands were compared with the old build's.
 - `.github/workflows/foundation.yml` has never run; its steps were run by hand on Windows and Linux.
 - F5 debugging, `dev setup --accept-microsoft-licence`, and fetching the .NET SDK.
@@ -38,13 +46,15 @@ On one Windows PC, 2026-12-30; numbers, methods and gaps in
 [0011](adr/0011-the-game-is-complete-without-its-launcher.md) the game without its launcher ·
 [0012](adr/0012-workspace-install-and-game-id.md) workspace and game id · [0013](adr/0013-explicit-runtime-lifetimes.md) lifetimes ·
 [0014](adr/0014-performance-against-an-accepted-baseline.md) performance. All accepted; 0008, 0012 (developer's side) and 0014 exist, the
-rest are plans. 0003 and 0006 (ranked) are paused, 0005 is superseded.
+rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0017-the-pipeline-list-is-computed.md), shaders: accepted and built. 0003 and 0006 (ranked) are paused, 0005 is superseded.
 
 ## Known issues
 
 - **Two engine builds exist** until phase B4: `dev`, and the older scripts that packaging, the installers and the updater call.
 - Slow tests: `tests/desktop` (13 minutes), `tests/core` and `test_rb_page_hash.py` (over 2 minutes each). To split in B3.
-- Players report shaders prepared again without need, and hitches at a move's first use after "ready". Phase A2.
+- Shaders: what is still open is at the end of [`architecture/shaders.md`](architecture/shaders.md); mods are the largest part of it.
+- `tests/test_compact.py` fails now and then on a busy PC; not of A2.
+- Vulkan, not Direct3D 11, is the Windows default on AMD, NVIDIA and Intel cards; section 8 of the architecture says otherwise.
 - The ranked proof of concept is still in the engine, off unless `SSBU_COMPETITIVE=1`. It is not being worked on. Its open
   points are in [`research/2026-12-30-phase-1-first-ranked-matches.md`](research/2026-12-30-phase-1-first-ranked-matches.md).
 
@@ -54,4 +64,5 @@ rest are plans. 0003 and 0006 (ranked) are paused, 0005 is superseded.
 
 ## Next action
 
-Phase A2: research and measurements, then a proposal for the owner. After it, phase B1: `runtime/` into `engine/`'s folders, moves only.
+The owner tries A2 in the launcher and in a match. Runs on an AMD card on Windows, a two-card laptop and a Steam Deck. Then, on the owner's word, phase B1:
+`runtime/` into `engine/`'s folders, moves only.

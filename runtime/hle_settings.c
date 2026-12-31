@@ -329,10 +329,43 @@ int settings_line_write(const char *path, const char *line) {
 
 /* ---- starting again --------------------------------------------------------------------- */
 static const char *const NET_VARS[] = {"SSBU_NET_RELAY", "SSBU_NET_ROOM", "SSBU_NET_NAME", "SSBU_NET_DIRECT", "SSBU_PRIVATE_PLAY"};
+static int restart_as_is;
+void settings_restart_as_is(void) {   /* (no setting has changed: the room the player asked the launcher for stays the one it joins) */
+    restart_as_is = 1;
+    settings_restart();
+    restart_as_is = 0;
+}
 
 #ifdef _WIN32
+/* The new game gets the log's handles and no other. With all of them it held this one's NVIDIA cache files open itself, so its driver took an empty
+ * set and compiled everything again (measured, 621.40: 10,424 pipelines, 29 s). */
+static BOOL start_with(const HANDLE std[3], const wchar_t *exe, wchar_t *cmd, const STARTUPINFOW *si, PROCESS_INFORMATION *pi) {
+    HANDLE give[3];
+    DWORD n = 0, flags;
+    for (int i = 0; i < 3; i++) {
+        int is = std[i] && std[i] != INVALID_HANDLE_VALUE && GetHandleInformation(std[i], &flags) && (flags & HANDLE_FLAG_INHERIT);
+        for (DWORD k = 0; k < n; k++) is &= give[k] != std[i];
+        if (is) give[n++] = std[i];
+    }
+    STARTUPINFOEXW x = {*si};
+    SIZE_T size = 0;
+    x.StartupInfo.cb = sizeof x;
+    InitializeProcThreadAttributeList(NULL, 1, 0, &size);
+    x.lpAttributeList = n ? malloc(size) : NULL;
+    if (x.lpAttributeList && InitializeProcThreadAttributeList(x.lpAttributeList, 1, 0, &size)) {
+        BOOL ok = UpdateProcThreadAttribute(x.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, give, n * sizeof *give, NULL, NULL)
+            && CreateProcessW(exe, cmd, NULL, NULL, TRUE, EXTENDED_STARTUPINFO_PRESENT, NULL, NULL, &x.StartupInfo, pi);
+        DeleteProcThreadAttributeList(x.lpAttributeList);
+        free(x.lpAttributeList);
+        if (ok) return TRUE;
+    } else free(x.lpAttributeList);
+    STARTUPINFOW bare = *si;   /* (no log to hand on, or the list was refused: a game without its log is better than none) */
+    bare.dwFlags &= ~STARTF_USESTDHANDLES;
+    bare.hStdInput = bare.hStdOutput = bare.hStdError = NULL;
+    return CreateProcessW(exe, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &bare, pi);
+}
 void settings_restart(void) {
-    if (online_files)
+    if (online_files && !restart_as_is)
         for (u32 i = 0; i < sizeof NET_VARS / sizeof *NET_VARS; i++) SetEnvironmentVariableA(NET_VARS[i], NULL);
     wchar_t exe[MAX_PATH];
     GetModuleFileNameW(NULL, exe, MAX_PATH);
@@ -352,7 +385,7 @@ void settings_restart(void) {
     fprintf(stderr, "[settings] starting the game again\n");
     fflush(stderr);
     fflush(stdout);
-    if (!CreateProcessW(exe, cmd, NULL, NULL, TRUE, 0, NULL, NULL, &si, &pi)) {
+    if (!start_with(std, exe, cmd, &si, &pi)) {
         fprintf(stderr, "[settings] could not start the game again (error %lu)\n", GetLastError());
         free(cmd);
         return;
@@ -370,7 +403,7 @@ void settings_restart(void) {
  * for it), with the arguments it started with. The log stays stdout and stderr (without SSBU_LOG,
  * which would start it again empty); every other file and socket is closed. */
 void settings_restart(void) {
-    if (online_files)
+    if (online_files && !restart_as_is)
         for (u32 i = 0; i < sizeof NET_VARS / sizeof *NET_VARS; i++) unsetenv(NET_VARS[i]);
     const char *exe = rt_exe_path();
     if (!start_argv || !start_argv[0] || !exe[0]) { fprintf(stderr, "[settings] could not start the game again (no command line)\n"); return; }
@@ -394,7 +427,7 @@ void settings_restart(void) {
 }
 #else
 void settings_restart(void) {
-    if (online_files)
+    if (online_files && !restart_as_is)
         for (u32 i = 0; i < sizeof NET_VARS / sizeof *NET_VARS; i++) unsetenv(NET_VARS[i]);
     static char buf[16384];
     char *argv[256];
