@@ -44,12 +44,7 @@ HEADER_ONLY_FOLDER = "include"
 LEFT_OUT = {
     "windows": {},
     "linux": {"debug_profile.c": "Windows' profiler: diag/linux/profile.c is Linux's"},
-    "macos": {"debug_profile.c": "Windows' profiler: diag/macos/profile.c is macOS's",
-              "gpu_backend.c": "the back ends' table (Direct3D 11, Vulkan): gfx/metal/gpu_metal.m is macOS's only one",
-              "gpu_d3d11.c": "the Direct3D 11 renderer: gfx/metal/gpu_metal.m is macOS's",
-              "gpu_watch.c": "the write watch's stamps: gfx/metal/gpu_metal.m keeps its own",
-              "gpu_window.c": "the Win32 / SDL2 window: platform/macos/window.m is macOS's",
-              "gpu_overlay.c": "the overlay, drawn with Direct3D 11: gfx/metal/gpu_metal_overlay.m is macOS's"},
+    "macos": {"debug_profile.c": "Windows' profiler: diag/macos/profile.c is macOS's"},
 }
 # Sources in these folders are compiled for the plain processor (each build has the flags): the processor
 # check runs before the processor is known to have the instruction set the rest is compiled for.

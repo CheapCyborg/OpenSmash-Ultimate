@@ -1,4 +1,4 @@
-"""The settings menu (engine/gpu_menu.c): its pages as tabs switched with L / R, every row reachable with a
+"""The settings menu (engine/ui/gpu_menu.c): its pages as tabs switched with L / R, every row reachable with a
 pad (Restart game and Quit game under each page's rows), the text grid the game's software keyboard is
 typed on (the one the menu's own names use: pad and keyboard), and its Lobby page: the online lobby's room browser and
 matchmaking in netplay version 3, and Online > Netplay version (online_protocol.txt), through
@@ -536,7 +536,7 @@ class Pages(MenuTest):
     @unittest.skipIf(sys.platform == 'darwin', 'the Mac program has no Renderer row (Metal only)')
     def test_renderer_row(self):
         """Display > Renderer: auto (since 0.6.4 on Linux too), then direct3d11, then Vulkan, saved in display.ini for
-        the next start (engine/renderer.h's names). macOS has Metal alone, and no such row."""
+        the next start (engine/gfx/common/renderer.h's names). macOS has Metal alone, and no such row."""
         own = 'Auto (Direct3D 11)' if os.name == 'nt' else 'Auto (DXVK)'   # (auto says which one this start drew with)
         m = self.menu()   # (#429: the row shows without the advanced switch)
         m.key('ESC')

@@ -43,7 +43,7 @@ def parts(root, cache, cards=None):
     """What the archives depend on (shader_ready.key_of). None: a file that says it is missing. (Not in it: the archives' own form,
     gpu_metal_ready.h ReadyHead. Whoever changes that adds it here, or --state says ready while the game reads none of them.)"""
     try:
-        with open(os.path.join(root, "engine", "gpu_shader_cache.h"), encoding="utf-8") as f:
+        with open(os.path.join(root, "engine", "gfx/common/gpu_shader_cache.h"), encoding="utf-8") as f:
             text = f.read()
         version = [re.search(p, text).group(1) for p in (r"#define SHADER_CACHE_VERSION (\d+)", r"#define SHADER_CACHE_MSL_VERSION \(SHADER_CACHE_VERSION \* 100 \+ (\d+)\)")]
     except (OSError, AttributeError):

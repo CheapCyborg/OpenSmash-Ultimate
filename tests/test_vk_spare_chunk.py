@@ -1,4 +1,4 @@
-"""The Vulkan renderer's chunks of graphics memory (engine/gpu_vk.c): the empty one kept ready for a match's frames."""
+"""The Vulkan renderer's chunks of graphics memory (engine/gfx/vk/gpu_vk.c): the empty one kept ready for a match's frames."""
 import os
 import pathlib
 import subprocess
@@ -126,7 +126,7 @@ int main(int argc, char **argv) {
 
 class SpareChunkTests(unittest.TestCase):
     def test_an_empty_chunk_of_each_kind_is_kept_and_no_more(self):
-        source = (ROOT / 'engine/gpu_vk.c').read_text(encoding='utf-8')
+        source = (ROOT / 'engine/gfx/vk/gpu_vk.c').read_text(encoding='utf-8')
         start = source.index('#define CHUNK_SIZE')
         end = source.index('\n}\n', source.index('static void chunks_give_back(void) {')) + 3
         with tempfile.TemporaryDirectory() as tmp:

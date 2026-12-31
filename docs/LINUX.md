@@ -362,7 +362,7 @@ back to its last whole entry, and only one copy of the game or warm pass uses th
 to 15 seconds, then runs without it. `SSBU_DXVK_CACHE_GUARD=0` turns both off.
 
 With NVIDIA's own driver (555 or later), the Vulkan renderer lets the card fetch the vertices, on Windows too, and the driver
-compiles the programs in about half the time. Whether a card can is decided in one place (`engine/gpu_vk_card.c`): the game asks it
+compiles the programs in about half the time. Whether a card can is decided in one place (`engine/gfx/vk/gpu_vk_card.c`): the game asks it
 at its start, and the shader preparation asks the game (`ssbu --drawing-card`), so it makes the programs that game reads. Other cards'
 programs fetch the vertices themselves. `SSBU_VK_VERTEX_INPUT=0` or `1` decides by hand.
 

@@ -105,7 +105,7 @@ static class RowStateChecks
         p.S.Community.AccountMode = true; p.S.Community.Me = new Profile { Username = "synthetic" }; said = Point(p, "reports"); Check(said == "", "reports: signed in, nothing needs saying", said);
     }
 
-    // The game holds online matches at 16:9 unless its experimental switch is on (engine/gpu_display.c display_aspect_take).
+    // The game holds online matches at 16:9 unless its experimental switch is on (engine/gfx/common/gpu_display.c display_aspect_take).
     static void Aspect(string temporary)
     {
         using var p = new OptionEdgeChecks.Place(temporary, "aspect", ("display.ini", "aspect = 21:9\n"));
@@ -146,7 +146,7 @@ static class RowStateChecks
         p.Open(); Check(p["region"] == "auto", "region: Closest is there after a restart", p["region"]);
     }
 
-    // The graphics rows the game of each system uses (engine/gpu_menu.c lists the same).
+    // The graphics rows the game of each system uses (engine/ui/gpu_menu.c lists the same).
     static void Systems(string temporary)
     {
         var here = ClassicSurface.RowsOf; string file = "gpu = warp\nrenderer = direct3d11\nvolume = 40\n";

@@ -1,6 +1,6 @@
 """Direct3D 11's prewarm makes the programs any fight draws (media/shader_prewarm_common.txt, the common group of
 tools/dev/pipeline_sweep.py groups) after the played ones and before the rest of shader_prewarm.txt, whose sweep order
-says nothing about use: the queue's total and the memory budget cut it there (engine/gpu_d3d11.c
+says nothing about use: the queue's total and the memory budget cut it there (engine/gfx/d3d11/gpu_d3d11.c
 prewarm_queue_common). SSBU_SHADER_PREWARM_COMMON=0: not read, the order before."""
 from pathlib import Path
 import importlib.util
@@ -60,7 +60,7 @@ class CommonList(unittest.TestCase):
 
 class Runtime(unittest.TestCase):
     def test_order_and_switch(self):
-        src = (ROOT / "engine" / "gpu_d3d11.c").read_text(encoding="utf-8")
+        src = (ROOT / "engine" / "gfx/d3d11/gpu_d3d11.c").read_text(encoding="utf-8")
         self.assertIn('getenv("SSBU_SHADER_PREWARM_COMMON")', src)
         self.assertIn('prewarm_queue_named("shader_prewarm_common.txt", prewarm_list_total()', src,
                       "within the shipped lists' total (SSBU_SHADER_PREWARM_LIST)")

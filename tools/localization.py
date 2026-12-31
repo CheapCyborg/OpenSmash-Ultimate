@@ -15,7 +15,7 @@ import re
 import string
 
 ROOT = Path(__file__).resolve().parent.parent
-OUTPUT = ROOT / 'engine/ui_catalog.generated.h'
+OUTPUT = ROOT / 'engine/ui/ui_catalog.generated.h'
 GLYPHS = ROOT / 'locales/game_glyphs.txt'   # (one line; names of players and mods are drawn with them too)
 PRINTF = re.compile(r'%(?:[-+ #0]*)(?:\d+|\*)?(?:\.(?:\d+|\*))?(?:hh|ll|[hljztL])?[diuoxXfFeEgGaAcspn%]')
 

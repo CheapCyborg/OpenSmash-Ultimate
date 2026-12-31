@@ -25,8 +25,8 @@
 
 #include "core/host.h"
 u64 rb_gpu_ns(void);   /* (gpu.c: rt_now_ns, or the fixed clock in a rollback fight, SSBU_RB) */
-#include "gpu.h"
-#include "gpu_backend.h"   /* (gfx_gpu_unmapped, gfx_guest_unmapped) */
+#include "gfx/common/gpu.h"
+#include "gfx/common/gpu_backend.h"   /* (gfx_gpu_unmapped, gfx_guest_unmapped) */
 
 enum { NV_OK = 0, NV_NOT_SUPPORTED = 2, NV_BAD_PARAMETER = 4, NV_TIMEOUT = 5, NV_CONFIG_NOT_FOUND = 0x30006 };
 enum { DEV_NONE, DEV_CTRL, DEV_CTRL_GPU, DEV_AS, DEV_NVMAP, DEV_CHANNEL, DEV_HOST1X };

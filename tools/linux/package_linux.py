@@ -76,7 +76,7 @@ def fonts_left_out(fonts, open_fonts):
 
 
 def shader_cache_version():
-    with open(os.path.join(REPO, "engine", "gpu_shader_cache.h"), encoding="utf-8") as f:
+    with open(os.path.join(REPO, "engine", "gfx/common/gpu_shader_cache.h"), encoding="utf-8") as f:
         text = f.read()
     ver = int(re.search(r"#define SHADER_CACHE_VERSION (\d+)", text).group(1))
     dxbc = re.search(r"#define SHADER_CACHE_DXBC_VERSION \(SHADER_CACHE_VERSION \* 100 \+ (\d+)\)", text)
@@ -84,7 +84,7 @@ def shader_cache_version():
 
 
 # A cache file dated before 2002 is the ahead-of-time compiler's (tools/shader_aot.py), not yet used
-# by the game (engine/gpu_shader_cache.h): left out, as the Windows kit leaves it out.
+# by the game (engine/gfx/common/gpu_shader_cache.h): left out, as the Windows kit leaves it out.
 PLAYED_AFTER = 1009843200   # 2002-01-01 UTC
 
 

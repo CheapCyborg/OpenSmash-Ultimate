@@ -32,9 +32,9 @@
 
 #include "services/ipc.h"
 #include "audio/audio.h"
-#include "display.h"    /* (display_ini_path) */
+#include "gfx/common/display.h"    /* (display_ini_path) */
 #include "core/settings.h"
-#include "gpu_menu.h"   /* (menu_toast_for) */
+#include "ui/gpu_menu.h"   /* (menu_toast_for) */
 #ifdef _WIN32
 #define COBJMACROS
 #include <mmsystem.h>   /* after windows.h */

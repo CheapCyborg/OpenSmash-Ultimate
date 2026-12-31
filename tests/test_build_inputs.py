@@ -165,7 +165,7 @@ class Systems(unittest.TestCase):
                              ('engine/kernel/kernel.c', ('windows', 'linux', 'macos')),
                              ('tools/linux/x.py', ('linux',)), ('tools/mac/x.m', ('macos',)),
                              ('tools/localization.py', ('linux', 'macos')),   # (their font is made with it)
-                             ('engine/ui_catalog.generated.h', ('windows', 'linux', 'macos')),
+                             ('engine/ui/ui_catalog.generated.h', ('windows', 'linux', 'macos')),
                              ('tools/recomp.py', ('windows', 'linux', 'macos')), ('tools/trim.py', ())):
             self.assertEqual(tuple(s for s in ('windows', 'linux', 'macos') if built(s, rel)), systems, rel)
         self.assertIn(set(skyline.NOT_BUILT), [set(skyline.not_built(s)) for s in skyline.OTHER_SYSTEMS])

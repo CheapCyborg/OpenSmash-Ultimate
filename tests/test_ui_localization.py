@@ -91,7 +91,7 @@ class CatalogTests(unittest.TestCase):
     def test_what_the_menu_translates_is_in_the_table(self):
         """Every string gpu_menu.c hands to ui_text itself, that a catalog translates, is in the committed table."""
         table = L.OUTPUT.read_text(encoding='utf-8')
-        menu = (ROOT / 'engine/gpu_menu.c').read_text(encoding='utf-8')
+        menu = (ROOT / 'engine/ui/gpu_menu.c').read_text(encoding='utf-8')
         given = {t for call in re.findall(r'ui_text\(((?:"(?:\\.|[^"\\])*"\s*)+)\)', menu) for t in L.c_literals(call)}
         translated = dict(L.load_catalogs())['zh-CN']['messages']
         given = {t for t in given if t in translated}

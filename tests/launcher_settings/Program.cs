@@ -157,7 +157,7 @@ static partial class Tests
         Check(ShaderCache.RebuildTargets(repo).Count == 0, "rebuild: a second run finds nothing");
     }
 
-    // online_server.txt's lines as the game's settings menu reads and writes them (engine/gpu_menu.c net_load / net_save_server)
+    // online_server.txt's lines as the game's settings menu reads and writes them (engine/ui/gpu_menu.c net_load / net_save_server)
     static void Lobby()
     {
         string pub = SettingDefaults.PublicLobby;
@@ -208,7 +208,7 @@ static partial class Tests
             Check(SettingDefaults.RegionShown(install, "auto") == "lobby.example:39421" && SettingDefaults.RegionShown(install, "eu") == "lobby.example:39421", "an install's own official server is shown instead");
         }
         finally { try { Directory.Delete(install, true); } catch (IOException) { } }
-        Check(SettingDefaults.Renderer("d3d11") == "auto" && SettingDefaults.Renderer("DX11") == "direct3d11" && SettingDefaults.Renderer("vk") == "vulkan", "renderer names as engine/renderer.h");
+        Check(SettingDefaults.Renderer("d3d11") == "auto" && SettingDefaults.Renderer("DX11") == "direct3d11" && SettingDefaults.Renderer("vk") == "vulkan", "renderer names as engine/gfx/common/renderer.h");
     }
 
     // The Online rows (OpenSmash.Core.OnlineSettings): the official lobby hides AND resets the lobby code, the server of

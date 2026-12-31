@@ -21,7 +21,7 @@ def block(source, start_token, end_token):
 
 class TearfreeFifoTests(unittest.TestCase):
     def test_wanted_mode_order(self):
-        source = (ROOT / 'engine/gpu_vk.c').read_text(encoding='utf-8')
+        source = (ROOT / 'engine/gfx/vk/gpu_vk.c').read_text(encoding='utf-8')
         wanted = block(source, 'static VkPresentModeKHR wanted_mode(void) {', '\n}')
         # vrr / SSBU_SPEED first, then the vblank-failed sync, mailbox, display's odd rate, then the new FIFO, then immediate
         order = ['display_present_flags() & 0x200u', 'display_present_sync()', 'if (have_mailbox)', 'display_present_odd_rate()',
@@ -32,7 +32,7 @@ class TearfreeFifoTests(unittest.TestCase):
         self.assertIn('if (swapchain && wanted_mode() != present_mode) recreate = 1;', source)
 
     def test_switch_and_window_mode(self):
-        source = (ROOT / 'engine/gpu_display.c').read_text(encoding='utf-8')
+        source = (ROOT / 'engine/gfx/common/gpu_display.c').read_text(encoding='utf-8')
         fn = block(source, 'int display_fifo_tearfree(void) {', '\n}')
         self.assertIn('getenv("SSBU_VK_TEARFREE")', fn)
         self.assertIn("current_mode == MODE_WINDOWED", fn)
@@ -42,11 +42,11 @@ class TearfreeFifoTests(unittest.TestCase):
         tick = block(source, 'void display_wait_tick(void) {', '\n}')
         self.assertIn('int hz = rate_hz();', tick)   # (monitor_rate.h: Windows is asked on a thread of its own)
         self.assertIn('InterlockedExchange(&tf_hz, hz > 0 ? hz : 0)', tick)
-        header = (ROOT / 'engine/display.h').read_text(encoding='utf-8')
+        header = (ROOT / 'engine/gfx/common/display.h').read_text(encoding='utf-8')
         self.assertIn('int display_fifo_tearfree(void);', header)
 
     def test_decision_table(self):
-        source = (ROOT / 'engine/gpu_display.c').read_text(encoding='utf-8')
+        source = (ROOT / 'engine/gfx/common/gpu_display.c').read_text(encoding='utf-8')
         fn = block(source, 'static int tearfree_fifo_wanted(', '\n}') + '\n}\n'
         cases = [
             # on, speed, vrr, windowed, hz, frame_rate -> FIFO?

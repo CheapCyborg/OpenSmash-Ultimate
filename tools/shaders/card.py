@@ -1,9 +1,9 @@
-"""Which graphics card the game draws with: asked of the game itself (ssbu --drawing-card, engine/gpu_vk_card.c).
+"""Which graphics card the game draws with: asked of the game itself (ssbu --drawing-card, engine/gfx/vk/gpu_vk_card.c).
 
 The shader files, the driver's pipelines and "ready" are all that one card's. Other graphics chips in the PC do not count: one
 that is there, comes, goes or gets a new driver is no reason to make other files, or to make them again.
 
-It also says which translation of the programs it reads there: two things about a card decide that (engine/gpu_vk_card.h), and
+It also says which translation of the programs it reads there: two things about a card decide that (engine/gfx/vk/gpu_vk_card.h), and
 files made for the other answer are files the game never opens.
 
 The answer is kept (drawing_card.json) for as long as nothing it could depend on has changed: the adapters and their drivers, the
@@ -33,7 +33,7 @@ class Card(NamedTuple):
 
 
 def by_hand(name):
-    """What the game's own reading of this variable gives (engine/gpu_vk_card.c by_hand); None: not set."""
+    """What the game's own reading of this variable gives (engine/gfx/vk/gpu_vk_card.c by_hand); None: not set."""
     value = os.environ.get(name, "").strip()
     return None if not value else bool(re.match(r"[+-]?0*[1-9]", value))
 

@@ -1418,7 +1418,7 @@ function Get-MissingSourceFiles {
     <# The files every build reads that this folder lacks (relative paths): a sign of sources not all in place. #>
     param([string]$Dir)
     $out = @()
-    foreach ($f in @('engine\include\engine\recomp.h', 'engine\gpu_shader_cache.h', 'tools\recomp.py', 'tools\build_game.py', 'tools\cc.py')) {
+    foreach ($f in @('engine\include\engine\recomp.h', 'engine\gfx\common\gpu_shader_cache.h', 'tools\recomp.py', 'tools\build_game.py', 'tools\cc.py')) {
         if (-not (Test-Path -LiteralPath (Join-Path $Dir $f) -PathType Leaf)) { $out += $f }
     }
     return $out

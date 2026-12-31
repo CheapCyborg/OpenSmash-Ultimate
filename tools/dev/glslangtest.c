@@ -1,7 +1,7 @@
 /* The Vulkan back end's glslang path checked on the game's programs, without the game: every vertex and
  * pixel program of tools/shader_aot.py's pack (dump/aot/programs.pack) translated to the HLSL of
  * gpu_shader.c's SHADER_HLSL_GLSLANG dialect and turned into SPIR-V by ssbu_glslang.dll
- * (engine/gpu_spirv.c's spirv_from_hlsl), as gpu_vk.c does at a first draw.
+ * (engine/gfx/common/gpu_spirv.c's spirv_from_hlsl), as gpu_vk.c does at a first draw.
  *
  * Usage: glslangtest <pack> [-every N] [-out <dir>] [-val <spirv-val.exe>] [-v]
  *   prints how many programs, how many made SPIR-V, the time each took (mean, longest), and the
@@ -11,7 +11,7 @@
  *   Exit status 0 when every program translated made SPIR-V (and passed -val).
  *
  * Build (Windows, beside ssbu_glslang.dll, which it loads from its own folder: tools/glslang_lib.py):
- *   clang-cl /O2 <cc.CFLAGS> tools/dev/glslangtest.c engine/gpu_shader.c /Fe<folder>\glslangtest.exe */
+ *   clang-cl /O2 <cc.CFLAGS> tools/dev/glslangtest.c engine/gfx/common/gpu_shader.c /Fe<folder>\glslangtest.exe */
 #define _CRT_SECURE_NO_WARNINGS
 #include <setjmp.h>
 #include <stdarg.h>
@@ -20,8 +20,8 @@
 #include <string.h>
 #include <windows.h>
 
-#include "../../engine/gpu_shader_cache.h"
-#include "../../engine/gpu_spirv.c"
+#include "../../engine/gfx/common/gpu_shader_cache.h"
+#include "../../engine/gfx/common/gpu_spirv.c"
 
 u32 shader_size(const u8 *program, u32 max);
 

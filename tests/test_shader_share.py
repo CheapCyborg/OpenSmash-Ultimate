@@ -1,5 +1,5 @@
 """One shader preparation for the launcher's background run and a game's own (tools/shader_aot.py PrepareLock,
-vulkan_ready.txt, --by-game making the Vulkan part alone; engine/gpu_vk.c prep_follow reads the same files)."""
+vulkan_ready.txt, --by-game making the Vulkan part alone; engine/gfx/vk/gpu_vk.c prep_follow reads the same files)."""
 from pathlib import Path
 import os
 import sys
@@ -12,7 +12,7 @@ import shader_aot as S  # noqa: E402
 
 
 def read_shared(path, size):
-    """The file's start, opened as engine/gpu_vk.c prep_other opens the lock: sharing reading, writing and deleting
+    """The file's start, opened as engine/gfx/vk/gpu_vk.c prep_other opens the lock: sharing reading, writing and deleting
     (its holder has it open for writing, to be deleted on close)."""
     if os.name != "nt":
         with open(path, "rb") as f:
@@ -114,7 +114,7 @@ class MarkerTests(unittest.TestCase):
 
     def test_vulkan_ready_keeps_the_other_translation(self):
         """The plain SPIR-V (the launcher's run) and the exact-f32tof16 one (an AMD game's run, #353) share the folder."""
-        header = Path(S.ROOT, "engine", "gpu_shader_cache.h").read_text(encoding="utf-8")
+        header = Path(S.ROOT, "engine", "gfx/common/gpu_shader_cache.h").read_text(encoding="utf-8")
         version = S.cache_version() * 100 + int(S.SPV_VERSION.search(header).group(1))
         with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"SSBU_SHADER_SHARE": "1"}):
             plain, _card_fetches, exact, _both = sorted(S.spirv_siblings("g%d.0000000b" % version))

@@ -429,7 +429,7 @@ def overlay_font():
     os.makedirs(GEN, exist_ok=True)
     header = os.path.join(GEN, "overlay_font.h")
     tool_src = os.path.join(HERE, "make_overlay_font.m")
-    if not needs(header, tool_src, os.path.join(REPO, "engine", "ui_catalog.generated.h")) and overlay_font_sized(header):
+    if not needs(header, tool_src, os.path.join(REPO, "engine", "ui/ui_catalog.generated.h")) and overlay_font_sized(header):
         return
     tool = os.path.join(GEN, "make_overlay_font")
     code, out = run([CLANG, *TARGET, "-O1", "-fobjc-arc", "-w", tool_src, "-o", tool,

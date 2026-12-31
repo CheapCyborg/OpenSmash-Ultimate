@@ -2350,7 +2350,7 @@ namespace OpenSmash.Launcher
             if (_changed.Contains("online_delay"))
                 SetFirstLine(GameFolder.ConfigFile(_repo, "online_delay.txt"), _iniValues.GetValueOrDefault("online_delay", SettingDefaults.OfFile("online_delay.txt")));
             // (the renderer as the in-game menu writes it: renderer_menu too, so an older launcher's "renderer = d3d11"
-            // later still means this choice: engine/gpu_display.c, #429)
+            // later still means this choice: engine/gfx/common/gpu_display.c, #429)
             if (_changed.Contains("renderer")) SetIni(display, "", "renderer_menu", _iniValues.GetValueOrDefault("renderer", SettingDefaults.Of("renderer")));
             foreach (string key in new[] { "keyboard_player", "background" })
                 if (_changed.Contains(key)) SetIni(pads, "general", key, _iniValues.GetValueOrDefault(key, SettingDefaults.Of(key)));

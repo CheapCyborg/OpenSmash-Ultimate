@@ -35,8 +35,8 @@
 #include <stdlib.h>
 #include <time.h>
 
-#include "display.h"
-#include "gpu_menu.h"
+#include "gfx/common/display.h"
+#include "ui/gpu_menu.h"
 
 /* (the Win32 shim's, engine/platform/posix/include/windows.h, whose BOOL is not Objective-C's) */
 __attribute__((noreturn)) void ExitProcess(unsigned code);

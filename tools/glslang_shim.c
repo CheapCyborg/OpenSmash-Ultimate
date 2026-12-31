@@ -28,7 +28,7 @@
 #include <glslang/Public/resource_limits_c.h>
 #endif
 
-#include "../engine/gpu_spirv.h"
+#include "../engine/gfx/common/gpu_spirv.h"
 #include "hlsl_spirv.h"
 #include "spirv_simplify.h"
 

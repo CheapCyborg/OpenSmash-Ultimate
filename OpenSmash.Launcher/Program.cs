@@ -279,9 +279,9 @@ namespace OpenSmash.Launcher
         static bool IsGameWindow(IntPtr w) { var n = new StringBuilder(64); return GetClassName(w, n, n.Capacity) > 0 && n.ToString().Equals("ssbu", StringComparison.OrdinalIgnoreCase); }
 
         /// <summary>(v0.5.5) the launcher wants the game closed: WM_CLOSE to its window (class "ssbu") first - the game's own close
-        /// (engine/gpu_window.c: the session's summary with clean_exit true, the caches saved) - and Kill only when it
+        /// (engine/gfx/win32/gpu_window.c: the session's summary with clean_exit true, the caches saved) - and Kill only when it
         /// has not ended after waitMs (or has no window). Before, Kill at once: telemetry counted that as a crash.
-        /// (0.6.4) A game that has said it is saving its shaders (engine/gpu_vk.c vk_closing) gets SaveMs more (the game's own longest
+        /// (0.6.4) A game that has said it is saving its shaders (engine/gfx/vk/gpu_vk.c vk_closing) gets SaveMs more (the game's own longest
         /// wait is 90 s) when the caller gives saving, called then so that the player is told: killed after 2 s, a slow disk's save was
         /// lost, and those shaders were made again. Not on the window's own thread: it would not answer meanwhile.
         /// OPENSMASH_CLEAN_EXIT=0: Kill at once, as before. True when it ended by itself.</summary>

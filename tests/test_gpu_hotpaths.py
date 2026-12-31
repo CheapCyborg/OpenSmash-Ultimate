@@ -45,7 +45,7 @@ class GpuHotpathTests(unittest.TestCase):
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "gpu_shader.c"
+#include "gfx/common/gpu_shader.c"
 
 _Noreturn void rt_fatal(const char *fmt, ...) { (void)fmt; abort(); }
 
@@ -191,7 +191,7 @@ int main(void) {
 #include <stdlib.h>
 #include <string.h>
 
-#include "gpu_backend.h"
+#include "gfx/common/gpu_backend.h"
 
 #define VA_CONTIG   0x10000000ull
 #define VA_SPLIT    0x20000000ull
@@ -253,7 +253,7 @@ GfxBackend gfx_backend = {
     .display_output = mock_disp,
 };
 
-#include "gpu.c"
+#include "gfx/common/gpu.c"
 
 static u32 hdr(u32 mode, u32 sub, u32 method, u32 count) {
     return (mode << 29) | ((count & 0x1FFF) << 16) | ((sub & 7) << 13) | (method & 0x1FFF);

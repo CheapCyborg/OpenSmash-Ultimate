@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """glslang for the Windows build: the Vulkan back end's shader translator without vkd3d-shader
-(docs/TECHNICAL.md, "A second back end: Vulkan"; engine/gpu_spirv.c's spirv_from_hlsl).
+(docs/TECHNICAL.md, "A second back end: Vulkan"; engine/gfx/common/gpu_spirv.c's spirv_from_hlsl).
 
 Usage:
   glslang_lib.py [--zip FILE] [--out DLL]   fetch glslang if missing, build the DLL (beside build\\ssbu.exe)
@@ -42,7 +42,7 @@ LIBS = ("glslang.lib", "glslang-default-resource-limits.lib", "SPIRV-Tools-opt.l
 SHIM = os.path.join(TOOLS, "glslang_shim.c")
 STL_FALLBACK = os.path.join(TOOLS, "glslang_stl_fallback.c")
 STL_MISSING = "__std_find_first_of_trivial_pos_"
-HEADERS = [os.path.join(ROOT, "engine", "gpu_spirv.h"), os.path.join(TOOLS, "spirv_simplify.h"),
+HEADERS = [os.path.join(ROOT, "engine", "gfx/common/gpu_spirv.h"), os.path.join(TOOLS, "spirv_simplify.h"),
            os.path.join(TOOLS, "hlsl_spirv.h")]
 DLL_NAME = "ssbu_glslang.dll"
 # what the DLL links of the C runtime besides the static libraries the program uses (deps\msvc keeps

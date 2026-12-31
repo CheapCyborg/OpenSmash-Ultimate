@@ -12,10 +12,10 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "gpu_menu.h"
-#include "gpu_overlay.h"
+#include "ui/gpu_menu.h"
+#include "gfx/win32/gpu_overlay.h"
 
-#include "ui_font.h"
+#include "ui/ui_font.h"
 
 #define CELL_W 24                 /* the atlas's cells */
 #define CELL_H 48

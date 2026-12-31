@@ -41,7 +41,7 @@ class PerfRuntimeTests(unittest.TestCase):
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "gpu_texture.c"
+#include "gfx/common/gpu_texture.c"
 
 static void ref_texture_read(const TextureDesc *d, const u8 *src, u8 *out) {
     u32 w = DIV_UP(d->width, d->bw), h = DIV_UP(d->height, d->bh);

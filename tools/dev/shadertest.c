@@ -10,7 +10,7 @@
 #include <windows.h>
 #include <d3dcompiler.h>
 
-#include "gpu_shader.h"
+#include "gfx/common/gpu_shader.h"
 
 _Noreturn void rt_fatal(const char *fmt, ...) { (void)fmt; abort(); }
 

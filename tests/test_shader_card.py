@@ -1,5 +1,5 @@
 """The preparation makes the files of the card the game draws with, and of no other in the PC (tools/shaders/card.py): asked of the
-game's own program (engine/gpu_vk_card.c), kept, and guessed from the adapters only where no program can say it."""
+game's own program (engine/gfx/vk/gpu_vk_card.c), kept, and guessed from the adapters only where no program can say it."""
 from pathlib import Path
 import json
 import os
@@ -158,7 +158,7 @@ class WhatIsMadeForIt(unittest.TestCase):
                 self.assertNotEqual(key((NVIDIA[0], "33.0.16.2199")), alone)
 
     def test_the_names_of_every_translation(self):
-        header = (ROOT / "engine" / "gpu_shader_cache.h").read_text(encoding="utf-8")
+        header = (ROOT / "engine" / "gfx/common/gpu_shader_cache.h").read_text(encoding="utf-8")
         self.assertEqual(S.translations(header), {0, 50, 20, 70})
 
     def test_the_program_built_here_says_it(self):

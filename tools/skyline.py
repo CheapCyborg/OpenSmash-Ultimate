@@ -1213,7 +1213,7 @@ def windows_game_dll(tree):
 
 
 def loading_marks(tree):
-    """What a start of the game notes while it loads the shaders, and leaves if it ends before they are loaded (engine/gpu_vk.c)."""
+    """What a start of the game notes while it loads the shaders, and leaves if it ends before they are loaded (engine/gfx/vk/gpu_vk.c)."""
     folder, out = os.path.join(tree, "dump", "shadercache"), {}
     for n in bigdir.listdir(folder) if os.path.isdir(folder) else []:   # (os.listdir: 11 minutes in one install's folder, twice: bigdir.py)
         if n.endswith((".warm.warming", ".warm.at-driver")):

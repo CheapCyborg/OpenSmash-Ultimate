@@ -18,7 +18,7 @@
 char rt_romfs_warning[320];   /* (hle_fs.c fills it: unconfirmed game data, for crash reports) */   /* (every platform) */
 #include "core/clock.h"
 #include "core/cpu_count.h"
-#include "display.h"
+#include "gfx/common/display.h"
 #include "include/engine/hookable.h"
 #include "core/host_open.h"
 #include "input/input_seq.h"

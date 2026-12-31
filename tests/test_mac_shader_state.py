@@ -25,8 +25,8 @@ class MacState(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.d = Path(folder.name)
-        for name in ("engine/gpu_shader_cache.h", "media/vulkan_pipelines.warm", "media/metal_pipelines.more"):
-            (self.d / name).parent.mkdir(exist_ok=True)
+        for name in ("engine/gfx/common/gpu_shader_cache.h", "media/vulkan_pipelines.warm", "media/metal_pipelines.more"):
+            (self.d / name).parent.mkdir(parents=True, exist_ok=True)
             (self.d / name).write_bytes((ROOT / name).read_bytes() if name.endswith(".h") else b"x")
         self.program = Path(S.program(str(self.d)))
         self.program.parent.mkdir(parents=True)
@@ -75,7 +75,7 @@ class MacState(unittest.TestCase):
         self.assertEqual(self.said()["why"], "it is another Mac")
 
     def test_another_list_or_translator(self):
-        for name in ("media/metal_pipelines.more", "media/vulkan_pipelines.warm", "engine/gpu_shader_cache.h"):
+        for name in ("media/metal_pipelines.more", "media/vulkan_pipelines.warm", "engine/gfx/common/gpu_shader_cache.h"):
             self.prepare(self.ALL)
             self.assertEqual(self.said()["state"], "ready", name)
             path = self.d / name

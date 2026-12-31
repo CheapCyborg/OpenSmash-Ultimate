@@ -13,8 +13,8 @@ picture. The rules are what the 31,041 recorded ones show:
   models    with and without the stencil buffer in use, with and without the alpha test
 
 The list (pipelines_computed.warm, beside the card's own) has the same records. It is no game data: hashes and drawing state. The
-preparation gives it to the graphics driver (engine/gpu_vk_computed.h); the game does not load it, and asks the driver for one of these as
-it is drawn (engine/gpu_vk_ask.h)."""
+preparation gives it to the graphics driver (engine/gfx/vk/gpu_vk_computed.h); the game does not load it, and asks the driver for one of these as
+it is drawn (engine/gfx/vk/gpu_vk_ask.h)."""
 import os
 import struct
 import subprocess
@@ -24,10 +24,10 @@ from . import effects, models
 FILE = "pipelines_computed.warm"
 SAID = "pipelines_said.bin"     # (what the files said, kept beside the pack for a run that does not read them again)
 NAMES = "programs_names.bin"    # (the pack's programs by number: what shaderaot --names writes)
-MOST = 90000                    # (the game's table holds 131,072: engine/gpu_vk.c WARM_RECORDS)
+MOST = 90000                    # (the game's table holds 131,072: engine/gfx/vk/gpu_vk.c WARM_RECORDS)
 
 HEAD = struct.Struct("<8s6I")
-KEY = struct.Struct("<QQII")    # (engine/gpu_vk.c WarmKey: hash, jump table's hash, vertex outputs, stage)
+KEY = struct.Struct("<QQII")    # (engine/gfx/vk/gpu_vk.c WarmKey: hash, jump table's hash, vertex outputs, stage)
 STATE = struct.Struct("<91I")   # (PipeKey without its two handles)
 RECORD = 440
 VS, PS, AT = 8, 32, 72          # (a record's parts: kind and sum, vertex program, pixel program, two empty handles, state, padding)
@@ -109,7 +109,7 @@ def _write(path, data):
 
 
 def alpha_tested(program):
-    """The hash of a pixel program's alpha-tested version (engine/gpu_vk.c find_shader_new)."""
+    """The hash of a pixel program's alpha-tested version (engine/gfx/vk/gpu_vk.c find_shader_new)."""
     return ((program ^ ALPHA_SALT) * PRIME) & ALL
 
 

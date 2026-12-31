@@ -507,7 +507,7 @@ class BuildMacOnMacTests(unittest.TestCase):
         values = [int(v) for row in rows for v in row.rstrip(',').split(',')]
         self.assertEqual(len(values), overlay_atlas_size())
         self.assertTrue(all(0 <= v <= 255 for v in values))
-        for source in ('gpu_overlay.c', 'macos/gpu_metal_overlay.m'):
+        for source in ('gfx/win32/gpu_overlay.c', 'gfx/metal/gpu_metal_overlay.m'):
             overlay = (ROOT / 'engine' / source).read_text()
             for name, value in (('CELL_W', 24), ('CELL_H', 48), ('COLS', 'UI_FONT_COLS')):
                 self.assertRegex(overlay, rf'#define {name} {value}\b', source)
@@ -799,7 +799,7 @@ class TestProgramTests(unittest.TestCase):
             host, exe = os.path.join(tmp, 'host.o'), os.path.join(tmp, 'shimtest')
             self.build(*f, '-Dmain=rt_host_main', '-c', 'engine/core/host.c', '-o', host)
             self.build(*f, '-DSHIMTEST_HOST', 'tools/mac/shimtest.c', host, 'engine/kernel/kernel.c', 'engine/hle_hooks.c', 'engine/core/hle_build_commit.c',
-                       'engine/gpu_h264.c', 'engine/net/posix/upnp.c', *shim, '-o', exe)
+                       'engine/gfx/common/gpu_h264.c', 'engine/net/posix/upnp.c', *shim, '-o', exe)
             with open(os.path.join(tmp, 'ssbu.syms'), 'w') as syms:   # (the profiler's names)
                 subprocess.run(['nm', '-n', '--defined-only', exe], stdout=syms, check=True)
             out = self.run_program(exe, cwd=tmp)
@@ -809,7 +809,7 @@ class TestProgramTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='msltest ') as tmp:
             exe = os.path.join(tmp, 'msltest')
             self.build(*self.F, '-fobjc-arc', '-fno-strict-aliasing', '-ffp-contract=off', '-O1', *self.INCLUDES,
-                       'tools/mac/msltest.m', 'engine/gpu_shader.c', '-framework', 'Metal', '-framework', 'Foundation', '-o', exe)
+                       'tools/mac/msltest.m', 'engine/gfx/common/gpu_shader.c', '-framework', 'Metal', '-framework', 'Foundation', '-o', exe)
             out = self.run_program(exe, 'all', cwd=tmp)
             self.assertRegex(out, r'corpus: \d+ programs, every one of the 147 encodings, .*: ok')   # (more programs as tests are added)
             self.assertRegex(out, r'gpu: \d+ checks, 0 failed')
@@ -831,7 +831,7 @@ class TestProgramTests(unittest.TestCase):
             subprocess.run([font, os.path.join(tmp, 'overlay_font.h')], capture_output=True, check=True)
             self.build(*self.F, '-mcpu=apple-m1', '-fobjc-arc', '-fno-strict-aliasing', '-ffp-contract=off', '-O1', '-w', *self.INCLUDES,
                        '-I', tmp, 'tools/mac/gfxtest.m', 'engine/gfx/metal/gpu_metal.m', 'engine/gfx/metal/gpu_metal_overlay.m',
-                       'engine/gpu_shader.c', 'engine/gpu_texture.c', 'engine/platform/posix/win32.c', 'engine/platform/macos/memory.c',
+                       'engine/gfx/common/gpu_shader.c', 'engine/gfx/common/gpu_texture.c', 'engine/platform/posix/win32.c', 'engine/platform/macos/memory.c',
                        'engine/platform/macos/platform.c', 'engine/cpu/macos/fiber.c', 'engine/cpu/macos/fiber_arm64.S', '-framework', 'Metal',
                        '-framework', 'QuartzCore', '-framework', 'CoreGraphics', '-framework', 'Foundation', '-o', exe)
             work = os.path.join(tmp, 'work')

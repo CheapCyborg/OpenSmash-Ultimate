@@ -34,7 +34,7 @@ pipelines made of them, the drawing thread waits for each at its first launch, u
 On Linux, after a successful compile, the cache is drawn once by the game itself
 (build-linux/ssbu --warm-shaders dump/shadercache): DXVK then makes each Vulkan pipeline and the
 Vulkan driver compiles its GPU code, so the first use in a game does not have to (on Windows the
-game draws the cache for AMD's driver itself, when it closes: engine/gpu_d3d11.c, "first draws").
+game draws the cache for AMD's driver itself, when it closes: engine/gfx/d3d11/gpu_d3d11.c, "first draws").
 It is skipped with --no-warm. It draws what warm.done says an earlier run has not; warm.done is
 keyed by this game and the graphics driver, so a Mesa, RADV, DXVK or other driver update (which
 may empty those caches) draws everything again by itself. --rewarm forces that. A warm pass that fails (no GPU, say) is reported, but does not fail the
@@ -515,14 +515,14 @@ def write_compute_pack(compute, path):
 
 
 def build_tool(exe):
-    sources = [os.path.join(ROOT, "tools", "shaderaot.c"), os.path.join(ROOT, "engine", "gpu_shader.c")]
-    headers = [os.path.join(ROOT, "engine", n) for n in ("core/host.h", "gpu_shader.h", "gpu_shader_cache.h", "gpu_shader_info.h")]
+    sources = [os.path.join(ROOT, "tools", "shaderaot.c"), os.path.join(ROOT, "engine", "gfx/common/gpu_shader.c")]
+    headers = [os.path.join(ROOT, "engine", n) for n in ("core/host.h", "gfx/common/gpu_shader.h", "gfx/common/gpu_shader_cache.h", "gfx/common/gpu_shader_info.h")]
     if HOST_LINUX:   # (--spirv: the same translator as Windows', linked in; vkd3d-shader for what it doesn't know, and for DXVK)
         sources += [os.path.join(ROOT, "engine", "gfx/d3d11/linux/d3dcompile_vkd3d.c"), os.path.join(ROOT, "tools", "glslang_shim.c")]
         headers += [os.path.join(ROOT, "tools", n) for n in ("hlsl_spirv.h", "spirv_simplify.h")]
     # (--spirv: the Vulkan back end's translator; on Windows through ssbu_glslang.dll beside the tool)
-    sources.append(os.path.join(ROOT, "engine", "gpu_spirv.c"))
-    headers.append(os.path.join(ROOT, "engine", "gpu_spirv.h"))
+    sources.append(os.path.join(ROOT, "engine", "gfx/common/gpu_spirv.c"))
+    headers.append(os.path.join(ROOT, "engine", "gfx/common/gpu_spirv.h"))
     if os.path.exists(exe) and os.path.getmtime(exe) > max(os.path.getmtime(p) for p in sources + headers):
         return
     os.makedirs(os.path.dirname(exe), exist_ok=True)
@@ -648,7 +648,7 @@ def jobs_for(priority, jobs):
     return default_jobs()
 
 
-WARM_GAME_STARTED = 3   # (ssbu --warm-shaders' exit code when a game started: engine/gpu_d3d11.c WARM_GAME_LOCK)
+WARM_GAME_STARTED = 3   # (ssbu --warm-shaders' exit code when a game started: engine/gfx/d3d11/gpu_d3d11.c WARM_GAME_LOCK)
 
 
 WARM_CUT_SHORT = 4      # (its exit code when it was asked to stop: what it drew is in warm.done)
@@ -803,7 +803,7 @@ def main():
                     "known shaders alone, going on from which the installer's own run starts")
     ap.add_argument("--menus", action="store_true", help="Linux: what the first menus draw with (the known shaders and the menus' "
                     "pipelines), then end: the player can play, and a later run makes the rest in the background")
-    ap.add_argument("--by-game", action="store_true", help="run by the game itself at its start (engine/gpu_vk.c), which "
+    ap.add_argument("--by-game", action="store_true", help="run by the game itself at its start (engine/gfx/vk/gpu_vk.c), which "
                     "waits for this and needs the processors: the pause while a game runs is left out")
     ap.add_argument("--state", action="store_true", help="only say whether every shader is prepared for this PC as it is now: one "
                     "line of JSON (tools/shader_ready.py), exit code 0. Reads only")
@@ -982,7 +982,7 @@ def state_parts(root=None, cache=None, cards=None):
     cache = cache or os.path.join(root, "dump", "shadercache")
     shipped = os.path.join(root, "media", "vulkan_pipelines.warm")   # (not .groups: which match needs what is no shader)
     try:
-        with open(os.path.join(root, "engine", "gpu_shader_cache.h"), encoding="utf-8") as f:
+        with open(os.path.join(root, "engine", "gfx/common/gpu_shader_cache.h"), encoding="utf-8") as f:
             names = re.findall(r"^#define (SHADER_CACHE_\w+) ([^/\n]+)", f.read(), re.M)
     except OSError:
         return None
@@ -997,7 +997,7 @@ def state_parts(root=None, cache=None, cards=None):
 
 
 def left_by_game(cache, cards, *names):
-    """Whether one of the files the game writes beside its list for this PC's cards is there (engine/gpu_vk.c). load-safe: its last starts
+    """Whether one of the files the game writes beside its list for this PC's cards is there (engine/gfx/vk/gpu_vk.c). load-safe: its last starts
     ended while they loaded, or its own preparation failed, and it loads the menus' alone; passed-over: what the driver stopped at."""
     return any(os.path.exists(os.path.join(cache, f"vulkan_{c[0].replace(':', '_')}.warm.{n}")) for c in cards for n in names)
 
@@ -1254,7 +1254,7 @@ def main_files(a):
 
 
 def start_driver_warm(cache, game=None):
-    """AMD's Direct3D 11 driver makes a shader's GPU code at its first draw, not when it is created (engine/gpu_d3d11.c,
+    """AMD's Direct3D 11 driver makes a shader's GPU code at its first draw, not when it is created (engine/gfx/d3d11/gpu_d3d11.c,
     "first draws"), so a fresh cache still stutters in the first matches. The game draws the cache once for the driver's
     own cache when it closes (ssbu --warm-shaders); this starts that pass now too, in the background at idle priority, so
     the first match already finds the shaders it needs (the game's own list first). The exe decides: with no AMD card it
@@ -1307,7 +1307,7 @@ def spirv_first():
 
 
 DXBC_SKIPPED = False   # (this run left the Direct3D 11 pass out: dxbc_skip)
-TRIAL_FILE = "vulkan_auto_trial2.txt"   # (engine/gpu_vk.c: renderer = auto's Vulkan starts that did not reach frame 600)
+TRIAL_FILE = "vulkan_auto_trial2.txt"   # (engine/gfx/vk/gpu_vk.c: renderer = auto's Vulkan starts that did not reach frame 600)
 TRIAL_OLD = "vulkan_auto_trial.txt"   # (up to 0.6.4-rc.4, with starts that had not failed: such a PC gets Vulkan once more)
 TRIAL_SAID = b"stopped before showing its first 600 frames"   # (why, in the log of a game that auto gave Direct3D 11)
 TRIAL_STRIKES = 2
@@ -1315,7 +1315,7 @@ TRIAL_STRIKES = 2
 
 def auto_trial_failed(cache):
     """renderer = auto has given Vulkan up on this PC (vulkan_auto_trial.txt says TRIAL_STRIKES or more: auto starts
-    Direct3D 11 from now on, engine/gpu_vk.c)."""
+    Direct3D 11 from now on, engine/gfx/vk/gpu_vk.c)."""
     try:
         with open(os.path.join(cache, TRIAL_FILE), encoding="utf-8", errors="replace") as f:
             m = re.match(r"strikes (\d+)", f.read())
@@ -1325,7 +1325,7 @@ def auto_trial_failed(cache):
 
 
 def vulkan_once_more(cache):
-    """The next game tries Vulkan again: only the old count is there (engine/gpu_vk.c trial_read)."""
+    """The next game tries Vulkan again: only the old count is there (engine/gfx/vk/gpu_vk.c trial_read)."""
     return os.path.exists(os.path.join(cache, TRIAL_OLD)) and not os.path.exists(os.path.join(cache, TRIAL_FILE))
 
 
@@ -1357,7 +1357,7 @@ def spirv_keys(cache, spirv):
     return have
 
 
-WARM_LIST_HEAD = struct.Struct("<8s6I")   # (engine/gpu_vk.c WarmHeader: magic, record size, key size, SPIR-V version, library, list version, 0)
+WARM_LIST_HEAD = struct.Struct("<8s6I")   # (engine/gfx/vk/gpu_vk.c WarmHeader: magic, record size, key size, SPIR-V version, library, list version, 0)
 WARM_KEY = struct.Struct("<QQII")         # (WarmKey: the program's hash, its table's, the vertex program's outputs, the stage)
 
 
@@ -1379,7 +1379,7 @@ def listed_programs(path):
 
 
 def listed_keys(paths):
-    """The keys of the programs that lists of pipelines name (engine/gpu_vk.c's warm list, WarmRecord: kind, checksum, the
+    """The keys of the programs that lists of pipelines name (engine/gfx/vk/gpu_vk.c's warm list, WarmRecord: kind, checksum, the
     vertex program, the pixel program, the state): what the game is known to draw with. A list that isn't one is left out."""
     found = set()
     for path in paths:
@@ -1457,7 +1457,7 @@ def all_lists(cache):
 
 
 def warm_lists(cache):
-    """The lists of drawn pipelines this PC's games wrote (engine/gpu_vk.c: vulkan_<vendor>_<device>.warm)."""
+    """The lists of drawn pipelines this PC's games wrote (engine/gfx/vk/gpu_vk.c: vulkan_<vendor>_<device>.warm)."""
     try:
         return [os.path.join(cache, n) for n in fnmatch.filter(bigdir.listdir(cache), "vulkan_*.warm")]
     except OSError:   # (no cache yet)
@@ -1545,7 +1545,7 @@ def likely_keys(rest, listed, inputs, d3d11=()):
     11 list as it names them; of a program no list names (`listed`: the names in the lists), the smallest set that holds all it
     reads, and each set within EFFECT_OUTPUTS if it reads no more than those (small effects are also drawn by vertex programs
     that give them less than they read). A program whose inputs are not known: every set. The others the game makes at a first
-    draw, on its own threads, and keeps (engine/gpu_vk.c)."""
+    draw, on its own threads, and keeps (engine/gfx/vk/gpu_vk.c)."""
     sets = collections.defaultdict(list)
     for k in rest:
         if k.kind == "ps":
@@ -1597,7 +1597,7 @@ def stored_as():
 
 
 def described(exe, cache):
-    """The programs that have a description the game would take (engine/gpu_shader_info.h): {(hash, stage, vertex outputs)}."""
+    """The programs that have a description the game would take (engine/gfx/common/gpu_shader_info.h): {(hash, stage, vertex outputs)}."""
     r = subprocess.run([exe, cache, "--infos-names"], capture_output=True, text=True, timeout=60)
     if r.returncode:
         raise OSError(r.stderr.strip()[-200:] or f"exit code {r.returncode}")
@@ -1664,7 +1664,7 @@ def run_spirv_pass(exe, pack, cache, keys, jobs, rest=False):
     env = dict(os.environ, SSBU_SPV_STORE=stored_as(),
                SSBU_SHADER_TABLES=listed_tables(all_lists(cache)))
     if rest:
-        env["SSBU_SHADER_INFOS"] = "0"   # (engine/gpu_shader_info.h: the game looks there only for the programs in its list)
+        env["SSBU_SHADER_INFOS"] = "0"   # (engine/gfx/common/gpu_shader_info.h: the game looks there only for the programs in its list)
     popen = lambda: subprocess.Popen(tool_command(exe, pack, cache, "--serve", "--spirv-only"), env=env, stdin=subprocess.PIPE,   # noqa: E731
                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1, **low_priority())
     t0 = time.time()
@@ -1702,17 +1702,17 @@ OWN_TRANSLATOR = re.compile(r"^#define SHIM_REVISION (\d+)", re.M)
 
 def warm_strict():
     """SSBU_WARM_STRICT (on unless 0; #665): the windowless warm start is only made for a game that may draw with Vulkan,
-    and that start (engine/gpu_backend.c, hle_pad.c) ends as soon as it draws with Direct3D 11 and opens no controller.
+    and that start (engine/gfx/win32/gpu_backend.c, hle_pad.c) ends as soon as it draws with Direct3D 11 and opens no controller.
     0: as v0.5.4 (started whatever the renderer; with Direct3D 11 it ran on as a headless game for up to an hour and held
     a GameCube adapter, the shader bar stuck at 100%)."""
     return os.environ.get("SSBU_WARM_STRICT") != "0"
 
 
-D3D11_NAMES = ("direct3d11", "direct3d", "dx11")   # (engine/renderer.h renderer_parse: Direct3D 11 whatever the card)
+D3D11_NAMES = ("direct3d11", "direct3d", "dx11")   # (engine/gfx/common/renderer.h renderer_parse: Direct3D 11 whatever the card)
 
 
 def renderer_is_d3d11(root=None):
-    """True when the game is set to draw with Direct3D 11 whatever the card, as engine/gpu_display.c reads it:
+    """True when the game is set to draw with Direct3D 11 whatever the card, as engine/gfx/common/gpu_display.c reads it:
     SSBU_RENDERER over config/display.ini's renderer (the port's own display.ini before config/ existed, SSBU_DISPLAY
     for a file of its own). "d3d11" is the old spelling of auto, unless renderer_menu (the settings menu's last choice)
     says otherwise. Auto, vulkan, an unknown value or no file: False (the game may draw with Vulkan)."""
@@ -1739,10 +1739,10 @@ def renderer_is_d3d11(root=None):
     return renderer in D3D11_NAMES
 
 
-PLAY_LOG_HEAD = 256 * 1024   # (the game's start, where it says which renderer draws: engine/gpu_renderer.c, gpu_d3d11.c)
+PLAY_LOG_HEAD = 256 * 1024   # (the game's start, where it says which renderer draws: engine/gfx/common/gpu_renderer.c, gpu_d3d11.c)
 
 
-VULKAN_FAILED = "vulkan_failed.txt"   # (Linux: engine/gpu_vk.c, there while DXVK draws because Vulkan could not start here)
+VULKAN_FAILED = "vulkan_failed.txt"   # (Linux: engine/gfx/vk/gpu_vk.c, there while DXVK draws because Vulkan could not start here)
 
 
 def dxvk_draws(cache, root=None):
@@ -1817,15 +1817,15 @@ FIRST_STEP_S = 27.0   # (what a player waits for before the first play, the shad
 #                       then the first pass goes on past the menus' pipelines, with those any match may draw)
 
 
-PASS_LOST = 3      # (engine/gpu_vk.c: windowless starts in a row that ended before they could note anything)
-PASS_AGAIN = 4     # (engine/gpu_vk.c: that start's exit code when it wants a new process for what it died on before)
+PASS_LOST = 3      # (engine/gfx/vk/gpu_vk.c: windowless starts in a row that ended before they could note anything)
+PASS_AGAIN = 4     # (engine/gfx/vk/gpu_vk.c: that start's exit code when it wants a new process for what it died on before)
 PASS_GAVE_UP = 5   # (and when it would have to leave out too much of the list)
 STILL_S = 120.0    # (nothing finished for so long, no pipeline and no shader file: it is stuck, ended, and what it was at is left out)
 GIVE_UP_MAX = 200  # (shader files: more, and the preparation has failed)
 
 
 def pass_apart():
-    """SSBU_VK_REST_OUTSIDE (engine/gpu_vk.c), on unless 0: a crash of the graphics driver in the windowless start does not end
+    """SSBU_VK_REST_OUTSIDE (engine/gfx/vk/gpu_vk.c), on unless 0: a crash of the graphics driver in the windowless start does not end
     the pass: that start wrote down what it was making, and the next one leaves it out."""
     return os.environ.get("SSBU_VK_REST_OUTSIDE", "")[:1] != "0"
 
@@ -1870,7 +1870,7 @@ def goes_with_us(p):
 
 
 def note_missing(result, line):
-    """What the windowless start says it could not make (engine/gpu_vk.c load_all_told, pass_give_up): the count by its cause, and the names."""
+    """What the windowless start says it could not make (engine/gfx/vk/gpu_vk.c load_all_told, pass_give_up): the count by its cause, and the names."""
     for start, names in (("[vulkan] load all: missing ", "names"), ("[vulkan] warm start: passed over, ", "over")):
         if line.startswith(start):
             result[names].append(line[len(start):])
@@ -1887,7 +1887,7 @@ def note_missing(result, line):
 def pipeline_warm(cache, game=None, first=False, menus=False, still=STILL_S):
     """The graphics driver's own pipelines, made before the first play (Vulkan): the game started once with no window
     (SSBU_HEADLESS=1) and SSBU_VK_WARM_ONLY=1, where it gives every pipeline of its list to the driver, from the SPIR-V just made, and
-    ends (engine/gpu_vk.c vk_warm_only_run). It must be the exe the game runs as: AMD's driver keeps what it compiled by that path. At
+    ends (engine/gfx/vk/gpu_vk.c vk_warm_only_run). It must be the exe the game runs as: AMD's driver keeps what it compiled by that path. At
     this run's priority; it ends by itself when a game starts, and is started again here once that game has closed. Always asked, also when a
     preparation was through before: what the driver has costs seconds, and only it can say that it still has it. `menus`: the menus' alone (=2), `first`: with any fight's
     (SSBU_VK_WARM_FIRST; Linux' --menus). SSBU_SHADER_WARM=0: not at all; a game set to Direct3D 11: not either (warm_strict).
@@ -1897,7 +1897,7 @@ def pipeline_warm(cache, game=None, first=False, menus=False, still=STILL_S):
     made nothing it gives up what is left, and says its names, or has failed if that is too much (rounds_stuck)."""
     if LINUX or os.environ.get("SSBU_SHADER_WARM") == "0":
         return False
-    if os.environ.get("SSBU_AOT_BY_GAME"):   # (the game that waits for this tool makes them itself next: engine/gpu_vk.c pass_run)
+    if os.environ.get("SSBU_AOT_BY_GAME"):   # (the game that waits for this tool makes them itself next: engine/gfx/vk/gpu_vk.c pass_run)
         print("the graphics driver's pipelines: left to the game's own start (this run was started by the game)", flush=True)
         return False
     if warm_strict() and renderer_is_d3d11():
@@ -2320,7 +2320,7 @@ def run_queue(exe, pack, cache, jobs, dry, found=None, early=False, store=None, 
     return not totals["died"]
 
 
-# ---- one preparation at a time: the launcher's background one and a game's own (engine/gpu_vk.c prep_main) ----
+# ---- one preparation at a time: the launcher's background one and a game's own (engine/gfx/vk/gpu_vk.c prep_main) ----
 # Both run this tool on the same cache. They share (SSBU_SHADER_SHARE=0: not shared, each as before):
 #   prepare.lock      held by the run that prepares, for its life (Windows: the file goes with the process, however it
 #                     ends). It holds one line, "list <percent>", "vulkan <percent>" or "rest": a game that starts while
@@ -2427,7 +2427,7 @@ def drop_old_versions(cache, log=None, seconds=None, busy=None):
     everything stays, both translations and Linux's (g1003, g1053, g1023, g1073), and so does anything newer. seconds: how long to go
     on at most (the rest at the next time); busy(): asked now and then, it stops this by raising. (files, bytes)."""
     try:
-        with open(os.path.join(ROOT, "engine", "gpu_shader_cache.h"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "engine", "gfx/common/gpu_shader_cache.h"), encoding="utf-8") as f:
             text = f.read()
         major, spv, dxbc = cache_version(), int(SPV_VERSION.search(text).group(1)), int(dxbc_version())
         msl = major * 100 + int(MSL_VERSION.search(text).group(1))
@@ -2478,11 +2478,11 @@ def vulkan_part_only():
 
 def spirv_siblings(spirv):
     """The SPIR-V names of every translation of the same version and library as `spirv` ("g1003.<library>"), its own with them: which
-    one a card's game reads is the card's (engine/gpu_vk_card.h). {spirv}: names of another translator's."""
+    one a card's game reads is the card's (engine/gfx/vk/gpu_vk_card.h). {spirv}: names of another translator's."""
     m = re.match(r"g(\d+)\.([0-9a-f]+)$", spirv or "")
     if not m:
         return {spirv} if spirv else set()
-    with open(os.path.join(ROOT, "engine", "gpu_shader_cache.h"), encoding="utf-8") as f:
+    with open(os.path.join(ROOT, "engine", "gfx/common/gpu_shader_cache.h"), encoding="utf-8") as f:
         text = f.read()
     spv = SPV_VERSION.search(text)
     if not spv:
@@ -2493,7 +2493,7 @@ def spirv_siblings(spirv):
 
 
 def translations(text):
-    """What each translation adds to the number in the files' names (engine/gpu_shader_cache.h's text)."""
+    """What each translation adds to the number in the files' names (engine/gfx/common/gpu_shader_cache.h's text)."""
     exact, vertices = (int(m.group(1)) if m else 0 for m in (EXACT_F16.search(text), VERTEX_INPUT.search(text)))
     return {0, exact, vertices, exact + vertices}
 
@@ -2758,7 +2758,7 @@ def discover(exe, pack, cache):
 
 
 def cache_file_name(key, version):
-    """The cache file a key is kept in (engine/gpu_shader_cache.h: jump-table hash 0)."""
+    """The cache file a key is kept in (engine/gfx/common/gpu_shader_cache.h: jump-table hash 0)."""
     return f"v{version}_{key.kind}_{key.hash}_{key.mask or '00000000'}_{'0' * 16}.dxbc"
 
 
@@ -2779,7 +2779,7 @@ def cached_keys(cache, version=None, spirv=None):
 
 
 def spirv_file_name(key, spirv):
-    """The SPIR-V file of a key (engine/gpu_shader_cache.h's shader_cache_file_spv: jump-table hash 0)."""
+    """The SPIR-V file of a key (engine/gfx/common/gpu_shader_cache.h's shader_cache_file_spv: jump-table hash 0)."""
     return f"{spirv}_{key.kind}_{key.hash}_{key.mask or '00000000'}_{'0' * 16}.spv"
 
 
@@ -2901,8 +2901,8 @@ class Worker:
             pass
 
 
-GAME_RUNNING = "Local\\ssbu-game-running"   # (engine/gpu_d3d11.c WARM_GAME: the game holds it while it runs)
-GAME_LOCK = "game.lock"   # (Linux: engine/gpu_d3d11.c WARM_GAME_LOCK, in the shader cache, held shared by each game)
+GAME_RUNNING = "Local\\ssbu-game-running"   # (engine/gfx/d3d11/gpu_d3d11.c WARM_GAME: the game holds it while it runs)
+GAME_LOCK = "game.lock"   # (Linux: engine/gfx/d3d11/gpu_d3d11.c WARM_GAME_LOCK, in the shader cache, held shared by each game)
 PAUSE_POLL = 1.0   # seconds between looks at whether the game still runs
 
 
@@ -3249,7 +3249,7 @@ def marker_text(version, spirv, dxbc=None):
 
 
 def cache_version():
-    text = open(os.path.join(ROOT, "engine", "gpu_shader_cache.h"), encoding="utf-8").read()
+    text = open(os.path.join(ROOT, "engine", "gfx/common/gpu_shader_cache.h"), encoding="utf-8").read()
     return int(re.search(r"#define SHADER_CACHE_VERSION (\d+)", text).group(1))
 
 
@@ -3257,7 +3257,7 @@ DXBC_VERSION = re.compile(r"#define SHADER_CACHE_DXBC_VERSION \(SHADER_CACHE_VER
 
 
 def dxbc_version(root=ROOT):
-    with open(os.path.join(root, "engine", "gpu_shader_cache.h"), encoding="utf-8") as f:
+    with open(os.path.join(root, "engine", "gfx/common/gpu_shader_cache.h"), encoding="utf-8") as f:
         text = f.read()
     ver = int(re.search(r"#define SHADER_CACHE_VERSION (\d+)", text).group(1))
     dxbc = DXBC_VERSION.search(text)
@@ -3272,13 +3272,13 @@ VERTEX_INPUT = re.compile(r"#define SHADER_CACHE_SPV_VERTEX_INPUT (\d+)")
 
 
 def spirv_expected(root=ROOT, exact=None, vertices=None):
-    """The start of the SPIR-V files' names the built game reads, "g<version>.<library>" (engine/gpu_shader_cache.h's
+    """The start of the SPIR-V files' names the built game reads, "g<version>.<library>" (engine/gfx/common/gpu_shader_cache.h's
     shader_cache_file_spv), or None: no build\\ssbu_glslang.dll (no SPIR-V), or a header or DLL this can't read. The
     library is asked of the DLL as the game asks it (gpu_spirv.c: ssbu_glslang_version, 0 for a DLL without it)."""
     import ctypes
     dll = os.path.join(root, "build", "ssbu_glslang.dll")
     try:
-        text = open(os.path.join(root, "engine", "gpu_shader_cache.h"), encoding="utf-8").read()
+        text = open(os.path.join(root, "engine", "gfx/common/gpu_shader_cache.h"), encoding="utf-8").read()
         lib = ctypes.CDLL(dll) if os.name == "nt" and os.path.exists(dll) else None
     except OSError:
         return None

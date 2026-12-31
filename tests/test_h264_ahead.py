@@ -1,4 +1,4 @@
-"""engine/gpu_h264.c, h264_open_ahead: Windows' H.264 decoder opened and closed again on a thread of its own while the game
+"""engine/gfx/common/gpu_h264.c, h264_open_ahead: Windows' H.264 decoder opened and closed again on a thread of its own while the game
 starts (the first opening in a process is slow). With a plain grey picture written here (no game files):
 
 - after it, and with it still at work, a movie's decoder opens and gives the picture;
@@ -23,7 +23,7 @@ if HAVE:
 
 PROGRAM = r'''
 #define COBJMACROS
-#include "gpu_h264.c"
+#include "gfx/common/gpu_h264.c"
 static uint32_t grey(uint8_t *out, uint32_t cap) {   /* a 1280x720 IDR picture, every macroblock Intra 16x16 (DC) with nothing left over */
     uint8_t s[H264_SETUP_SIZE] = {0};
     s[0x60] = 1; s[0x64] = 80; s[0x68] = 45; s[0x78] = 3;
@@ -99,9 +99,9 @@ class OpenedAhead(unittest.TestCase):
 
     @classmethod
     def hooked(cls, name, how):   # (the first CoCreateInstance: the thread's)
-        text = PROGRAM.replace('#include "gpu_h264.c"', '#include <windows.h>\n#include <objbase.h>\n'
+        text = PROGRAM.replace('#include "gfx/common/gpu_h264.c"', '#include <windows.h>\n#include <objbase.h>\n'
                                'static HRESULT hook(REFCLSID a, void *b, DWORD c, REFIID d, void **e);\n'
-                               '#define CoCreateInstance hook\n#include "gpu_h264.c"')
+                               '#define CoCreateInstance hook\n#include "gfx/common/gpu_h264.c"')
         return cls.build(name, text + '\n#undef CoCreateInstance\nstatic HRESULT hook(REFCLSID a, void *b, DWORD c, REFIID d, void **e) {\n'
                          '    static LONG n;\n    if (InterlockedIncrement(&n) == 1) { %s }\n    return CoCreateInstance(a, b, c, d, e);\n}\n' % how)
 

@@ -1,4 +1,4 @@
-/* The Vulkan check (engine/gpu_vulkan.c's vk_probe) with no game around it, for
+/* The Vulkan check (engine/gfx/vk/gpu_vulkan.c's vk_probe) with no game around it, for
  * tests/test_renderer_option.py: what display.ini's renderer = vulkan finds on this PC.
  *
  *   Windows: clang-cl /O1 <cc.CFLAGS, with cc.py's Vulkan flags> tools/dev/vkprobetest.c
@@ -7,7 +7,7 @@
  * and never shown (the game's is its HWND); --gpu is display.ini's gpu (default auto).
  * Prints "probe OK WHAT" (OK 1: Vulkan can run the back end here; 0: not, WHAT says why), and the
  * "[vulkan]" lines on stderr. Exit status 0, or 2 for a wrong argument. */
-#include "../../engine/gpu_vulkan.c"
+#include "../../engine/gfx/vk/gpu_vulkan.c"
 
 #pragma comment(lib, "user32.lib")
 

@@ -56,7 +56,7 @@ class StateMap(unittest.TestCase):
         self.assertIn('int rb_page_cold(const void *p) { (void)p; return 0; }', core)
 
     def test_asking(self):
-        state, watch = src('hle_rb_state.c'), src('gpu_watch.c')
+        state, watch = src('hle_rb_state.c'), src('gfx/win32/gpu_watch.c')
         self.assertIn('sm_ask(to_shadow, &clock, &calls);', state, 'the hot pages only')
         self.assertIn('u64 bits = sm_hot[(b >> 6) + w] & ~sm_steady[(b >> 6) + w];', state, 'steady pages never asked about')
         self.assertIn('jobs[njobs - 1].same = &sm_same[b + k];', state, 'steady pages compared, then copied')
@@ -133,7 +133,7 @@ class Owners(unittest.TestCase):
 
 class RunAhead(unittest.TestCase):
     def test_hidden_frames_draw_nothing(self):
-        gpu, queue, core = src('gpu.c'), src('gpu_queue.c'), src('hle_rb_core.c')
+        gpu, queue, core = src('gfx/common/gpu.c'), src('gfx/common/gpu_queue.c'), src('hle_rb_core.c')
         self.assertIn('if (!gpu_job_hidden) gfx_draw(e->regs, e->cb, e->indexed);', gpu)
         self.assertIn('if (!gpu_job_hidden) gfx_clear(e->regs, arg);', gpu)
         self.assertIn('j->hide = gpu_hide_fast == 2 ? rb_fast > 1 : j->fast && gpu_hide_fast;', queue, 'decided when the frame submits')

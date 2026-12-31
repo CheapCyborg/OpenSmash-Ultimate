@@ -1,4 +1,4 @@
-/* Round-trip check of engine/gpu_vp9.c against libvpx: encodes a synthetic clip, parses every
+/* Round-trip check of engine/gfx/common/gpu_vp9.c against libvpx: encodes a synthetic clip, parses every
  * frame's headers with an independent reader written from the specification, and requires the
  * writer to reproduce both headers byte for byte from the parsed fields and probabilities.
  *   vp9rt [frames]   (build: see vp9test.c) */
@@ -11,7 +11,7 @@
 #include <vpx/vpx_encoder.h>
 #include <vpx/vp8cx.h>
 
-#include "../../engine/gpu_vp9.c"
+#include "../../engine/gfx/common/gpu_vp9.c"
 
 void *const vpx_crt_imports[] = {(void *)_beginthreadex, (void *)round};
 typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32;

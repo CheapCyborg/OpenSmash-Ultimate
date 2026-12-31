@@ -5,7 +5,7 @@ move-spamming SSBU_SEQ, three level 9 CPU players, items on, each fighter given 
 SSBU_DEBUG_FINAL) on every stage (hazards on; with --forms also the Battlefield and Omega forms),
 plus the menus, starting from an empty per-device Vulkan list in a shader cache of their own. What
 the renderer listed (the per-device "vulkan_<vendor>_<device>.warm": every pipeline drawn with and
-every compute program, engine/gpu_vk.c) is then merged into the shipped lists:
+every compute program, engine/gfx/vk/gpu_vk.c) is then merged into the shipped lists:
 
   media/vulkan_pipelines.warm   the Vulkan warm start's records (same header: same translator)
   media/shader_prewarm.txt      the programs those records name, as Direct3D 11's prewarm keys
@@ -175,7 +175,7 @@ def merge(sources, into):
     found_unique = {r[8:] for r in found}
     new = len(merged) - len(ship)
     if len(merged) > WARM_MAX:
-        sys.exit(f"{len(merged)} records, a shipped list may hold {WARM_MAX}: raise WARM_RECORDS and PIPE_SLOTS in engine/gpu_vk.c first (nothing written)")
+        sys.exit(f"{len(merged)} records, a shipped list may hold {WARM_MAX}: raise WARM_RECORDS and PIPE_SLOTS in engine/gfx/vk/gpu_vk.c first (nothing written)")
     with open(warm_path, "wb") as f:
         f.write(found_head + b"".join(merged))
     head, keys = read_prewarm(pre_path)
@@ -512,7 +512,7 @@ def cmd_groups(a):
 
 COMMON_HEAD = ("# The programs any fight draws (the common group: the base and items runs, and what two fighters' or stages' runs\n"
                "# drew), the menus' left out: Direct3D 11's prewarm makes them after the played ones and before the rest of\n"
-               "# shader_prewarm.txt (engine/gpu_d3d11.c; SSBU_SHADER_PREWARM_COMMON=0: not read). Written by\n"
+               "# shader_prewarm.txt (engine/gfx/d3d11/gpu_d3d11.c; SSBU_SHADER_PREWARM_COMMON=0: not read). Written by\n"
                "# tools/dev/pipeline_sweep.py groups.\n")
 
 
@@ -577,7 +577,7 @@ def groups_write(work, runs, into):
     def lines(tag, sums):
         sums = sorted(sums)
         return [tag + " " + " ".join(f"{x:x}" for x in sums[i:i + 16]) for i in range(0, len(sums), 16)] or [tag]
-    body = ["# The Vulkan warm start's groups (engine/gpu_vk.c, \"the warm start's groups\"): what each record of",
+    body = ["# The Vulkan warm start's groups (engine/gfx/vk/gpu_vk.c, \"the warm start's groups\"): what each record of",
             "# vulkan_pipelines.warm is first needed for, by its checksum. Written by tools/dev/pipeline_sweep.py groups."]
     body += lines("boot", boot) + lines("common", common)
     counts = {"boot": len(boot & shipped), "common": len(common & shipped)}
@@ -603,7 +603,7 @@ def groups_write(work, runs, into):
     first_path = os.path.join(into, "media", "shader_prewarm_first.txt")
     with open(first_path, "w", encoding="utf-8", newline="\n") as f:
         f.write("# The programs the title, the menus and the select screens draw: Direct3D 11's prewarm makes them\n"
-                "# first (engine/gpu_d3d11.c). Written by tools/dev/pipeline_sweep.py groups.\n" + "\n".join(first) + "\n")
+                "# first (engine/gfx/d3d11/gpu_d3d11.c). Written by tools/dev/pipeline_sweep.py groups.\n" + "\n".join(first) + "\n")
     print(f"{first_path}: {len(first)} programs")
     common_path = os.path.join(into, "media", "shader_prewarm_common.txt")
     common_keys = common_programs(common, recs, first)
@@ -674,7 +674,7 @@ def cmd_assign(a):
         have = {r[8:] for r in ship}
         new = [r for r in recs if r[8:] not in have and not have.add(r[8:])]
         if len(ship) + len(new) > WARM_MAX:
-            sys.exit(f"{len(ship) + len(new)} records, a shipped list may hold {WARM_MAX}: raise WARM_RECORDS and PIPE_SLOTS in engine/gpu_vk.c first")
+            sys.exit(f"{len(ship) + len(new)} records, a shipped list may hold {WARM_MAX}: raise WARM_RECORDS and PIPE_SLOTS in engine/gfx/vk/gpu_vk.c first")
         open(warm_path, "wb").write(head + b"".join(ship + new))
         print(f"{warm_path}: {len(new)} records of {extra} added, {len(ship) + len(new)} now")
     sums = lambda recs: [struct.unpack_from("<I", r, 4)[0] for r in recs]

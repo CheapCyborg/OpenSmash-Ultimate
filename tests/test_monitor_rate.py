@@ -1,4 +1,4 @@
-"""engine/monitor_rate.h: the monitor's refresh rate asked on a thread of its own (gpu_display.c, SSBU_MONITOR_RATE_THREAD).
+"""engine/gfx/common/monitor_rate.h: the monitor's refresh rate asked on a thread of its own (gpu_display.c, SSBU_MONITOR_RATE_THREAD).
 A made-up monitor that takes 400 ms to answer: the thread that shows the pictures never waits for it, a slow call is said
 in the log, a change is seen, many questions at once are few calls. No game files."""
 from pathlib import Path
@@ -17,7 +17,7 @@ if os.name == 'nt':
 else:
     HAVE = False
 
-SOURCE = r'''#include "monitor_rate.h"
+SOURCE = r'''#include "gfx/common/monitor_rate.h"
 #define CHECK(x) do { if (!(x)) { printf("failed: %s (line %d)\n", #x, __LINE__); return 1; } } while (0)
 static volatile LONG calls, answer_hz = 60, answer_ms = 400;
 static int slow_monitor(void) { InterlockedIncrement(&calls); int hz = answer_hz; Sleep(answer_ms); return hz; }

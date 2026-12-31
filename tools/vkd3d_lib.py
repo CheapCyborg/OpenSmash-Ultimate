@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """vkd3d-shader for the Windows build: DXBC to SPIR-V for the Vulkan back end in development
-(engine/gpu_spirv.c; docs/TECHNICAL.md, "A second back end: Vulkan").
+(engine/gfx/common/gpu_spirv.c; docs/TECHNICAL.md, "A second back end: Vulkan").
 
 Usage:
   vkd3d_lib.py [--jobs N] [--force]   fetch, generate and build deps/vkd3d/vkd3d-shader.lib if stale

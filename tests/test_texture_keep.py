@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""engine/gpu_texture_keep.h: which textures the renderers give back, and when. Its rules on a made-up cache, without a game:
+"""engine/gfx/common/gpu_texture_keep.h: which textures the renderers give back, and when. Its rules on a made-up cache, without a game:
 nothing in a fight, just after one or with an online match set up; what the last two fights and the way between them used
 stays; the budget makes it sooner; one made again is counted. Any system with a C compiler the tools know."""
 import os
@@ -16,7 +16,7 @@ import cc  # noqa: E402
 HAVE = sys.platform == 'win32' and bool(cc.CLANG) and os.path.exists(cc.CLANG)
 
 SOURCE = r'''#include <stdio.h>
-#include "gpu_texture_keep.h"
+#include "gfx/common/gpu_texture_keep.h"
 unsigned long long gfx_stat_tex_back, gfx_stat_tex_back_bytes, gfx_stat_tex_remade;
 static int fight, net;
 int game_fight_on(void) { return fight; }

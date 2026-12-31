@@ -8,10 +8,10 @@
 #pragma once
 #define BOOL WINDOWS_BOOL
 #include "debug_profile.h"
-#include "gpu_backend.h"
-#include "gpu_shader.h"
-#include "gpu_shader_cache.h"
-#include "gpu_texture.h"
+#include "gfx/common/gpu_backend.h"
+#include "gfx/common/gpu_shader.h"
+#include "gfx/common/gpu_shader_cache.h"
+#include "gfx/common/gpu_texture.h"
 #include "net.h"
 #include "input/pad.h"
 #undef BOOL
@@ -23,7 +23,7 @@
 #import <QuartzCore/QuartzCore.h>
 #undef GetCurrentThread
 #undef GetCurrentProcess
-#include "display.h"
+#include "gfx/common/display.h"
 
 /* The debug overlay (gpu_metal_overlay.m), as gpu_overlay.c's for Direct3D: called once per
  * presented frame, after the picture is drawn by enc into a target of `format` (at x, y, w x h):

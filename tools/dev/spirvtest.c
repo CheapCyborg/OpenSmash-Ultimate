@@ -1,4 +1,4 @@
-/* engine/gpu_spirv.c's DXBC to SPIR-V, checked (tests/test_spirv.py).
+/* engine/gfx/common/gpu_spirv.c's DXBC to SPIR-V, checked (tests/test_spirv.py).
  *
  * Usage: spirvtest -self
  *          a vertex, a pixel and a compute program with every kind of register gpu_shader.c's HLSL
@@ -18,7 +18,7 @@
 #include <d3dcompiler.h>
 #pragma comment(lib, "d3dcompiler.lib")
 
-#include "../../engine/gpu_spirv.c"
+#include "../../engine/gfx/common/gpu_spirv.c"
 
 static const char *const STAGES[] = {"vs", "ps", "cs"};
 

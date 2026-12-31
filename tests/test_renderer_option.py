@@ -1,4 +1,4 @@
-"""display.ini's renderer (engine/renderer.h, engine/gpu_display.c, engine/gpu_renderer.c) through
+"""display.ini's renderer (engine/gfx/common/renderer.h, engine/gfx/common/gpu_display.c, engine/gfx/common/gpu_renderer.c) through
 tools/dev/renderertest.c: the names, display.ini's key and SSBU_RENDERER, the default file's text,
 and what the renderer's start does with the choice: with the default nothing at all (the
 Direct3D 11 path as before), with vulkan a line in the log, and the default still draws while
@@ -64,7 +64,7 @@ class RendererOption(unittest.TestCase):
                                'parse DX11 -> 2 direct3d11', 'parse opengl -> -1 -', 'parse  -> -1 -'])
 
     def test_every_display_value_the_menu_writes_reads_back(self):
-        """Each Display row's values, written as engine/gpu_menu.c's change() writes them, are read back by the game:
+        """Each Display row's values, written as engine/ui/gpu_menu.c's change() writes them, are read back by the game:
         a setting changed in the menu is still there at the next start. No warning about any of them."""
         rows = [  # (written to display.ini, what the game then has)
             ('window = windowed\nwidth = 2580\nheight = 1080\n', 'window 0 size 2580x1080'),
@@ -167,7 +167,7 @@ class RendererOption(unittest.TestCase):
 
 @unittest.skipUnless(HAVE_CLANG, 'Windows with clang-cl only (deps\\llvm, or Visual Studio\'s C++ Clang tools)')
 class VulkanProbe(unittest.TestCase):
-    """engine/gpu_vulkan.c's check through tools/dev/vkprobetest.c, built as the game builds the runtime
+    """engine/gfx/vk/gpu_vulkan.c's check through tools/dev/vkprobetest.c, built as the game builds the runtime
     (with the Vulkan headers). On a PC without Vulkan the check must say so, never fail otherwise."""
     @classmethod
     def setUpClass(cls):

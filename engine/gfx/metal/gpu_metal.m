@@ -25,8 +25,8 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include "gfx/metal/gpu_metal.h"
 #include "kernel/kernel_watch.h"   /* (kernel_write_watch) */
-#include "gpu_menu.h"
-#include "gpu_texture_keep.h"
+#include "ui/gpu_menu.h"
+#include "gfx/common/gpu_texture_keep.h"
 #include <dirent.h>
 #include <math.h>
 #include <mach/mach.h>

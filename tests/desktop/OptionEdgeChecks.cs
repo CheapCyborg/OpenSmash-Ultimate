@@ -69,7 +69,7 @@ static class OptionEdgeChecks
         if (Failed.Count > 0) throw new Exception($"FAIL {Failed.Count} of the options' edge cases:\n" + string.Join("\n", Failed));
     }
 
-    // What a hand-written value shows as is what the game does with it (engine/gpu_display.c, ipc_audio.c), and reading writes nothing.
+    // What a hand-written value shows as is what the game does with it (engine/gfx/common/gpu_display.c, ipc_audio.c), and reading writes nothing.
     static void AsTheGame(string temporary)
     {
         var cases = new (string Line, string Key, string Is)[]

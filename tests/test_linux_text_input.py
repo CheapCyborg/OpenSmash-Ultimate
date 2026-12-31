@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WINDOW = (ROOT / 'engine' / 'platform/linux/window.c').read_text(encoding='utf-8')
-MENU = (ROOT / 'engine' / 'gpu_menu.c').read_text(encoding='utf-8')
+MENU = (ROOT / 'engine' / 'ui/gpu_menu.c').read_text(encoding='utf-8')
 MAIN = '''#include <stdio.h>
 static int open_, capture_key = -1, capture_button = -1;
 static void SDL_StartTextInput(void) { putchar('+'); }

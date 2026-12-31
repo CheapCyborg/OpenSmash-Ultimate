@@ -21,8 +21,8 @@
 
 #include <windows.h>
 
-#include "display.h"
-#include "gpu_menu.h"
+#include "gfx/common/display.h"
+#include "ui/gpu_menu.h"
 
 static SDL_Window *window;
 static volatile int focused;

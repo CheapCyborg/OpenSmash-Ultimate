@@ -1,4 +1,4 @@
-"""engine/gpu_vk_leftovers.h: the half-written pipeline cache files of games cut short go, and nothing else in the shader
+"""engine/gfx/vk/gpu_vk_leftovers.h: the half-written pipeline cache files of games cut short go, and nothing else in the shader
 cache does. Made-up files in a folder of its own, no game files."""
 from pathlib import Path
 import os
@@ -15,7 +15,7 @@ if os.name == 'nt':
     import cc
 
 SOURCE = r'''
-#include "gpu_vk_leftovers.h"
+#include "gfx/vk/gpu_vk_leftovers.h"
 int main(int argc, char **argv) {
     unsigned long long bytes;
     int n = leftovers_remove(argv[1], &bytes);
@@ -108,7 +108,7 @@ class Leftovers(unittest.TestCase):
                 self.assertEqual(self.names(), set())
 
     def test_the_name_is_the_one_the_save_writes(self):
-        text = (ROOT / 'engine' / 'gpu_vk.c').read_text(encoding='utf-8')
+        text = (ROOT / 'engine' / 'gfx/vk/gpu_vk.c').read_text(encoding='utf-8')
         self.assertIn('"%s/vulkan_%04x_%04x.pipelines", cache_dir()', text)
         self.assertIn('snprintf(tmp, sizeof tmp, "%s.%lu.tmp", pipeline_cache_path, GetCurrentProcessId());', text)
 

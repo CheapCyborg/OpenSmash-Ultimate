@@ -79,11 +79,11 @@ class PrepareSourceTests(unittest.TestCase):
 
 
 class WarmDeviceSourceTests(unittest.TestCase):
-    """engine/gpu_d3d11.c's Windows warm pass makes its devices as the game makes its own (SSBU_WARM_GAME_DEVICE, on
+    """engine/gfx/d3d11/gpu_d3d11.c's Windows warm pass makes its devices as the game makes its own (SSBU_WARM_GAME_DEVICE, on
     unless 0): with PREVENT_INTERNAL_THREADING_OPTIMIZATIONS AMD's driver cached no vertex program the game could use."""
 
     def test_the_windows_warm_worker(self):
-        src = (ROOT / "engine" / "gpu_d3d11.c").read_text(encoding="utf-8")
+        src = (ROOT / "engine" / "gfx/d3d11/gpu_d3d11.c").read_text(encoding="utf-8")
         start = src.index("static DWORD WINAPI warm_worker")
         body = src[start:src.index("\n}\n", start)]
         self.assertIn('getenv("SSBU_WARM_GAME_DEVICE")', body)

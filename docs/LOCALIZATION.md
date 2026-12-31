@@ -1,7 +1,7 @@
 # UI languages
 
 The Windows launcher (including setup and its embedded mod browser) and the current
-external game menu (`engine/gpu_menu.c`) share the UTF-8 catalogs in `locales/`.
+external game menu (`engine/ui/gpu_menu.c`) share the UTF-8 catalogs in `locales/`.
 English is the source and fallback language. Simplified Chinese, Japanese, Korean,
 Spanish, French and German catalogs are supplied; coverage is described below.
 The staged `ssbu-recomp/` UI is a separate upstream implementation and is not the
@@ -89,7 +89,7 @@ adding a menu text to `engine/` that the catalogs already translate; `--check` s
 messages in the table, for names of players and mods. Add to it only when needed: a new
 character changes the table too.
 
-Commit the JSON and `engine/ui_catalog.generated.h` together. Never edit the
+Commit the JSON and `engine/ui/ui_catalog.generated.h` together. Never edit the
 generated header. The check rejects duplicate JSON keys, changed `printf`
 argument sequences, changed .NET placeholder names/formats, and stale output.
 It also runs in the existing source-only CI pipeline. The tool uses Python's

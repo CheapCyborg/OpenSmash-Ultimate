@@ -48,7 +48,7 @@ class LinuxRollback(unittest.TestCase):
         self.assertLess(setup.index("if (!rt_ww_whole()) {"), setup.index("online_take("))
 
     def test_menu(self):
-        m = read("engine", "gpu_menu.c")
+        m = read("engine", "ui/gpu_menu.c")
         self.assertIn("if (kernel_rb_auto_allowed()) {", m)
         self.assertIn('r = add(R_NET_ROLLBACK, K_INFO, W_NONE, "Rollback netcode",', m, "Linux where it is off: shown so, not a choice")
         self.assertIn("int kernel_rb_auto_allowed(void) { return 1; }", read("tools", "dev", "lobbymenutest.c"))

@@ -1,4 +1,4 @@
-"""The stored descriptions of the shader programs (engine/gpu_shader_info.h): what is read back is what was written, and a record
+"""The stored descriptions of the shader programs (engine/gfx/common/gpu_shader_info.h): what is read back is what was written, and a record
 that is cut, changed, or of another translator is not taken - its program is then translated as before."""
 from pathlib import Path
 import os
@@ -17,7 +17,7 @@ HAVE = (os.path.exists(cc.CLANG) or shutil.which(cc.CLANG) is not None) if os.na
 
 SOURCE = r'''
 #include "core/host.h"
-#include "gpu_shader_info.h"
+#include "gfx/common/gpu_shader_info.h"
 #define N 300
 static ShaderInfo made[N], got;
 static u32 seen, bad;

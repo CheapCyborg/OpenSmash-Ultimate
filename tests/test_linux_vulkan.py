@@ -1,6 +1,6 @@
 """Linux draws with the Vulkan back end, as Windows does: which shaders Prepare Shaders makes there (tools/shader_aot.py
-dxvk_draws), the locks it shares with a game (engine/gpu_vk.c), how the driver's pipelines stand (warm.state), the guarded
-read of guest memory (engine/platform/posix/include/read_guard.h), and the names of display.ini's renderer (engine/renderer.h)."""
+dxvk_draws), the locks it shares with a game (engine/gfx/vk/gpu_vk.c), how the driver's pipelines stand (warm.state), the guarded
+read of guest memory (engine/platform/posix/include/read_guard.h), and the names of display.ini's renderer (engine/gfx/common/renderer.h)."""
 from pathlib import Path
 import os
 import shutil
@@ -104,7 +104,7 @@ class GuardedRead(unittest.TestCase):
 
 
 NAMES_C = """#include <stdio.h>
-#include "renderer.h"
+#include "gfx/common/renderer.h"
 int main(void) {
     const char *names[] = {"auto", "dxvk", "d3d11", "metal", "vulkan", "direct3d11", "DX11", "direct3d", "opengl"};
     printf("%s", RENDERER_DEFAULT_NAME);

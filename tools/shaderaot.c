@@ -72,11 +72,11 @@ static unsigned long long clock_ms(void) {
 }
 #endif
 
-#include "../engine/gpu_shader_cache.h"
-#include "../engine/gpu_shader_info.h"
+#include "../engine/gfx/common/gpu_shader_cache.h"
+#include "../engine/gfx/common/gpu_shader_info.h"
 #if defined(_WIN32) || defined(__linux__)
 #define SPV_PARTS   /* (the systems whose game draws with Vulkan) */
-#include "../engine/gpu_spirv.h"
+#include "../engine/gfx/common/gpu_spirv.h"
 #endif
 
 u32 shader_size(const u8 *program, u32 max);
@@ -330,7 +330,7 @@ static int spirv_only; /* --spirv-only: no DXBC is compiled (serve mode) */
 static inline unsigned spv_version(void) { return SHADER_CACHE_SPV_VERSION + (shader_exact_f16() ? SHADER_CACHE_SPV_EXACT_F16 : 0) + (shader_vertex_input() ? SHADER_CACHE_SPV_VERTEX_INPUT : 0); }
 enum { SPV_OFF, SPV_EXISTING, SPV_MADE, SPV_TABLES, SPV_FAILED };
 
-/* What each translation says of its program, one record beside its file (engine/gpu_shader_info.h): the game then draws with
+/* What each translation says of its program, one record beside its file (engine/gfx/common/gpu_shader_info.h): the game then draws with
  * it at once. SSBU_SHADER_INFOS=0: not written (the programs in no list of what the game draws: it would not look there).
  * --infos-only: the records alone, for shader files made before there were any (0.6.4-rc.4's, of the same names): shader_aot.py
  * asks for the ones --infos-names does not say. --infos-check: a fresh translation of each key compared with its record. */
@@ -808,7 +808,7 @@ static int print_inputs(Program *prog, u32 total) {
     return 0;
 }
 
-/* "--sums <list>": a list of pipelines gets each record's sum (engine/gpu_vk.c WarmRecord: kind, sum, the rest; desc_hash of the rest).
+/* "--sums <list>": a list of pipelines gets each record's sum (engine/gfx/vk/gpu_vk.c WarmRecord: kind, sum, the rest; desc_hash of the rest).
  * tools/shaders/computed.py writes the records and leaves the sums to this. */
 static int write_sums(const char *path) {
     FILE *f = fopen(path, "r+b");

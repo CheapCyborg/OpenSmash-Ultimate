@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The three versions a player is asked for in a report: the launcher's (Updater.Current), the OpenSmash commit this
 // folder's sources are at (tools/source_version.txt, or the git checkout's HEAD), and the game's (version.txt,
-// tools/build_game.py). The launchers show them in their UPDATE card; the game's Esc menu (engine/gpu_menu.c, Info)
+// tools/build_game.py). The launchers show them in their UPDATE card; the game's Esc menu (engine/ui/gpu_menu.c, Info)
 // shows them too, the launcher's from OPENSMASH_LAUNCHER_VERSION, which the launchers set when they start it.
 using System;
 using System.IO;

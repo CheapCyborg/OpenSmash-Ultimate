@@ -102,7 +102,7 @@ SN v2/v3、现有大厅/P2P                ENet + yuzu 房间编码
 | engine/hle_net.c | 客体 HLE 与线上 LDN 编码解耦；修改固定网段判断和投递入口 |
 | engine/hle_net.c 的 LDN 适配 | Scan/Connect/SyncNetwork 等控制流程，复用现有客体状态和事件，不另建第二套游戏状态 |
 | engine/hle_online.c 的既有能力判断 | 新后端不提供原大厅地址，复用现有网关判断隔离 NEX，无需修改该文件 |
-| engine/gpu_menu.c、启动器、配置 | 提供后端、服务器、端口、昵称、密码；显示支持的功能 |
+| engine/ui/gpu_menu.c、启动器、配置 | 提供后端、服务器、端口、昵称、密码；显示支持的功能 |
 | tools/cc.py 及其他平台构建脚本 | 构建并链接 ENet/Zstd，分别核对静态库、DLL 和平台依赖 |
 | tools/dev 与 tests | 独立协议测试、LDN 测试和原有后端回归 |
 

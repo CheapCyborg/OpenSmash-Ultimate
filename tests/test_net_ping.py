@@ -1,4 +1,4 @@
-"""The ping overlay (engine/net_ping.h; drawn by engine/gpu_overlay.c, measured by engine/hle_rb_core.c): the ping
+"""The ping overlay (engine/net_ping.h; drawn by engine/gfx/win32/gpu_overlay.c, measured by engine/hle_rb_core.c): the ping
 shown is the median of the last 5 windows of round trips (each window's least), "--" once nothing has come for 3 s;
 the colours, bars and text; where a 2-player fight's item goes; the switch (SSBU_NET_PING, display.ini net_ping) and
 the launchers' row for it. The header is built alone with clang (clang-cl on Windows); the rest is read as text."""
@@ -108,15 +108,15 @@ class NetPingHeader(unittest.TestCase):
 class NetPingWiring(unittest.TestCase):
     def test_switch(self):
         """SSBU_NET_PING wins over display.ini's net_ping; on unless either says 0; the default display.ini has it."""
-        display = read('engine/gpu_display.c')
+        display = read('engine/gfx/common/gpu_display.c')
         self.assertIn('getenv("SSBU_NET_PING")', display)
         self.assertRegex(display, r'"net_ping = 1\\n"')
         self.assertIn('!_stricmp(key, "net_ping")', display)
-        self.assertIn('int display_net_ping(void);', read('engine/display.h'))
+        self.assertIn('int display_net_ping(void);', read('engine/gfx/common/display.h'))
 
     def test_overlay_off_asks_nothing(self):
         """Off: neither the fight's ping nor the room's badge is asked for or drawn."""
-        ovl = read('engine/gpu_overlay.c')
+        ovl = read('engine/gfx/win32/gpu_overlay.c')
         for fn in ('static int fight_ping_wanted(void) {', 'static int badge_wanted(void) {'):
             body = ovl[ovl.index(fn):]
             body = body[:body.index('\n}\n')]
@@ -128,7 +128,7 @@ class NetPingWiring(unittest.TestCase):
 
     def test_one_place_in_a_match(self):
         """From a rollback match's set-up to some seconds after its end the room's list stays away; the icon has room for 3 digits."""
-        ovl, core = read('engine/gpu_overlay.c'), read('engine/hle_rb_core.c')
+        ovl, core = read('engine/gfx/win32/gpu_overlay.c'), read('engine/hle_rb_core.c')
         self.assertLess(ovl.index('if (ping_match(t) && ping_steady()) return 0;'), ovl.index('return badge_n > 0 && !game_fight_on();'))
         self.assertIn('#define NET_PING_DIGITS 3 ', read('engine/net_ping.h'))
         self.assertIn('net_ping_width(h, ping_steady() ? NET_PING_DIGITS : fp.tlen[i], fp.dlen)', ovl)

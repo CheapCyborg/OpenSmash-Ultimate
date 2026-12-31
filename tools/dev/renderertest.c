@@ -1,5 +1,5 @@
-/* display.ini's renderer (engine/renderer.h, read by engine/gpu_display.c, acted on by
- * engine/gpu_renderer.c) with no game around it, for tests/test_renderer_option.py.
+/* display.ini's renderer (engine/gfx/common/renderer.h, read by engine/gfx/common/gpu_display.c, acted on by
+ * engine/gfx/common/gpu_renderer.c) with no game around it, for tests/test_renderer_option.py.
  *
  *   Windows: clang-cl /O1 <cc.CFLAGS> tools/dev/renderertest.c (cc.CFLAGS has the Vulkan headers when cc.py found them)
  *
@@ -14,9 +14,9 @@
  *   shape S M     the picture shape setting S names on a monitor of shape M: "shape S M -> A"
  *   settings      the display settings as read: "settings window M size WxH pacing P latency L cursor C overlay O
  *                 scale S renderer R aspect A view V uw_online U timer T gpu G" */
-#include "../../engine/gpu_display.c"
-#include "../../engine/gpu_renderer.c"
-#include "../../engine/gpu_vulkan.c"
+#include "../../engine/gfx/common/gpu_display.c"
+#include "../../engine/gfx/common/gpu_renderer.c"
+#include "../../engine/gfx/vk/gpu_vulkan.c"
 
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "gdi32.lib")

@@ -146,7 +146,7 @@ def header_files(folder, *names, root=None):
 def included_files(src, exts=(".inc",)):
     """The files with these extensions that the source `src` reaches through its quoted includes (header_files'
     walk, from src's own folder): a runtime object's inputs besides its source. The runtime's headers (.h) are
-    keyed whole (digest_files); a text included into one source alone (engine/gpu_display_loading.inc, the
+    keyed whole (digest_files); a text included into one source alone (engine/gfx/common/gpu_display_loading.inc, the
     zstd135 and hde .inc files) was in no key, so changing only it compiled nothing again."""
     return [p for p in header_files(os.path.dirname(os.path.abspath(src)), os.path.basename(src), root=source_inventory.ENGINE)
             if p.endswith(exts)]

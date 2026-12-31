@@ -1,4 +1,4 @@
-"""renderer = auto's trial (engine/gpu_vk.c vk_backend_start, vulkan_auto_trial.txt): a start that shows no 600 frames is a
+"""renderer = auto's trial (engine/gfx/vk/gpu_vk.c vk_backend_start, vulkan_auto_trial.txt): a start that shows no 600 frames is a
 strike, two give Direct3D 11; a game its player closes while it loads or draws, Prepare Shaders' windowless passes and the
 plugins' test start are none. A PC that a
 version up to 0.6.4-rc.4 gave Direct3D 11 to by its count starts again from none, once; one whose player chose it does not."""
@@ -17,10 +17,10 @@ import cc  # noqa: E402
 @unittest.skipUnless(os.name == "nt", "the renderer's own code, built for Windows")
 class AutoTrialTests(unittest.TestCase):
     def test_strikes(self):
-        source = (ROOT / "engine" / "gpu_vk.c").read_text(encoding="utf-8")
+        source = (ROOT / "engine" / "gfx/vk/gpu_vk.c").read_text(encoding="utf-8")
         start = source.index("#define TRIAL_STRIKES")
         block = source[start:source.index("\nstatic const GfxBackend *start_backend(char *why, size_t size, int automatic) {", start)]
-        backend = (ROOT / "engine" / "gpu_backend.c").read_text(encoding="utf-8")   # (the choice itself: which renderer is started at all)
+        backend = (ROOT / "engine" / "gfx/win32/gpu_backend.c").read_text(encoding="utf-8")   # (the choice itself: which renderer is started at all)
         choice = backend[backend.index("static BOOL CALLBACK choose("):backend.index("static void start(void)")]
         harness = r"""
 #include <windows.h>

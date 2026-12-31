@@ -1,16 +1,16 @@
 /* Offline check of the H.264 path: replays recorded NVDEC jobs (SSBU_DUMP_HOST1X files) through
- * the parameter set writer and the decoder, as engine/gpu_host1x.c does: the headers before each
+ * the parameter set writer and the decoder, as engine/gfx/common/gpu_host1x.c does: the headers before each
  * IDR picture, the end units stripped. Says each picture that comes out (the job it was decoded
  * from) and saves some as BMPs; with --stream it also writes the stream it fed, for any other
  * decoder (ffmpeg, PyAV) to compare with.
  *   h264test <dump dir> <out dir> [jobs to save, e.g. 0,60,120] [--stream]
- * Build (from the repo): clang-cl /O2 /I runtime tools/dev/h264test.c engine/gpu_h264.c ole32.lib */
+ * Build (from the repo): clang-cl /O2 /I runtime tools/dev/h264test.c engine/gfx/common/gpu_h264.c ole32.lib */
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "gpu_h264.h"
+#include "gfx/common/gpu_h264.h"
 
 typedef uint8_t u8; typedef uint32_t u32; typedef uint64_t u64;
 

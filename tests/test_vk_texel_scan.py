@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT / 'tools'))
 import cc
 
 DECODER = ROOT / 'ssbu-recomp/runtime/tex_decode.c'
-SOURCE = (ROOT / 'engine/gpu_vk.c').read_text(encoding='utf-8')
+SOURCE = (ROOT / 'engine/gfx/vk/gpu_vk.c').read_text(encoding='utf-8')
 NEVER = {0x41, 0x42, 0x43, 0x45, 0x46, 0x47}   # BC1 and BC2, plain and sRGB: shown below never to need mending
 
 

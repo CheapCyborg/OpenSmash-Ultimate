@@ -1893,7 +1893,7 @@ def link(dirs, exe, rt_dir=None, steps=None):
     for n in source_inventory.sources(cc.RUNTIME, "windows"):
         own_objs.append(os.path.join(rt_dir, os.path.splitext(os.path.basename(n))[0] + ".obj"))
         want(os.path.join(cc.RUNTIME, *n.split("/")), own_objs[-1], "/O2", cc.CHECK_CFLAGS if source_inventory.own_flags(n) else rt_flags)
-    # BC7 and the other block formats, decoded on the CPU for UI icons (engine/gpu_d3d11.c). Found beside
+    # BC7 and the other block formats, decoded on the CPU for UI icons (engine/gfx/d3d11/gpu_d3d11.c). Found beside
     # the runtime being built (cc.RUNTIME's tree), not the checkout's, so a runtime elsewhere (a test's) has its own.
     decode_src = os.path.join(os.path.dirname(os.path.abspath(cc.RUNTIME)), "ssbu-recomp", "runtime", "tex_decode.c")
     decode_obj = os.path.join(rt_dir, "tex_decode.obj")

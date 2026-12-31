@@ -15,9 +15,9 @@
 #include <stdarg.h>
 
 #include "services/ipc.h"
-#include "present.h"
-#include "display.h"
-#include "gpu.h"   /* (gpu_queue_mark / gpu_queue_wait) */
+#include "gfx/common/present.h"
+#include "gfx/common/display.h"
+#include "gfx/common/gpu.h"   /* (gpu_queue_mark / gpu_queue_wait) */
 #include "input/input_seq.h"
 #include "core/frame_hooks.h"   /* (SSBU_LAT_TRACE: the game's frame ends) */
 

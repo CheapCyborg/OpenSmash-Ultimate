@@ -26,7 +26,7 @@ The VP9 decoder of the WebM Project's libvpx, release v1.15.2, is included as so
 - [BSD license and copyright notice](third_party/libvpx/LICENSE)
 - [Additional IP rights grant](third_party/libvpx/PATENTS)
 
-[`engine/gpu_vp9_tables.h`](engine/gpu_vp9_tables.h) also contains default VP9 probability tables derived from libvpx, as its header states.
+[`engine/gfx/common/gpu_vp9_tables.h`](engine/gfx/common/gpu_vp9_tables.h) also contains default VP9 probability tables derived from libvpx, as its header states.
 
 ### libopus
 
@@ -34,7 +34,7 @@ libopus 1.5.2 (Xiph.Org Foundation and contributors) is included as source in [`
 
 ### Vulkan headers
 
-The Khronos Group's Vulkan headers, Vulkan-Headers v1.4.365, are included in [`third_party/vulkan-headers/`](third_party/vulkan-headers/) for the Vulkan back end in development ([`engine/gpu_vulkan.c`](engine/gpu_vulkan.c)): headers only, no library is linked, and the program loads the system's Vulkan loader at run time. They are unmodified; [`third_party/README.md`](third_party/README.md) says which files and from which commit. Their license is Apache-2.0 OR MIT, with the texts kept there: [LICENSE.md](third_party/vulkan-headers/LICENSE.md), [Apache-2.0](third_party/vulkan-headers/LICENSES/Apache-2.0.txt), [MIT](third_party/vulkan-headers/LICENSES/MIT.txt).
+The Khronos Group's Vulkan headers, Vulkan-Headers v1.4.365, are included in [`third_party/vulkan-headers/`](third_party/vulkan-headers/) for the Vulkan back end in development ([`engine/gfx/vk/gpu_vulkan.c`](engine/gfx/vk/gpu_vulkan.c)): headers only, no library is linked, and the program loads the system's Vulkan loader at run time. They are unmodified; [`third_party/README.md`](third_party/README.md) says which files and from which commit. Their license is Apache-2.0 OR MIT, with the texts kept there: [LICENSE.md](third_party/vulkan-headers/LICENSE.md), [Apache-2.0](third_party/vulkan-headers/LICENSES/Apache-2.0.txt), [MIT](third_party/vulkan-headers/LICENSES/MIT.txt).
 
 ### HDE64
 

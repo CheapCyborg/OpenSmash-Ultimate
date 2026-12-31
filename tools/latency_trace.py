@@ -13,7 +13,7 @@ ends or two display modes are compared frame for frame whatever their pacing:
   S <ms before present> <ms after> <shown> <fight frame> <logic frame now> <picture's logic frame> <known>
   C <ms> <logic frame> <status> <motion>     the first fighter's status or motion changed (with SSBU_FIGHT_HASH)
 A picture's logic frame is the frame the game was on when it submitted the last draw into the target shown
-(engine/gpu.c), noted when the back end composes it: how old what is on screen is, measured, not inferred.
+(engine/gfx/common/gpu.c), noted when the back end composes it: how old what is on screen is, measured, not inferred.
 
 What it gives (fight frames only):
 - picture age: present time minus the pad read of the picture's logic frame, in ms and in frames of 1/60 s, and how

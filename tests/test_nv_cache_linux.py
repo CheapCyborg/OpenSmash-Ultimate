@@ -21,7 +21,7 @@ class EarlyPath(unittest.TestCase):
         self.assertIn('#ifndef __APPLE__', block)
 
     def test_the_early_call_is_linuxs_and_switchable(self):
-        src = text('gpu_d3d11.c')
+        src = text('gfx/d3d11/gpu_d3d11.c')
         start = src.index('void gfx_nv_cache_early(void) {')
         self.assertLess(src.rindex('#ifndef _WIN32', 0, start), start)
         body = src[start:src.index('\n}', start)]
@@ -31,7 +31,7 @@ class EarlyPath(unittest.TestCase):
 
 class SizeGiven(unittest.TestCase):
     def test_linux_setup_gives_a_size_in_bytes_when_none_is_set(self):
-        src = text('gpu_nvcache.c')
+        src = text('gfx/common/gpu_nvcache.c')
         linux = src[src.index('#else   /* (Linux and macOS'):]
         body = linux[linux.index('void nv_cache_vulkan_setup('):]
         body = body[:body.index('\n}')]

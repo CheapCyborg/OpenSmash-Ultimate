@@ -1,4 +1,4 @@
-"""engine/gpu_wait_budget.h: a frame's waits for new shaders and pipelines (gpu_vk.c) share one
+"""engine/gfx/common/gpu_wait_budget.h: a frame's waits for new shaders and pipelines (gpu_vk.c) share one
 budget, each wait also kept to its own cap, and a new frame starts with the whole budget again."""
 from pathlib import Path
 import os
@@ -18,7 +18,7 @@ else:
 
 MS = 1000000
 SOURCE = r'''#include <stdio.h>
-#include "gpu_wait_budget.h"
+#include "gfx/common/gpu_wait_budget.h"
 #define MS 1000000ull
 #define CHECK(x) do { if (!(x)) { printf("failed: %s (line %d)\n", #x, __LINE__); return 1; } } while (0)
 int main(void) {

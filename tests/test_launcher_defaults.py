@@ -1,7 +1,7 @@
 """The launcher's settings (OpenSmash.Launcher/SettingDefaults.cs, PadProfile.cs) against the game's own defaults and
 names, read from the runtime's sources: the default display.ini and the display settings' starting values
-(engine/gpu_display.c, renderer.h), controllers.ini's [general] (engine/input/hle_pad.c), the master volume
-(engine/audio/ipc_audio.c), the online files and the lists the in-game settings menu cycles through (engine/gpu_menu.c),
+(engine/gfx/common/gpu_display.c, renderer.h), controllers.ini's [general] (engine/input/hle_pad.c), the master volume
+(engine/audio/ipc_audio.c), the online files and the lists the in-game settings menu cycles through (engine/ui/gpu_menu.c),
 and controllers.ini's button and control names. A setting changed on one side only fails here, so a fresh download's
 launcher never shows (or writes) something other than what the game does. Text only: runs anywhere."""
 from pathlib import Path
@@ -87,15 +87,15 @@ class LauncherDefaultsTests(unittest.TestCase):
     def setUpClass(cls):
         cls.table, cls.sections = launcher_table()
         cls.choices = launcher_choices()
-        cls.renderer_h = windows_only(read(RUNTIME / 'renderer.h'))
+        cls.renderer_h = windows_only(read(RUNTIME / 'gfx/common/renderer.h'))
         cls.renderer_default = re.search(r'#define RENDERER_DEFAULT_NAME "(\w+)"', cls.renderer_h).group(1)
-        display = windows_only(read(RUNTIME / 'gpu_display.c'))
+        display = windows_only(read(RUNTIME / 'gfx/common/gpu_display.c'))
         default_ini = c_string_block(display.replace('"renderer = " RENDERER_DEFAULT_NAME', '"renderer = %s"' % cls.renderer_default),
                                      'static const char DEFAULT_INI[] =')
         cls.display_ini = ini_values(default_ini)
         cls.display_c = display
         cls.pad_c = read(RUNTIME / 'input/hle_pad.c')
-        cls.menu_c = read(RUNTIME / 'gpu_menu.c')
+        cls.menu_c = read(RUNTIME / 'ui/gpu_menu.c')
 
     def test_table_is_read(self):
         self.assertGreaterEqual(len(self.table), 16)
@@ -140,7 +140,7 @@ class LauncherDefaultsTests(unittest.TestCase):
         self.assertEqual(re.search(r'atoi\(v\) : (\d+);', audio).group(1), self.table[('display.ini', 'volume')])
 
     def test_ui_language(self):
-        self.assertIn('ui_language', read(RUNTIME / 'ui_locale.h'))
+        self.assertIn('ui_language', read(RUNTIME / 'ui/ui_locale.h'))
         self.assertEqual(self.display_ini['ui_language'], self.table[('display.ini', 'ui_language')])
 
     def test_controllers_general(self):
@@ -179,7 +179,7 @@ class LauncherDefaultsTests(unittest.TestCase):
         self.assertIn(f'OFFICIAL_LOBBY = "{public}"', read(ROOT / 'tools' / 'weblauncher' / 'discord_account.py'))
         self.assertIn(f"$PublicLobby = '{public}'", read(ROOT / 'tools' / 'launcher.ps1'))
         self.assertIn('static const char *public_lobby(void) { return net_region_lobby(); }', read(RUNTIME / 'net_relay.c'))
-        for name in ('gpu_menu.c', 'net_discord.c', 'net_relay.c'):   # (no other lobby name is a default in the game)
+        for name in ('ui/gpu_menu.c', 'net_discord.c', 'net_relay.c'):   # (no other lobby name is a default in the game)
             self.assertNotRegex(read(RUNTIME / name), r'#define \w+ L?"[^"]*(duckdns|recomps\.wtf)')
         # (v0.5.0) the Avalonia launcher takes the official lobby from OpenSmash.Core.OfficialLobby too, no host of its own
         for name in ('CommunityFeed.cs', 'DiscordAccount.cs'):
@@ -266,7 +266,7 @@ class LauncherDefaultsTests(unittest.TestCase):
 
     def test_menu_settings(self):
         """The in-game menu's own settings the launchers show too (SettingDefaults.MenuTable): the same defaults, files and
-        lists as engine/gpu_menu.c, gpu_display.c, language.h and hle_online_delay.c."""
+        lists as engine/ui/gpu_menu.c, gpu_display.c, language.h and hle_online_delay.c."""
         text = read(LAUNCHER / 'SettingDefaults.cs')
         block = text[text.index('MenuTable ='):text.index('};', text.index('MenuTable ='))]
         menu = {(f, k): d for f, _s, k, d in re.findall(r'\("([^"]+)", "([^"]*)", "([^"]*)", "([^"]*)"\)', block)}

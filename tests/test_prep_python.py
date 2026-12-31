@@ -1,4 +1,4 @@
-"""The Python a game's own shader preparation runs tools/shader_aot.py with (engine/gpu_vk.c prep_run): the installer's
+"""The Python a game's own shader preparation runs tools/shader_aot.py with (engine/gfx/vk/gpu_vk.c prep_run): the installer's
 deps\\venv first (it has zstandard and the other packages the tool imports), then deps\\python, then the installer's choice
 in build\\python_path.txt, then the PATH's. An AMD card's game is the one that runs this preparation (its exact-f32tof16
 SPIR-V, #353), and with only the PATH's Python the tool ended at once (#510, #606). SSBU_VK_PREP_VENV=0: as before."""
@@ -10,7 +10,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def prep_run_text():
-    text = open(os.path.join(ROOT, "engine", "gpu_vk.c"), encoding="utf-8").read()
+    text = open(os.path.join(ROOT, "engine", "gfx/vk/gpu_vk.c"), encoding="utf-8").read()
     start = text.index("static int prep_run(const char *root)")
     return text[start:text.index("\n}\n", start)]
 

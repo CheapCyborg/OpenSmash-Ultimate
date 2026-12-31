@@ -14,7 +14,7 @@ import shader_aot as S  # noqa: E402
 class DropUnusedTests(unittest.TestCase):
     def test_only_the_other_translations_spirv_goes(self):
         import tempfile
-        expected = int(S.SPV_VERSION.search((ROOT / "engine" / "gpu_shader_cache.h").read_text(encoding="utf-8")).group(1)) + 1000
+        expected = int(S.SPV_VERSION.search((ROOT / "engine" / "gfx/common/gpu_shader_cache.h").read_text(encoding="utf-8")).group(1)) + 1000
         plain, amd = f"g{expected}.01100600", f"g{expected + 50}.01100600"
         exact = S.spirv_siblings(plain)
         self.assertEqual(exact, {plain, amd, f"g{expected + 20}.01100600", f"g{expected + 70}.01100600"})
@@ -79,7 +79,7 @@ class DxbcSkipTests(unittest.TestCase):
         old, new = "dump/shadercache/vulkan_auto_trial.txt", "dump/shadercache/vulkan_auto_trial2.txt"
         by_count = ("[gfx] renderer = auto: the Vulkan renderer stopped before showing its first 600 frames the last 2 times (x): "
                     "Direct3D 11. Direct3D 11 draws\n[gfx] Direct3D 11 ready\n")
-        self.assertIn(S.TRIAL_SAID.decode(), (ROOT / "engine" / "gpu_vk.c").read_text(encoding="utf-8"))
+        self.assertIn(S.TRIAL_SAID.decode(), (ROOT / "engine" / "gfx/vk/gpu_vk.c").read_text(encoding="utf-8"))
         self.assertTrue(self.run_skip({old: "strikes 2\n", "build/play.log": by_count}))
         self.assertEqual(self.run_skip({old: "strikes 2\n", "build/play.log": "[gfx] Direct3D 11 ready\n"}), "")   # (for another reason)
         self.assertEqual(self.run_skip({old: "strikes 2\n", "build/play.log": by_count, "config/display.ini": "renderer = direct3d11\n"}), "")

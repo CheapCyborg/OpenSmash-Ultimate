@@ -7,8 +7,8 @@ namespace OpenSmash.Launcher
     // Every setting the launcher's Settings page shows: where the game keeps it, and the value the game itself uses when
     // the file or the key is missing (its default). The launcher shows a missing value as this default and writes only
     // what the player changes in it, so a fresh download shows what the game will do and writes nothing.
-    // tests/test_launcher_defaults.py reads this table and the runtime's own defaults (engine/gpu_display.c's
-    // default display.ini, engine/input/hle_pad.c's controllers.ini, engine/gpu_menu.c's lists, engine/audio/ipc_audio.c) and
+    // tests/test_launcher_defaults.py reads this table and the runtime's own defaults (engine/gfx/common/gpu_display.c's
+    // default display.ini, engine/input/hle_pad.c's controllers.ini, engine/ui/gpu_menu.c's lists, engine/audio/ipc_audio.c) and
     // fails when they differ: change both together.
     static class SettingDefaults
     {
@@ -37,7 +37,7 @@ namespace OpenSmash.Launcher
         };
 
         // Settings the game's own menu (Esc) has and its default display.ini leaves out: a missing key is the menu's
-        // default. tests/test_launcher_defaults.py checks each against engine/gpu_menu.c, gpu_display.c and
+        // default. tests/test_launcher_defaults.py checks each against engine/ui/gpu_menu.c, gpu_display.c and
         // hle_online_delay.c. The launchers show them too, so a player need not start the game to change them.
         public static readonly (string File, string Section, string Key, string Default)[] MenuTable =
         {
@@ -129,7 +129,7 @@ namespace OpenSmash.Launcher
         // lobbies are replaced by it: their lines mean it (OfficialLobby.Means, as engine/net_relay.c reads them).
         public const string PublicLobby = OpenSmash.Core.OfficialLobby.Default;
 
-        // online_server.txt's line read as the game's settings menu reads it (engine/gpu_menu.c net_load):
+        // online_server.txt's line read as the game's settings menu reads it (engine/ui/gpu_menu.c net_load):
         // the lobby choice, the lobby code and a server of your own. An "eos" line (Epic Online Services, gone in 0.5.0)
         // is the official lobby (OfficialLobby.Means).
         public static (string Lobby, string Code, string Server) LobbyFromLine(string line)
@@ -163,7 +163,7 @@ namespace OpenSmash.Launcher
             return words.Length > 0 && IsOldLobby(words[0]);
         }
 
-        // The line the game's settings menu writes for a choice (engine/gpu_menu.c net_save_server).
+        // The line the game's settings menu writes for a choice (engine/ui/gpu_menu.c net_save_server).
         public static string LineFromLobby(string lobby, string code, string server)
         {
             code = (code ?? "").Replace(" ", "");
@@ -180,7 +180,7 @@ namespace OpenSmash.Launcher
             };
         }
 
-        // The renderer as the launcher shows it (engine/renderer.h's renderer_parse on Windows).
+        // The renderer as the launcher shows it (engine/gfx/common/renderer.h's renderer_parse on Windows).
         public static string Renderer(string? v) => (v ?? "").Trim().ToLowerInvariant() switch
         {
             "vulkan" or "vk" => "vulkan",
@@ -188,7 +188,7 @@ namespace OpenSmash.Launcher
             _ => "auto",
         };
 
-        // The renderer the game starts with, from display.ini's renderer and renderer_menu lines (engine/gpu_display.c,
+        // The renderer the game starts with, from display.ini's renderer and renderer_menu lines (engine/gfx/common/gpu_display.c,
         // #429): "renderer = d3d11" is what the v0.3.0 alphas' launcher writes at every Play, so under it the in-game
         // menu's last choice (renderer_menu) stands. Any other renderer value is taken as it is.
         public static string RendererShown(string? renderer, string? rendererMenu) =>

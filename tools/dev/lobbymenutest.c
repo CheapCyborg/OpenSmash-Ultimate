@@ -1,4 +1,4 @@
-/* The settings menu (engine/gpu_menu.c) with no game around it, for tests/test_lobby_menu.py: its
+/* The settings menu (engine/ui/gpu_menu.c) with no game around it, for tests/test_lobby_menu.py: its
  * Lobby page (the room browser and matchmaking) and Online > Netplay version, over the game's own
  * netplay client (engine/net_relay.c) and settings files (engine/sdk/hle_settings.c), as the game runs
  * them. The menu's keys are pressed and its rows read line by line; the client joins the lobby the
@@ -49,7 +49,7 @@
 #ifdef __APPLE__   /* (macos/platform.c has a menu_blocks_input of its own: the Mac program has no menu yet) */
 #define menu_blocks_input lobbymenutest_menu_blocks_input
 #endif
-#include "../../engine/gpu_menu.c"
+#include "../../engine/ui/gpu_menu.c"
 
 #ifdef _WIN32
 #pragma comment(lib, "ws2_32.lib")

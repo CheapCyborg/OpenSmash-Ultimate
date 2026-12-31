@@ -541,7 +541,7 @@ class InstallerDecisionTests(unittest.TestCase):
     def test_missing_source_files_fetched_again_at_the_release(self):
         # (16d7fa98, 7f801025: recomp.h gone after the update; at the release already, its files are fetched again)
         with tempfile.TemporaryDirectory() as tmp:
-            for f in ('engine/gpu_shader_cache.h', 'tools/recomp.py', 'tools/build_game.py', 'tools/cc.py'):
+            for f in ('engine/gfx/common/gpu_shader_cache.h', 'tools/recomp.py', 'tools/build_game.py', 'tools/cc.py'):
                 os.makedirs(os.path.dirname(os.path.join(tmp, f)), exist_ok=True)
                 Path(tmp, f).write_text('x')
             Path(tmp, 'tools', 'source_version.txt').write_text('a' * 40 + ' 2026-12-04\n')
@@ -1170,7 +1170,7 @@ class InstallerDecisionTests(unittest.TestCase):
             local = 'b' * 40
             Path(root, 'tools').mkdir()
             Path(root, 'tools', 'source_version.txt').write_text(f'{local} 2026-11-27')
-            for f in ('engine/include/engine/recomp.h', 'engine/gpu_shader_cache.h', 'tools/recomp.py', 'tools/build_game.py', 'tools/cc.py'):
+            for f in ('engine/include/engine/recomp.h', 'engine/gfx/common/gpu_shader_cache.h', 'tools/recomp.py', 'tools/build_game.py', 'tools/cc.py'):
                 os.makedirs(os.path.join(root, os.path.dirname(f)), exist_ok=True)
                 Path(root, f).write_text('x')   # (a complete copy: nothing missing to fetch again)
             base = (f"$env:OPENSMASH_UPDATE_COMMIT = '{local}'; $Root = '{root}'; "

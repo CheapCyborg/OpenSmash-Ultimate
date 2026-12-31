@@ -203,7 +203,7 @@ def set_first_line(path, value):
 
 
 # What the page offers, per setting: (key, label, [(value, label)]) - OpenSmash.Launcher's _settings. The renderer
-# and graphics card are Windows' only (Linux draws through DXVK, macOS through Metal: engine/renderer.h).
+# and graphics card are Windows' only (Linux draws through DXVK, macOS through Metal: engine/gfx/common/renderer.h).
 CHOICES = {
     "window": [("windowed", "Windowed"), ("borderless", "Borderless"), ("fullscreen", "Fullscreen")],
     "window_size": [(v, v.replace("x", " \u00d7 ")) for v in ("1280x720", "1600x900", "1920x1080", "2560x1440", "3840x2160")],
@@ -227,7 +227,7 @@ if HOST == "windows":
 
 
 def renderer_shown(renderer, renderer_menu):
-    """The renderer the game starts with (engine/gpu_display.c, #429): under "renderer = d3d11", what the v0.3.0
+    """The renderer the game starts with (engine/gfx/common/gpu_display.c, #429): under "renderer = d3d11", what the v0.3.0
     alphas' launcher writes at every Play, the in-game menu's last choice (renderer_menu) stands."""
     def name(v):
         v = (v or "").strip().lower()
@@ -238,7 +238,7 @@ def renderer_shown(renderer, renderer_menu):
 
 
 def lobby_from_line(line):
-    """online_server.txt's line as the game's settings menu reads it (engine/gpu_menu.c net_load; OpenSmash.Launcher's
+    """online_server.txt's line as the game's settings menu reads it (engine/ui/gpu_menu.c net_load; OpenSmash.Launcher's
     SettingDefaults.LobbyFromLine): (lobby, code, server)."""
     words = (line or "").split()
     host, code = (words[0] if words else ""), (words[1] if len(words) > 1 else "")

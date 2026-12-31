@@ -1,7 +1,7 @@
 """OpenSmash.Launcher/SettingCatalog.cs: every row of the launchers' Settings page (its tab, name, help line and choices),
 read by both launchers (OpenSmash.Launcher/LauncherForm.cs and OpenSmash.Avalonia/Visuals/SettingsDefinitions.cs). Checks
 that the launchers build their rows from it rather than lists of their own, and that a row the game's settings menu
-(Esc, engine/gpu_menu.c) has too is named as the game names it. Text only: runs anywhere."""
+(Esc, engine/ui/gpu_menu.c) has too is named as the game names it. Text only: runs anywhere."""
 from pathlib import Path
 import re
 import unittest
@@ -42,7 +42,7 @@ class SettingCatalogTests(unittest.TestCase):
     def setUpClass(cls):
         cls.rows = catalog_rows()
         cls.text = read(CATALOG)
-        cls.menu_c = read(ROOT / 'engine' / 'gpu_menu.c')
+        cls.menu_c = read(ROOT / 'engine' / 'ui/gpu_menu.c')
 
     def test_rows_are_read(self):
         self.assertGreaterEqual(len(self.rows), 25)   # (29 since the Theme tab became one row, 2026-12-19)
@@ -97,7 +97,7 @@ class SettingCatalogTests(unittest.TestCase):
             if r['game'] is None:
                 continue
             with self.subTest(key=r['key']):
-                self.assertIn(r['game'], menu_labels, 'engine/gpu_menu.c has no row of that name')
+                self.assertIn(r['game'], menu_labels, 'engine/ui/gpu_menu.c has no row of that name')
                 if r['key'] in NAMED_OTHERWISE:
                     self.assertEqual(NAMED_OTHERWISE[r['key']], r['game'])
                 else:

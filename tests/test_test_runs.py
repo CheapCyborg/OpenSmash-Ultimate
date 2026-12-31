@@ -98,7 +98,7 @@ class SpeedLoopTests(unittest.TestCase):
 class DocumentedTests(unittest.TestCase):
     """Each switch is read where the documentation says, and documented (CONTRIBUTING: one line
     where the switches are listed)."""
-    SWITCHES = {'SSBU_SPEED': 'gpu_display.c', 'SSBU_SEQ': 'input/hle_hid.c', 'SSBU_SEQ_LOG': 'input/hle_hid.c',
+    SWITCHES = {'SSBU_SPEED': 'gfx/common/gpu_display.c', 'SSBU_SEQ': 'input/hle_hid.c', 'SSBU_SEQ_LOG': 'input/hle_hid.c',
                 'SSBU_SEQ_KEYBOARD': 'input/hle_hid.c', 'SSBU_SKIP_MOVIES': 'hle_movie_skip.c',
                 'SSBU_FIGHT_HASH': 'hle_fight_test.c', 'SSBU_DETERMINISTIC': 'hle_fight_test.c', 'SSBU_DET_OFF': 'hle_fight_test.c',
                 'SSBU_FIXED_SEED': 'hle_fight_test.c', 'SSBU_DEBUG_MATCH': 'hle_fight_test.c',

@@ -19,7 +19,7 @@ public static partial class GameLaunch
         internal static TimeSpan Every = TimeSpan.FromSeconds(5);
         // (counted in looks, not by a clock: a PC that slept in between has not waited. From the first of seven to the last: 30 seconds)
         internal const int Looks = 7;
-        // (its window closed, the game writes the shaders it made: up to a minute and a half on a slow drive, engine/gpu_vk.c. Ended in
+        // (its window closed, the game writes the shaders it made: up to a minute and a half on a slow drive, engine/gfx/vk/gpu_vk.c. Ended in
         // that time they would be lost)
         internal const int Saves = 19;
         internal void Gone(Action end) => gone(end);

@@ -5,13 +5,13 @@
  * don't exist, so each behaves as if the player opened it and immediately backed out. */
 #define _CRT_SECURE_NO_WARNINGS
 #include "core/host.h"
-#include "gpu_backend.h"
+#include "gfx/common/gpu_backend.h"
 #include "core/frame_hooks.h"
 #include "net.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "gpu_menu.h"
+#include "ui/gpu_menu.h"
 #include "sdk/hle_web_picks.h"
 
 void watchdog_pause(int on);   /* debug_watchdog.c */

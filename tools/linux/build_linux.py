@@ -269,7 +269,7 @@ def overlay_font():
     os.makedirs(GEN, exist_ok=True)
     header = os.path.join(GEN, "overlay_font.h")
     tool_src = os.path.join(REPO, "tools", "linux", "make_overlay_font.py" if HOST_LINUX else "make_overlay_font.c")
-    if not needs(header, tool_src, os.path.join(REPO, "engine", "ui_catalog.generated.h")):
+    if not needs(header, tool_src, os.path.join(REPO, "engine", "ui/ui_catalog.generated.h")):
         return True
     if HOST_LINUX:
         r = subprocess.run([sys.executable, tool_src, header], capture_output=True, text=True)

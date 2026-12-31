@@ -17,7 +17,7 @@ namespace OpenSmash.Launcher
     // post large (its picture behind, title, subtitle, text and at most one button to our own sites or a page of this
     // launcher), the others as cards below. NEWS in the header carries a red dot while a post is not read yet; a post's id is
     // written to config\notices_seen.txt and config\news_read.txt as it is shown here (the page is only ever opened by the
-    // player). The game's start popup writes only the first, Y on the game's main menu both (engine/gpu_news.c).
+    // player). The game's start popup writes only the first, Y on the game's main menu both (engine/ui/gpu_news.c).
     public partial class LauncherForm
     {
         List<Notice> _news = new();
@@ -101,10 +101,10 @@ namespace OpenSmash.Launcher
             Task.Run(() => NewsExport.Write(folder, posts, cards));
         }
 
-        // A post as the game shows it over the game (engine/gpu_menu.c news_draw): the NEWS page's look at
+        // A post as the game shows it over the game (engine/ui/gpu_menu.c news_draw): the NEWS page's look at
         // the monitor's size (NewsExport.CardSize: the game shows it pixel for pixel), the page's background (opaque: the game does not show through), the post's picture on the right
         // faded into it, its words left, its button's place under them, CLOSE's bottom left (with several posts: PREVIOUS's
-        // and NEXT's beside it). The card has no buttons: the game draws them (engine/gpu_menu.c news_buttons, animated), at
+        // and NEXT's beside it). The card has no buttons: the game draws them (engine/ui/gpu_menu.c news_buttons, animated), at
         // the places hits gets; their words, the page number, the NEWS tab's word and the pad buttons' letters go in the
         // strip under the card (NewsStripPictures, NewsStripPack), as pics says.
         Bitmap NewsCard(Notice post, int index, int count, List<NewsExport.Hit> hits, List<NewsExport.Pic> pics, out int view)
@@ -234,7 +234,7 @@ namespace OpenSmash.Launcher
         }
 
         // The strip's small pictures (NewsExport.Pics), each cropped to its letters (a little clear round them): the sizes of the
-        // game's news (engine/gpu_menu.c news_buttons, news_tab_top, pad_letter) in 1080p units times k (the card's pixels a
+        // game's news (engine/ui/gpu_menu.c news_buttons, news_tab_top, pad_letter) in 1080p units times k (the card's pixels a
         // unit). White on clear, the game colours them; the tab's NEWS white with a dark edge.
         static Dictionary<string, Bitmap> NewsStripPictures(Notice post, bool page, bool button, int index, int count, float k)
         {
@@ -308,7 +308,7 @@ namespace OpenSmash.Launcher
             return Math.Max(16, bottom - H);
         }
 
-        // ---- the game's news button: a page of this launcher (NewsExport.TakePageRequest, engine/gpu_news.c news_open_page)
+        // ---- the game's news button: a page of this launcher (NewsExport.TakePageRequest, engine/ui/gpu_news.c news_open_page)
         System.Windows.Forms.Timer? _newsPageTimer;
         double _rankedFlashAt = -100;   // (Now when a news post (game or NEWS page) opened the RANKED card: it flashes, LauncherForm.Arena.cs)
         bool _shownForNews;             // shown over the game by its request: stays open when the game closes

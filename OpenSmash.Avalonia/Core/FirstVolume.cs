@@ -1,7 +1,7 @@
 namespace OpenSmash.Core;
 
 /// <summary>Volume in a new install: 25, set before the game first starts. The game's own 100 is loud for a first evening, and it writes
-/// it itself at its first start (engine/gpu_display.c), the hidden ones of the setup included; a display.ini that is there it
+/// it itself at its first start (engine/gfx/common/gpu_display.c), the hidden ones of the setup included; a display.ini that is there it
 /// takes as it is, with its own defaults for the lines that are not in it. An install the game ever started in keeps what it has.</summary>
 public static class FirstVolume
 {

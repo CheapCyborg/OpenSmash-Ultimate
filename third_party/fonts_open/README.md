@@ -5,7 +5,7 @@ the game uses those. In place of each one that isn't there, the runtime uses the
 folder: open-source fonts the yuzu project put together for the same purpose, taken unmodified from the suyu
 repository and saved under the file names the console uses (`.ttf` for the firmware's `.bfttf`).
 
-- WindowSmash (`engine/hle_pl.c`) reads them here, font by font: a firmware font in `dump/fonts` always comes
+- WindowSmash (`engine/sdk/hle_pl.c`) reads them here, font by font: a firmware font in `dump/fonts` always comes
   first. It serves the six that nn::pl's font types name (`nintendo_ext2_003.ttf` is ssbu-recomp's). The log says
   which came from where (`[pl] shared fonts from the firmware ...`, `[pl] open shared fonts ...`). It adds U+25A1,
   the box the game draws for a missing character, to the character map of the copy it loads (drawn as the font's

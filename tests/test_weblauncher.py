@@ -223,7 +223,7 @@ class Settings(unittest.TestCase):
         self.assertEqual(os.path.getmtime(display), 1000000, "the same value: the file is not written again")
 
     def test_lobby_lines_as_the_game_reads_them(self):
-        # (engine/gpu_menu.c net_load / net_save_server; the same table as tests/launcher_settings' Lobby)
+        # (engine/ui/gpu_menu.c net_load / net_save_server; the same table as tests/launcher_settings' Lobby)
         pub = launcher.PUBLIC_LOBBY
         for line, lobby, back in (("", "public", "auto"), ("off", "offline", "off"), ("auto", "public", "auto"),
                                   ("na", "public", "auto"), ("eos", "public", "auto"), ("lan", "lan", "lan"), (pub, "public", "auto"),

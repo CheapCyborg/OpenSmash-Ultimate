@@ -1,4 +1,4 @@
-"""Nothing is prepared again and again (engine/gpu_vk.c ready_lost): the function itself, taken from the source, played through starts of the game on
+"""Nothing is prepared again and again (engine/gfx/vk/gpu_vk.c ready_lost): the function itself, taken from the source, played through starts of the game on
 PCs that lose what was prepared in different ways."""
 from pathlib import Path
 import os
@@ -20,7 +20,7 @@ PROGRAM = r'''
 #include <string.h>
 #include <stddef.h>
 #include <time.h>
-#include "gpu_vk_ready.h"
+#include "gfx/vk/gpu_vk_ready.h"
 typedef struct MadeHead { char magic[8]; u32 spv, glslang, vendor, device, driver, path, n, nofile; } MadeHead;
 typedef struct WarmRecord { u32 list; } WarmRecord;
 typedef struct WarmHeader { char magic[8]; u32 a, b, c, d, e, f; } WarmHeader;
@@ -76,13 +76,13 @@ START, AGAIN = '00', '10'   # an ordinary start; the one the game makes itself a
 class NotKept(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        source = (ROOT / 'engine/gpu_vk.c').read_text(encoding='utf-8')
+        source = (ROOT / 'engine/gfx/vk/gpu_vk.c').read_text(encoding='utf-8')
         begin = source.index('typedef struct NotKept {')
         body = source[begin:source.index('\n}\n', source.index('static int ready_lost(void) {', begin)) + 3]
         cls.folder = tempfile.TemporaryDirectory()
         c, cls.exe = Path(cls.folder.name, 't.c'), Path(cls.folder.name, 't.exe')
         c.write_text(PROGRAM % body, encoding='utf-8')
-        made = subprocess.run([cc.CLANG, '/nologo', '/O1', '-w', '-I' + str(ROOT / 'engine'), *cc.LINK_FLAGS, str(c), str(ROOT / 'engine/gpu_vk_ready.c'),
+        made = subprocess.run([cc.CLANG, '/nologo', '/O1', '-w', '-I' + str(ROOT / 'engine'), *cc.LINK_FLAGS, str(c), str(ROOT / 'engine/gfx/vk/gpu_vk_ready.c'),
                                '/Fo' + cls.folder.name + os.sep, '/Fe' + str(cls.exe), '/link', *cc.LINK_OPTIONS], capture_output=True, text=True)
         if made.returncode:
             raise AssertionError(made.stdout + made.stderr)

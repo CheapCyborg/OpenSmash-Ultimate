@@ -1,6 +1,6 @@
 """#665: Prepare Shaders' windowless warm start (tools/shader_aot.py pipeline_warm) is made only for a game that may
 draw with Vulkan, and such a start ends at once when it draws with Direct3D 11 and opens no controller
-(engine/gpu_backend.c, engine/input/hle_pad.c). SSBU_WARM_STRICT=0: as v0.5.4."""
+(engine/gfx/win32/gpu_backend.c, engine/input/hle_pad.c). SSBU_WARM_STRICT=0: as v0.5.4."""
 from pathlib import Path
 import os
 import sys
@@ -180,7 +180,7 @@ class RuntimeSourceTests(unittest.TestCase):
     """The runtime's side, read from its sources (the real build runs in CI)."""
 
     def test_the_warm_only_start_ends_on_direct3d11(self):
-        src = (ROOT / "engine" / "gpu_backend.c").read_text(encoding="utf-8")
+        src = (ROOT / "engine" / "gfx/win32/gpu_backend.c").read_text(encoding="utf-8")
         i = src.index("getenv(\"SSBU_VK_WARM_ONLY\")")
         self.assertIn("b == &D3D11", src[i - 600:i])
         self.assertIn("SSBU_WARM_STRICT", src[i:i + 300])

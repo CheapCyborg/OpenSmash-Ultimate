@@ -14,7 +14,7 @@
 #include <d3d11.h>
 #include <d3dcompiler.h>
 
-#include "gpu_shader.h"
+#include "gfx/common/gpu_shader.h"
 
 _Noreturn void rt_fatal(const char *fmt, ...) { (void)fmt; abort(); }
 HRESULT rt_vkd3d_compile(const void *src, SIZE_T size, const char *name, const char *entry, const char *target,

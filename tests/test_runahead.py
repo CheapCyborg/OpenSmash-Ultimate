@@ -54,7 +54,7 @@ class ToyGame(unittest.TestCase):
 
 class Wiring(unittest.TestCase):
     def test_switch(self):
-        core, kernel, disp, menu = src('hle_rb_core.c'), src('kernel/kernel.c'), src('gpu_display.c'), src('gpu_menu.c')
+        core, kernel, disp, menu = src('hle_rb_core.c'), src('kernel/kernel.c'), src('gfx/common/gpu_display.c'), src('ui/gpu_menu.c')
         self.assertIn('getenv("SSBU_RUNAHEAD")', kernel, 'SSBU_RUNAHEAD switches the savestates on')
         self.assertIn('kernel_rb_wanted', kernel)
         self.assertIn('kernel_rb_wanted = 1', core, "display.ini's runahead switches them on before the first module")

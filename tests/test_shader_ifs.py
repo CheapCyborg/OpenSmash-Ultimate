@@ -21,7 +21,7 @@ MAIN = r'''
 #include <setjmp.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include "%s/engine/gpu_shader.h"
+#include "%s/engine/gfx/common/gpu_shader.h"
 _Noreturn void rt_fatal(const char *fmt, ...) { (void)fmt; puts("fatal"); exit(3); }
 static u32 zero(void *user, u32 bank, u32 offset) { (void)user; (void)bank; (void)offset; return 0; }
 int main(int argc, char **argv) {
@@ -69,7 +69,7 @@ class IfsTests(unittest.TestCase):
         cls.folder = tempfile.mkdtemp(prefix='shaderifs ')
         Path(cls.folder, 'main.c').write_text(MAIN % ROOT.as_posix())
         cls.exe = os.path.join(cls.folder, 'ifs.exe')
-        r = subprocess.run([cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, os.path.join(cls.folder, 'main.c'), str(ROOT / 'engine' / 'gpu_shader.c'),
+        r = subprocess.run([cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, os.path.join(cls.folder, 'main.c'), str(ROOT / 'engine' / 'gfx/common/gpu_shader.c'),
                             '/Fe' + cls.exe, '/Fo' + cls.folder + os.sep, '/link', *cc.LINK_OPTIONS], cwd=ROOT, capture_output=True, text=True)
         if r.returncode:
             raise AssertionError(r.stdout + r.stderr)

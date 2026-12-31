@@ -38,7 +38,7 @@
 
 #include "core/host.h"
 #include "core/cpu_count.h"
-#include "gpu.h"
+#include "gfx/common/gpu.h"
 #include "hle_rb_movie.h"
 
 extern int rb_log;   /* (hle_rb_core.c) */

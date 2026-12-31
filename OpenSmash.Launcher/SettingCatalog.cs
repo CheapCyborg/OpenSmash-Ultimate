@@ -18,7 +18,7 @@ namespace OpenSmash.Launcher
         public string Tab = "";                     // the Settings tab it is on
         public string Section = "";                 // the heading it is listed under on its tab ("": none)
         public string Label = "";                   // its name on the row
-        public string? GameLabel;                   // the in-game settings menu's (Esc) name for the same setting, if it has one (engine/gpu_menu.c)
+        public string? GameLabel;                   // the in-game settings menu's (Esc) name for the same setting, if it has one (engine/ui/gpu_menu.c)
         public string Help = "";                    // the line under the name, only where it is needed ("": none)
         public SettingKind Kind = SettingKind.Choice;
         public string[] Values = Array.Empty<string>();   // what is written to the file, one a choice (empty: the launcher fills it)
@@ -29,7 +29,7 @@ namespace OpenSmash.Launcher
     // Every setting both launchers show, in one place: its tab, its name, its help line and its choices. OpenSmash.Launcher
     // (LauncherForm.cs) and OpenSmash.Avalonia (Visuals/SettingsDefinitions.cs, which links this file) build their Settings
     // page from it, so a setting is named and explained the same way in both. Where the game's own menu (Esc) has the
-    // setting too, GameLabel is its name there; tests/test_setting_catalog.py checks it against engine/gpu_menu.c and that
+    // setting too, GameLabel is its name there; tests/test_setting_catalog.py checks it against engine/ui/gpu_menu.c and that
     // the lists use SettingDefaults.Choices (checked against the runtime by tests/test_launcher_defaults.py).
     // What each launcher still does on its own: the tabs with no rows (Update, Storage, DLC, Yuzu rooms...), how the tabs group on the strip, the interface
     // languages and the lobby list (filled in code), and how a button or a color row is drawn.

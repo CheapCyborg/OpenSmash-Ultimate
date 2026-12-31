@@ -262,7 +262,7 @@ def answer(cache, parts, pending=""):
     was = load(cache)
     out = {"state": "needed", "done": 0, "total": 0, "left_s": None, "what": "", "code": "none", "why": "", "tries": 0, "missing": {}, "at": time.time()}
     if parts is None:
-        return dict(out, code="program", why="a file of OpenSmash is missing (engine/gpu_shader_cache.h or media/vulkan_pipelines.warm)")
+        return dict(out, code="program", why="a file of OpenSmash is missing (engine/gfx/common/gpu_shader_cache.h or media/vulkan_pipelines.warm)")
     if was and was.get("state") == "running" and alive(was):   # (whatever it is made for: it is asked about again when it ends)
         return dict(out, **{k: was[k] for k in ("state", "done", "total", "left_s", "what", "tries", "at") if k in was})
     if not was:

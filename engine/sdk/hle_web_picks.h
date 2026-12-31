@@ -2,7 +2,7 @@
  * show it (gpu_menu.c menu_picks_run), and the answer the page would have given (hle_applet.c ShowOfflineHtmlPage). */
 #pragma once
 #include <stddef.h>
-#include "gpu_menu.h"
+#include "ui/gpu_menu.h"
 
 typedef struct WebPicks {
     char title[160];

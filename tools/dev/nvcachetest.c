@@ -1,4 +1,4 @@
-/* engine/gpu_nvcache.c with no game around it, for tests/test_nv_cache.py.
+/* engine/gfx/common/gpu_nvcache.c with no game around it, for tests/test_nv_cache.py.
  *
  *   Windows: clang-cl /O1 <cc.CFLAGS> tools/dev/nvcachetest.c
  *
@@ -10,8 +10,8 @@
  *   first DIR             nv_cache_first(DIR, 0): "first MOVED"; newest DIR: nv_cache_first(DIR, 1)
  *   used DIR              nv_cache_in_use(DIR): "used 0|1"
  *   check                 the driver's settings and folders, on the check's thread, waited for (its log lines on stderr) */
-#include "../../engine/gpu_nvcache.c"
-#include "../../engine/gpu_nvcache_order.c"
+#include "../../engine/gfx/common/gpu_nvcache.c"
+#include "../../engine/gfx/common/gpu_nvcache_order.c"
 
 int main(int argc, char **argv) {
     for (int i = 1; i < argc; i++) {
