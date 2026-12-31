@@ -24,7 +24,7 @@
  * Elsewhere these stand-ins keep the other files and the wraps (hle_rb_wraps.c) as they are with
  * it off. */
 #include <string.h>
-#include "host.h"
+#include "core/host.h"
 #include "net_results.h"   /* (MatchMastery: rb_mastery_take) */
 int rb_on, rb_log;
 int rb_lite_skip(Cpu *c, int group) { (void)c; (void)group; return 0; }
@@ -79,8 +79,8 @@ int rb_fight_counts(long long *frame, long long *rollbacks) { *frame = 0; *rollb
 #include <stdarg.h>
 #include <math.h>
 
-#include "host.h"
-#include "frame_hooks.h"
+#include "core/host.h"
+#include "core/frame_hooks.h"
 #include "fp_mode.h"
 #include "kernel_watch.h"   /* (kernel_rb_switch) */
 #include "runahead.h"
@@ -6591,7 +6591,7 @@ static double here_quiet_until;   /* (SSBU_RB_ONLINE_COUNT=0: no HERE for a minu
  * match or of the game is touched, nothing runs in the frame.
  * TEST switch SSBU_TEST_QUIT_AT_END=<ms> (default off): this game ends itself that long after a match's fight is over
  * (the other game of a pair is then the one the notice is for). */
-#include "quit_notice.h"
+#include "core/quit_notice.h"
 /* QUIT_NOTICE_062 begin: the 0.6.2 rules, here and not in quit_notice.h (a changed runtime header would compile the whole
  * runtime again on an update; tests/test_quit_notice.py builds this block with the header). */
 /* (0.6.2) Where the watch is armed at all: only a Quickplay (Online, melee mode 14) 1-on-1. In a Battle Arena (melee mode

@@ -254,7 +254,7 @@ HAVE_CLANG_CL = os.name == 'nt' and (os.path.exists(cc.CLANG) or shutil.which(cc
 class FlagTests(unittest.TestCase):
     def test_flag_sets(self):
         every = [f for flags in (*isa.CLANG_CL.values(), *isa.CLANG.values()) for f in flags]
-        self.assertNotIn('-mf16c', every)   # (half floats are done in software: engine/recomp.h)
+        self.assertNotIn('-mf16c', every)   # (half floats are done in software: engine/include/engine/recomp.h)
         self.assertEqual(isa.CLANG_CL['avx2'], ('/arch:AVX2', '-mfma', '-mno-movbe', '-mno-f16c'))
         self.assertEqual(isa.CLANG['avx2'], ('-mavx2', '-mfma', '-mbmi', '-mbmi2', '-mlzcnt', '-mpopcnt'))
         self.assertEqual(isa.CLANG_CL['x86-64-v2'], ('/clang:-march=x86-64-v2',))
@@ -383,10 +383,10 @@ def compile_x86(src, obj, target, *extra, opt='-O2'):
     """src compiled into obj for an instruction set, as the game's code is (cc.py's flags on Windows,
     tools/linux/toolchain.py's on Linux and the Mac)."""
     if os.name == 'nt':
-        cmd = [cc.CLANG, '/c', opt.replace('-', '/'), *cc.base_cflags(target), '/I', str(RUNTIME), *extra, str(src), '/Fo' + str(obj)]
+        cmd = [cc.CLANG, '/c', opt.replace('-', '/'), *cc.base_cflags(target), '/I', cc.INTERFACE, '/I', str(RUNTIME), *extra, str(src), '/Fo' + str(obj)]
     else:
         cmd = [CLANG, *(['-arch', 'x86_64'] if ON_MAC else []), '-c', opt, *isa.CLANG[target], '-fno-strict-aliasing',
-               '-ffp-contract=off', '-w', '-I', str(RUNTIME), *extra, str(src), '-o', str(obj)]
+               '-ffp-contract=off', '-w', '-I', cc.INTERFACE, '-I', str(RUNTIME), *extra, str(src), '-o', str(obj)]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
     if r.returncode:
         raise AssertionError(f'{Path(src).name} did not compile for {target}:\n{r.stdout}{r.stderr}')

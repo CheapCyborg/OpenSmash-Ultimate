@@ -269,7 +269,7 @@ def main(argv=None, run=subprocess.run, host=None):
         problems.append("the build left no list of the objects it linked into the game's library")
     elif dll:
         problems += library_problems(RUNTIME, tree, host, objects or [], link_list(tree, host, of_library=True))
-    if dll and not problems:   # (the program started only to load the library and check it: engine/host.c)
+    if dll and not problems:   # (the program started only to load the library and check it: engine/core/host.c)
         command = [exe, "--game-library"]
         print(f"\nload the game's library:\n  {subprocess.list2cmdline(command)}", flush=True)
         r = run(command, cwd=REPO, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")

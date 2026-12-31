@@ -1,4 +1,4 @@
-"""engine/host_open.h: a file of the installation held by another program for a moment is opened after it (a fight stopped
+"""engine/core/host_open.h: a file of the installation held by another program for a moment is opened after it (a fight stopped
 on "cannot open ... reloc.bin", 24/12), one held for longer or not there is told apart by the system's error. Windows only:
 nothing locks a file against others elsewhere."""
 from pathlib import Path
@@ -16,7 +16,7 @@ import cc  # noqa: E402
 SOURCE = r'''
 #include <stdio.h>
 #include <stdlib.h>
-#include "host_open.h"
+#include "core/host_open.h"
 static HANDLE held; static DWORD hold_ms;
 static DWORD WINAPI let_go(LPVOID u) { (void)u; Sleep(hold_ms); CloseHandle(held); return 0; }
 int main(int argc, char **argv) {   /* <file> <held for ms, 0: not held> <wait at most ms> */
@@ -43,7 +43,7 @@ class HostOpen(unittest.TestCase):
         cls.addClassCleanup(shutil.rmtree, cls.dir, True)
         src, cls.exe = os.path.join(cls.dir, 'open.c'), os.path.join(cls.dir, 'open.exe')
         Path(src).write_text(SOURCE)
-        r = subprocess.run([cc.CLANG, '/nologo', '/O1', '/I' + str(ROOT / 'engine'), *cc.LINK_FLAGS, *cc.BASE_CFLAGS, src, '/Fe' + cls.exe,
+        r = subprocess.run([cc.CLANG, '/nologo', '/O1', '/I' + str(ROOT / 'engine'), *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, src, '/Fe' + cls.exe,
                             '/Fo' + os.path.join(cls.dir, 'open.obj'), '/link', *cc.LINK_OPTIONS], cwd=ROOT, capture_output=True, text=True)
         if r.returncode:
             raise AssertionError(r.stdout + r.stderr)

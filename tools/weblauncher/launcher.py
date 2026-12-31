@@ -18,7 +18,7 @@ work is done by the same programs the Windows launcher and the command-line guid
                     tools/os_mods.py apply or vanilla (as OpenSmash.exe's Play); a plugin build first when the
                     turned-on mods need one (os_mods.py build)
   settings          display.ini, controllers.ini, online_server.txt, online_name.txt, online_direct.txt, online_rooms_relay.txt,
-                    launcher.ini: the files and values OpenSmash.exe writes (engine/config_folder.h's folder)
+                    launcher.ini: the files and values OpenSmash.exe writes (engine/core/config_folder.h's folder)
   mods              OpenSmash Mods, tools/modmanager/server.py, started with OpenSmash's Python: its
                     page opens from here, with a way back
 
@@ -71,7 +71,7 @@ class Error(Exception):
 
 # ---- the settings files (OpenSmash.Launcher/LauncherForm.cs's IniValue, SetIni, FirstLine, SetFirstLine) -----------
 def config_file(root, name):
-    """Where the game reads a settings file (engine/config_folder.h): config/ once the game has made it
+    """Where the game reads a settings file (engine/core/config_folder.h): config/ once the game has made it
     (config/version.ini), else the folder itself; online_server.txt is config/'s only once there is one there."""
     inside = os.path.join(root, "config", name)
     if os.path.isfile(os.path.join(root, "config", "version.ini")) and (name != "online_server.txt" or os.path.isfile(inside)):

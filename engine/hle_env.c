@@ -10,12 +10,12 @@
 #include <stdlib.h>
 #include <time.h>
 
-#include "host.h"
+#include "core/host.h"
 #include "net.h"
 #include "display.h"      /* (display_ini_path) */
 #include "fight_test.h"   /* (FIXED_TIME) */
-#include "language.h"
-#include "settings.h"
+#include "core/language.h"
+#include "core/settings.h"
 
 #define CREATE_SYSTEM_EVENT "_ZN2nn2os17CreateSystemEventEPNS0_15SystemEventTypeENS0_14EventClearModeEb"
 #define SIGNAL_SYSTEM_EVENT "_ZN2nn2os17SignalSystemEventEPNS0_15SystemEventTypeE"

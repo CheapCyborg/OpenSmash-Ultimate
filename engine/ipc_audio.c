@@ -33,7 +33,7 @@
 #include "ipc.h"
 #include "audio.h"
 #include "display.h"    /* (display_ini_path) */
-#include "settings.h"
+#include "core/settings.h"
 #include "gpu_menu.h"   /* (menu_toast_for) */
 #ifdef _WIN32
 #define COBJMACROS

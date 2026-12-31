@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The commit build\ssbu.exe was built from (SSBU_BUILD_COMMIT_CHECK, on unless 0): the build writes it into the program
-// right after linking it (tools/build_commit.py, engine/hle_build_commit.c) and records it in build\build_commit.txt
+// right after linking it (tools/build_commit.py, engine/core/hle_build_commit.c) and records it in build\build_commit.txt
 // with where it is in the file. Before, the launcher named tools/source_version.txt's commit (the sources', which the
 // updater writes whether the game was built again after it or not) in crash reports: two PCs ran a build of 17/11 and
 // reported v0.5.4's commit. Now a report names the build's commit, the UPDATE card shows it when it is not the sources'

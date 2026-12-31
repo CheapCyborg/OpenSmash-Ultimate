@@ -96,7 +96,7 @@ def shape(text):
 def abi_header(folder):
     """recomp.h with the functions occ's code calls, and those it writes, in the System V convention: before the runtime's own."""
     os.makedirs(folder, exist_ok=True)
-    with open(os.path.join(cc.RUNTIME, "recomp.h"), encoding="utf-8") as f:
+    with open(os.path.join(cc.RUNTIME, "include/engine/recomp.h"), encoding="utf-8") as f:
         text = f.read()
     for old in ("typedef void GuestFn(Cpu *);", "GuestFn *rt_lookup(u64 guest_addr);", "_Noreturn void rt_trap(Cpu *c, u64 pc, const char *why);",
                 "void rt_svc(Cpu *c, u32 number);"):

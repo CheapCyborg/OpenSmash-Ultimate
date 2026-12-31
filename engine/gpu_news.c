@@ -19,7 +19,7 @@
 #include <string.h>
 #include <sys/stat.h>
 
-#include "host.h"
+#include "core/host.h"
 #include "gpu_news.h"
 #include "input_seq.h"
 

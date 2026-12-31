@@ -1,6 +1,6 @@
-/* Hook slots (tools/hooks.txt `hookable`; engine/hookable.h): where they are, and putting a
+/* Hook slots (tools/hooks.txt `hookable`; engine/include/engine/hookable.h): where they are, and putting a
  * hook in one. Each slot adds itself to the list from a constructor, before main runs. */
-#include "hookable.h"
+#include "include/engine/hookable.h"
 #include <stdlib.h>
 
 static RtHook *hooks;

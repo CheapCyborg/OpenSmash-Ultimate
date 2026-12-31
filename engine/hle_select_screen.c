@@ -34,7 +34,7 @@
 #include <windows.h>
 #endif
 
-#include "host.h"
+#include "core/host.h"
 
 #define GRID        0x71019eb840ull   /* the select screen's grid */
 #define PANE_LOOKUP 0x7103776910ull   /* (layout, name format, index) -> [x8] {.., holder}: [holder] = the pane */

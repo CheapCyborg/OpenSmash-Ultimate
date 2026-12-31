@@ -63,7 +63,7 @@ def listed():
 
 
 SOURCES = [os.path.join(ROOT, "tools", "shaderaot.c"), os.path.join(ROOT, "engine", "gpu_shader.c")]
-HEADERS = [os.path.join(ROOT, "engine", n) for n in ("host.h", "gpu_shader.h", "gpu_shader_cache.h")]
+HEADERS = [os.path.join(ROOT, "engine", n) for n in ("core/host.h", "gpu_shader.h", "gpu_shader_cache.h")]
 
 
 def newer(path, inputs):

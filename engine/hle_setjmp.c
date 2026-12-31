@@ -6,7 +6,7 @@
  * rt_setjmp records the guest registers that setjmp preserves: x19-x29, sp and the low
  * halves of v8-v15 (here: all of them). The native longjmp puts those back, sets the return
  * value and longjmps the host to the recorded frame. Records are keyed by the guest buffer. */
-#include "host.h"
+#include "core/host.h"
 
 typedef struct Record {
     u64 guest;

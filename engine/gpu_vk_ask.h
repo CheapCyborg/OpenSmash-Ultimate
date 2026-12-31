@@ -6,7 +6,7 @@
  * how long it may take in one frame, and when a driver is not asked any more, because it compiles where it was told not to. */
 #ifndef GPU_VK_ASK_H
 #define GPU_VK_ASK_H
-#include "host.h"
+#include "core/host.h"
 
 enum { VK_ASK_PIPELINE, VK_ASK_PROGRAM, VK_ASK_KINDS };   /* (the driver's cache; a program's own file, read by the drawing thread) */
 /* (the device's creation) can: the driver has pipelineCreationCacheControl. SSBU_VK_ASK=0: nothing is asked. */

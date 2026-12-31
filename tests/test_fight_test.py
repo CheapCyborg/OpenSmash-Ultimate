@@ -2,7 +2,7 @@
 SSBU_DEBUG_MATCH(_LIST) and SSBU_DEBUG_END. Their logic (engine/fight_test.h) through
 tools/dev/fighttest.c, with the numbers it prints worked out here on our own: the hash line and its
 FNV-1a, the generators' fixed state, Hash40, XXH64 and the seed's streams. Then engine/hle_fight_test.c
-itself through tools/dev/fightruntest.c: its wraps and frame hooks (with engine/hle_each_frame.c's
+itself through tools/dev/fightruntest.c: its wraps and frame hooks (with engine/core/hle_each_frame.c's
 wraps) called as the game would, on made-up guest memory mapped at the game addresses, one scenario a
 run with its switches set. Made-up numbers throughout."""
 from pathlib import Path
@@ -149,7 +149,7 @@ def build_logic(out):
     src = str(ROOT / 'tools' / 'dev' / 'fighttest.c')
     if os.name == 'nt':
         exe = os.path.join(out, 'fighttest.exe')
-        return [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, src, '/Fe' + exe, '/Fo' + out + os.sep,
+        return [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, src, '/Fe' + exe, '/Fo' + out + os.sep,
                 '/link', *cc.LINK_OPTIONS], exe
     exe = os.path.join(out, 'fighttest')
     return [POSIX_CLANG, '-O1', '-Wall', '-Werror', src, '-o', exe], exe
@@ -249,7 +249,7 @@ class RuntimeTests(unittest.TestCase):
         cls.exe = os.path.join(cls.dir, 'fightruntest')
         rt = ROOT / 'engine'
         r = subprocess.run([POSIX_CLANG, '-O1', '-Wall', '-Werror', '-pthread', '-I', str(rt / 'macos' / 'include'), '-I', str(rt / 'linux' / 'include'),
-                            '-I', str(rt), str(ROOT / 'tools' / 'dev' / 'fightruntest.c'), str(rt / 'hle_fight_test.c'), str(rt / 'hle_each_frame.c'),
+                            '-I', str(rt), str(ROOT / 'tools' / 'dev' / 'fightruntest.c'), str(rt / 'hle_fight_test.c'), str(rt / 'core/hle_each_frame.c'),
                             '-o', cls.exe],
                            capture_output=True, text=True)
         if r.returncode:
@@ -362,14 +362,14 @@ class WrapTests(unittest.TestCase):
     def test_the_hooks(self):
         """The wraps the switches stand on (the frame end and the record builder by address,
         test_game_addr; their signatures: test_wrap_signature). The frame end, the frame line and
-        the record builder are the frame hooks' (engine/hle_each_frame.c, test_frame_hooks: rollback
+        the record builder are the frame hooks' (engine/core/hle_each_frame.c, test_frame_hooks: rollback
         netplay needs the record builder too), which the switches register on; the rest are this
         file's own."""
         text = (ROOT / 'engine' / 'hle_fight_test.c').read_text(encoding='utf-8')
         self.assertEqual(re.findall(r'^HLE_WRAP\((\w+)\)', text, re.M), [])
         self.assertEqual(re.findall(r'^HLE_WRAP_EXPORT\((\w+)\)', text, re.M),
                          ['_ZN2nn2os13GetSystemTickEv', 'nnosGetSystemTick', '_ZN2nn2os19GenerateRandomBytesEPvm'])
-        frames = (ROOT / 'engine' / 'hle_each_frame.c').read_text(encoding='utf-8')
+        frames = (ROOT / 'engine' / 'core/hle_each_frame.c').read_text(encoding='utf-8')
         self.assertEqual(re.findall(r'^HLE_WRAP\((\w+)\)', frames, re.M), ['71038701e0', '71017880c0'])
         self.assertEqual(re.findall(r'^HLE_WRAP_EXPORT\((\w+)\)', frames, re.M),
                          ['_ZN7lua2cpp16L2CFighterCommon31sys_line_system_control_fighterEv'])

@@ -244,7 +244,7 @@ def main():
         f.write("".join(f"    {{0x{BASE + a:X}ull, f_{BASE + a:x}}},\n" for a, _c in chosen))
         f.write(f"}};\nconst u32 rt_func_count = {len(chosen)};\n")
     harness = os.path.join(work, "functest.obj")
-    cc.compile_one(os.path.join(cc.RUNTIME, "functest.c"), harness)
+    cc.compile_one(os.path.join(cc.ROOT, "tests", "engine", "functest.c"), harness)
     exe = cc.link(cc.compile_many(sources + [table], jobs) + [harness], os.path.join(work, "functest.exe"))
 
     scratch_path = os.path.join(work, "scratch.bin")

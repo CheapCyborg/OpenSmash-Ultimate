@@ -38,7 +38,7 @@ class Headers(unittest.TestCase):
             src = str(ROOT / 'tools' / 'dev' / 'modswitchtest.c')
             if os.name == 'nt':
                 exe = os.path.join(d, 'modswitchtest.exe')
-                cmd = [COMPILER, '/nologo', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, src, '/Fe' + exe, '/Fo' + os.path.join(d, 'modswitchtest.obj'),
+                cmd = [COMPILER, '/nologo', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, src, '/Fe' + exe, '/Fo' + os.path.join(d, 'modswitchtest.obj'),
                        '/link', *cc.LINK_OPTIONS]
             else:
                 exe = os.path.join(d, 'modswitchtest')

@@ -1,4 +1,4 @@
-"""The settings folder (engine/hle_config.c, config_folder.h): config/ with its version.ini, made on the
+"""The settings folder (engine/core/hle_config.c, config_folder.h): config/ with its version.ini, made on the
 first start from WindowSmash's files in the port's folder and an ssbu-recomp install's in its build
 folder, once; and controllers.ini read in either port's schema (hle_pad.c), rewritten from
 ssbu-recomp's in this port's terms. Through tools/dev/configtest.c, on made-up folders: a new
@@ -116,7 +116,7 @@ SERVER = b'# the lobby (made up)\nlobby.example:39421\n'
 
 
 def build(folder):
-    srcs = ['tools/dev/configtest.c', 'engine/hle_config.c', 'engine/hle_settings.c']
+    srcs = ['tools/dev/configtest.c', 'engine/core/hle_config.c', 'engine/hle_settings.c']
     if os.name == 'nt':
         exe = os.path.join(folder, 'configtest.exe')
         cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, *srcs, '/Fe' + exe, '/Fo' + folder + os.sep,

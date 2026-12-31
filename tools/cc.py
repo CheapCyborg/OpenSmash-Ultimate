@@ -135,14 +135,14 @@ BASE_CFLAGS = base_cflags(ISA)
 # The game's stores mark what they write (tools/marks.py): in GAME_CFLAGS, and recomp.py's link adds it to CFLAGS for the runtime. Not in
 # CFLAGS itself: a small program of a few of the runtime's files (the tests') has no table for the marks.
 STORE_MARKS = ["/DSSBU_STORE_MARKS"] if marks.on() else []
-# Windows: no 32-byte moves in the game's and the runtime's code (engine/upper_halves.h: a page fault can lose the upper
+# Windows: no 32-byte moves in the game's and the runtime's code (engine/include/engine/upper_halves.h: a page fault can lose the upper
 # halves of the registers there). The second one: pairs and constants it joined into 32 bytes all the same. Not the codec
 # libraries', which write their own memory. SSBU_UPPER_HALVES=1: as before.
 NARROW = [] if sys.platform != "win32" or os.environ.get("SSBU_UPPER_HALVES", "0").strip() not in ("", "0") else ["/clang:-mprefer-vector-width=128", "/clang:-fno-slp-vectorize"]
 # The runtime's own: P and G2H (engine/rt_marks.h) give pointers to const, and one handed to what writes is an error. With -w clang says
 # nothing even of a warning made an error; -Wno-everything turns off the others alone. Not in the game's flags, which would compile it again.
 CONST_KEPT = ["-Wno-everything", "-Werror=incompatible-pointer-types-discards-qualifiers"]
-CFLAGS = [*(x for f in BASE_CFLAGS for x in (CONST_KEPT if f == "-w" else [f])), *NARROW, "/I", RUNTIME, "/I", os.path.join(ROOT, "third_party", "enet", "include")]
+CFLAGS = [*(x for f in BASE_CFLAGS for x in (CONST_KEPT if f == "-w" else [f])), *NARROW, "/I", RUNTIME, "/I", INTERFACE, "/I", os.path.join(ROOT, "third_party", "enet", "include")]
 # engine/cpu_check.c's: for any x64 processor, as it checks the processor before anything else runs
 CHECK_CFLAGS = [*base_cflags(isa.ANY), "/I", RUNTIME]
 # The generated C's flags: it includes recomp.h or module.h, which read none of the runtime's defines and

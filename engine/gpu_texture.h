@@ -1,6 +1,6 @@
 /* Maxwell texture headers and image layouts (see gpu_texture.c). */
 #pragma once
-#include "host.h"
+#include "core/host.h"
 #include <dxgiformat.h>
 
 #ifdef __APPLE__

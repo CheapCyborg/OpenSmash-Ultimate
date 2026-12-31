@@ -428,7 +428,7 @@ class ResolveHooks(unittest.TestCase):
         self.assertEqual(around(text, 'f_7100000100(c);'), ({'19', '30'}, {'0', '19', '30'}))
 
     def test_import_names_are_bound_as_the_loader_binds_them(self):
-        """The first of main, subsdk0 and sdk to export a name defines it (engine/host.c)."""
+        """The first of main, subsdk0 and sdk to export a name defines it (engine/core/host.c)."""
         sdk = recomp.MODULES['sdk']
         mods = {'main': types.SimpleNamespace(exports=[('a', 0x40, 0, 0x12, 1), ('shared', 0x80, 0, 0x12, 1)]),
                 'sdk': types.SimpleNamespace(exports=[('b', 0x1000, 0, 0x12, 1), ('shared', 0x2000, 0, 0x12, 1),

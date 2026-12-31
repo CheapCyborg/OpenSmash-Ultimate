@@ -28,7 +28,7 @@
  *                           > Netplay version writes it), whatever names the lobby; hosting is version 2.
  * With neither set the game stays offline, as before. */
 #pragma once
-#include "recomp.h"
+#include "include/engine/recomp.h"
 #include "net_backend.h"
 
 #define NET_SUBNET      0x0A0D0000u   /* 10.13.0.0 */

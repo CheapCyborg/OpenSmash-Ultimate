@@ -4,7 +4,7 @@
  * program, by its own limit, or by hand, and shader files go the same way. Then the note says ready and the match has gaps. */
 #ifndef GPU_VK_READY_H
 #define GPU_VK_READY_H
-#include "host.h"
+#include "core/host.h"
 
 enum { VK_READY_GONE, VK_READY_THERE, VK_READY_NO_FILE, VK_READY_NOT_ASKED };   /* (NOT_ASKED: no pipeline, or one that is left out on purpose) */
 enum { VK_READY_YES, VK_READY_DRIVER_LOST, VK_READY_FILES_LOST };

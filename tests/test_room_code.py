@@ -26,7 +26,7 @@ class RoomCodeTests(unittest.TestCase):
             src = str(ROOT / 'tools' / 'dev' / 'roomcodetest.c')
             if os.name == 'nt':
                 exe = os.path.join(d, 'roomcodetest.exe')
-                cmd = [COMPILER, '/nologo', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, src, '/Fe' + exe, '/Fo' + os.path.join(d, 'roomcodetest.obj'),
+                cmd = [COMPILER, '/nologo', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, src, '/Fe' + exe, '/Fo' + os.path.join(d, 'roomcodetest.obj'),
                        '/link', *cc.LINK_OPTIONS]
             else:
                 exe = os.path.join(d, 'roomcodetest')

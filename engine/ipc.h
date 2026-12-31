@@ -1,7 +1,7 @@
 /* Native system services: the server side of the console's IPC (HIPC transport, CMIF
  * command protocol), for the few services whose clients run as recompiled SDK code. */
 #pragma once
-#include "host.h"
+#include "core/host.h"
 
 typedef struct IpcBuffer { u64 addr, size; } IpcBuffer;
 typedef struct IpcObject IpcObject;

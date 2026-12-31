@@ -26,7 +26,7 @@ levels to build it at (the game's is O2; the synthetic mode also runs O0 by defa
 Floating-point results that differ only in NaN sign or payload (NaN on both sides, in the lanes
 of the result register at its lane width, both read from the disassembly) are "soft": reported,
 not counted as mismatches, unless --exact-nan. That also builds the native side with
-RT_EXACT_NAN=1, the x86 builds' NaN checks (engine/recomp.h), which arm64 builds leave out.
+RT_EXACT_NAN=1, the x86 builds' NaN checks (engine/include/engine/recomp.h), which arm64 builds leave out.
 --report writes the results as JSON.
 Exit code: 0 no mismatches, 1 mismatches, 3 no native toolchain on this machine.
 """
@@ -518,7 +518,7 @@ def toolchain(name=None):
             raise SystemExit(f"the macOS build targets arm64 Macs (this is {sys.platform} {machine})")
         tc = load_module("difftest_mac_toolchain", os.path.join(tools, "mac", "toolchain.py"))   # (SystemExit without the Command Line Tools)
         return Toolchain("Apple clang with tools/mac/toolchain.py's flags",
-                         lambda src, obj, opt: [tc.CLANG, "-c", opt, *tc.CFLAGS, "-I", cc.RUNTIME, src, "-o", obj],
+                         lambda src, obj, opt: [tc.CLANG, "-c", opt, *tc.CFLAGS, "-I", cc.INTERFACE, src, "-o", obj],
                          lambda objs, exe: [tc.CLANG, *tc.TARGET, *objs, "-o", exe],
                          {"O0": "-O0", "O1": "-O1", "O2": "-O2"})
     if name == "rosetta":
@@ -560,7 +560,7 @@ def write_sources(tests, lifter, work):
         f.write("".join(f"TestFn t_{i};\n" for i in range(len(tests))))
         f.write("TestFn *const t_funcs[] = {\n" + "".join(f"    t_{i},\n" for i in range(len(tests))) + "};\n")
         f.write(f"const u32 t_count = {len(tests)};\n")
-    return sources + [table, os.path.join(cc.RUNTIME, "difftest.c")]
+    return sources + [table, os.path.join(cc.ROOT, "tests", "engine", "difftest.c")]
 
 
 def build(tc, sources, work, level, jobs, defines=()):

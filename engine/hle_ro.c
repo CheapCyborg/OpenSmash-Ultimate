@@ -11,7 +11,7 @@
 #endif
 #include <stdio.h>
 
-#include "host.h"
+#include "core/host.h"
 
 typedef struct Module { u64 object; u32 state; u32 pad; u64 image, buffer; } Module;   /* nn::ro::Module */
 enum { STATE_LOADED = 1 };

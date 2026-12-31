@@ -32,7 +32,7 @@
 #define FS_TEST
 #include <stdarg.h>
 #include <string.h>
-#include "../../engine/host.h"
+#include "../../engine/core/host.h"
 
 /* sync_fails = 1: the next move onto a commit marker is made, then fails as a flush after it
  * would; marker_squat: just before the next move onto a commit marker, another process (as it

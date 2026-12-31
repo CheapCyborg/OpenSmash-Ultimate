@@ -1,6 +1,6 @@
-"""--game-dll (tools/game_dll.py, engine/game_dll.h): the game's modules linked into a library of their
+"""--game-dll (tools/game_dll.py, engine/include/engine/game_dll.h): the game's modules linked into a library of their
 own, which the runtime program loads at start. Here without a real build: the two files game_dll.py
-writes (from a made-up engine/, and from the real one, which engine/recomp.h and game_dll.h must
+writes (from a made-up engine/, and from the real one, which engine/include/engine/recomp.h and game_dll.h must
 agree with), the Windows build's runtime and link in that mode and without it (tools/recomp.py with
 tools/cc.py, the made-up compiler of test_objcache.py), the Linux build's (tools/linux/build_linux.py)
 and the macOS build's (tools/mac/build_mac.py, its toolchain stood in for), build_game.py's switch and
@@ -111,7 +111,7 @@ class Generated(unittest.TestCase):
 
     def test_the_programs_side(self):
         text = game_dll.funcs_text(self.runtime)
-        self.assertIn('#include "host.h"\n#include "game_dll.h"\n', text)
+        self.assertIn('#include "core/host.h"\n#include "game_dll.h"\n', text)
         rows = re.search(r'const RtGameFunc rt_game_funcs\[\] = \{\n(.*?)\};', text, re.S).group(1).splitlines()
         self.assertEqual(rows, [f'    {{"{n}", (RtGameFn *){n}, 0, 0}},' for n in CORE]
                          + ['    {"hle_wrap_7100001234", (RtGameFn *)hle_wrap_7100001234, 0x7100001234ull, &orig_7100001234},',
@@ -130,11 +130,11 @@ class RealRuntime(unittest.TestCase):
                          (sorted(recomp.hle_names()), sorted(recomp.hle_wraps()), sorted(recomp.hle_export_wraps())))
 
     def test_core_is_what_recomp_h_declares(self):
-        """Each CORE function is declared so in engine/recomp.h (rt_unwind_jumpto and rt_inline_hook, which the
+        """Each CORE function is declared so in engine/include/engine/recomp.h (rt_unwind_jumpto and rt_inline_hook, which the
         generated C declares itself, are defined so in the runtime), and recomp.h declares no other runtime function
         the C could call: one added there is one the library calls through a slot of its own (and RT_GAME_ABI changes
         with it)."""
-        header = (RUNTIME / 'recomp.h').read_text()
+        header = (RUNTIME / 'include/engine/recomp.h').read_text()
         own = {'rt_unwind_jumpto': 'hle_unwind.c', 'rt_inline_hook': 'hle_skyline.c'}   # (where each is defined)
         for name, head, _args in game_dll.CORE:
             for h in head if isinstance(head, tuple) else (head,):
@@ -166,12 +166,12 @@ class RealRuntime(unittest.TestCase):
         self.assertIn('    {"rt_inline_hook", (RtGameFn *)rt_inline_hook, 0, 0},\n', funcs)
 
     def test_the_header_names_what_the_builds_do(self):
-        header = (RUNTIME / 'game_dll.h').read_text()
+        header = (RUNTIME / 'include/engine/game_dll.h').read_text()
         self.assertIn(f'#define RT_GAME_ENTRY "{game_dll.ENTRY}"\n', header)
         for name in (game_dll.DLL, game_dll.SO, game_dll.DYLIB):
             self.assertIn(f'#define RT_GAME_LIBRARY "{name}"\n', header)
         self.assertGreaterEqual(game_dll.abi(str(RUNTIME)), 1)
-        self.assertIn(f'#ifdef {game_dll.DEFINE}\n', (RUNTIME / 'host.c').read_text())
+        self.assertIn(f'#ifdef {game_dll.DEFINE}\n', (RUNTIME / 'core/host.c').read_text())
 
     def test_the_real_runtimes_imports(self):
         every = game_dll.imports(RUNTIME)
@@ -682,8 +682,8 @@ class MacBuild(unittest.TestCase):
         for ns, extra in ((self.ns, ['-fvisibility-ms-compat']), (self.default, [])):
             mk = ns['STORE_MARKS_FLAGS']
             by_obj = {self.rel(j[1]): j for j in ns['game_jobs']()}
-            self.assertEqual(by_obj[os.path.join('main', 'g0001.o')][3], ['-I', str(ROOT / 'engine'), *mk, *extra])
-            self.assertEqual(by_obj[os.path.join('main', 'g0000.o')][3], ['-I', str(ROOT / 'engine'), *mk])
+            self.assertEqual(by_obj[os.path.join('main', 'g0001.o')][3], ['-I', ns['INTERFACE'], *mk, *extra])
+            self.assertEqual(by_obj[os.path.join('main', 'g0000.o')][3], ['-I', ns['INTERFACE'], *mk])
         runtime = {os.path.basename(j[0]): j[3] for j in self.ns['runtime_jobs']()}
         self.assertIn('-fvisibility-ms-compat', runtime['eh.cpp'])   # (the runtime's that throws)
         self.assertNotIn('-fvisibility-ms-compat', runtime['host.c'])
@@ -696,8 +696,8 @@ class MacBuild(unittest.TestCase):
         library = self.ns['library_sources']()
         mk = self.ns['STORE_MARKS_FLAGS']
         self.assertEqual([(os.path.basename(s), self.rel(o), f) for s, o, f in library],
-                         [('game_tables.c', os.path.join('game', 'game_tables.o'), ['-I', str(ROOT / 'engine'), *mk]),
-                          ('nro_table.c', os.path.join('game', 'nro_table.o'), ['-I', str(ROOT / 'engine'), *mk])])
+                         [('game_tables.c', os.path.join('game', 'game_tables.o'), ['-I', self.ns['INTERFACE'], *mk]),
+                          ('nro_table.c', os.path.join('game', 'nro_table.o'), ['-I', self.ns['INTERFACE'], *mk])])
         self.assertIn('rt_module_fighter', Path(library[1][0]).read_text())
         self.assertEqual(Path(library[0][0]).read_text(), game_dll.tables_text(str(ROOT / 'engine')))
         self.assertTrue({o for _s, o, _f in library} <= {j[1] for j in self.ns['runtime_jobs']()})
@@ -774,7 +774,7 @@ class BuildGame(unittest.TestCase):
         """On macOS (build_is_current's other checks are test_mac_build.py's): the program alone is current without the
         switch; with it, only with a library newer than what it is built from; and a library is not current without it."""
         dump = self.port / 'dump'
-        for n in ('engine/host.c', 'tools/recomp.py', 'tools/mac/build_mac.py', 'dump/exefs/main'):
+        for n in ('engine/core/host.c', 'tools/recomp.py', 'tools/mac/build_mac.py', 'dump/exefs/main'):
             made_up.write(self.port / n, '', age=100)
         exe = self.port / 'build-mac' / 'OpenSmash.app' / 'Contents' / 'MacOS' / 'ssbu'
         made_up.write(exe, 'program', age=0)   # (an empty one is no build)
@@ -823,7 +823,7 @@ class CompileCheck(unittest.TestCase):
         """A good pair of link lists: the program's the runtime's objects (and a generated one), the library's the
         modules' and its own tables'."""
         rt = check.runtime_folder(tree, host)
-        program = [os.path.join(rt, 'host.o'), os.path.join(rt, 'game_funcs.o')]
+        program = [os.path.join(rt, 'core' if host == 'macos' else '', 'host.o'), os.path.join(rt, 'game_funcs.o')]
         library = [os.path.join(rt if host == 'windows' else os.path.join(tree, 'elsewhere'), 'game_tables.o')]
         library += [os.path.join(check.module_folder(tree, host, m), 'g0000.o') for m in check.MODULES]
         return program, library
@@ -839,9 +839,9 @@ class CompileCheck(unittest.TestCase):
                                  [f"the program has g0000.o, which is not the runtime's (not in {check.runtime_folder(tree, host)}): "
                                   "the game's objects are the library's",
                                   f"the game's library has none of sdk's objects (in {check.module_folder(tree, host, 'sdk')})"])
-                host_o = os.path.join(check.runtime_folder(tree, host), 'host.o')
+                host_o = os.path.join(check.runtime_folder(tree, host), 'core' if host == 'macos' else '', 'host.o')
                 self.assertEqual(check.library_problems(check.RUNTIME, tree, host, program, library + [host_o]),
-                                 ["the game's library has host.c's object: it is linked without the runtime's "
+                                 ["the game's library has core/host.c's object: it is linked without the runtime's "
                                   "(tools/game_dll.py)"])
 
     def run_check(self, host, top, code=0, output=None, library=True):

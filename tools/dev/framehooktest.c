@@ -1,4 +1,4 @@
-/* The frame hooks (engine/frame_hooks.h, engine/hle_each_frame.c) with made-up handlers and a
+/* The frame hooks (engine/core/frame_hooks.h, engine/core/hle_each_frame.c) with made-up handlers and a
  * made-up game function behind each wrap: what runs with nothing registered, the order handlers
  * nest in, the arguments and results each one sees, the two points kept apart, the limits, a
  * registration made while a call runs, and registrations from several threads while the wraps run.
@@ -9,7 +9,7 @@
  *
  * Prints "<n> checks, 0 failed" and exits 0 when every check passes (tests/test_frame_hooks.py). */
 #include <stdio.h>
-#include "../../engine/hle_each_frame.c"
+#include "../../engine/core/hle_each_frame.c"
 #ifndef _WIN32
 #include <pthread.h>
 #endif

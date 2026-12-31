@@ -114,7 +114,7 @@ Not yet checked in a run:
 
 ## `SSBU_FIGHT_HASH`
 
-One line for each fighter at each of its fight frames, written to the file, or to the standard output with `1` ([`hle_fight_test.c`](../engine/hle_fight_test.c)). A fight frame is one call of the fighter's frame line, `lua2cpp::L2CFighterCommon::sys_line_system_control_fighter`, which the game runs for every fighter once a frame before its status scripts. The hook runs before that function, through its wrap by exported name ([`hle_each_frame.c`](../engine/hle_each_frame.c), the frame hooks that rollback shares), so it holds wherever `lua2cpp_common` is loaded. The line is written as the frame line starts, so it shows the state the previous frame left. A made-up line:
+One line for each fighter at each of its fight frames, written to the file, or to the standard output with `1` ([`hle_fight_test.c`](../engine/hle_fight_test.c)). A fight frame is one call of the fighter's frame line, `lua2cpp::L2CFighterCommon::sys_line_system_control_fighter`, which the game runs for every fighter once a frame before its status scripts. The hook runs before that function, through its wrap by exported name ([`hle_each_frame.c`](../engine/core/hle_each_frame.c), the frame hooks that rollback shares), so it holds wherever `lua2cpp_common` is loaded. The line is written as the frame line starts, so it shows the state the previous frame left. A made-up line:
 
 ```text
 F 1200 e 0 st 1a mot 7fb997a80 mf 41200000 x c1a40000 y 00000000 dmg 41a80000 rngcalls 3124 rng 5e1d02a7 H 3c41f0a2d7b1e9c4  (-20.500 0.000 frame 10.00 21.00%)
@@ -138,7 +138,7 @@ Not yet checked in a run:
 - that the frame line is wrapped: hash lines appear from the first battle frame;
 - that the entry id is found (the log's `FIGHTER_INSTANCE_WORK_ID_INT_ENTRY_ID is` line) and that `e` is 0 for player 1 and 1 for player 2. The mangled name of `lib::lua_bind_get_value<int>` was written by hand, not read from the game;
 - that position, damage and status change as the fight goes;
-- that the generators' address (`SCRIPT_RNG_ROOT` in [`game_addr.h`](../engine/game_addr.h)) leads to 9 generators whose call counts go up in a fight;
+- that the generators' address (`SCRIPT_RNG_ROOT` in [`game_addr.h`](../engine/core/game_addr.h)) leads to 9 generators whose call counts go up in a fight;
 - what the hook costs at normal speed.
 
 ## `SSBU_DETERMINISTIC`
@@ -146,7 +146,7 @@ Not yet checked in a run:
 Three things make two runs of a fight differ even with the same input. This switch removes each of them ([`hle_fight_test.c`](../engine/hle_fight_test.c)):
 
 - **The script random generators** are set to a fixed state at the first battle frame: ssbu-recomp's numbers, with every call count 0. Whatever happened in the menus, the fight starts from the same random numbers. With them the game's global generator (at the match set-up and at the fight's first frame) and the stage's own seed and history, from which a stage that changes picks its changes. The rollback loop mode (`SSBU_RB_NET=loop`) also presses nothing in the first 12 logic frames. One thing stays with the clock: on a loaded PC a fight's first logic frame can be a double one (`fight starts at logic frame 2` in the log): such a run differs from frame 0, repeat it.
-- **No extra logic frames.** At the end of each frame, the game's graphics module compares the game's refresh count with the count at the last frame, and reports the difference as dropped refreshes. The game then runs that many extra logic frames on the same pad sample. How many depends on when the game's counting thread ran, which is wall time. The hook on that function (`FRAME_END` in [`game_addr.h`](../engine/game_addr.h)) clears the report after each call, for the whole run.
+- **No extra logic frames.** At the end of each frame, the game's graphics module compares the game's refresh count with the count at the last frame, and reports the difference as dropped refreshes. The game then runs that many extra logic frames on the same pad sample. How many depends on when the game's counting thread ran, which is wall time. The hook on that function (`FRAME_END` in [`game_addr.h`](../engine/core/game_addr.h)) clears the report after each call, for the whole run.
 - **`SSBU_SEQ` counts fight frames.** From the first battle frame on, each poll of player 1 moves the sequence on by the number of fight frames the first fighter has run since the last poll. That can be 0, 1 or more. A step then lands on the same fight frame in every run. After the fight (the game's ready-go flag cleared), each poll is one step again until the next fight.
 
 `SSBU_DET_OFF=<mask>` turns parts off, to see which of them a difference comes from: 1 leaves the generators alone, 2 keeps counting polls, and 4 leaves the dropped refreshes. `SSBU_DETERMINISTIC=0` is the same as unset. ssbu-recomp also seeded the generators from an online match's agreed seed; that is online play, and it is not ported.
@@ -164,7 +164,7 @@ Not yet checked in a run:
 
 Where the game seeds its random numbers from the clock or from random bytes, they come from n instead ([`hle_fight_test.c`](../engine/hle_fight_test.c)). Any value that is not empty turns it on, `0` too. n is read by `strtoull` (`0x` for hex), and a value that is not a number counts as 0.
 
-- **Clock reads.** ssbu-recomp found four clock reads whose results the game turns into Mersenne-twister seeds: two of the tick count and two of the time of day. `CLOCK_READ_1` to `CLOCK_READ_4` in [`game_addr.h`](../engine/game_addr.h) are their return addresses. There, `nn::os::GetSystemTick` and its C name `nnosGetSystemTick` (each wrapped by its exported name) give 0x123456789, and the time of day (`hle_env.c`) gives 1700000000. If the SDK has the two names on one function, that function gets both wraps, one inside the other, and they answer alike. Every other clock read is untouched. The log says the first time each of the four gave its constant.
+- **Clock reads.** ssbu-recomp found four clock reads whose results the game turns into Mersenne-twister seeds: two of the tick count and two of the time of day. `CLOCK_READ_1` to `CLOCK_READ_4` in [`game_addr.h`](../engine/core/game_addr.h) are their return addresses. There, `nn::os::GetSystemTick` and its C name `nnosGetSystemTick` (each wrapped by its exported name) give 0x123456789, and the time of day (`hle_env.c`) gives 1700000000. If the SDK has the two names on one function, that function gets both wraps, one inside the other, and they answer alike. Every other clock read is untouched. The log says the first time each of the four gave its constant.
 - **Random bytes.** `nn::os::GenerateRandomBytes` (wrapped by its exported name) and `nn::crypto::GenerateCryptographicallyRandomBytes` (`hle_offline.c`) fill their buffers from a splitmix64 stream that starts from n, as ssbu-recomp's did. The log lists the first 16 calls.
 - **The kernel's entropy** (`svcGetInfo` 11, in `kernel.c`) is a function of n and the sub-id. That part is OpenSmash's own: here the SDK's code runs as the game's, where ssbu-recomp replaced those SDK functions.
 
@@ -178,7 +178,7 @@ Not yet checked in a run:
 
 ## `SSBU_DEBUG_MATCH`
 
-Sets the fighters, stage and rules of the match, whatever the menus chose ([`hle_fight_test.c`](../engine/hle_fight_test.c)). The menus still have to be walked to the fight, with `SSBU_SEQ`: they only confirm. When *Ready to fight* is confirmed, the game builds each player's record of the match from that player's choice on the select screen (`PLAYER_RECORD_BUILDER` in [`game_addr.h`](../engine/game_addr.h)). The hook changes the choice just before the game's function runs, so the record and everything that follows from it are the game's own work. The stage choice is changed at the same time, when player 1's record is built.
+Sets the fighters, stage and rules of the match, whatever the menus chose ([`hle_fight_test.c`](../engine/hle_fight_test.c)). The menus still have to be walked to the fight, with `SSBU_SEQ`: they only confirm. When *Ready to fight* is confirmed, the game builds each player's record of the match from that player's choice on the select screen (`PLAYER_RECORD_BUILDER` in [`game_addr.h`](../engine/core/game_addr.h)). The hook changes the choice just before the game's function runs, so the record and everything that follows from it are the game's own work. The stage choice is changed at the same time, when player 1's record is built.
 
 Settings are separated by commas. A setting left out keeps what the menus chose. Set but empty (`SSBU_DEBUG_MATCH=`), it is off, as every switch here is.
 
@@ -208,7 +208,7 @@ What ssbu-recomp measured (`ssbu-recomp/tests/DEBUG_MODE.md`): three matches set
 Not yet checked in a run:
 
 - that the log has a record line for each player, and a ready-go line with the fighters, stage and rules asked for;
-- that the stage choice and the match block are where ssbu-recomp found them, in 13.0.5 (`STAGE_CHOICES`, `STAGE_CHOICE_INDEX`, `STAGE_HAZARDS` and `MATCH_BLOCK` in [`game_addr.h`](../engine/game_addr.h));
+- that the stage choice and the match block are where ssbu-recomp found them, in 13.0.5 (`STAGE_CHOICES`, `STAGE_CHOICE_INDEX`, `STAGE_HAZARDS` and `MATCH_BLOCK` in [`game_addr.h`](../engine/core/game_addr.h));
 - players 3 and 4, a list of several matches, `items` and `hazards`.
 
 ## `SSBU_DEBUG_END`
@@ -449,7 +449,7 @@ If they differ, the first differing line says at which fight frame and in which 
 
 ## The code
 
-[`game_addr.h`](../engine/game_addr.h) has the game addresses that the fight switches use, for 13.0.5. Each has the 13.0.4 address it came from beside it, and `tests/test_game_addr.py` checks them against ssbu-recomp's table. [`input_seq.h`](../engine/input_seq.h) has the steps hook and the marks. [`fight_test.h`](../engine/fight_test.h) has the fight switches' logic and [`hle_fight_test.c`](../engine/hle_fight_test.c) their hooks. The frame line and the frame end are wrapped in [`hle_each_frame.c`](../engine/hle_each_frame.c), whose frame hooks ([`frame_hooks.h`](../engine/frame_hooks.h)) `hle_fight_test.c` registers on, as rollback will. [`tools/dev/testruntest.c`](../tools/dev/testruntest.c) checks the parser, the step machine, the arithmetic of the speed and the movie count, and the address mapping. [`fighttest.c`](../tools/dev/fighttest.c) checks the fight switches' logic, and [`fightruntest.c`](../tools/dev/fightruntest.c) runs their hooks on made-up guest memory. [`tools/mac/shimtest.c`](../tools/mac/shimtest.c) checks the kernel's entropy (`svcGetInfo` 11) on its made-up game, with `SSBU_FIXED_SEED` and without.
+[`game_addr.h`](../engine/core/game_addr.h) has the game addresses that the fight switches use, for 13.0.5. Each has the 13.0.4 address it came from beside it, and `tests/test_game_addr.py` checks them against ssbu-recomp's table. [`input_seq.h`](../engine/input_seq.h) has the steps hook and the marks. [`fight_test.h`](../engine/fight_test.h) has the fight switches' logic and [`hle_fight_test.c`](../engine/hle_fight_test.c) their hooks. The frame line and the frame end are wrapped in [`hle_each_frame.c`](../engine/core/hle_each_frame.c), whose frame hooks ([`frame_hooks.h`](../engine/core/frame_hooks.h)) `hle_fight_test.c` registers on, as rollback will. [`tools/dev/testruntest.c`](../tools/dev/testruntest.c) checks the parser, the step machine, the arithmetic of the speed and the movie count, and the address mapping. [`fighttest.c`](../tools/dev/fighttest.c) checks the fight switches' logic, and [`fightruntest.c`](../tools/dev/fightruntest.c) runs their hooks on made-up guest memory. [`tools/mac/shimtest.c`](../tools/mac/shimtest.c) checks the kernel's entropy (`svcGetInfo` 11) on its made-up game, with `SSBU_FIXED_SEED` and without.
 
 None of the six hooks has a code signature yet. By address: `HLE_WRAP(71038701e0)` (`FRAME_END`) and `HLE_WRAP(71017880c0)` (`PLAYER_RECORD_BUILDER`); `python tools/recomp.py wrap-sig dump/exefs/main <address>` prints the line to put above each, from the game. By exported name: the fighters' frame line, `_ZN7lua2cpp16L2CFighterCommon31sys_line_system_control_fighterEv` (`python tools/recomp.py wrap-sig dump/nro/<lua2cpp_common's .nro> <name>`), and in the SDK `_ZN2nn2os13GetSystemTickEv`, `nnosGetSystemTick` and `_ZN2nn2os19GenerateRandomBytesEPvm` (`python tools/recomp.py wrap-sig dump/exefs/sdk <name>`). `tests/test_wrap_signature.py` lists all six as waiting until then.
 

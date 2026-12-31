@@ -1,5 +1,5 @@
 """Memory ordering of the lifted code (tools/lift.py) on the host: litmus tests, threads running guest
-programs whose orderings the Arm ARM forbids, on engine/recomp.h's lda / sta / cas helpers and the
+programs whose orderings the Arm ARM forbids, on engine/include/engine/recomp.h's lda / sta / cas helpers and the
 fence the lifter emits for dmb / dsb. The instruction words are listed here, each named.
 
   MP    message passing: str data; stlr flag || ldar flag; ldr data - the flag seen, the data must be

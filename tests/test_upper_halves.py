@@ -1,4 +1,4 @@
-"""Windows: nothing that writes the game's memory keeps data in the upper halves of ymm0-15 (engine/upper_halves.h). A page
+"""Windows: nothing that writes the game's memory keeps data in the upper halves of ymm0-15 (engine/include/engine/upper_halves.h). A page
 fault's handler here looks at the very instruction that faulted, as the rollback's page handler gets it: with the mend no copy or
 fill of the C library's, and none the compiler makes with the game's flags, is a 32-byte one; without it they are, so the test
 would see one. And the bytes come out right both ways. No game."""
@@ -106,7 +106,7 @@ class UpperHalves(unittest.TestCase):
         self.assertEqual(cc.GAME_NARROW, [*cc.NARROW, '/clang:-fno-vectorize'])
         self.assertEqual([f for f in cc.GAME_CFLAGS if f in cc.GAME_NARROW], cc.GAME_NARROW)
         self.assertEqual([f for f in cc.CFLAGS if f in cc.GAME_NARROW], cc.NARROW)
-        self.assertIn('#include "upper_halves.h"\n', (ROOT / 'engine' / 'host.c').read_text(encoding='utf-8'))
+        self.assertIn('#include "upper_halves.h"\n', (ROOT / 'engine' / 'core/host.c').read_text(encoding='utf-8'))
         self.assertIn('#include "upper_halves.h"', game_dll.tables_text(str(ROOT / 'engine')))
 
     @unittest.skipUnless(cc.ISA == 'avx2', 'a build for AVX2')

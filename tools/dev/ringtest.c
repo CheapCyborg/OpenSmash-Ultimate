@@ -32,7 +32,7 @@
 #include <stdarg.h>
 #include "../../engine/kernel.c"
 #include "../../engine/hle_rollback_ring.c"
-#include "../../engine/clock.h"
+#include "../../engine/core/clock.h"
 #ifndef _WIN32
 #include <signal.h>
 #endif

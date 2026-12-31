@@ -1,5 +1,5 @@
 """Before a release, on Windows: does the game's C, as clang compiled it, use a 32-byte register anywhere? It must not
-(engine/upper_halves.h): a page fault can lose the upper halves, so a value kept in one over a write to the game's memory can
+(engine/include/engine/upper_halves.h): a page fault can lose the upper halves, so a value kept in one over a write to the game's memory can
 come back wrong. Every ymm counts, not only those kept over a write: the flags (tools/cc.py, GAME_NARROW) leave none, and a
 rule without exceptions needs no reading of the code's paths. A player's install never runs this.
 

@@ -1,5 +1,5 @@
 #pragma once
-#include "host.h"
+#include "core/host.h"
 #include <string.h>
 
 typedef struct ModAssetPayload { const u8 *bytes; u32 size; } ModAssetPayload;

@@ -20,7 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "host.h"
+#include "core/host.h"
 
 int skyline_fighter_kind(const char *name);   /* (hle_skyline.c) */
 

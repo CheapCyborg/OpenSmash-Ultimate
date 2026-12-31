@@ -18,7 +18,7 @@
  *     does not answer at all given up on in seconds, not TCP's 75;
  *   - the profiler: every thread's stack (named from ssbu.syms beside the program), a sampling
  *     report, the hitch log.
- * Built with -DSHIMTEST_HOST and the loader and kernel (engine/host.c, kernel.c, hle_hooks.c, linux/upnp.c),
+ * Built with -DSHIMTEST_HOST and the loader and kernel (engine/core/host.c, kernel.c, hle_hooks.c, linux/upnp.c),
  * it also starts a made-up game in a child process the way the game starts (guest window,
  * modules mapped at guest addresses, kernel areas, the guest main thread), checks its memory
  * and system calls, and lets it crash on purpose: the crash report must name the guest
@@ -30,7 +30,7 @@
  *   S="engine/linux/win32.c engine/macos/memory.c engine/macos/fiber.c engine/macos/fiber_arm64.S
  *      engine/macos/platform.c engine/macos/profile.c"
  *   mkdir -p build-mac/shimtest
- *   clang $F -Dmain=rt_host_main -c engine/host.c -o build-mac/shimtest/host.o
+ *   clang $F -Dmain=rt_host_main -c engine/core/host.c -o build-mac/shimtest/host.o
  *   clang $F -DSHIMTEST_HOST tools/mac/shimtest.c build-mac/shimtest/host.o engine/kernel.c engine/hle_hooks.c \
  *       engine/linux/upnp.c $S -o build-mac/shimtest/shimtest
  *   nm -n --defined-only build-mac/shimtest/shimtest > build-mac/shimtest/ssbu.syms   (the profiler's names)
@@ -1291,10 +1291,10 @@ static void test_profiler(void) {
 
 /* ---- the loader and kernel, on a made-up game (-DSHIMTEST_HOST) -------------------------- */
 #ifdef SHIMTEST_HOST
-#include "host.h"
+#include "core/host.h"
 #include "fight_test.h"   /* (SSBU_FIXED_SEED's entropy) */
 
-int rt_host_main(int argc, char **argv);   /* (engine/host.c's main, renamed) */
+int rt_host_main(int argc, char **argv);   /* (engine/core/host.c's main, renamed) */
 u64 rt_guest_copy(const void *data, size_t size);
 DWORD kernel_lock_owner(void);
 
@@ -1632,7 +1632,7 @@ static void test_host(void) {
 
 int main(int argc, char **argv) {
 #ifdef SHIMTEST_HOST
-    if (argc > 2 && !strcmp(argv[1], "--host")) {   /* (the child: the game, through engine/host.c's main) */
+    if (argc > 2 && !strcmp(argv[1], "--host")) {   /* (the child: the game, through engine/core/host.c's main) */
         char *args[] = {argv[0], argv[2], argv[3], argv[4], NULL};
         return rt_host_main(argc - 1, args);
     }

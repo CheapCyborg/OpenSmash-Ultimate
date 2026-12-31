@@ -5,7 +5,7 @@
  * cost 1.6 GB of memory and 1.7 s of each start: it asks the driver for one as it is drawn (gpu_vk_ask.h). */
 #ifndef GPU_VK_COMPUTED_H
 #define GPU_VK_COMPUTED_H
-#include "host.h"
+#include "core/host.h"
 
 typedef struct VkComputed {
     u8 *records;   /* (malloc's) */

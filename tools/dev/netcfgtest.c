@@ -11,7 +11,7 @@
 #include "../../engine/net_relay.c"
 #include "../../engine/net_region.c"
 #include "../../engine/hle_settings.c"
-#include "../../engine/hle_config.c"
+#include "../../engine/core/hle_config.c"
 
 #pragma comment(lib, "ws2_32.lib")
 #pragma comment(lib, "iphlpapi.lib")

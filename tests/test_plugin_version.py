@@ -52,7 +52,7 @@ class PluginVersion(unittest.TestCase):
 
     def test_wiring(self):
         sky = (ROOT / 'engine' / 'hle_skyline.c').read_text(encoding='utf-8')
-        host = (ROOT / 'engine' / 'host.c').read_text(encoding='utf-8')
+        host = (ROOT / 'engine' / 'core/host.c').read_text(encoding='utf-8')
         self.assertIn('getenv("SSBU_PLUGIN_VERSION_WARN")', sky)
         self.assertIn("on = !(e && *e == '0')", sky)
         hook = sky[sky.index('HLE(A64HookFunction) {'):]

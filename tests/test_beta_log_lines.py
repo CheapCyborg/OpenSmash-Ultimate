@@ -25,11 +25,13 @@ def lists():
 
 
 def printed():
-    for name in sorted(os.listdir(RUNTIME)):
-        if name.endswith((".c", ".cpp", ".h", ".mm", ".m")):
-            with open(os.path.join(RUNTIME, name), encoding="utf-8", errors="replace") as f:
-                for m in PRINT.finditer(f.read()):
-                    yield name, m.group(1)
+    for folder, dirs, names in os.walk(RUNTIME):
+        dirs[:] = [d for d in dirs if d not in ("linux", "macos", "metal", "posix")]   # (never looked at: linux/power_profile.c's [power] is in no list)
+        for name in sorted(names):
+            if name.endswith((".c", ".cpp", ".h", ".mm", ".m")):
+                with open(os.path.join(folder, name), encoding="utf-8", errors="replace") as f:
+                    for m in PRINT.finditer(f.read()):
+                        yield name, m.group(1)
 
 
 class BetaLogLines(unittest.TestCase):

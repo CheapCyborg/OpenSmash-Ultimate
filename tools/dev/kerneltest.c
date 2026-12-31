@@ -50,7 +50,7 @@ void rb_thread_record(void *kthread) { (void)kthread; }   /* (hle_rb_state.c: SS
 void *rb_thread_ended(void) { return 0; }                 /* (hle_rb_state.c: a thread's record) */
 volatile LONG rb_vi_point;                    /* (hle_rb_core.c: the display buffer was handed out; kernel.c asks) */
 void rb_wait_point(Cpu *c) { (void)c; }
-#include "../../engine/clock.h"
+#include "../../engine/core/clock.h"
 
 /* ---- what kernel.c needs from the rest of the runtime ---------------------------------- */
 int rt_trace;

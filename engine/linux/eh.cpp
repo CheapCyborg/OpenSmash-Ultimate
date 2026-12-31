@@ -8,7 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#include "recomp.h"
+#include "include/engine/recomp.h"
 
 namespace std {   /* (no C++ library headers in this build: just what is needed) */
 typedef void (*terminate_handler)();

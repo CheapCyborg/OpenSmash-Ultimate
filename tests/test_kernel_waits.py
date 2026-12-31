@@ -40,7 +40,7 @@ def build(folder):
         exe = os.path.join(folder, 'waittest.exe')
         # (as cc.link links the game: kernel_init reserves the guest's areas at fixed addresses, and with
         # high-entropy ASLR Windows can put a heap or a thread stack there first)
-        cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, src, '/Fe' + exe, '/Fo' + os.path.join(folder, 'waittest.obj'),
+        cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, src, '/Fe' + exe, '/Fo' + os.path.join(folder, 'waittest.obj'),
                '/link', *cc.LINK_OPTIONS, '/HIGHENTROPYVA:NO']
     else:
         exe = os.path.join(folder, 'waittest')

@@ -21,7 +21,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "host.h"
+#include "core/host.h"
 #include "mastery_tag.h"
 #include "net_discord.h"
 

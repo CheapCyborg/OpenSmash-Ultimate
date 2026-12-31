@@ -53,7 +53,7 @@ def build(work, tag, sources, objs, jobs):
     """compile sources (paths) with the game's flags at /O2, link them with objs and the functest harness."""
     harness = os.path.join(work, "functest.obj")
     if not os.path.exists(harness):
-        cc.compile_one(os.path.join(cc.RUNTIME, "functest.c"), harness)
+        cc.compile_one(os.path.join(cc.ROOT, "tests", "engine", "functest.c"), harness)
     compiled = cc.compile_many(sources, jobs)
     return cc.link(compiled + objs + [harness], os.path.join(work, f"{tag}.exe"))
 

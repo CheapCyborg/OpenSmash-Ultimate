@@ -36,7 +36,7 @@ class ExitCodeTests(unittest.TestCase):
 
     def test_the_games_own_code(self):
         for script in ("run.sh", "run-offline.sh"):
-            for code in (0, 1, 3, 5, 6):   # (closed; a missing file; it stopped itself; it crashed: engine/host.c)
+            for code in (0, 1, 3, 5, 6):   # (closed; a missing file; it stopped itself; it crashed: engine/core/host.c)
                 with self.subTest(script=script, code=code):
                     got, said, log = self.run_game(f'echo "the game: $*"; echo "to stderr" >&2; exit {code}', script, args=("--trace",))
                     self.assertEqual(got, code)

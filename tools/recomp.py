@@ -41,7 +41,7 @@ name has a native implementation - `HLE(name)` in engine/*.c - is emitted as a f
 it, so the replacement is reached by every caller, including direct calls inside the module.
 tools/hooks.txt lists functions whose callers' whole register state a hook needs (hook_list),
 and the hookable ones, which every caller reaches through a slot a hook can take over
-(engine/hookable.h). When it has an exact-callee or a hookable function, build reads main,
+(engine/include/engine/hookable.h). When it has an exact-callee or a hookable function, build reads main,
 subsdk0 and sdk from --exefs (dump/exefs if not given) for the names other modules reach it by
 (hook_imports).
 """
@@ -404,7 +404,7 @@ def hook_list(path=None):
     return found
 
 
-# The modules loaded at start, in the order engine/host.c publishes their exports
+# The modules loaded at start, in the order engine/core/host.c publishes their exports
 BOOT_MODULES = ("main", "subsdk0", "sdk")
 
 
@@ -417,7 +417,7 @@ def hook_imports(mods, graphs=None):
     stubs are exact-callees too (resolve_hooks); and a module's stub joining its tail calls can
     bring in more of its exports, so this goes round until nothing more is added.
 
-    The first of main, subsdk0 and sdk to export a name defines it (engine/host.c
+    The first of main, subsdk0 and sdk to export a name defines it (engine/core/host.c
     publish_exports). The NROs come later and define only names none of those does, each the
     first of them loaded, so their exports are not followed here. mods: name -> nso.Module;
     graphs: name -> (stub_symbols, tail_graph) of main, subsdk0 and sdk (by default
@@ -542,7 +542,7 @@ def resolve_hooks(mod, base, sizes, name, entries=None, imports=None, native=())
 
 def hookables(base, setjmp=()):
     """This module's hookable functions of tools/hooks.txt (offsets), each reached only through
-    its slot (lift.Lifter.entry; engine/hookable.h). resolve_hooks checks they are functions.
+    its slot (lift.Lifter.entry; engine/include/engine/hookable.h). resolve_hooks checks they are functions.
     A call to setjmp becomes the host's setjmp (setjmp_targets), which no slot could stand in
     for, so listing one stops the build."""
     found = {a - base for kind, a in hook_list() if kind == "hookable" and module_base(a) == base}
@@ -1885,7 +1885,7 @@ def link(dirs, exe, rt_dir=None, steps=None):
         if reason:
             why[reason] += 1
             jobs.setdefault(None if flags is None else tuple(flags), []).append((src, obj, opt))
-    # (the runtime has the marks' table, tools/marks.py, when the game's stores set them; with GAME_DLL it loads the library: engine/host.c)
+    # (the runtime has the marks' table, tools/marks.py, when the game's stores set them; with GAME_DLL it loads the library: engine/core/host.c)
     more = [*cc.STORE_MARKS, *(["/D" + game_dll.DEFINE] if GAME_DLL else [])]
     rt_flags = [*cc.CFLAGS, *more] if more else None
     # (the processor check is for any x64 processor: it runs before the rest, source_inventory.OWN_FLAGS)
@@ -1903,13 +1903,13 @@ def link(dirs, exe, rt_dir=None, steps=None):
     # Native implementations by name, for symbols no module defines.
     names = sorted(hle_names())
     table = os.path.join(rt_dir, "hle_table.c")
-    write_if_changed(table, '#include "host.h"\n\n' + "".join(f"GuestFn hle_{n};\n" for n in names)
+    write_if_changed(table, '#include "core/host.h"\n\n' + "".join(f"GuestFn hle_{n};\n" for n in names)
                      + "const HleEntry hle_table[] = {\n" + "".join(f'    {{"{n}", hle_{n}}},\n' for n in names)
                      + f"    {{0, 0}}\n}};\nconst u32 hle_count = {len(names)};\n")
     want(table, table[:-2] + ".obj", "/O1", rt_flags)
     # The run-time loadable modules (NROs) linked in, for nn::ro to find by build id.
     # A mod's own plugin is not one of them: it is translated once into build/plugins/<name>.dll
-    # and loaded at start (engine/host.c). ARCropolis, Smashline and the CSK Collection stay here.
+    # and loaded at start (engine/core/host.c). ARCropolis, Smashline and the CSK Collection stay here.
     skip = plugin_modules() - standard_plugins()
     def mod_plugin(d):
         return os.path.basename(os.path.dirname(os.path.normpath(d))) == "nro" and os.path.basename(os.path.normpath(d)) in skip

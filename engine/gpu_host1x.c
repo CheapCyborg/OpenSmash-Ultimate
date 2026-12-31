@@ -19,7 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "host.h"
+#include "core/host.h"
 #include "gpu.h"
 #include "gpu_vp9.h"
 #include "gpu_h264.h"

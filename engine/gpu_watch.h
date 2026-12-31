@@ -4,7 +4,7 @@
  * Not drawing: any back end behind gpu_backend.h uses the same stamps (macOS' Metal back end keeps
  * its own copy). */
 #pragma once
-#include "host.h"
+#include "core/host.h"
 
 /* The write watch keeps one bit a page of the alias area, and a query that resets it takes the
  * news from everyone else watching that page. Textures, kept constant buffers, compute inputs

@@ -2,7 +2,7 @@
 #pragma once
 #include <windows.h>
 
-#include "module.h"
+#include "include/engine/module.h"
 #include "rt_marks.h"
 
 /* ---- guest address space ---------------------------------------------------------

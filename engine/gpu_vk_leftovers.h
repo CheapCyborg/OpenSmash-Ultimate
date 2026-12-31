@@ -16,7 +16,7 @@
 #include <errno.h>
 #include <signal.h>
 #endif
-#include "find_files.h"
+#include "core/find_files.h"
 
 #define LEFTOVER_MIN_AGE_S 600
 

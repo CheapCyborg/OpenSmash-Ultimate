@@ -1,11 +1,11 @@
 /* engine/hle_fight_test.c on a made-up game (docs/TESTING-RUNS.md): its wraps and hooks called
- * as the game would call them (the frame line's and the frame end's through engine/hle_each_frame.c,
+ * as the game would call them (the frame line's and the frame end's through engine/core/hle_each_frame.c,
  * the frame hooks' wraps), with the runtime's calls stubbed here and made-up guest memory
  * mapped at the game addresses it reads (game_addr.h), as the runtime maps the game. The getters
  * answer from made-up fighters. macOS and Linux (the runtime's POSIX headers); not Windows.
  *
  *   clang -pthread -I engine/macos/include -I engine/linux/include -I runtime tools/dev/fightruntest.c \
- *         engine/hle_fight_test.c engine/hle_each_frame.c -o fightruntest && ./fightruntest unset
+ *         engine/hle_fight_test.c engine/core/hle_each_frame.c -o fightruntest && ./fightruntest unset
  *
  * One scenario a run, its switches set by the caller (tests/test_fight_test.py): unset, hash,
  * stdout, det, off, match, list, seed, race, end. Prints "<n> checks, 0 failed" (and the numbers the test works
@@ -18,8 +18,8 @@
 #include <sys/mman.h>
 #include <unistd.h>
 
-#include "host.h"
-#include "game_addr.h"
+#include "core/host.h"
+#include "core/game_addr.h"
 #include "fight_test.h"
 #include "input_seq.h"
 #include "pad.h"

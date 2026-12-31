@@ -1,5 +1,5 @@
 """Check that each hookable function of tools/hooks.txt is reached only through its slot
-(engine/hookable.h): in the generated C, and in an object compiled from it.
+(engine/include/engine/hookable.h): in the generated C, and in an object compiled from it.
 
 Usage: hook_inline_check.py <module C dir>... [--obj <object dir>]...
 
@@ -19,7 +19,7 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-HEADER = os.path.join(ROOT, "engine", "hookable.h")
+HEADER = os.path.join(ROOT, "engine", "include/engine/hookable.h")
 
 
 def names(addr):
@@ -100,7 +100,7 @@ def check_c(files, hookables, whole=True):
 
 
 def check_header(text=None):
-    """Problems with engine/hookable.h's promises: RT_HOOKABLE keeps the function out of line on
+    """Problems with engine/include/engine/hookable.h's promises: RT_HOOKABLE keeps the function out of line on
     every platform, and on Windows in a section of its own (not a COMDAT, which /OPT:ICF could
     fold); RT_HOOK loads the slot with acquire."""
     if text is None:

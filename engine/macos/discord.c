@@ -15,7 +15,7 @@
  * fighter's battle object (app::sv_battle_object::kind) - on that guest thread, its registers
  * kept, then makes the call it wrapped. Calls into the game made here go to the functions
  * themselves, not the wrappers. */
-#include "host.h"
+#include "core/host.h"
 #include <errno.h>
 #include <pthread.h>
 #include <stdio.h>

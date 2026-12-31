@@ -45,7 +45,9 @@ def stub_toolchain(runtime=ROOT / 'engine', sdl3_dir=ROOT / 'deps' / 'SDL3'):
     tc.TARGET = ['-arch', 'arm64', '-mmacosx-version-min=14.0', '-isysroot', '/sdk']
     tc.CFLAGS = tc.TARGET + ['-mcpu=apple-m1', '-ffp-contract=off', '-w']
     tc.CXXFLAGS = ['-x', 'c++', '-std=gnu++20', '-fexceptions']
-    tc.MIN_MACOS, tc.REPO, tc.RUNTIME, tc.INTERFACE = '14.0', str(ROOT), str(runtime), str(runtime)
+    tc.MIN_MACOS, tc.REPO, tc.RUNTIME = '14.0', str(ROOT), str(runtime)
+    own = Path(runtime) / 'include' / 'engine'
+    tc.INTERFACE = str(own if own.is_dir() else runtime)
     tc.SDL3_DIR, tc.SDL3_FRAMEWORK = str(sdl3_dir), str(Path(sdl3_dir) / 'SDL3.framework')
     tc.compile_each = lambda jobs, n=16, extra=(): []
     tc.run = lambda cmd: (0, '')
@@ -197,7 +199,7 @@ class BuildMacTests(unittest.TestCase):
         self.assertEqual(self.ns['EXE'], str(out / 'OpenSmash.app' / 'Contents' / 'MacOS' / 'ssbu'))
         inc = self.ns['RUNTIME_INCLUDES']
         self.assertEqual(inc, ['-I', str(ROOT / 'engine' / 'macos' / 'include'), '-I', str(ROOT / 'engine' / 'linux' / 'include'),
-                               '-I', str(ROOT / 'engine'), '-I', str(out / 'gen'), '-F', str(ROOT / 'deps' / 'SDL3'),
+                               '-I', str(ROOT / 'engine'), '-I', self.ns['INTERFACE'], '-I', str(out / 'gen'), '-F', str(ROOT / 'deps' / 'SDL3'),
                                '-I', str(ROOT / 'third_party' / 'libvpx')])
         self.assertEqual(self.ns['RUNTIME_DEFINES'], ['-DSSBU_HAVE_OPUS', '-DSSBU_HAVE_VPX', '-DSSBU_HAVE_SDL3', '-DSSBU_STORE_MARKS'])
 
@@ -224,7 +226,7 @@ class BuildMacTests(unittest.TestCase):
         self.assertEqual(wrapper.read_text(), '#include "recomp.h"\nextern "C" {\n#include "%s"\n}\n'
                          % (self.tree / 'build' / 'main' / 'g0001.c'))
         for j in by_obj.values():
-            self.assertEqual(j[3], ['-I', str(ROOT / 'engine'), '-DSSBU_STORE_MARKS'])
+            self.assertEqual(j[3], ['-I', self.ns['INTERFACE'], '-DSSBU_STORE_MARKS'])
 
     def compile(self, jobs, ns=None):
         """The jobs as compile_all does them, the compiler stood in for: each object written (an
@@ -581,7 +583,7 @@ class BuildMacOnMacTests(unittest.TestCase):
               '__attribute__((visibility("default"))) extern const int ssbu_store_marks;\nconst int ssbu_store_marks = 1;\n')   # (tools/game_dll.py)
         write(top / 'landing.c', 'int landing_made_up;\n')
         objs = {}
-        for name, src in (('main', top / 'main.c'), ('commit', ROOT / 'engine' / 'hle_build_commit.c'), ('game', top / 'game.c'),
+        for name, src in (('main', top / 'main.c'), ('commit', ROOT / 'engine' / 'core/hle_build_commit.c'), ('game', top / 'game.c'),
                           ('landing', top / 'landing.c')):
             objs[name] = str(top / (name + '.o'))
             code, out = self.tc.run([self.tc.CLANG, '-c', *self.tc.CFLAGS, str(src), '-o', objs[name]])
@@ -795,8 +797,8 @@ class TestProgramTests(unittest.TestCase):
             shim = ['engine/linux/win32.c', 'engine/macos/memory.c', 'engine/macos/fiber.c', 'engine/macos/fiber_arm64.S',
                     'engine/macos/platform.c', 'engine/macos/profile.c']
             host, exe = os.path.join(tmp, 'host.o'), os.path.join(tmp, 'shimtest')
-            self.build(*f, '-Dmain=rt_host_main', '-c', 'engine/host.c', '-o', host)
-            self.build(*f, '-DSHIMTEST_HOST', 'tools/mac/shimtest.c', host, 'engine/kernel.c', 'engine/hle_hooks.c', 'engine/hle_build_commit.c',
+            self.build(*f, '-Dmain=rt_host_main', '-c', 'engine/core/host.c', '-o', host)
+            self.build(*f, '-DSHIMTEST_HOST', 'tools/mac/shimtest.c', host, 'engine/kernel.c', 'engine/hle_hooks.c', 'engine/core/hle_build_commit.c',
                        'engine/gpu_h264.c', 'engine/linux/upnp.c', *shim, '-o', exe)
             with open(os.path.join(tmp, 'ssbu.syms'), 'w') as syms:   # (the profiler's names)
                 subprocess.run(['nm', '-n', '--defined-only', exe], stdout=syms, check=True)
@@ -938,7 +940,7 @@ class BuildOnMacTests(unittest.TestCase):
 
     def test_build_is_current(self):
         port = self.port
-        for n in ('engine/host.c', 'engine/linux/win32.c', 'engine/linux/include/windows.h', 'engine/macos/window.m',
+        for n in ('engine/core/host.c', 'engine/linux/win32.c', 'engine/linux/include/windows.h', 'engine/macos/window.m',
                   'engine/macos/include/dxgiformat.h', 'tools/recomp.py', 'tools/mac/build_mac.py', 'tools/mac/make_overlay_font.m'):
             write(port / n)
         old = time.time() - 100
@@ -1057,7 +1059,7 @@ class BuildGameMacTests(unittest.TestCase):
         self.assertEqual(flags[:2], ['-I', tmp])
         sources = {os.path.relpath(j[0], ROOT / 'engine') for j in jobs}
         self.assertIn(os.path.join('macos', 'gpu_metal.m'), sources)
-        self.assertIn('host.c', sources)
+        self.assertIn(os.path.join('core', 'host.c'), sources)
         self.assertFalse([n for n in sources if n.endswith('.S')])
         self.assertIn('-fsyntax-only', extra)
         self.assertIn('The Command Line Tools (macOS SDK 15.4: /sdk) cannot compile the game\'s runtime', str(e.exception))

@@ -5,7 +5,7 @@
  * pointers (on macOS, RT_MEMBASE above: P() and H2G()), so the host's own (vectorised) functions
  * do the same work. memcpy is memmove: the same result wherever the guest's would be defined,
  * and no surprise where it isn't. */
-#include "host.h"
+#include "core/host.h"
 
 HLE(memcpy) { memmove(G2W(c->x[0], (size_t)c->x[2]), P(const void, c->x[1]), (size_t)c->x[2]); }
 HLE(memmove) { memmove(G2W(c->x[0], (size_t)c->x[2]), P(const void, c->x[1]), (size_t)c->x[2]); }

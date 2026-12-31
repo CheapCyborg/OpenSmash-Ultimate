@@ -1,6 +1,6 @@
 /* State shared between the GPU device layer (hle_nv.c) and the GPU back end (gpu.c). */
 #pragma once
-#include "host.h"
+#include "core/host.h"
 
 #define NVMAP_MAX 65536
 #define SYNCPT_MAX 192

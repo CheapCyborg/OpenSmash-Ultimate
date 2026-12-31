@@ -17,8 +17,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#include "host.h"
-#include "language.h"     /* (the save's text language) */
+#include "core/host.h"
+#include "core/language.h"     /* (the save's text language) */
 #include "mod_refresh.h"
 
 #ifndef _WIN32   /* (the save journal's few calls Windows has no stand-in for in engine/linux) */
@@ -1032,7 +1032,7 @@ static const char *data_root(char *out, size_t n, const char *leaf) {   /* nativ
  * always did, and says so in the log; with SSBU_FS_LOCK_STRICT=1 nothing is done without it: the
  * mount fails, Commit fails and a decided commit waits (another process may be applying it). One
  * process mounts a save once. */
-#include "host_open.h"
+#include "core/host_open.h"
 #define SHARE_ALL (FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)   /* (a commit can move a file someone reads) */
 #define JOURNAL_FORMAT "ssbu-save-journal 1"   /* the journal's first line */
 #ifndef ERROR_SHARING_VIOLATION

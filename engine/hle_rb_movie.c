@@ -24,8 +24,8 @@
  *
  * Both frames are part of a state (hle_rb_movie.h). Without that, a prepare_movie of a frame run on a wrong guess while a movie played
  * stayed after the load that took its frame back: start_at was -1 on that PC alone, and there the movie never ended by the rule. */
-#include "host.h"
-#include "frame_hooks.h"
+#include "core/host.h"
+#include "core/frame_hooks.h"
 #include "hle_rb_movie.h"
 #include <stdio.h>
 #include <stdlib.h>

@@ -1,5 +1,5 @@
 """The runtime/game split (--game-dll): the game's modules linked into a library of their own,
-which the runtime program loads at start (engine/game_dll.h, engine/host.c), rather than into
+which the runtime program loads at start (engine/include/engine/game_dll.h, engine/core/host.c), rather than into
 the program. The program is then the runtime alone, which can be built once, and a player's PC
 compiles and links only the game. build_game.py --game-dll hands the switch to tools/recomp.py
 (Windows: ssbu_game.dll beside build/ssbu.exe), tools/linux/build_linux.py (ssbu_game.so beside
@@ -21,13 +21,13 @@ import re
 
 import marks
 
-DEFINE = "SSBU_GAME_DLL"   # (the program's runtime is compiled with it: engine/host.c loads the library)
+DEFINE = "SSBU_GAME_DLL"   # (the program's runtime is compiled with it: engine/core/host.c loads the library)
 ENTRY = "rt_game_tables"
-DLL, SO, DYLIB = "ssbu_game.dll", "ssbu_game.so", "ssbu_game.dylib"   # (engine/game_dll.h's RT_GAME_LIBRARY)
+DLL, SO, DYLIB = "ssbu_game.dll", "ssbu_game.so", "ssbu_game.dylib"   # (engine/include/engine/game_dll.h's RT_GAME_LIBRARY)
 TABLES, FUNCS = "game_tables.c", "game_funcs.c"
 
 # The runtime functions the generated C calls besides the HLE(...) and HLE_WRAP(...) ones, as
-# engine/recomp.h declares them (tools/lift.py writes the calls; rt_unwind_jumpto is the native
+# engine/include/engine/recomp.h declares them (tools/lift.py writes the calls; rt_unwind_jumpto is the native
 # form of libunwind's jumpto, tools/recomp.py; rt_inline_hook runs a Skyline plugin's inline hook,
 # engine/hle_skyline.c - those two the generated C declares itself): (name, head of the library's
 # function, its arguments). rt_eh_filter's first parameter is the host exception's, which differs on Windows.
@@ -46,7 +46,7 @@ CORE = (
     ("rt_plugin_patches_on", "int rt_plugin_patches_on(void)", ""),
     ("rt_inline_hook", "void rt_inline_hook(Cpu *c, u64 at)", "c, at"),
 )
-MISSING = "wrapped guest function missing from this build's modules"   # (engine/host.c rt_wrap_missing's words)
+MISSING = "wrapped guest function missing from this build's modules"   # (engine/core/host.c rt_wrap_missing's words)
 
 
 def runtime_functions(runtime):
@@ -76,14 +76,14 @@ def _call(head, slot, args):
 
 
 def tables_text(runtime, game_id="", kind_room=-1):
-    """game_tables.c, the library's side (see the top of this file and engine/game_dll.h). game_id: tools/build/identity.py's.
+    """game_tables.c, the library's side (see the top of this file and engine/include/engine/game_dll.h). game_id: tools/build/identity.py's.
     kind_room: tools/recomp.py main_kind_room's."""
     _names, addresses, _exported = runtime_functions(runtime)
     every = imports(runtime)
     core = {name: (head, args) for name, head, args in CORE}
-    out = ["/* The game library's side of its interface with the runtime program (engine/game_dll.h), written by\n"
+    out = ["/* The game library's side of its interface with the runtime program (engine/include/engine/game_dll.h), written by\n"
            " * tools/game_dll.py from the runtime's sources: each runtime function the game's C calls is one here that\n"
-           " * calls the program's through a slot engine/host.c fills by its name. */\n",
+           " * calls the program's through a slot engine/core/host.c fills by its name. */\n",
            '#include "game_dll.h"\n'
            '#ifdef _WIN32\n#include "upper_halves.h"   /* (this library has its own C library) */\n#endif\n\n',
            f"static RtGameFn *rt_game_slots[{len(every)}];\n"]
@@ -116,7 +116,7 @@ def tables_text(runtime, game_id="", kind_room=-1):
                + "    {0, 0}\n};\n\n")
     if os.environ.get("SSBU_BUILD_COMMIT_CHECK", "1").strip() != "0":
         out.append("/* The commit this library was linked from: tools/build_commit.py writes it over the 40 '?' right after the\n"
-                   " * link (SSBU_BUILD_COMMIT_CHECK); the program says it at start (engine/hle_build_commit.c). */\n"
+                   " * link (SSBU_BUILD_COMMIT_CHECK); the program says it at start (engine/core/hle_build_commit.c). */\n"
                    'RT_GAME_EXPORT volatile const char rt_game_build_commit[] = "SSBU-BUILD-COMMIT:' + "?" * 40 + '";\n\n')
     if marks.on():
         out.append("/* The game's stores mark what they write (recomp.h rt_mark): the runtime asks for this name. */\nRT_GAME_EXPORT const int ssbu_store_marks = 1;\n\n")
@@ -132,12 +132,12 @@ def tables_text(runtime, game_id="", kind_room=-1):
 
 
 def funcs_text(runtime, game_id=""):
-    """game_funcs.c, the program's side (see the top of this file and engine/game_dll.h). game_id: as tables_text's."""
+    """game_funcs.c, the program's side (see the top of this file and engine/include/engine/game_dll.h). game_id: as tables_text's."""
     _names, addresses, exported = runtime_functions(runtime)
-    out = ["/* The runtime program's side of its interface with the game library (engine/game_dll.h), written by\n"
+    out = ["/* The runtime program's side of its interface with the game library (engine/include/engine/game_dll.h), written by\n"
            " * tools/game_dll.py from the runtime's sources: the runtime functions the library calls, by name (the HLE ones\n"
-           " * are hle_table's), and each HLE_WRAP's original, which the library has: engine/host.c fills its slot. */\n",
-           '#include "host.h"\n#include "game_dll.h"\n\n',
+           " * are hle_table's), and each HLE_WRAP's original, which the library has: engine/core/host.c fills its slot. */\n",
+           '#include "core/host.h"\n#include "game_dll.h"\n\n',
            "GuestFn rt_unwind_jumpto, rt_wrap_missing;\nvoid rt_inline_hook(Cpu *c, u64 at);\n"]
     out += [f"GuestFn hle_wrap_{a:x};\n" for a in addresses]
     out += [f"void hle_wrap_{n}(Cpu *c, GuestFn *orig);\n" for n in exported]
@@ -152,6 +152,6 @@ def funcs_text(runtime, game_id=""):
 
 
 def abi(runtime):
-    """RT_GAME_ABI, as engine/game_dll.h has it."""
-    with open(os.path.join(runtime, "game_dll.h"), encoding="utf-8") as f:
+    """RT_GAME_ABI, as engine/include/engine/game_dll.h has it."""
+    with open(os.path.join(runtime, "include/engine/game_dll.h"), encoding="utf-8") as f:
         return int(re.search(r"^#define RT_GAME_ABI (\d+)$", f.read(), re.M).group(1))

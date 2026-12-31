@@ -10,7 +10,7 @@
  * enough for stores close together, and for one across two blocks. Compiled code sets it after its stores, before any call. Stores
  * at SP plus a constant set none: a stack's pages are compared whole. */
 #pragma once
-#include "recomp.h"
+#include "include/engine/recomp.h"
 
 #ifdef SSBU_STORE_MARKS   /* (recomp.h has the table's place and what a mark covers) */
 #if !defined(_WIN32) && !defined(__linux__) && !defined(__APPLE__)

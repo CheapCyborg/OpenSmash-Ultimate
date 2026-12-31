@@ -7,7 +7,7 @@ same made-up registers as the Mac's: the C as the Mac's clang builds it (-O2, th
 
   occx86.py [--seed N] [--count N] [--states N] [--work <dir>] [--o0] [--raw]
      --o0: the C of both at -O0 too
-     --raw: x86's own NaNs as well, engine/recomp.h's corrections off: every instruction the two processors do not agree on
+     --raw: x86's own NaNs as well, engine/include/engine/recomp.h's corrections off: every instruction the two processors do not agree on
 
 Prints, an instruction a line, those where any two differ, with an example. (A Windows build's cold functions are made by
 tools/occ_opt.c, which tools/dev/occcheck.py compares with the C.)"""

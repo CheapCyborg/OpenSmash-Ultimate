@@ -1,4 +1,4 @@
-"""A crash on a thread whose stack cannot be walked still gives a whole report (engine/host.c crash_report): the guest frames, the other
+"""A crash on a thread whose stack cannot be walked still gives a whole report (engine/core/host.c crash_report): the guest frames, the other
 threads and the minidump. host.c's own report, walk, fault handler and minidump helper; what the game would add is a line each."""
 from pathlib import Path
 import os
@@ -65,7 +65,7 @@ int main(int argc, char **argv) {
 @unittest.skipUnless(os.name == "nt" and os.path.exists(cc.CLANG), "Windows' crash report")
 class BrokenStackTests(unittest.TestCase):
     def test_report(self):
-        source = (ROOT / "engine" / "host.c").read_text(encoding="utf-8")
+        source = (ROOT / "engine" / "core/host.c").read_text(encoding="utf-8")
 
         def part(first, last):
             at = source.index(first)

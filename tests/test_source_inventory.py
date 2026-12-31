@@ -61,7 +61,7 @@ class TheRules(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
         self.rt = Path(self.folder.name) / "engine"
-        for rel, body in {"host.c": "HLE(nnMain)\n", "._host.c": "HLE(junk)\n", "smoke.c": "HLE(test_only)\n",
+        for rel, body in {"host.c": "HLE(nnMain)\n", "._host.c": "HLE(junk)\n",
                           "rollback/session.c": "HLE_WRAP(7100001000)\nHLE_WRAP_EXPORT(late)\n", "ranked/session.c": "HLE(ranked_one)\n",
                           "ranked/rule.h": "", "ranked/policy/verdict.c": "HLE_WRAP_EXPORT(early)\n  HLE(not_at_line_start)\n",
                           "gfx/linux/window.c": "HLE(platform_only)\n", "gfx/d3d11/linux/dxvk.c": "", "gfx/d3d11/draw.c": "", "posix/win32.c": "", "macos/fiber.c": "", "macos/fiber.S": "",
@@ -82,7 +82,6 @@ class TheRules(unittest.TestCase):
         self.assertEqual([r for r in inv.sources(str(self.rt), "macos") if r.startswith("macos/")], ["macos/fiber.S", "macos/fiber.c"])
         for target in inv.TARGETS:
             self.assertNotIn("posix/include/x.c", inv.sources(str(self.rt), target))
-            self.assertNotIn("smoke.c", inv.sources(str(self.rt), target))
 
     def test_two_sources_of_one_name_have_two_objects(self):
         objects = inv.objects(inv.sources(str(self.rt), "macos"))
@@ -94,7 +93,7 @@ class TheRules(unittest.TestCase):
 
     def test_a_function_in_a_subfolder_is_the_games(self):
         names, addresses, exported, exporting = inv.game_functions(str(self.rt))
-        self.assertEqual(names, ["nnMain", "ranked_one"])   # (not the test's, the platform's own, ._*'s or one not at a line's start)
+        self.assertEqual(names, ["nnMain", "ranked_one"])   # (not the platform's own, ._*'s or one not at a line's start)
         self.assertEqual(addresses, [0x7100001000])
         self.assertEqual(exported, ["early", "late"])
         self.assertEqual(exporting, ["rollback/session.c", "ranked/policy/verdict.c"])   # (by name, not by folder)

@@ -48,7 +48,7 @@ def generated(isa):
     """The engine's generated sources: {name: text}."""
     import game_dll
     names = source_inventory.game_functions(RUNTIME)[0]
-    return {"hle_table.c": '#include "host.h"\n\n' + "".join(f"GuestFn hle_{n};\n" for n in names)
+    return {"hle_table.c": '#include "core/host.h"\n\n' + "".join(f"GuestFn hle_{n};\n" for n in names)
             + "const HleEntry hle_table[] = {\n" + "".join(f'    {{"{n}", hle_{n}}},\n' for n in names)
             + f"    {{0, 0}}\n}};\nconst u32 hle_count = {len(names)};\n",
             game_dll.FUNCS: game_dll.funcs_text(RUNTIME, identity.of(isa))}

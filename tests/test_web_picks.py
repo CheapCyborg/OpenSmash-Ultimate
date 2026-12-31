@@ -59,7 +59,7 @@ class WebPicksTests(unittest.TestCase):
         src = [str(ROOT / 'tools' / 'dev' / 'webpickstest.c'), str(ROOT / 'engine' / 'hle_web_picks.c')]
         if os.name == 'nt':
             cls.exe = os.path.join(cls.dir, 'webpickstest.exe')
-            cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, *src, '/Fe' + cls.exe, '/Fo' + cls.dir + os.sep,
+            cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, *src, '/Fe' + cls.exe, '/Fo' + cls.dir + os.sep,
                    '/link', *cc.LINK_OPTIONS]
         else:
             cls.exe = os.path.join(cls.dir, 'webpickstest')

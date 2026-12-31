@@ -1,4 +1,4 @@
-"""The sleep behind the guest's svcSleepThread (engine/sleep.h) through tools/dev/sleeptest.c, built with
+"""The sleep behind the guest's svcSleepThread (engine/core/sleep.h) through tools/dev/sleeptest.c, built with
 the platform's compiler and run: never shorter than asked, a sleep of 200 us well under the
 millisecond it used to be rounded up to, and SSBU_SLEEP=ms bringing the whole milliseconds back.
 Windows: clang-cl (skipped without it); Linux: clang; macOS (arm64, as the port): clang, with
@@ -34,7 +34,7 @@ def build(out):
     """The command that builds sleeptest into the folder `out`, and the program it makes."""
     if os.name == 'nt':
         exe = os.path.join(out, 'sleeptest.exe')
-        return [cc.CLANG, '/nologo', '/O2', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, str(SRC), '/Fe' + exe,
+        return [cc.CLANG, '/nologo', '/O2', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, str(SRC), '/Fe' + exe,
                 '/Fo' + os.path.join(out, 'sleeptest.obj'), '/link', *cc.LINK_OPTIONS], exe
     exe = os.path.join(out, 'sleeptest')
     if sys.platform == 'darwin':

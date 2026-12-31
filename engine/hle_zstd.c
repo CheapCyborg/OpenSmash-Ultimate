@@ -8,7 +8,7 @@
  * tree (literals: raw / RLE / 4-stream Huffman, the FSE / Huffman table builders, the sequences) is most of the CPU of
  * the game's file loading thread at a match load and the decompression part of the boot.
  *
- * The hook replaces that ONE function with the same function of zstd 1.3.5 compiled natively (engine/zstd135, BSD
+ * The hook replaces that ONE function with the same function of zstd 1.3.5 compiled natively (engine/third_party/zstd135, BSD
  * licence, its .c files renamed .inc, unchanged but for one marked line: see ZSTDN_DEFAULT_DTABLE). Why this level:
  *  - all its state is the game's DCtx in guest memory (no host state between calls): a rollback state taken or put
  *    back between two calls has the decoder with it, as before;
@@ -26,7 +26,7 @@
  * and the native one on the same snapshot of the DCtx + destination window and compares the return value and every
  * byte; a mismatch is logged and the lifted result is kept. A "[zstd]" line every 4096 calls counts them.
  *
- * zstd is (c) Yann Collet, Facebook, Inc., BSD licence (engine/zstd135/LICENSE; the files keep their headers). */
+ * zstd is (c) Yann Collet, Facebook, Inc., BSD licence (engine/third_party/zstd135/LICENSE; the files keep their headers). */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -36,7 +36,7 @@
 #else
 #include <time.h>
 #endif
-#include "host.h"
+#include "core/host.h"
 
 /* ---------------------------------------------------------------- zstd 1.3.5, decompression side only, one unit */
 static const void *zstdn_guest_table(const void *t);
@@ -51,13 +51,13 @@ static const void *zstdn_guest_table(const void *t);
 #pragma clang diagnostic ignored "-Wsign-compare"
 #pragma clang diagnostic ignored "-Wimplicit-fallthrough"
 #endif
-#include "zstd135/error_private.inc"
-#include "zstd135/entropy_common.inc"
-#include "zstd135/fse_decompress.inc"
-#include "zstd135/zstd_common.inc"
-#include "zstd135/xxhash.inc"
-#include "zstd135/huf_decompress.inc"
-#include "zstd135/zstd_decompress.inc"
+#include "third_party/zstd135/error_private.inc"
+#include "third_party/zstd135/entropy_common.inc"
+#include "third_party/zstd135/fse_decompress.inc"
+#include "third_party/zstd135/zstd_common.inc"
+#include "third_party/zstd135/xxhash.inc"
+#include "third_party/zstd135/huf_decompress.inc"
+#include "third_party/zstd135/zstd_decompress.inc"
 #if defined(__clang__)
 #pragma clang diagnostic pop
 #endif

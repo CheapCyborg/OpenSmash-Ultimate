@@ -6,7 +6,7 @@
  * triggers 0..32767. On macOS macos/gcadapter.c reads the Wii U adapter (through libusb: with
  * GCAdapterDriver holding it, SDL can't); on Linux there is nothing here: SDL reads them. */
 #pragma once
-#include "host.h"
+#include "core/host.h"
 
 enum { PADUSB_PORTS = 12 };   /* (three adapters, or adapters and controllers) */
 enum {   /* PadUsbState.buttons */

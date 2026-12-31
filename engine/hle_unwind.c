@@ -11,7 +11,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 
-#include "host.h"
+#include "core/host.h"
 
 #define RT_EH_CODE 0xE0E4C5A0u
 

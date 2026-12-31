@@ -26,7 +26,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname((os.path.realpath if os.name == "nt" else os.path.abspath)(__file__)))
 ENGINE = os.path.join(ROOT, "engine")
 # The headers the game's generated C is compiled with (tools/build/identity.py INTERFACE): its include folder
-INTERFACE = ENGINE
+INTERFACE = os.path.join(ENGINE, "include", "engine")
 SOURCES = (".c", ".m", ".mm", ".cpp", ".S")
 HEADERS = (".h", ".inc")
 TARGETS = ("windows", "linux", "macos")
@@ -41,17 +41,11 @@ FOLDER_TARGETS = {"windows": ("windows",), "linux": ("linux", "macos"), "macos":
                   "metal": ("macos",)}
 HEADER_ONLY_FOLDER = "include"
 
-# Sources no program has: each is built by its own test tool (tools/dev/runtime_compile_check.py TESTS).
-TESTS = {"difftest.c": "the lifter's differential test: tools/dev/difftest.py builds it with the instructions' C",
-         "functest.c": "the whole-function test: tools/dev/functest.py builds it with functions lifted from the game",
-         "smoke.c": "a first end-to-end test: tools/dev/smoke.ps1 builds it with a function from the game"}
 # What each system's program is built without on purpose, and why.
 LEFT_OUT = {
-    "windows": TESTS,
-    "linux": {**TESTS,
-              "debug_profile.c": "Windows' profiler: linux/profile.c is Linux's"},
-    "macos": {**TESTS,
-              "cpu_check.c": "the x86-64 processor check (CPUID): the Mac program is arm64",
+    "windows": {},
+    "linux": {"debug_profile.c": "Windows' profiler: linux/profile.c is Linux's"},
+    "macos": {"cpu_check.c": "the x86-64 processor check (CPUID): the Mac program is arm64",
               "debug_profile.c": "Windows' profiler: macos/profile.c is macOS's",
               "gpu_backend.c": "the back ends' table (Direct3D 11, Vulkan): macos/gpu_metal.m is macOS's only one",
               "gpu_d3d11.c": "the Direct3D 11 renderer: macos/gpu_metal.m is macOS's",
@@ -104,11 +98,11 @@ def sources(runtime, target):
 
 
 def shared_sources(runtime):
-    """The sources that belong to no one system and are no test: where the game's functions are. In the order of
+    """The sources that belong to no one system: where the game's functions are. In the order of
     their names, whatever folder each is in: the order the exported wraps are nested in follows it
     (tools/recomp.py runtime_wraps), and a move must not change the game's code."""
     return sorted((rel for rel in files(runtime, SOURCES)
-                   if rel not in TESTS and HEADER_ONLY_FOLDER not in rel.split("/")[:-1] and shared(rel)),
+                   if HEADER_ONLY_FOLDER not in rel.split("/")[:-1] and shared(rel)),
                   key=lambda rel: (rel.rpartition("/")[2], rel))
 
 

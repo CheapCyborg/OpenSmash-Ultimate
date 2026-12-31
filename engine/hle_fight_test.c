@@ -20,9 +20,9 @@
 #include <stdio.h>
 
 #include "fight_test.h"
-#include "frame_hooks.h"
-#include "game_addr.h"
-#include "host.h"
+#include "core/frame_hooks.h"
+#include "core/game_addr.h"
+#include "core/host.h"
 #include "input_seq.h"
 #include "pad.h"
 #include "perf_fight.h"

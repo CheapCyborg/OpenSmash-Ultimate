@@ -3,7 +3,7 @@ tools/dev/netv3test.c (the client with no game around it, driven line by line), 
 lobby (the lobby server, on 127.0.0.1 with free ports: tests/netproto.py), the lobby as it was before version 3, a
 private room's relay in another netv3test, and a fake lobby that checks every byte: without
 SSBU_NET_PROTOCOL the client's packets are version 2's, as before; with SSBU_NET_PROTOCOL=3 its JOIN
-says the simulation version (engine/sim_version.h) and a mod set of none, two games of one key meet
+says the simulation version (engine/core/sim_version.h) and a mod set of none, two games of one key meet
 (matchmaking, direct connections in version 3) and games of another simulation version or of
 version 2 don't, the room browser says why a room can't be joined, and a lobby or relay of version 2
 gets the game in version 2. Made-up data only, loopback only; waits are for conditions.
@@ -46,7 +46,7 @@ if os.name == 'nt':
 else:
     HAVE_CLANG = shutil.which('clang') is not None and platform.machine() in (('arm64',) if sys.platform == 'darwin' else ('x86_64', 'AMD64'))
 
-SIM = int(re.search(r'#define SIM_VERSION (\d+)u', (ROOT / 'engine' / 'sim_version.h').read_text()).group(1))
+SIM = int(re.search(r'#define SIM_VERSION (\d+)u', (ROOT / 'engine' / 'core/sim_version.h').read_text()).group(1))
 V2_TAIL = b'WS' + struct.pack('>I', SIM) + b'\0'   # (a JOIN of version 2's end: this game's simulation version, a mod set of none)
 CLIENT_LEVEL = int(re.search(r'(?m)^#define NET_CLIENT_LEVEL (\d+)', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'engine', 'net.h')).read()).group(1))
 CV = b'CV' + struct.pack('>H', CLIENT_LEVEL)   # (every JOIN's last block: the online level, engine/net.h NET_CLIENT_LEVEL; lobbies before it ignore it)

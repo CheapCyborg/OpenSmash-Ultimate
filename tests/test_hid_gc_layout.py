@@ -101,7 +101,7 @@ int main(void) {
             src.write_text(harness)
             command = [compiler, '-std=c11', '-Wall', '-Wextra', '-Werror', str(src), '-o', str(exe)]
             if ours:
-                command = [cc.CLANG, *cc.LINK_FLAGS, *cc.BASE_CFLAGS, str(src), '/Fe' + str(exe), '/Fo' + str(exe) + '.obj',
+                command = [cc.CLANG, *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, str(src), '/Fe' + str(exe), '/Fo' + str(exe) + '.obj',
                            '/link', *cc.LINK_OPTIONS]
             build = subprocess.run(command, capture_output=True, text=True)
             if build.returncode:

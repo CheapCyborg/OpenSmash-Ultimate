@@ -42,11 +42,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#include "config_folder.h"
+#include "core/config_folder.h"
 #include "display.h"
 #include "gpu_menu.h"
-#include "host.h"
-#include "testrun.h"
+#include "core/host.h"
+#include "core/testrun.h"
 #include <wchar.h>
 #ifndef __APPLE__
 #include <dxgi.h>

@@ -34,7 +34,7 @@ def build(folder):
     if os.name == 'nt':
         exe = os.path.join(folder, 'ringtest.exe')
         # (kernel_init reserves the guest's areas at fixed addresses: no high-entropy ASLR, as maptest)
-        cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, src, '/Fe' + exe, '/Fo' + os.path.join(folder, 'ringtest.obj'),
+        cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, src, '/Fe' + exe, '/Fo' + os.path.join(folder, 'ringtest.obj'),
                '/link', *cc.LINK_OPTIONS, '/HIGHENTROPYVA:NO']
     else:
         exe = os.path.join(folder, 'ringtest')

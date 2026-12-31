@@ -9,7 +9,7 @@
  * Exact build ID, names, old values of edited vectors, bounded structures, and unambiguous
  * watched-file ownership are required before calling the guest setter.
  */
-#include "host.h"
+#include "core/host.h"
 #include "mod_material.h"
 #include <stdio.h>
 #include <stdlib.h>

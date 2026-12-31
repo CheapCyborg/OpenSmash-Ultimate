@@ -35,7 +35,7 @@ def build(folder, dirsync=False):
     src = str(ROOT / 'tools' / 'dev' / 'fstest.c')
     if os.name == 'nt':
         exe = os.path.join(folder, 'fstest.exe')
-        cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, src, '/Fe' + exe, '/Fo' + os.path.join(folder, 'fstest.obj'),
+        cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, src, '/Fe' + exe, '/Fo' + os.path.join(folder, 'fstest.obj'),
                '/link', *cc.LINK_OPTIONS]
     else:
         exe = os.path.join(folder, 'fstest_dirsync' if dirsync else 'fstest')

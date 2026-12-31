@@ -36,7 +36,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "host.h"
+#include "core/host.h"
 
 static int elite_game(void) {
     static int game = -1;

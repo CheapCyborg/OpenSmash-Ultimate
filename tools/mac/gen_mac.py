@@ -36,6 +36,7 @@ import lift  # noqa: E402
 import marks  # noqa: E402
 import nan_ops  # noqa: E402
 import occ_build  # noqa: E402
+import source_inventory  # noqa: E402
 
 VAR = "SSBU_OCC_MAC"   # (SSBU_OCC as this was started with: recomp.py's build_all sets that one to 0 for the C alone)
 STORE = "SSBU_OCC_MAC_STORE"   # (generate_all's word to its processes: the objects are stored compressed)
@@ -131,7 +132,7 @@ def tools_digest():
     if os.path.exists(UNTESTED):
         with open(UNTESTED, "rb") as f:
             h.update(f.read().replace(b"\r\n", b"\n"))
-    h.update(objcache.digest_files(objcache.header_files(os.path.join(os.path.dirname(TOOLS), "engine"), "recomp.h")).encode())
+    h.update(objcache.digest_files(objcache.header_files(source_inventory.INTERFACE, "recomp.h")).encode())
     return h.hexdigest()[:16]
 
 

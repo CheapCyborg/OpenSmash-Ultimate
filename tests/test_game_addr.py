@@ -1,4 +1,4 @@
-"""engine/game_addr.h: every 13.0.5 address in it is what ssbu-recomp's GA() gives for the 13.0.4
+"""engine/core/game_addr.h: every 13.0.5 address in it is what ssbu-recomp's GA() gives for the 13.0.4
 address beside it. GA()'s rule and its table of code addresses are read from
 ssbu-recomp/runtime/hostrt.c (and GUEST_BASE from hostrt.h), so a row typed wrong, or a code address
 that table does not have, fails here. No game files: the addresses are the only data."""
@@ -7,7 +7,7 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parent.parent
-HEADER = ROOT / 'engine' / 'game_addr.h'
+HEADER = ROOT / 'engine' / 'core/game_addr.h'
 HOSTRT = ROOT / 'ssbu-recomp' / 'runtime' / 'hostrt.c'
 HOSTRT_H = ROOT / 'ssbu-recomp' / 'runtime' / 'hostrt.h'
 

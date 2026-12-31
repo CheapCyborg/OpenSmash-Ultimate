@@ -21,7 +21,7 @@
  * should stop checks a flag of its own). With nothing registered at a point, its wrap only calls
  * the game's function, at the cost of one load and a branch. */
 #pragma once
-#include "recomp.h"
+#include "include/engine/recomp.h"
 
 enum { FRAME_HOOK_END, FRAME_HOOK_LINE, FRAME_HOOK_RECORD, FRAME_HOOK_POINTS };
 enum { FRAME_HOOKS_MAX = 16 };   /* registrations a point holds (the frame end had 8 with run-ahead and SSBU_DETERMINISTIC) */

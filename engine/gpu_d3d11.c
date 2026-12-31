@@ -12,7 +12,7 @@
 
 #include "debug_profile.h"
 #include "display.h"
-#include "find_files.h"
+#include "core/find_files.h"
 #include "gpu_aspect.h"
 #include "gpu_d3d11.h"
 #include "gpu_menu.h"

@@ -39,7 +39,7 @@ typedef int SOCKET;
 #include <stdlib.h>
 #include <string.h>
 
-#include "host.h"
+#include "core/host.h"
 #include "net.h"
 #include "net_backend.h"
 #include "net_nex.h"

@@ -9,7 +9,7 @@
  * the kernel takes the system's bits in its own place, and keeps a bit a page for each user: a
  * write is news to each of them until that user takes it, as each would see it alone. */
 #pragma once
-#include "host.h"
+#include "core/host.h"
 
 enum { WATCH_RENDERER, WATCH_RING, WATCH_USERS };
 

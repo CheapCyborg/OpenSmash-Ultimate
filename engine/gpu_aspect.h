@@ -2,7 +2,7 @@
  * cannot drift (gpu_aspect.c). Each back end only applies them: Direct3D 11 (gpu_d3d11.c) and Vulkan
  * (gpu_vk.c). macOS (Metal) stays at 16:9 (display_shape_locked). */
 #pragma once
-#include "recomp.h"
+#include "include/engine/recomp.h"
 
 /* How much wider than the game made it a w x h render target is drawn: the picture's widening for the
  * 16:9-shaped ones (the scene, the HUD; not shadow maps or other square ones), else 1. */

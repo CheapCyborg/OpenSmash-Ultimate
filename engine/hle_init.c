@@ -1,5 +1,5 @@
 /* Start-up of the SDK's service-backed subsystems. */
-#include "host.h"
+#include "core/host.h"
 
 /* Called once by nn::init::Start. The original starts diagnostics logging, the operating
  * environment, add-on content, the file system and parental controls - each by opening a

@@ -223,7 +223,7 @@ class UpnpSearch(unittest.TestCase):
             src, exe = os.path.join(tmp, 'search.c'), os.path.join(tmp, 'search.exe' if os.name == 'nt' else 'search')
             Path(src).write_text(code, encoding='utf-8')
             if os.name == 'nt':
-                cmd = [COMPILER, *cc.LINK_FLAGS, *cc.BASE_CFLAGS, src, '/Fe' + exe, '/Fo' + exe + '.obj', '/link', *cc.LINK_OPTIONS]
+                cmd = [COMPILER, *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, src, '/Fe' + exe, '/Fo' + exe + '.obj', '/link', *cc.LINK_OPTIONS]
             else:
                 cmd = [COMPILER, '-O1', '-w', src, '-o', exe]
             r = subprocess.run(cmd, capture_output=True, text=True)

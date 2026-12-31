@@ -9,8 +9,8 @@
  * no game's generated C is made again for the move.
  *
  * The wraps have no code signature yet (tools/recomp.py wrap-sig prints one, from the game). */
-#include "frame_hooks.h"
-#include "host.h"
+#include "core/frame_hooks.h"
+#include "core/host.h"
 
 typedef struct FrameHook { int order; FrameHookFn *before, *after; void *ctx; } FrameHook;
 typedef struct FrameHooks { int n; FrameHook hook[FRAME_HOOKS_MAX]; } FrameHooks;

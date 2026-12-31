@@ -226,7 +226,7 @@ HARNESS = r'''
 #include <stdio.h>
 #include <stdlib.h>
 #include "module.h"
-#include "host.h"
+#include "core/host.h"
 
 extern const RtModule rt_module_m1, rt_module_m2;
 GuestFn f_7100000040_orig;
@@ -271,7 +271,7 @@ HARNESS_TWO = r'''
 #include <stdio.h>
 #include <stdlib.h>
 #include "module.h"
-#include "host.h"
+#include "core/host.h"
 
 extern const RtModule rt_module_m1;
 GuestFn f_7100000040_orig;

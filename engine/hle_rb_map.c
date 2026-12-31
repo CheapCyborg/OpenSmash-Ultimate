@@ -40,7 +40,7 @@
 #include <limits.h>
 #include <windows.h>
 
-#include "host.h"
+#include "core/host.h"
 
 #define JE_POSIX_MEMALIGN 0x710392e1f0ull
 #define JE_ALIGNED_ALLOC  0x710392e290ull
@@ -447,7 +447,7 @@ void rb_map_report(void) {
 #else
 /* (Linux: the by-owner state map is not ported yet. No block is left out, so every call says "nothing",
  * and the state saves and loads every page as with SSBU_RB_MAP=0 - correct by construction.) */
-#include "host.h"
+#include "core/host.h"
 volatile long rb_map_gen;
 int rb_map_active(void) { return 0; }
 u64 rb_map_skip_pages(u64 *bits) { (void)bits; return 0; }

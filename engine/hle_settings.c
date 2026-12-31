@@ -18,8 +18,8 @@ extern char **environ;
 const char *rt_exe_path(void);   /* (macos/platform.c: the program, from _NSGetExecutablePath) */
 #endif
 
-#include "host.h"
-#include "settings.h"
+#include "core/host.h"
+#include "core/settings.h"
 
 static SRWLOCK lock = SRWLOCK_INIT;
 static int online_files, args_seen;

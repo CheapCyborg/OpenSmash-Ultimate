@@ -1,4 +1,4 @@
-# Compile and run a known 13.0.5 main-module function against prepared local inputs (engine/smoke.c).
+# Compile and run a known 13.0.5 main-module function against prepared local inputs (tests/engine/smoke.c).
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path))   # the OpenSmash folder (this is tools\dev\)
 $tools = Join-Path $here 'tools'
@@ -19,7 +19,7 @@ python (Join-Path $tools 'recomp.py') emit (Join-Path $exefs 'main') --roots 25e
 if ($LASTEXITCODE) { throw 'C emission failed.' }
 & $clang /nologo /O2 /arch:AVX2 -mfma -fno-strict-aliasing /clang:-ffp-contract=off `
     -Wno-unused-variable -Wno-unused-but-set-variable -Wno-unused-label -Wno-parentheses-equality `
-    /I (Join-Path $here 'engine') (Join-Path $build 'smoke_gen.c') (Join-Path $here 'engine\smoke.c') `
+    /I (Join-Path $here 'engine\include\engine') (Join-Path $build 'smoke_gen.c') (Join-Path $here 'tests\engine\smoke.c') `
     "/Fo$build/" "/Fe$build/smoke.exe"
 if ($LASTEXITCODE) { throw "Compile failed ($LASTEXITCODE)." }
 & (Join-Path $build 'smoke.exe') $image

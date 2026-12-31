@@ -258,13 +258,13 @@ static class Program
     static void BuildReasonChecks()
     {
         string commit = "build/ssbu.exe is commit aaaaaaaaaa, the sources are at bbbbbbbbbb";
-        Check(BuildReason.ChangedFile("engine/host.c changed since the game was built") == "engine/host.c", "build reason: a changed file");
-        Check(BuildReason.ChangedFile("engine/host.c is newer than it") == "engine/host.c", "build reason: by date");
+        Check(BuildReason.ChangedFile("engine/core/host.c changed since the game was built") == "engine/core/host.c", "build reason: a changed file");
+        Check(BuildReason.ChangedFile("engine/core/host.c is newer than it") == "engine/core/host.c", "build reason: by date");
         Check(BuildReason.ChangedFile("tools/recomp.py is newer than the game") == "tools/recomp.py", "build reason: by date, the link");
         Check(BuildReason.ChangedFile(commit + " (tools/cc.py changed)") == "tools/cc.py", "build reason: by commit");
         Check(BuildReason.ChangedFile(commit) == "" && BuildReason.ChangedFile(null) == "", "build reason: no file named");
         Check(BuildReason.ChangedFile("dump/skyline/patches.txt is newer than the game") == "", "build reason: a mod's patch is not the game's code");
-        Check(BuildReason.OfUpdate("a\r\nthe game needs a build: engine/host.c changed since the game was built\r\nb") == "engine/host.c changed since the game was built",
+        Check(BuildReason.OfUpdate("a\r\nthe game needs a build: engine/core/host.c changed since the game was built\r\nb") == "engine/core/host.c changed since the game was built",
               "build reason: what an update built for");
         Check(BuildReason.OfUpdate("    nothing that goes into the game changed: no build") == "", "build reason: an update that built nothing");
         Check(BuildReason.OfUpdate("something else") == null && BuildReason.OfUpdate(null) == null, "build reason: not said");
@@ -1295,7 +1295,7 @@ static class Program
         }
         finally { try { Directory.Delete(rroot, true); } catch { } }
 
-        // ---- a crash in a plugin (CrashBlame.cs): the report's first line (engine/host.c crash_blame), the mod it came from
+        // ---- a crash in a plugin (CrashBlame.cs): the report's first line (engine/core/host.c crash_blame), the mod it came from
         string broot = Path.Combine(Path.GetTempPath(), "os-core-blame-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.Combine(broot, "dump", "skyline"));
         try

@@ -28,10 +28,10 @@
 #include <string.h>
 
 #include "competitive_rule.h"
-#include "frame_hooks.h"
-#include "game_addr.h"
+#include "core/frame_hooks.h"
+#include "core/game_addr.h"
 #include "hle_rb_net.h"
-#include "host.h"
+#include "core/host.h"
 
 enum { COMP_ORDER = 300 };   /* (after rollback, netplay and the fight test: it only writes rule bytes) */
 static const u64 rule_copy[3] = {0x710530454cull, 0x7105309924ull, 0x710530f49cull};   /* 13.0.4's; game_addr() moves them */

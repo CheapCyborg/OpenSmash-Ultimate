@@ -14,7 +14,7 @@ def text(name):
 
 class EarlyPath(unittest.TestCase):
     def test_host_sets_it_before_the_window_off_windows_and_macos(self):
-        src = text('host.c')
+        src = text('core/host.c')
         call, window = src.index('gfx_nv_cache_early();'), src.index('    rt_window_init();')
         self.assertLess(call, window)
         block = src[src.rindex('#ifndef _WIN32', 0, call):window]

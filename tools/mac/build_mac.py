@@ -83,7 +83,7 @@ UNFINISHED = os.path.join(OUT, "ssbu.unfinished")   # (there from the program's 
 BUNDLE_ID = "io.github.sno2207.windowsmash"
 
 RUNTIME_INCLUDES = ["-I", os.path.join(RUNTIME, "macos", "include"), "-I", os.path.join(RUNTIME, "linux", "include"),
-                    "-I", RUNTIME, "-I", GEN, "-F", SDL3_DIR, "-I", os.path.join(REPO, "third_party", "libvpx")]
+                    "-I", RUNTIME, "-I", INTERFACE, "-I", GEN, "-F", SDL3_DIR, "-I", os.path.join(REPO, "third_party", "libvpx")]
 STORE_MARKS = marks.on()
 STORE_MARKS_FLAGS = ["-DSSBU_STORE_MARKS"] if STORE_MARKS else []
 CONST_KEPT = ["-Wno-everything", "-Werror=incompatible-pointer-types-discards-qualifiers"]
@@ -388,7 +388,7 @@ def write_if_changed(path, text):
 
 
 def hle_table_text(names):
-    return ('#include "host.h"\n\n' + "".join(f"GuestFn hle_{n};\n" for n in names)
+    return ('#include "core/host.h"\n\n' + "".join(f"GuestFn hle_{n};\n" for n in names)
             + "const HleEntry hle_table[] = {\n" + "".join(f'    {{"{n}", hle_{n}}},\n' for n in names)
             + f"    {{0, 0}}\n}};\nconst u32 hle_count = {len(names)};\n")
 
@@ -398,7 +398,7 @@ def wrap_missing_text(addresses):
     (f_<address>_orig, which nothing reaches) is rt_wrap_missing. The Windows link says so with
     /alternatename (tools/recomp.py); here it is a weak stub a module's own replaces. Hidden, as
     everything is: an exported weak definition would have dyld look for others at every start."""
-    return ('#include "host.h"\n\nvoid rt_wrap_missing(Cpu *c);\n'
+    return ('#include "core/host.h"\n\nvoid rt_wrap_missing(Cpu *c);\n'
             + "".join(f'__attribute__((weak, visibility("hidden"))) void f_{a:x}_orig(Cpu *c) {{ rt_wrap_missing(c); }}\n'
                       for a in addresses))
 

@@ -1,4 +1,4 @@
-"""The game's language choice (engine/language.h, used by hle_env.c's nn::oe::GetDesiredLanguage
+"""The game's language choice (engine/core/language.h, used by hle_env.c's nn::oe::GetDesiredLanguage
 and the settings menu), through tools/dev/langtest.c: system language names and hand-typed codes
 mapped to the codes the game knows. No game files; built with clang-cl on Windows, clang elsewhere,
 and skipped where there is neither."""
@@ -27,7 +27,7 @@ class LanguageTests(unittest.TestCase):
             src = str(ROOT / 'tools' / 'dev' / 'langtest.c')
             if os.name == 'nt':
                 exe = os.path.join(d, 'langtest.exe')
-                cmd = [COMPILER, '/nologo', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, src, '/Fe' + exe, '/Fo' + os.path.join(d, 'langtest.obj'),
+                cmd = [COMPILER, '/nologo', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, src, '/Fe' + exe, '/Fo' + os.path.join(d, 'langtest.obj'),
                        '/link', *cc.LINK_OPTIONS]
             else:
                 exe = os.path.join(d, 'langtest')

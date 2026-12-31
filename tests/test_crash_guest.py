@@ -58,7 +58,7 @@ class GuestReportTests(unittest.TestCase):
         self.assertNotIn('guest registers', other)
 
     def test_the_game_uses_it(self):
-        host = (ROOT / 'engine' / 'host.c').read_text(encoding='utf-8')
+        host = (ROOT / 'engine' / 'core/host.c').read_text(encoding='utf-8')
         handler = host[host.index('static void on_fault(int sig'):]
         end = handler[:handler.index('_exit(5)')]
         self.assertLess(end.index('print_frames('), end.index('guest_report('))   # (last: a fault in it loses nothing)
@@ -68,7 +68,7 @@ class GuestReportTests(unittest.TestCase):
 
 class WindowsReportTests(unittest.TestCase):
     def test_how_the_rollback_stood(self):
-        host = (ROOT / 'engine' / 'host.c').read_text(encoding='utf-8')
+        host = (ROOT / 'engine' / 'core/host.c').read_text(encoding='utf-8')
         report = host[host.index('static _Noreturn void crash_report('):host.index('static DWORD WINAPI crash_reporter(')]
         self.assertLess(report.index('print_frames(frames, nframes, 1)'), report.index('rt_crash_state_hook(state'))
         fault = host[host.index('static LONG WINAPI on_fault('):]

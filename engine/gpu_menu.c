@@ -24,8 +24,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "host.h"
-#include "config_folder.h"
+#include "core/host.h"
+#include "core/config_folder.h"
 #include "display.h"
 #include "gpu_backend.h"   /* (ShaderPrep) */
 #include "gpu_menu.h"
@@ -33,15 +33,15 @@
 #include "audio.h"
 #include "gpu_overlay.h"
 #include "gpu_renderer.h"
-#include "language.h"
+#include "core/language.h"
 #include "ui_locale.h"
 #include "ui_utf8.h"
 #include "mod_switch.h"
 #include "net.h"
 #include "pad.h"
 #include "padusb.h"
-#include "settings.h"
-#include "sim_version.h"
+#include "core/settings.h"
+#include "core/sim_version.h"
 
 int gfx_window_focused(void);
 void gfx_closing(void); /* (gpu_d3d11.c) the game is about to end */

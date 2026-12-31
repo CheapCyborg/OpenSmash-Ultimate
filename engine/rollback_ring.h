@@ -2,7 +2,7 @@
  * last frames, kept with only the pages that changed from one to the next, and any of those
  * frames put back. */
 #pragma once
-#include "recomp.h"
+#include "include/engine/recomp.h"
 
 typedef struct RingStats {
     u64 saves, restores;      /* so far */

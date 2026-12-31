@@ -10,7 +10,7 @@
  * Rumble is the game's own: the HD values it sends (amplitude and frequency of each band, each motor) played as the
  * console plays them (switch2_proto.h). */
 #pragma once
-#include "host.h"
+#include "core/host.h"
 
 enum { PADBLE_PORTS = 8 };
 enum {   /* PadBleState.buttons */

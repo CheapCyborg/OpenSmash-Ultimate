@@ -9,7 +9,7 @@ build is arm64 and has none of this):
 
 The lifter's C asks for no extension by name: fma() (ARM's fused multiply-add, one rounding on
 every target), __builtin_roundeven and the bit counts are plain C, and half floats and TBL are
-done in software (engine/recomp.h). So the choice is only the compile flags: CLANG_CL (tools/cc.py),
+done in software (engine/include/engine/recomp.h). So the choice is only the compile flags: CLANG_CL (tools/cc.py),
 CLANG (tools/linux/toolchain.py) and opus's defines (tools/codec_libs.py). x86-64-v2 is the floor:
 below it the rounding functions become library calls too, and Windows' C runtime has no roundeven.
 

@@ -12,7 +12,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "host.h"
+#include "core/host.h"
 
 u32 rt_module_count(void);                     /* (host.c) */
 u64 rt_module_base(u32 i);

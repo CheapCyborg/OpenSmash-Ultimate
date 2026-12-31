@@ -20,7 +20,7 @@
 extern char **environ;
 #endif
 
-#include "host.h"
+#include "core/host.h"
 #include "mod_switch.h"
 
 static char root[1024];          /* the port's folder (no slash at its end) */

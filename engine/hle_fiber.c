@@ -30,7 +30,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 
-#include "host.h"
+#include "core/host.h"
 #ifndef _WIN32
 #include <sys/mman.h>
 #endif

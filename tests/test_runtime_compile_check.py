@@ -218,9 +218,9 @@ class Run(Folder):
         summary = os.path.join(self.top, 'summary.md')
         for host in ('windows', 'linux', 'macos'):
             with self.subTest(host), mock.patch.dict(os.environ, {'GITHUB_STEP_SUMMARY': summary}):
-                code, out = self.main(['--tree', self.tree], host, link=lambda tree, h: complete_link(tree, h, drop=('host.c',)))
+                code, out = self.main(['--tree', self.tree], host, link=lambda tree, h: complete_link(tree, h, drop=('core/host.c',)))
                 self.assertEqual(code, 1, out)
-                problem = f'FAILED ({host}): host.c: not in the {host} program'
+                problem = f'FAILED ({host}): core/host.c: not in the {host} program'
                 self.assertIn(problem, out)
                 self.assertIn(problem, Path(summary).read_text())
 

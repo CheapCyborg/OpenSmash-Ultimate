@@ -32,7 +32,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#include "host.h"
+#include "core/host.h"
 
 #define CAPS_RESULT(desc) RESULT(206, desc)
 #define CONTENT_SCREENSHOT 0

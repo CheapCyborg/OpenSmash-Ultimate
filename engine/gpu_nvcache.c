@@ -37,7 +37,7 @@ void nv_cache_setting_words(int found, uint32_t mb, char *out, size_t size) {
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
-#include "find_files.h"
+#include "core/find_files.h"
 
 typedef struct NvFile { char *path; size_t stem; uint64_t size, time; } NvFile;
 typedef struct NvFiles { NvFile *v; uint32_t n, cap; uint64_t total; } NvFiles;

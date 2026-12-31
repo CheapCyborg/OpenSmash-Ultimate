@@ -32,7 +32,7 @@
 #include <string.h>
 #include <math.h>
 
-#include "host.h"
+#include "core/host.h"
 #include "display.h"
 
 void motion_frame(u64 mark);

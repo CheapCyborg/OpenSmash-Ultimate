@@ -1,6 +1,6 @@
 /* Presentation: frames leaving the display's buffer queue. */
 #pragma once
-#include "host.h"
+#include "core/host.h"
 
 /* Called at vsync with the graphic buffer description the driver registered for the slot
  * being shown (the flattened buffer, as received). */

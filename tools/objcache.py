@@ -54,7 +54,7 @@ VERSION = 1
 # two (FAT, exFAT, some shares) would give a file changed in the same second the same time.
 RECENT_NS = 3 * 10**9
 INCLUDE = re.compile(rb'^[ \t]*#[ \t]*include[ \t]*"([^"]+)"', re.M)
-# What a generated file with hook slots holds (tools/recomp.py writes it, engine/hookable.h): a
+# What a generated file with hook slots holds (tools/recomp.py writes it, engine/include/engine/hookable.h): a
 # Record's scan finds it, and game_headers then keys the file on hookable.h's headers too.
 HOOK_SLOTS = b'#include "hookable.h"'
 # The header sets a generated file is built with (header_files' names): game_headers picks one.

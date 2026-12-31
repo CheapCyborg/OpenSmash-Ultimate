@@ -48,11 +48,12 @@ class EngineBuild(unittest.TestCase):
         after = self.files()
         again = {os.path.splitext(os.path.basename(f))[0] for f in after if after[f] != before[f]}
         users = set()
-        for name in os.listdir(engine.RUNTIME):
-            if name.endswith(".c"):
-                with open(os.path.join(engine.RUNTIME, name), encoding="utf-8") as f:
-                    if '#include "net_ranked.h"' in f.read():
-                        users.add(name[:-2])
+        for folder, _, names in os.walk(engine.RUNTIME):
+            for name in names:
+                if name.endswith(".c"):
+                    with open(os.path.join(folder, name), encoding="utf-8") as f:
+                        if '#include "net_ranked.h"' in f.read():
+                            users.add(name[:-2])
         self.assertTrue(users)
         self.assertEqual(again, users)
 

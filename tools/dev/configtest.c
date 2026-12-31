@@ -1,4 +1,4 @@
-/* The settings folder (engine/hle_config.c) and controllers.ini in either schema (hle_pad.c), on
+/* The settings folder (engine/core/hle_config.c) and controllers.ini in either schema (hle_pad.c), on
  * made-up files: tests/test_config_folder.py lays out a folder, runs this in it and looks at what
  * it left. One thing a run, as the game does each once a start:
  *
@@ -11,9 +11,9 @@
  *   configtest convert <from> <to>  an ssbu-recomp controllers.ini rewritten in this port's terms
  *   configtest set <file> <section|-> <key> <value|->   one change as the settings menu makes it
  *
- * Built with engine/hle_config.c and hle_settings.c (and the platform layer outside Windows):
+ * Built with engine/core/hle_config.c and hle_settings.c (and the platform layer outside Windows):
  *   clang -O1 -I engine/macos/include -I engine/linux/include -I runtime tools/dev/configtest.c \
- *       engine/hle_config.c engine/hle_settings.c engine/linux/win32.c engine/macos/memory.c \
+ *       engine/core/hle_config.c engine/hle_settings.c engine/linux/win32.c engine/macos/memory.c \
  *       engine/macos/platform.c -o configtest            (macOS; Linux: -lpthread -lm for the last two)
  * Exit code 0 when it did what it was asked. */
 #include "../../engine/hle_pad.c"

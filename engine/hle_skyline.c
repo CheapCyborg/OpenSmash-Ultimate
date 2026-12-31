@@ -20,7 +20,7 @@
 #include <string.h>
 
 #include "hle_paramconfig.h"
-#include "host.h"
+#include "core/host.h"
 
 u64 rt_wrap_symbol(const char *name, GuestFn *fn);   /* (host.c) */
 void fs_mount_sd(void);                              /* (hle_fs.c) */

@@ -417,8 +417,8 @@ class InstallerDecisionTests(unittest.TestCase):
                 f.writestr(top + 'tools/recomp.py', 'x')
                 f.writestr(top + 'ssbu-recomp/scripts/bootstrap.ps1', 'b')
                 f.writestr(top + 'ssbu-recomp/scripts/installer_window.ps1', 'w')
-                f.writestr(top + 'engine/recomp.h', 'h')
-            for sub, held in (('x', 'ssbu-recomp/scripts/installer_window.ps1'), ('y', 'engine/recomp.h')):
+                f.writestr(top + 'engine/include/engine/recomp.h', 'h')
+            for sub, held in (('x', 'ssbu-recomp/scripts/installer_window.ps1'), ('y', 'engine/include/engine/recomp.h')):
                 dest = Path(tmp, sub, 's', *held.split('/'))
                 dest.parent.mkdir(parents=True)
                 dest.write_text('old')
@@ -430,7 +430,7 @@ class InstallerDecisionTests(unittest.TestCase):
                     self.assertIn('UNPACKED', out)
                     self.assertIn('WARN ssbu-recomp/scripts/installer_window.ps1 was not unpacked', out)
                     self.assertFalse(Path(tmp, 'x', 's', 'ssbu-recomp', 'scripts', 'bootstrap.ps1').exists())
-                    self.assertTrue(Path(tmp, 'x', 's', 'engine', 'recomp.h').is_file())
+                    self.assertTrue(Path(tmp, 'x', 's', 'engine', 'include/engine/recomp.h').is_file())
                 else:
                     self.assertIn('STOPPED', out)
         got = ps("@{ a = (Test-OptionalUpdatePath 'ssbu-recomp/scripts/bootstrap.ps1' @('tests/', 'ssbu-recomp/scripts/')); "
@@ -548,9 +548,10 @@ class InstallerDecisionTests(unittest.TestCase):
             out = ps_text(f"$Root = '{tmp}'; $NoUpdate = $false; $DryRun = $false; $env:OPENSMASH_UPDATE_COMMIT = '{'a' * 40}'; "
                           "function Update-FromZip { param($Old, $New, $NewDate) 'REFETCH ' + $Old.Substring(0, 3) + ' ' + $New.Substring(0, 3); $true }; "
                           "Step-Update")
-            self.assertIn('engine\\recomp.h is missing', out)
+            self.assertIn('engine\\include\\engine\\recomp.h is missing', out)
             self.assertIn('REFETCH aaa aaa', out)
-            Path(tmp, 'engine', 'recomp.h').write_text('x')
+            Path(tmp, 'engine', 'include/engine').mkdir(parents=True, exist_ok=True)
+            Path(tmp, 'engine', 'include/engine/recomp.h').write_text('x')
             out = ps_text(f"$Root = '{tmp}'; $NoUpdate = $false; $DryRun = $false; $env:OPENSMASH_UPDATE_COMMIT = '{'a' * 40}'; "
                           "function Update-FromZip { 'REFETCH' }; Step-Update")
             self.assertIn('at the release already', out)
@@ -1169,7 +1170,7 @@ class InstallerDecisionTests(unittest.TestCase):
             local = 'b' * 40
             Path(root, 'tools').mkdir()
             Path(root, 'tools', 'source_version.txt').write_text(f'{local} 2026-11-27')
-            for f in ('engine/recomp.h', 'engine/gpu_shader_cache.h', 'tools/recomp.py', 'tools/build_game.py', 'tools/cc.py'):
+            for f in ('engine/include/engine/recomp.h', 'engine/gpu_shader_cache.h', 'tools/recomp.py', 'tools/build_game.py', 'tools/cc.py'):
                 os.makedirs(os.path.join(root, os.path.dirname(f)), exist_ok=True)
                 Path(root, f).write_text('x')   # (a complete copy: nothing missing to fetch again)
             base = (f"$env:OPENSMASH_UPDATE_COMMIT = '{local}'; $Root = '{root}'; "
@@ -1272,7 +1273,7 @@ class InstallerDecisionTests(unittest.TestCase):
             self.assertEqual(got[k].replace('\r\n', '\n'), want, k)
 
     def test_config_path(self):
-        """online_name.txt where the game reads it (engine/config_folder.h): config\\ once the game has made it."""
+        """online_name.txt where the game reads it (engine/core/config_folder.h): config\\ once the game has made it."""
         with tempfile.TemporaryDirectory() as tmp:
             expr = (f"$r = '{tmp}'; @(foreach ($n in 'online_name.txt', 'online_server.txt') "
                     "{ (Get-ConfigPath $r $n).Substring($r.Length) })")

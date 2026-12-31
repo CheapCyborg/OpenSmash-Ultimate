@@ -93,7 +93,7 @@ static void note_farthest(LONG64 off) {
 
 /* First of the vectored handlers: a read past this thread's stack top, in its landing's reserved part, commits the
  * landing up to the 64 KB around it and the read is done again. Any other fault within reach of a top is noted for
- * the report and left to the other handlers (engine/host.c's report). Only this thread's own landing is looked at:
+ * the report and left to the other handlers (engine/core/host.c's report). Only this thread's own landing is looked at:
  * a thread that is not a compiling one returns at once (the rollback's write tracking faults often). */
 static LONG CALLBACK landing_fault(EXCEPTION_POINTERS *e) {
     const EXCEPTION_RECORD *r = e->ExceptionRecord;

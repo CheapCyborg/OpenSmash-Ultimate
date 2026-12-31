@@ -19,7 +19,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#include "host.h"
+#include "core/host.h"
 
 static int frame_index_shift(void) {
     static int v = -1;

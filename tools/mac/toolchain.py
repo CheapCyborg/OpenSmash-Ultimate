@@ -101,7 +101,7 @@ CODESIGN = "/usr/bin/codesign"
 # arm64 unless told not to), no fast-math, as on Windows and Linux. No stack protector (a
 # check in every generated function that uses a stack array) and hidden symbols (a Mach-O
 # program otherwise exports every global: millions of f_* in its export trie). The unwind
-# tables stay: C++ exceptions pass through the generated C frames (engine/recomp.h).
+# tables stay: C++ exceptions pass through the generated C frames (engine/include/engine/recomp.h).
 TARGET = ["-arch", "arm64", f"-mmacosx-version-min={MIN_MACOS}", "-isysroot", SDK]
 CFLAGS = TARGET + ["-mcpu=apple-m1", "-fno-strict-aliasing", "-ffp-contract=off", "-fno-stack-protector",
                    "-fvisibility=hidden", "-w"]

@@ -27,7 +27,7 @@
 #include <string.h>
 #include <math.h>
 
-#include "host.h"
+#include "core/host.h"
 
 void interp_probe_frame(u64 mark, u32 ticks);
 void interp_probe_job_done(u64 jobs_done);

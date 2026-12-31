@@ -32,9 +32,9 @@ typedef int SOCKET;
 #include <string.h>
 #include <time.h>
 
-#include "host.h"
+#include "core/host.h"
 #include "net.h"
-#include "settings.h"
+#include "core/settings.h"
 
 const NetRegion NET_REGIONS[NET_REGION_COUNT] = {NET_REGION_TABLE};
 

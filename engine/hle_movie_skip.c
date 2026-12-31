@@ -20,9 +20,9 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 
-#include "host.h"
+#include "core/host.h"
 #include "input_seq.h"
-#include "testrun.h"
+#include "core/testrun.h"
 
 enum {   /* the movie::Extractor vtable's slots (byte offsets) */
     EXT_SOURCE_PATH = 0x10,     /* SetDataSource(const char *) */

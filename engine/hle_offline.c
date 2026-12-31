@@ -10,7 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#include "host.h"
+#include "core/host.h"
 
 #define R_UNAVAILABLE RESULT(124, 300)
 #define OK { c->x[0] = 0; }

@@ -11,11 +11,11 @@
  * not follow the copy in memory. Native texture pixel payloads are also replaced in their GPU
  * backing memory; the renderer's existing write watch uploads them again on their next use.
  */
-#include "frame_hooks.h"
+#include "core/frame_hooks.h"
 #include "kernel_watch.h"
 #include "pad.h"
-#include "settings.h"
-#include "config_folder.h"
+#include "core/settings.h"
+#include "core/config_folder.h"
 #include "mod_material.h"
 #include "mod_asset.h"
 #include "mod_refresh.h"

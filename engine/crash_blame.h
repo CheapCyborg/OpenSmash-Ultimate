@@ -1,4 +1,4 @@
-/* (crash reports, engine/host.c crash_blame: SSBU_CRASH_BLAME, default on, 0 = off as before) Whether a guest module is
+/* (crash reports, engine/core/host.c crash_blame: SSBU_CRASH_BLAME, default on, 0 = off as before) Whether a guest module is
  * one the game does not have: a Skyline plugin, a mod's or one of the standard ones (ARCropolis, Smashline...). The
  * game's own modules are main, sdk, subsdk<n> and rtld, and its NROs, which are all lua2cpp_<name> (seen in 13.0.5's
  * romfs, nro/release). `name` is n characters, not ended. A header so that tests/test_crash_blame.py can run it. */

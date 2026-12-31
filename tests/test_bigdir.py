@@ -1,5 +1,5 @@
 """Listing big folders without the files' short 8.3 names (one player folder took 200 s to give them): tools/bigdir.py, the
-installer's Get-FolderBytes and engine/find_files.h each give what the ordinary way gives, on a small folder."""
+installer's Get-FolderBytes and engine/core/find_files.h each give what the ordinary way gives, on a small folder."""
 from pathlib import Path
 import ast
 import json
@@ -23,7 +23,7 @@ HAVE_CLANG = WINDOWS and (os.path.exists(cc.CLANG) or shutil.which(cc.CLANG) is 
 
 C_TEST = r"""
 #include <stdio.h>
-#include "find_files.h"
+#include "core/find_files.h"
 int main(int argc, char **argv) {   /* every file both ways: its name, attributes, size and time */
     for (int fast = 0; fast < 2; fast++) {
         WIN32_FIND_DATAA fd;
@@ -129,7 +129,7 @@ class NobodyListsItSlowlyTests(unittest.TestCase):
             self.assertEqual(slow_listings(text), [], text)
 
     def test_game_and_installer(self):
-        for f in sorted((ROOT / "engine").glob("gpu*.[ch]")):   # (what reads the shaders' folder: find_files.h's find_first_file)
+        for f in sorted((ROOT / "engine").rglob("gpu*.[ch]")):   # (what reads the shaders' folder: find_files.h's find_first_file)
             self.assertNotIn("FindFirstFile", f.read_text(encoding="utf-8", errors="replace").replace("FindFirstFileExA(pattern, FindExInfoBasic", ""), f.name)
         for f in sorted((ROOT / "tools").glob("*.ps1")):
             for i, line in enumerate(f.read_text(encoding="utf-8-sig").splitlines(), 1):

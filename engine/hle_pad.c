@@ -37,11 +37,11 @@
 #include <math.h>
 #include <stdio.h>
 
-#include "config_folder.h"
+#include "core/config_folder.h"
 #include "pad.h"
 #include "padusb.h"
 #include "padble.h"
-#include "settings.h"
+#include "core/settings.h"
 #ifdef SSBU_HAVE_SDL3
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_gamepad.h>

@@ -196,8 +196,9 @@ class MovieHooksMissing(unittest.TestCase):
     def test_ready(self):
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
-            for name, text in (('host.h', READY_HOST), ('frame_hooks.h', READY_HOOKS), ('windows.h', READY_WINDOWS), ('main.c', READY_MAIN),
+            for name, text in (('core/host.h', READY_HOST), ('core/frame_hooks.h', READY_HOOKS), ('windows.h', READY_WINDOWS), ('main.c', READY_MAIN),
                                ('hle_rb_movie.c', M), ('hle_rb_movie.h', MH)):
+                (d / name).parent.mkdir(parents=True, exist_ok=True)
                 (d / name).write_text(text, encoding='utf-8')
             exe = d / ('t.exe' if os.name == 'nt' else 't')
             args = ['/nologo', '/O1', *cc.LINK_FLAGS, '/I' + tmp, str(d / 'main.c'), '/Fo' + str(d / 't.obj'), '/Fe' + str(exe),

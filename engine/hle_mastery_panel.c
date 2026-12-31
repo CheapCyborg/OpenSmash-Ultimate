@@ -23,7 +23,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "host.h"
+#include "core/host.h"
 #include "net_discord.h"
 #include "net_results.h"
 

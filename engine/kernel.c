@@ -17,12 +17,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#include "host.h"
+#include "core/host.h"
 #include "gpu.h"   /* (gpu_memory_unmapping) */
 #include "fp_mode.h"   /* (fp_look) */
 #include "kernel_watch.h"   /* (the write watch shared with the rollback ring) */
 #include "fight_test.h"   /* (SSBU_FIXED_SEED) */
-#include "sleep.h"   /* (svcSleepThread) */
+#include "core/sleep.h"   /* (svcSleepThread) */
 #include "rb_dcdefer.h"   /* (SSBU_RB_DCDEFER's page bits) */
 
 #ifdef __linux__

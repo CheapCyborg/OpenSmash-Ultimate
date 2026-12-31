@@ -257,7 +257,7 @@ def _tools_digest():
         with open(os.path.join(TOOLS, n), "rb") as f:
             h.update(f.read().replace(b"\r\n", b"\n"))
     h.update(cc.ISA.encode())
-    h.update(objcache.digest_files(objcache.header_files(cc.RUNTIME, "recomp.h", "hookable.h")).encode())
+    h.update(objcache.digest_files(objcache.header_files(cc.INTERFACE, "recomp.h", "hookable.h")).encode())
     return h.hexdigest()[:16]
 
 

@@ -1,4 +1,4 @@
-"""Linux: a crash whose report crashes too (the walk of a ruined stack, engine/host.c's on_fault) still leaves the first
+"""Linux: a crash whose report crashes too (the walk of a ruined stack, engine/core/host.c's on_fault) still leaves the first
 fault's signal, place, address, stack words and what lies where, in the log and in the report file (engine/crash_torn.h).
 The planted fault is the game's own (SSBU_CRASH_TEST=<seconds>,stack), the handler here goes host.c's way: the walk first."""
 from pathlib import Path
@@ -87,7 +87,7 @@ class TornReportTests(unittest.TestCase):
         self.assertEqual((r.returncode, said), (5, ''))
 
     def test_the_game_uses_it(self):
-        host = (ROOT / 'engine' / 'host.c').read_text(encoding='utf-8')
+        host = (ROOT / 'engine' / 'core/host.c').read_text(encoding='utf-8')
         handler = host[host.index('static void on_fault(int sig'):]
         self.assertLess(handler.index('torn_report('), handler.index('backtrace(frames, 64)'))
         self.assertLess(handler.index('first = (TornFault)'), handler.index('backtrace(frames, 64)'))

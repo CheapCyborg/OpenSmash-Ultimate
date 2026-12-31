@@ -64,7 +64,7 @@ class LinuxRollback(unittest.TestCase):
         init = core[core.index("static void rb_init(void) {"):]
         self.assertLess(init.index("mac_folder();"), init.index("display_runahead() > 0"))
         self.assertLess(init.index("mac_folder();"), init.index("net_rollback_default()"))
-        host = read("engine", "host.c")
+        host = read("engine", "core/host.c")
         start = host[host.index("static void mac_start("):]
         self.assertLess(start.index("mac_folder();"), start.index("rt_guest_window()"), "main's own start too")
 

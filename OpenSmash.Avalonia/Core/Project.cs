@@ -47,7 +47,7 @@ public sealed class Project
     };
     public bool IsBuilt => File.Exists(GameExecutable) && ChosenFolders.Size(new(GameExecutable)) > 0;   // (0 bytes, as a full disk or a power cut leaves it: no game)
 
-    // Mirrors engine/config_folder.h, including the lobby file's migration exception.
+    // Mirrors engine/core/config_folder.h, including the lobby file's migration exception.
     public string ConfigFile(string name) => ConfigFile(Root, name);
     public static string ConfigFile(string root, string name)
     {

@@ -516,7 +516,7 @@ def write_compute_pack(compute, path):
 
 def build_tool(exe):
     sources = [os.path.join(ROOT, "tools", "shaderaot.c"), os.path.join(ROOT, "engine", "gpu_shader.c")]
-    headers = [os.path.join(ROOT, "engine", n) for n in ("host.h", "gpu_shader.h", "gpu_shader_cache.h", "gpu_shader_info.h")]
+    headers = [os.path.join(ROOT, "engine", n) for n in ("core/host.h", "gpu_shader.h", "gpu_shader_cache.h", "gpu_shader_info.h")]
     if HOST_LINUX:   # (--spirv: the same translator as Windows', linked in; vkd3d-shader for what it doesn't know, and for DXVK)
         sources += [os.path.join(ROOT, "engine", "linux", "d3dcompile_vkd3d.c"), os.path.join(ROOT, "tools", "glslang_shim.c")]
         headers += [os.path.join(ROOT, "tools", n) for n in ("hlsl_spirv.h", "spirv_simplify.h")]

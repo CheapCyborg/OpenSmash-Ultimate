@@ -100,13 +100,13 @@ typedef int SOCKET;
 #include <string.h>
 #include <time.h>
 
-#include "config_folder.h"
-#include "host.h"
+#include "core/config_folder.h"
+#include "core/host.h"
 #include "mod_diff.h"
 #include "net.h"
 #include "room_code.h"
-#include "settings.h"
-#include "sim_version.h"
+#include "core/settings.h"
+#include "core/sim_version.h"
 
 #define MAGIC0 'S'
 #define MAGIC1 'N'

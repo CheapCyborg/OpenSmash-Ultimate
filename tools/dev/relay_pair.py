@@ -150,7 +150,7 @@ def main(argv):
         checked = re.findall(r"(\d+) final frames compared with the other games so far \(to logic frame \d+\), (\d+) of them", text)
         rb = re.findall(r"(\d+) rollbacks", text)
         direct = len(re.findall(r"\[net\].*(direct path|punched|introduc)", text, re.I))
-        # (the runtime writes "*** host exception ..." and "guest trap at ...": engine/host.c - in lower case, which the
+        # (the runtime writes "*** host exception ..." and "guest trap at ...": engine/core/host.c - in lower case, which the
         # older pattern did not match, so the one crash of this branch's pairs was not counted)
         crash = len(re.findall(r"\*\*\* host exception|guest trap at|HOST EXCEPTION|GUEST TRAP", text))
         fights = len(re.findall(r"fight starts at logic frame", text))

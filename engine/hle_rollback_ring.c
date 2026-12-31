@@ -31,8 +31,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "frame_hooks.h"
-#include "host.h"
+#include "core/frame_hooks.h"
+#include "core/host.h"
 #include "kernel_watch.h"
 #include "rollback_ring.h"
 

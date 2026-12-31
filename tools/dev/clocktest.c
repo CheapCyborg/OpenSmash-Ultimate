@@ -1,4 +1,4 @@
-/* Offline checks of the port's clock (engine/clock.h): which timer it picks, that it never
+/* Offline checks of the port's clock (engine/core/clock.h): which timer it picks, that it never
  * goes back (on one thread, or behind what another thread saw first), its rate and distance
  * against the system timer, and what a read costs.
  *
@@ -22,7 +22,7 @@ static BOOL slow_qpc(LARGE_INTEGER *t) {
 }
 #define QueryPerformanceCounter(t) slow_qpc(t)
 #endif
-#include "../../engine/clock.h"
+#include "../../engine/core/clock.h"
 
 static int failures, checks;
 #define CHECK(cond, ...) do { checks++; if (!(cond)) { failures++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)

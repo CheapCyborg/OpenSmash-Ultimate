@@ -50,7 +50,7 @@
 
 #include <windows.h>
 
-#include "recomp.h"   /* RT_MEMBASE */
+#include "include/engine/recomp.h"   /* RT_MEMBASE */
 
 #define HPAGE 0x4000ull                 /* a host page */
 #define GPAGE 0x1000ull                 /* a guest page */

@@ -13,9 +13,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "host.h"
-#include "config_folder.h"
-#include "settings.h"
+#include "core/host.h"
+#include "core/config_folder.h"
+#include "core/settings.h"
 #include "net_backend.h"
 #include "net_results.h"   /* (the lobby's count of matches played) */
 

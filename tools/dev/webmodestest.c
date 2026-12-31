@@ -3,7 +3,7 @@
  *   Windows: clang-cl /O1 <cc.CFLAGS> tools/dev/webmodestest.c engine/hle_web_picks.c
  * Prints a line for each check that fails and "N checks, M failed". */
 #define _CRT_SECURE_NO_WARNINGS
-#include "../../engine/recomp.h"
+#include "../../engine/include/engine/recomp.h"
 static u8 melee_info[16];
 #define MODES_MELEE_INFO ((u64)(uintptr_t)melee_info - RT_MEMBASE)
 #include "../../engine/hle_applet.c"

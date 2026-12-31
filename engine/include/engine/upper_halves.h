@@ -1,4 +1,4 @@
-/* Windows: the C library's copies and fills without 32-byte registers (included once by the program, engine/host.c, and
+/* Windows: the C library's copies and fills without 32-byte registers (included once by the program, engine/core/host.c, and
  * once by the game library, tools/game_dll.py: each has a C library of its own).
  *
  * In a rollback fight a page of the game's memory nobody wrote since the last save is read-only; the first write to it faults,

@@ -22,14 +22,14 @@ typedef uint64_t u64;
 typedef int32_t i32;
 typedef int64_t i64;
 #else
-#include "host.h"
+#include "core/host.h"
 #endif
 
 /* Windows only: the patch is x86-64 code written over code pages, and Linux's and macOS's
  * VirtualProtect hand back no real old protection (and Apple silicon runs no x86-64 code).
  * Elsewhere no function is patched: the dispatch-table hook still stands, direct calls do not. */
 #if defined(_WIN32) || defined(DETOUR_TEST)
-#include "hde/hde64.inc"   /* (.inc: compiled only here, not on its own: the builds take sources from engine/ top) */
+#include "third_party/hde/hde64.inc"   /* (.inc: compiled only here, not on its own: the builds take sources from engine/ top) */
 
 #define PATCH_LEN 5
 

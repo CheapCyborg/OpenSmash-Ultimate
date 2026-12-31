@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // After a game crash: the mod whose plugin the crash happened in, from the report's first line, for a suggestion to
-// turn that mod off. The runtime (engine/host.c crash_blame, SSBU_CRASH_BLAME) ends that line with
+// turn that mod off. The runtime (engine/core/host.c crash_blame, SSBU_CRASH_BLAME) ends that line with
 // " - in plugin <module> (<module>+0x...)" when the fault is in a Skyline plugin's code, or
 // " - in code called from plugin <module> (...)" when a plugin called the code that faulted; only the innermost two
 // guest frames count. dump\skyline\plugins.json (tools/skyline.py's record) says which mod each plugin module came from.
@@ -12,12 +12,12 @@
 // crash reports. The CSK Collection is a standard plugin (tools/std_plugins.py), not a mod of its own: the mod offered is
 // then the one that adds characters through it (dump\skyline\csk.json, the runtime's record of them) when only one does;
 // several are named.
-// A game that stopped itself (engine/host.c rt_fatal: a "stopped_" report, its first line "*** stopped during ...") names a
+// A game that stopped itself (engine/core/host.c rt_fatal: a "stopped_" report, its first line "*** stopped during ...") names a
 // plugin too: the one whose own code ended ("guest trap at <module>+0x...", a plugin's panic), or the one that called a
 // function nothing here has (a moveset built for another Smashline; the innermost line of the guest backtrace). Until
 // 26/12 the player was told nothing: one of rc.4's testers had nine such stops in a row, HDR's stop at its start two more.
 // A crash whose first line names no mod (none, or one of the standard plugins): the first plugin of a mod in the backtrace's innermost
-// Frames lines is named too, as a maybe: one that deep is only a suspect (engine/host.c crash_blame).
+// Frames lines is named too, as a maybe: one that deep is only a suspect (engine/core/host.c crash_blame).
 // OPENSMASH_CRASH_MOD_HINT=0 (or off): no suggestion, as before.
 using System;
 using System.Collections.Generic;

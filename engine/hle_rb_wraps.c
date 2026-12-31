@@ -6,7 +6,7 @@
  *
  * The frame end and the player record builder are not here: they are the frame hooks' wraps
  * (hle_each_frame.c), which hle_rb_core.c registers on. */
-#include "host.h"
+#include "core/host.h"
 
 int rb_lite_skip(Cpu *c, int group);                    /* a re-run frame leaves this presentation group out */
 void rb_job_kick(Cpu *c, GuestFn *orig);                /* the task workers' kick: the safe point */

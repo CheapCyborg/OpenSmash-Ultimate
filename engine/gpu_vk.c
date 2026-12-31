@@ -67,7 +67,7 @@
 #include "gpu_vulkan.h"
 #include "gpu_watch.h"
 #include "gpu_window.h"
-#include "cpu_count.h"
+#include "core/cpu_count.h"
 #include "debug_profile.h"
 #include "gpu_menu.h"
 #include "gpu_overlay.h"
@@ -84,7 +84,7 @@
 #include "gpu_vk_computed.h"
 #include "gpu_vk_ask.h"
 #include "gpu_vk_ready.h"
-#include "settings.h"
+#include "core/settings.h"
 
 extern u64 gfx_stat_clears, gfx_stat_presented, gfx_stat_blits;   /* (gpu_d3d11.c's counters, printed by host.c: either back end counts) */
 

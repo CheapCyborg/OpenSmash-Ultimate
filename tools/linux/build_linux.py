@@ -96,7 +96,7 @@ GAME_ID = arg("--library", "")
 LIBRARY_OBJ = os.path.join(OUT, "game")
 if GAME_DLL:
     RUNTIME_DEFINES = RUNTIME_DEFINES + ["-D" + game_dll.DEFINE]
-# With the store marks: their table is at 0x10000000 to 0x30000000 (engine/recomp.h RT_MARK_OF), where the program, over a gigabyte
+# With the store marks: their table is at 0x10000000 to 0x30000000 (engine/include/engine/recomp.h RT_MARK_OF), where the program, over a gigabyte
 # from 0x200000 on, would lie. Its place then is after the table; it must end below 2 GB (the code's addresses are 32 bits).
 MARKS_PLACE = ["-Wl,--image-base=0x30000000"] if MARKS else []
 # Each job's estimated compile in seconds, by its source, for the progress bar (tools/progress.py).
@@ -326,7 +326,7 @@ def runtime_jobs(ahead=False):
         want((engine_file(n), os.path.join(rt_out, os.path.splitext(os.path.basename(n))[0] + ".o"), "-O2", ["baseline"]))
     names = hle_names()
     table = os.path.join(GEN, "hle_table.c")
-    write_if_changed(table, '#include "host.h"\n\n' + "".join(f"GuestFn hle_{n};\n" for n in names)
+    write_if_changed(table, '#include "core/host.h"\n\n' + "".join(f"GuestFn hle_{n};\n" for n in names)
                      + "const HleEntry hle_table[] = {\n" + "".join(f'    {{"{n}", hle_{n}}},\n' for n in names)
                      + f"    {{0, 0}}\n}};\nconst u32 hle_count = {len(names)};\n")
     want((table, os.path.join(rt_out, "hle_table.o"), "-O1", RUNTIME_INCLUDES + RUNTIME_DEFINES))
@@ -346,7 +346,7 @@ def runtime_jobs(ahead=False):
     # (f_<address>_orig, which nothing reaches) is rt_wrap_missing. The Windows link says so
     # with /alternatename (tools/recomp.py); here it is a weak stub a module's own replaces.
     missing = os.path.join(GEN, "wrap_missing.c")
-    write_if_changed(missing, '#include "host.h"\n\nvoid rt_wrap_missing(Cpu *c);\n'
+    write_if_changed(missing, '#include "core/host.h"\n\nvoid rt_wrap_missing(Cpu *c);\n'
                      + "".join(f"__attribute__((weak)) void f_{a:x}_orig(Cpu *c) {{ rt_wrap_missing(c); }}\n"
                                for a in hle_wraps()))
     want((missing, os.path.join(rt_out, "wrap_missing.o"), "-O1", RUNTIME_INCLUDES + RUNTIME_DEFINES))

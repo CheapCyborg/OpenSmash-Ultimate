@@ -1,4 +1,4 @@
-"""The opponent-quit notice (engine/quit_notice.h's rules and hle_rb_core.c's QUIT_NOTICE_062 / QUIT_NOTICE_063 blocks; engine/hle_rb_core.c quit_watch): after a 1-on-1 rollback
+"""The opponent-quit notice (engine/core/quit_notice.h's rules and hle_rb_core.c's QUIT_NOTICE_062 / QUIT_NOTICE_063 blocks; engine/hle_rb_core.c quit_watch): after a 1-on-1 rollback
 fight that ended normally, the other game silent for a few seconds, its silence begun at or soon after the end, gets a
 message; a game gone before the end, or still heard after the window, gets none. SSBU_QUIT_NOTICE=0 arms nothing. The
 header is built alone with clang (clang-cl on Windows), with the 0.6.2 rules taken from hle_rb_core.c (kept out of the
@@ -21,7 +21,7 @@ else:
     HAVE_CLANG = shutil.which('clang') is not None
 
 SOURCE = r'''#include <stdio.h>
-#include "quit_notice.h"
+#include "core/quit_notice.h"
 @@QUIT_NOTICE_062@@
 @@QUIT_NOTICE_063@@
 #define CHECK(x) do { if (!(x)) { printf("failed: %s (line %d)\n", #x, __LINE__); return 1; } } while (0)
@@ -217,16 +217,16 @@ class QuitNoticeRules(unittest.TestCase):
 
 class QuitNoticeWiring(unittest.TestCase):
     def test_text_only_opponent_disconnected(self):
-        self.assertIn('#define QUIT_NOTICE_TEXT "Opponent disconnected"\n', read('engine/quit_notice.h'))
+        self.assertIn('#define QUIT_NOTICE_TEXT "Opponent disconnected"\n', read('engine/core/quit_notice.h'))
 
     def test_062_rules_after_the_header(self):
         """(0.6.2) The 0.6.2 rules sit in hle_rb_core.c right after the header (none of them in it: no runtime header changed)."""
         core = read('engine/hle_rb_core.c')
-        self.assertLess(core.index('#include "quit_notice.h"'), core.index('/* QUIT_NOTICE_062 begin'))
+        self.assertLess(core.index('#include "core/quit_notice.h"'), core.index('/* QUIT_NOTICE_062 begin'))
         b = block_062()
         for name in ('static int quit_notice_armed_for(', '#define QUIT_NOTICE_LATE_GN_MS', 'static int quit_notice_room_end_drop('):
             self.assertIn(name, b)
-            self.assertNotIn(name, read('engine/quit_notice.h'))
+            self.assertNotIn(name, read('engine/core/quit_notice.h'))
 
     def test_error_hook_narrow(self):
         """SSBU_QUIT_NOERR: the error queue hook drops only calls from the fight netcode's end, after the notice; else the original."""
@@ -305,7 +305,7 @@ class QuitNoticeWiring(unittest.TestCase):
         core = read('engine/hle_rb_core.c')
         self.assertLess(core.index('/* QUIT_NOTICE_062 end */'), core.index('/* QUIT_NOTICE_063 begin'))
         self.assertIn('static int quit_notice_qp_end(', block_063())
-        self.assertNotIn('quit_notice_qp_end', read('engine/quit_notice.h'))
+        self.assertNotIn('quit_notice_qp_end', read('engine/core/quit_notice.h'))
         tick = core[core.index('static void quit_held_tick(Cpu *c) {'):]
         tick = tick[:tick.index('\n}\n')]
         self.assertIn('getenv("SSBU_RB_QP_END_DROP")', tick)

@@ -169,7 +169,7 @@ CFLAGS = cflags(ISA)
 # engine/cpu_check.c's (a job's "baseline"): for any x86-64 processor, as it checks the processor
 # before anything else runs
 CHECK_CFLAGS = cflags(isa.ANY)
-# (the game's stores mark what they write: engine/recomp.h rt_mark; tools/marks.py decides. For the game's and the runtime's files; vkd3d and the codecs write their own memory)
+# (the game's stores mark what they write: engine/include/engine/recomp.h rt_mark; tools/marks.py decides. For the game's and the runtime's files; vkd3d and the codecs write their own memory)
 MARKS = ["-DSSBU_STORE_MARKS"] if marks.on() else []
 
 

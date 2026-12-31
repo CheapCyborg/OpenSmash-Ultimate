@@ -14,7 +14,7 @@
 #   exact-caller <address> [<signature>] <name>
 #       every call the function makes (direct, indirect, svc) does the same
 #   hookable <address> [<signature>] <name>
-#       the function gets a hook slot (engine/hookable.h): every direct call, tail call,
+#       the function gets a hook slot (engine/include/engine/hookable.h): every direct call, tail call,
 #       indirect call and import stub reaches it through a pointer a hook can swap at run time,
 #       and its own code is never inlined or folded into another function. It is an
 #       exact-callee too (list it once, as hookable), with the same limit: a hook sees and

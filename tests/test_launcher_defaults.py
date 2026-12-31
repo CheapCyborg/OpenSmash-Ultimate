@@ -286,14 +286,14 @@ class LauncherDefaultsTests(unittest.TestCase):
         shapes = re.search(r'SHAPES\[\] = \{([^}]*)\}', self.menu_c).group(1)
         self.assertEqual(re.findall(r'"([^"]+)"', shapes), self.choices['aspect'])
         # language: auto, then language.h's codes; display.ini's language key
-        codes = re.search(r'LANGUAGE_CODES\[\] = \{(.*?)\};', read(RUNTIME / 'language.h'), re.S).group(1)
+        codes = re.search(r'LANGUAGE_CODES\[\] = \{(.*?)\};', read(RUNTIME / 'core/language.h'), re.S).group(1)
         self.assertEqual(['auto'] + re.findall(r'"([^"]+)"', codes), self.choices['language'])
         self.assertIn('set_display("language", i < 0 ? "auto" : LANGUAGE_CODES[i])', self.menu_c)
         self.assertEqual(menu[('display.ini', 'language')], 'auto')
         labels = re.search(r'LanguageLabels =\s*\{(.*?)\};', text, re.S).group(1)
         self.assertEqual(len(re.findall(r'"[^"]+"', labels)), len(self.choices['language']))
         # the online input delay: online_delay.txt, auto or 0 to DELAY_MAX
-        self.assertIn('online_delay.txt', read(RUNTIME / 'config_folder.h'))
+        self.assertIn('online_delay.txt', read(RUNTIME / 'core/config_folder.h'))
         delay_c = read(RUNTIME / 'hle_online_delay.c')
         top = int(re.search(r'#define DELAY_MAX (\d+)', delay_c).group(1))
         self.assertEqual(int(re.search(r'OnlineDelayMax = (\d+);', text).group(1)), top)

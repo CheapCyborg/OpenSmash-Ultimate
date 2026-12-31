@@ -41,7 +41,7 @@ def build(folder, name, sources, libs=()):
     srcs = [str(ROOT / s) for s in sources]
     if os.name == 'nt':
         exe = os.path.join(folder, name + '.exe')
-        cmd = [cc.CLANG, '/nologo', '/O2', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, *srcs, '/Fe' + exe, '/Fo' + folder + os.sep,
+        cmd = [cc.CLANG, '/nologo', '/O2', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, *srcs, '/Fe' + exe, '/Fo' + folder + os.sep,
                '/link', *cc.LINK_OPTIONS, *libs]
     else:
         exe = os.path.join(folder, name)

@@ -1,5 +1,5 @@
 """tools/hooks.txt's hookable functions: each kept as one function of its own, out of line, that
-the guest reaches only through a slot a hook can take over (engine/hookable.h, hle_hooks.c).
+the guest reaches only through a slot a hook can take over (engine/include/engine/hookable.h, hle_hooks.c).
 The lifter calls through the slot at every direct call and tail call, f_<address> (which the
 module's table holds for rt_lookup, and so for indirect calls and other modules' import stubs)
 calls through it too, and the function is an exact-callee, so a hook sees and changes its
@@ -366,7 +366,7 @@ class InlineCheck(unittest.TestCase):
             self.assertIn(f'calls f_{HOOKED} directly', out)
 
     def test_the_header(self):
-        text = (ROOT / 'engine' / 'hookable.h').read_text(encoding='utf-8')
+        text = (ROOT / 'engine' / 'include/engine/hookable.h').read_text(encoding='utf-8')
         self.assertEqual(hook_inline_check.check_header(text), [])
         for old, new, why in (('__attribute__((noinline, section', '__attribute__((section', 'not noinline'),
                               ('#define RT_HOOKABLE __attribute__((noinline))', '#define RT_HOOKABLE', 'not noinline'),
@@ -483,7 +483,7 @@ class Compiled(unittest.TestCase):
         return str(obj), code
 
     def check(self, compile_):
-        header = (ROOT / 'engine' / 'hookable.h').read_text(encoding='utf-8')
+        header = (ROOT / 'engine' / 'include/engine/hookable.h').read_text(encoding='utf-8')
         body, fwd, slot = hook_inline_check.names(MAIN + B)
         obj, (funcs, refs, comdat) = self.build('as-is', self.text, compile_)
         self.assertIn(body, funcs)                                        # its own code, standalone

@@ -12,7 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "find_files.h"
+#include "core/find_files.h"
 #include "gpu_nvcache.h"
 
 #define SETS 256

@@ -38,11 +38,11 @@ The Khronos Group's Vulkan headers, Vulkan-Headers v1.4.365, are included in [`t
 
 ### HDE64
 
-The Hacker Disassembler Engine 64 (HDE64), copyright 2008-2009 Vyacheslav Patkov, is included as source in [`engine/hde/`](engine/hde/) and compiled into the game; [`engine/hle_detour.c`](engine/hle_detour.c) uses it to measure x86-64 instructions when it hooks a recompiled function. It is under the [BSD license](engine/hde/LICENSE) kept beside it. `hde64.inc` (upstream `hde64.c`, renamed because it is compiled only through hle_detour.c) is changed so a decode stops at the 15-byte instruction limit instead of reading past it.
+The Hacker Disassembler Engine 64 (HDE64), copyright 2008-2009 Vyacheslav Patkov, is included as source in [`engine/third_party/hde/`](engine/third_party/hde/) and compiled into the game; [`engine/hle_detour.c`](engine/hle_detour.c) uses it to measure x86-64 instructions when it hooks a recompiled function. It is under the [BSD license](engine/third_party/hde/LICENSE) kept beside it. `hde64.inc` (upstream `hde64.c`, renamed because it is compiled only through hle_detour.c) is changed so a decode stops at the 15-byte instruction limit instead of reading past it.
 
 ### Zstandard 1.3.5 (decompression side)
 
-The decompression side of Zstandard v1.3.5, copyright 2016-present Facebook, Inc. (Yann Collet), is included as source in [`engine/zstd135/`](engine/zstd135/) and compiled into the game through [`engine/hle_zstd.c`](engine/hle_zstd.c) (the test switch `SSBU_ZSTD_NATIVE=1`, off by default: the game's own zstd block decoder runs as this native code). It is under the [BSD license](engine/zstd135/LICENSE) kept beside it; the files keep their headers. The `.c` files are renamed `.inc` (compiled only through hle_zstd.c, as HDE64), and one line of `zstd_decompress.inc` is changed (marked "OpenSmash change"): in the predefined mode the DCtx is given the address of the game's own copy of a default table instead of zstd's.
+The decompression side of Zstandard v1.3.5, copyright 2016-present Facebook, Inc. (Yann Collet), is included as source in [`engine/third_party/zstd135/`](engine/third_party/zstd135/) and compiled into the game through [`engine/hle_zstd.c`](engine/hle_zstd.c) (the test switch `SSBU_ZSTD_NATIVE=1`, off by default: the game's own zstd block decoder runs as this native code). It is under the [BSD license](engine/third_party/zstd135/LICENSE) kept beside it; the files keep their headers. The `.c` files are renamed `.inc` (compiled only through hle_zstd.c, as HDE64), and one line of `zstd_decompress.inc` is changed (marked "OpenSmash change"): in the predefined mode the DCtx is given the address of the game's own copy of a default table instead of zstd's.
 
 ### Open fonts
 

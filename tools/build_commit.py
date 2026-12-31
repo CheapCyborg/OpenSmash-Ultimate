@@ -5,7 +5,7 @@ whether the game was rebuilt after it or not. Two PCs ran a build/ssbu.exe of 17
 old watchdog and lobby) and reported v0.5.4's commit: the update brought the sources, the build never followed.
 
 Now:
-  - the runtime (engine/hle_build_commit.c) and the game library (tools/game_dll.py's game_tables.c) carry a marker,
+  - the runtime (engine/core/hle_build_commit.c) and the game library (tools/game_dll.py's game_tables.c) carry a marker,
     MARKER and 40 '?', which the build fills in with the commit right after it links (stamp: tools/recomp.py link,
     and tools/runtime_fetch.py for a release's prebuilt runtime). The program says it at start ("[boot] build commit
     ..."), in its crash reports, and the launcher sends it with a report;

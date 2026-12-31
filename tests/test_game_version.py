@@ -88,7 +88,7 @@ class BuildIdTests(unittest.TestCase):
         """The places that can't import game_version keep the same build id."""
         want = gv.MAIN_BUILD_ID
         copies = {
-            'engine/host.c': r'#define REQUIRED_MAIN_BUILD "([0-9A-F]+)"',
+            'engine/core/host.c': r'#define REQUIRED_MAIN_BUILD "([0-9A-F]+)"',
             'tools/unlock_all.py': r'LAYOUTS = \{\s*"([0-9A-F]+)"',
             'tools/Unlock-All-Fighters.ps1': r"\$knownLayouts = @\{\s*'([0-9A-F]+)'",
             'tools/mac/boottest/main/g_module.c': r'relocs, 4, "([0-9A-F]+)"',

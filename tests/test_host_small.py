@@ -1,4 +1,4 @@
-"""Two small functions of engine/host.c, as they are there: the status lines leave the threads' list out during a fight against
+"""Two small functions of engine/core/host.c, as they are there: the status lines leave the threads' list out during a fight against
 another PC (it stopped the game for 50 to 100 ms, a big rollback every 30 s), and what the log says when the game library does
 not load (error 126 is the file's own absence or that of a library it needs)."""
 from pathlib import Path
@@ -45,7 +45,7 @@ int wmain(int argc, wchar_t **argv) {   /* <a file that is there> <one that is n
 
 
 def function(name):
-    text = (ROOT / 'engine/host.c').read_text(encoding='utf-8')
+    text = (ROOT / 'engine/core/host.c').read_text(encoding='utf-8')
     return re.search(r'^static void ' + name + r'\(.*?^}\n', text, re.M | re.S).group(0)
 
 
@@ -56,7 +56,7 @@ class HostSmall(unittest.TestCase):
             src, exe, there = (os.path.join(tmp, n) for n in ('small.c', 'small.exe', 'there \u30b2.dll'))
             Path(src).write_text(SOURCE.replace('/*FUNCTIONS*/', function('status_threads') + function('game_load_why')))
             Path(there).write_bytes(b'x')
-            r = subprocess.run([cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, src, '/Fe' + exe, '/Fo' + os.path.join(tmp, 'small.obj'),
+            r = subprocess.run([cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, src, '/Fe' + exe, '/Fo' + os.path.join(tmp, 'small.obj'),
                                 '/link', *cc.LINK_OPTIONS], cwd=ROOT, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             r = subprocess.run([exe, there, os.path.join(tmp, 'gone.dll')], capture_output=True, text=True, timeout=30)

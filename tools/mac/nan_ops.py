@@ -3,7 +3,7 @@ the very instruction it is.
 
 Both sides are Arm, so an instruction left alone makes the guest's NaN. But C leaves clang free to swap a sum's or a product's
 operands (which of two NaNs comes out) and to move a negation (-(a * b), a - -b, a * -1: a NaN's sign), and it does, where
-Windows' build makes Arm's NaN by itself (engine/recomp.h, RT_EXACT_NAN): another bit there is a desync. As inline assembly
+Windows' build makes Arm's NaN by itself (engine/include/engine/recomp.h, RT_EXACT_NAN): another bit there is a desync. As inline assembly
 that has no effect but its result the instruction stays the one it was; clang still schedules it, drops it when nothing uses it
 and keeps registers around it. Not the comparisons, conversions, fmax and the like: recomp.h makes those exact everywhere.
 

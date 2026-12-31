@@ -3,7 +3,7 @@ build dir is current, and the check that every module's imports resolve.
 
 NRO load addresses: dump/nro/bases.txt, "<name> <base> <end> <build id>", one row per fighter
 module (NRO) the game has, each placed for good (place) so that rebuilding never moves one.
-Modules must not share a 16 MB dispatch slot (engine/host.c SLOT_SHIFT), and NROs live
+Modules must not share a 16 MB dispatch slot (engine/core/host.c SLOT_SHIFT), and NROs live
 between subsdk/sdk's slots and the heap: [0x7200000000, 0x7400000000), 512 slots.
 
 Module build dirs: each holds a stamp, module.txt: "<build id> <base> <name> <tools
@@ -200,7 +200,7 @@ def clear_stamp(d):
 def unresolved_imports(mods, native):
     """name -> (strong, weak) symbols the module refers to (by relocation) that no module
     exports and the runtime does not implement (`native`): what would stay unbound when the
-    game runs (engine/host.c resolve). mods: name -> nso.Module."""
+    game runs (engine/core/host.c resolve). mods: name -> nso.Module."""
     exported = set()
     for m in mods.values():
         exported |= {s[0] for s in m.exports}

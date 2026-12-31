@@ -28,7 +28,7 @@
  * buffers itself. */
 #include <stdio.h>
 
-#include "host.h"
+#include "core/host.h"
 
 #define RENDERER_FREE 0x70   /* std::vector<movie::Buffer>: PCM buffers to fill */
 #define RENDERER_FULL 0x88   /* std::vector<movie::Buffer>: PCM buffers filled, for the audio out callback */

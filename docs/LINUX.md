@@ -280,7 +280,7 @@ into `dump/`), and the game's code is compiled again only when the update change
 of the program's own parts (the graphics, the audio, the kernel: the files in `engine/`) compiles
 those files and links the program again, which takes minutes. An update that changes how the
 game's code is translated (a performance change to the translator, say), the header the game's
-code includes (`engine/recomp.h`) or the compile flags, or a new compiler, compiles the game's
+code includes (`engine/include/engine/recomp.h`) or the compile flags, or a new compiler, compiles the game's
 code again, once: about as long as the first build. To build from other
 game files, name them: `bash install-opensmash.sh --game <folder>`.
 

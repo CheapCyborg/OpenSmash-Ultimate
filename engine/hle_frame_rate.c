@@ -46,8 +46,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "host.h"
-#include "frame_hooks.h"
+#include "core/host.h"
+#include "core/frame_hooks.h"
 
 #define FR_STEP  0x710523d004ull   /* u32: the frame scheduler's step, sixtieths of a refresh (60: a logic frame a refresh) */
 #define FR_SPEED 0x710593b444ull   /* u32: the game speed's index into FR_TABLE (0: normal) */

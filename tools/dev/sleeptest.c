@@ -1,4 +1,4 @@
-/* Offline checks of the sleep behind the guest's svcSleepThread (engine/sleep.h): that it never
+/* Offline checks of the sleep behind the guest's svcSleepThread (engine/core/sleep.h): that it never
  * ends before the time asked, on one thread or on several at once, that a sleep of 200 us takes
  * well under the millisecond the old one rounded it up to, and that SSBU_SLEEP=ms brings that back.
  *
@@ -29,7 +29,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "../../engine/sleep.h"
+#include "../../engine/core/sleep.h"
 
 static int failures, checks;
 #define CHECK(cond, ...) do { checks++; if (!(cond)) { failures++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)

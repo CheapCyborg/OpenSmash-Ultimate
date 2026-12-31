@@ -7,26 +7,26 @@
  * constructors, and finally calls the game's nnMain.
  *
  * Usage: ssbu <directory with *.reloc.bin images> [--trace]
- * Built with the game's modules in a library of their own (tools/game_dll.py, engine/game_dll.h),
+ * Built with the game's modules in a library of their own (tools/game_dll.py, engine/include/engine/game_dll.h),
  * also: ssbu --game-library, which loads and checks that library and stops (0: it can be used). */
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 
-#include "host.h"
+#include "core/host.h"
 char rt_romfs_warning[320];   /* (hle_fs.c fills it: unconfirmed game data, for crash reports) */   /* (every platform) */
-#include "clock.h"
-#include "cpu_count.h"
+#include "core/clock.h"
+#include "core/cpu_count.h"
 #include "display.h"
-#include "hookable.h"
-#include "host_open.h"
+#include "include/engine/hookable.h"
+#include "core/host_open.h"
 #include "input_seq.h"
-#include "settings.h"
+#include "core/settings.h"
 /* rt_cpu_needs: what this file was compiled for, which cpu_check.c checks the processor for first */
 #define RT_CPU_DEFINE_NEEDS
 #include "cpu_check.h"
-#include "upper_halves.h"
+#include "include/engine/upper_halves.h"
 #ifdef _WIN32
 #include <dbghelp.h>
 #include <signal.h>
@@ -37,10 +37,10 @@ char rt_romfs_warning[320];   /* (hle_fs.c fills it: unconfirmed game data, for 
 #endif
 
 #ifdef SSBU_GAME_DLL
-/* The game's modules are in a library of their own (engine/game_dll.h), which game_open loads at
+/* The game's modules are in a library of their own (engine/include/engine/game_dll.h), which game_open loads at
  * start: the boot modules' tables are copied here, where the rest of the runtime finds them
  * (net_relay.c reads main's build id), and the NROs' list is the library's. */
-#include "game_dll.h"
+#include "include/engine/game_dll.h"
 RtModule rt_module_main, rt_module_subsdk0, rt_module_sdk;
 static const RtModule *const *game_nros;
 static u32 game_nro_count;
@@ -462,7 +462,7 @@ void camera_hunt_watch(u64 guest) { (void)guest; }   /* (SSBU_DEBUG_CAMERA_HUNT:
  * Linux (macOS is held at 16:9: display_shape_locked) ---------------------------------------------- */
 #ifndef __APPLE__
 #include <math.h>
-#include "frame_hooks.h"
+#include "core/frame_hooks.h"
 
 /* SSBU_DEBUG_CAM_TRACE=<n> (research): every n fight frames, both cameras on one line, to see how the 16:9
  * camera behaves (docs/ULTRAWIDE.md). The fight frame is SSBU_FIGHT_HASH's (hle_fight_test.c), so its
@@ -2815,7 +2815,7 @@ static void game_load_why(const wchar_t *path, DWORD error, char *out, size_t n)
 }
 #endif
 
-/* The game library (engine/game_dll.h), from beside the program (on macOS the app's
+/* The game library (engine/include/engine/game_dll.h), from beside the program (on macOS the app's
  * Frameworks): loaded, its interface checked against this runtime's, then bound - each runtime
  * function it calls, by name; each HLE_WRAP's original; its hook slots, which its constructors
  * listed as it loaded (added here in their order, as the program's own would have been); its

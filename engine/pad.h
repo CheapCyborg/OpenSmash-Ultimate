@@ -4,7 +4,7 @@
  * A..DOWN (0-15) and sticks with +y up, inside a circle of radius 32767. A GameCube-style slot
  * (gc) also has its analog L and R triggers, 0..32767; the game makes L and R out of those. */
 #pragma once
-#include "host.h"
+#include "core/host.h"
 
 enum { PAD_SLOTS = 8 };
 

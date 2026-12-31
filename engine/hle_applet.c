@@ -4,9 +4,9 @@
  * else a text box (Windows' own dialog; an alert on macOS, zenity's on Linux); the others
  * don't exist, so each behaves as if the player opened it and immediately backed out. */
 #define _CRT_SECURE_NO_WARNINGS
-#include "host.h"
+#include "core/host.h"
 #include "gpu_backend.h"
-#include "frame_hooks.h"
+#include "core/frame_hooks.h"
 #include "net.h"
 #include <stdio.h>
 #include <stdlib.h>

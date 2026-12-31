@@ -23,7 +23,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#include "host.h"
+#include "core/host.h"
 u64 rb_gpu_ns(void);   /* (gpu.c: rt_now_ns, or the fixed clock in a rollback fight, SSBU_RB) */
 #include "gpu.h"
 #include "gpu_backend.h"   /* (gfx_gpu_unmapped, gfx_guest_unmapped) */

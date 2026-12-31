@@ -26,7 +26,7 @@
  * Exit code 0 when every check passes. tests/test_kernel_waits.py builds and runs it. */
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdarg.h>
-#include "../../engine/host.h"   /* (first, so that only the kernel's own SetThreadPriority calls are renamed) */
+#include "../../engine/core/host.h"   /* (first, so that only the kernel's own SetThreadPriority calls are renamed) */
 #ifdef __APPLE__
 #include <pthread/qos.h>
 #elif !defined _WIN32
@@ -42,7 +42,7 @@ void *rb_thread_ended(void) { return 0; }                 /* (hle_rb_state.c: a 
 volatile LONG rb_vi_point;                    /* (hle_rb_core.c: the display buffer was handed out; kernel.c asks) */
 void rb_wait_point(Cpu *c) { (void)c; }
 #undef SetThreadPriority
-#include "../../engine/clock.h"
+#include "../../engine/core/clock.h"
 
 /* ---- what kernel.c needs from the rest of the runtime ---------------------------------- */
 int rt_trace;

@@ -1,4 +1,4 @@
-"""Helpers of engine/recomp.h checked against their definitions, built with the game build's compiler and flags
+"""Helpers of engine/include/engine/recomp.h checked against their definitions, built with the game build's compiler and flags
 for this OS (tools/dev/difftest.py's toolchain: clang-cl on Windows, the Linux build's x86-64 flags, the macOS
 build's arm64 flags; on an Apple silicon Mac with Rosetta 2, the Linux build's flags under it as well), at -O2 and
 -O0, and outside Windows as C++ too (as the build compiles the generated files with landing sites):

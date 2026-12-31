@@ -4,7 +4,7 @@ os.listdir, os.scandir, os.walk and glob ask Windows for every file's old 8.3 na
 but in one install's dump\\shadercache (66,773 files) it took 203 s of processor time, every time, and 0.2 s without those names.
 Why that folder is slow is not known: the same names in a new folder are quick both ways. So what lists dump, dump\\shadercache
 or the build folders asks here: no short names (FindExInfoBasic), many names at a time (FIND_FIRST_EX_LARGE_FETCH).
-tools/install_opensmash.ps1 (Get-FolderBytes) and engine/find_files.h do the same. Elsewhere than on Windows: os.listdir and
+tools/install_opensmash.ps1 (Get-FolderBytes) and engine/core/find_files.h do the same. Elsewhere than on Windows: os.listdir and
 os.walk themselves."""
 import os
 import sys

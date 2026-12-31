@@ -413,7 +413,7 @@ The game's graphics programs (*shaders*) are prepared the first time each one is
 
 ### Update OpenSmash
 
-Double-click **`OpenSmash.exe`** again. It downloads the newest OpenSmash from GitHub if there is one, replaces the files that changed, and builds again. That takes minutes, unless the update changes the compile flags or the header the game's code includes (`engine/recomp.h`), or the compiler is new (a Visual Studio update): then the whole game is compiled again, about as long as the first build, and the build's log says why. If it stops, run it again to carry on. Your game files, settings, save and a lobby code in `online_server.txt` stay as they are.
+Double-click **`OpenSmash.exe`** again. It downloads the newest OpenSmash from GitHub if there is one, replaces the files that changed, and builds again. That takes minutes, unless the update changes the compile flags or the header the game's code includes (`engine/include/engine/recomp.h`), or the compiler is new (a Visual Studio update): then the whole game is compiled again, about as long as the first build, and the build's log says why. If it stops, run it again to carry on. Your game files, settings, save and a lobby code in `online_server.txt` stay as they are.
 
 **Built from another game version before?** OpenSmash used to build other game versions too, most often 11.0.0. Such a folder is set up again as 13.0.5 the next time `OpenSmash.exe` runs, once your game folder has the 13.0.5 update: the game's files are prepared again and the game is built again, while your save, settings and prepared shaders stay. [A folder built from another version](UPDATES.md#a-folder-built-from-another-version) has the details, including what to do with an old `v13.0.5` folder.
 

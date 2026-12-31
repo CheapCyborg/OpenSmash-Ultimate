@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // After a game that ended abnormally without writing a report: a crash report made from its exit code (v0.5.5).
-// The game's own handler (engine/host.c on_fault, a vectored exception handler) writes reports\crash_*.txt for the
+// The game's own handler (engine/core/host.c on_fault, a vectored exception handler) writes reports\crash_*.txt for the
 // faults it can catch: an access violation, an illegal instruction, a stack overflow it survives, a division by zero,
 // an in-page error. What bypasses it leaves no file, so the launcher (CrashReport.SendIfAnyAsync) sent nothing: a fast
 // fail (0xC0000409: __fastfail, the C runtime's and drivers' checks, Control Flow Guard), heap corruption
@@ -9,7 +9,7 @@
 // Now, when the game's exit code says it crashed and no report was written in this run, the launcher sends one: kind
 // "crash", its first line "exit code 0xXXXXXXXX (NAME)", with the end of play.log, by the same upload, size caps and
 // scrubbing (CrashReport.Clean) as the game's own reports. A normal quit never reports: exit code 0, the game's own
-// codes (2, 3, 4: it stopped by itself and said why; engine/host.c rt_fatal writes its stopped_*.txt), and an end from
+// codes (2, 3, 4: it stopped by itself and said why; engine/core/host.c rt_fatal writes its stopped_*.txt), and an end from
 // outside the game (0xFFFFFFFF: Process.Kill, TerminateProcess(-1); 1: taskkill, Task Manager; Ctrl+C; a debugger).
 // 5 and 6 are the runtime's own crash exits (its handler, a fault while reporting one): reported only when no report
 // file came with them. On Linux and macOS, a death by a crash signal (exit code 128 + the signal: SIGILL, SIGTRAP,
@@ -17,7 +17,7 @@
 // included: the log says so) and are not reported.
 // A game started again from its settings (engine/hle_settings.c settings_restart) is another process: the launcher
 // has the first one's exit code only (0), so a crash of the restarted game without a report is still not sent.
-// OPENSMASH_EXIT_REPORT=0 (or off): no report from the exit code, as before. The game reads it too (engine/host.c:
+// OPENSMASH_EXIT_REPORT=0 (or off): no report from the exit code, as before. The game reads it too (engine/core/host.c:
 // play.log's flush once a second, the last-chance line).
 using System;
 using System.Globalization;

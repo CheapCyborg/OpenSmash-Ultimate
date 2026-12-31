@@ -19,7 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "host.h"
+#include "core/host.h"
 
 /* By nn::pl::SharedFontType: the firmware's <name>.bfttf, the open <name>.ttf. */
 static const char *const names[] = {

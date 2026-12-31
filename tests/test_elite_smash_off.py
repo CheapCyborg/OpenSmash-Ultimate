@@ -48,7 +48,7 @@ class EliteSmashOff(unittest.TestCase):
         self.assertIn('f_7102309fc0_orig(c);', rows)
         self.assertIn('if (elite_game()) return;', body(text, 'HLE_WRAP(71032793f0) {'))
         self.assertIn('if (elite_game() ||', body(text, 'void elite_names_off(void) {'))
-        host = src('host.c')
+        host = src('core/host.c')
         self.assertLess(host.index('    load(dir);'), host.index('    elite_names_off();'))
 
     def test_off_unless_game(self):

@@ -36,8 +36,8 @@
 #include <windows.h>
 #include <emmintrin.h>
 
-#include "host.h"
-#include "cpu_count.h"
+#include "core/host.h"
+#include "core/cpu_count.h"
 #include "gpu.h"
 #include "hle_rb_movie.h"
 

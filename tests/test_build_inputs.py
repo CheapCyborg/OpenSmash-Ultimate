@@ -43,19 +43,19 @@ class Tree(Made):
 
 class ByContent(Tree):
     def test_new_dates_alone(self):
-        for rel in ('engine/host.c', 'tools/recomp.py'):
+        for rel in ('engine/core/host.c', 'tools/recomp.py'):
             self.newer(rel)
         self.assertIsNone(self.why())
 
     def test_line_ends_alone(self):
-        self.newer('engine/host.c')
-        (self.tree / 'engine/host.c').write_bytes(b'int host;\r\n')
-        self.newer('engine/host.c')
+        self.newer('engine/core/host.c')
+        (self.tree / 'engine/core/host.c').write_bytes(b'int host;\r\n')
+        self.newer('engine/core/host.c')
         self.assertIsNone(self.why())
 
     def test_a_changed_file_is_named(self):
-        self.newer('engine/host.c', 'int host2;\n')
-        self.assertEqual(self.why(), 'engine/host.c changed since the game was built')
+        self.newer('engine/core/host.c', 'int host2;\n')
+        self.assertEqual(self.why(), 'engine/core/host.c changed since the game was built')
 
     def test_a_new_file(self):
         self.newer('engine/more.c', 'int more;\n')
@@ -84,8 +84,8 @@ class ByContent(Tree):
 
 class WithoutARecord(Tree):
     def by_date(self):
-        self.newer('engine/host.c')
-        self.assertEqual(self.why(), 'engine/host.c is newer than the game')
+        self.newer('engine/core/host.c')
+        self.assertEqual(self.why(), 'engine/core/host.c is newer than the game')
 
     def test_a_build_of_before(self):
         (self.exe.parent / build_commit.INPUTS).unlink()
@@ -113,13 +113,13 @@ class ByCommit(Tree):
 
     def test_the_file_that_differs(self):
         self.sources(B)
-        self.put('engine/host.c', 'int host2;\n', age=999)
-        self.assertIn('(engine/host.c changed)', self.reason())
+        self.put('engine/core/host.c', 'int host2;\n', age=999)
+        self.assertIn('(engine/core/host.c changed)', self.reason())
 
     def test_a_file_that_is_gone(self):
         self.sources(B)
-        (self.tree / 'engine/host.c').unlink()
-        self.assertIn('(engine/host.c changed)', self.reason())
+        (self.tree / 'engine/core/host.c').unlink()
+        self.assertIn('(engine/core/host.c changed)', self.reason())
 
 
 class GameLibrary(Tree):
@@ -130,7 +130,7 @@ class GameLibrary(Tree):
         now = self.exe.stat().st_mtime
         library = self.put('build/ssbu_game.dll', 'library', age=500)
         self.put('dump/exefs/main', 'main', age=3600)
-        for rel in ('engine/host.c', 'tools/recomp.py'):
+        for rel in ('engine/core/host.c', 'tools/recomp.py'):
             os.utime(self.tree / rel, (now - 3600,) * 2)
         isa = mock.MagicMock()
         isa.built_for.return_value = 'avx2'
@@ -153,7 +153,7 @@ class MacApp(Tree):
         build_commit.record_inputs(str(exe), str(self.tree))
         self.assertTrue((self.tree / 'build-mac' / build_commit.INPUTS).is_file())
         self.assertEqual([p.name for p in exe.parent.iterdir()], ['ssbu'])
-        self.assertIn('engine/host.c', build_commit.load_inputs(str(exe)))
+        self.assertIn('engine/core/host.c', build_commit.load_inputs(str(exe)))
 
 
 class Systems(unittest.TestCase):

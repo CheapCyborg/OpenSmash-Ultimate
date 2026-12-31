@@ -251,7 +251,7 @@ int main(void) {
             path = Path(folder) / "test.c"
             exe = Path(folder) / "test.exe"
             path.write_text(source, encoding="utf-8")
-            command = [cc.CLANG, "/nologo", "/O1", *cc.BASE_CFLAGS, str(path), "/Fe" + str(exe),
+            command = [cc.CLANG, "/nologo", "/O1", *cc.BASE_CFLAGS, '/I', cc.RUNTIME, str(path), "/Fe" + str(exe),
                        *cc.LINK_FLAGS, "/link", *cc.LINK_OPTIONS]
             ran = subprocess.run(command, cwd=folder, capture_output=True, text=True)
             self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
@@ -305,7 +305,7 @@ int main(void) {
             path = Path(folder) / "test.c"
             exe = Path(folder) / "test.exe"
             path.write_text(source, encoding="utf-8")
-            command = [cc.CLANG, "/nologo", "/O1", *cc.BASE_CFLAGS, str(path), "/Fe" + str(exe),
+            command = [cc.CLANG, "/nologo", "/O1", *cc.BASE_CFLAGS, '/I', cc.RUNTIME, str(path), "/Fe" + str(exe),
                        *cc.LINK_FLAGS, "/link", *cc.LINK_OPTIONS]
             ran = subprocess.run(command, cwd=folder, capture_output=True, text=True)
             self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)

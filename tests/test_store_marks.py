@@ -65,7 +65,7 @@ class StoreMarks(unittest.TestCase):
             self.assertTrue('# compiler ' + occ_opt.digest() in (ROOT / 'tools' / 'coverage' / name).read_text(encoding='ascii').splitlines(), name)
 
     def test_a_library_and_a_program_from_before_refuse_each_other(self):
-        self.assertIn('#define RT_GAME_ABI 3', (ROOT / 'engine' / 'game_dll.h').read_text(encoding='utf-8'))
+        self.assertIn('#define RT_GAME_ABI 3', (ROOT / 'engine' / 'include/engine/game_dll.h').read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

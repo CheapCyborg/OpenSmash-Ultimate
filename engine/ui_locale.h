@@ -7,7 +7,7 @@
 #ifdef _WIN32
 #include <windows.h>
 #endif
-#include "settings.h"
+#include "core/settings.h"
 #include "ui_catalog.generated.h"
 
 static int ui_locale_index;

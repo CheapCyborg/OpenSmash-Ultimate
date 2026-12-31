@@ -47,7 +47,7 @@ def build():
         return EXE
     out = tempfile.mkdtemp()
     exe = os.path.join(out, 'nextest.exe')
-    r = subprocess.run([cc.CLANG, '/nologo', '/O2', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, *[str(ROOT / s) for s in SOURCES],
+    r = subprocess.run([cc.CLANG, '/nologo', '/O2', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, *[str(ROOT / s) for s in SOURCES],
                         '/Fe' + exe, '/Fo' + out + os.sep, '/link', *cc.LINK_OPTIONS], capture_output=True, text=True, cwd=out)
     if r.returncode:
         raise AssertionError('nextest.c did not build:\n' + r.stdout + r.stderr)

@@ -1,7 +1,7 @@
 """The test-run tools (docs/TESTING-RUNS.md) through tools/dev/testruntest.c, on made-up sequences
 and numbers: SSBU_SEQ's parser and step machine (engine/hle_input_seq.c: parse errors, exact holds,
-waits, the steps hook, the end), SSBU_SPEED's pacing and SSBU_SKIP_MOVIES' count (engine/testrun.h)
-and the game address mapping (engine/game_addr.h); and the documentation's example sequence, which
+waits, the steps hook, the end), SSBU_SPEED's pacing and SSBU_SKIP_MOVIES' count (engine/core/testrun.h)
+and the game address mapping (engine/core/game_addr.h); and the documentation's example sequence, which
 must parse; and that SSBU_SPEED gives a refresh only for a frame shown (engine/ipc_vi.c). Plain
 C: clang-cl on Windows (skipped without it), clang elsewhere."""
 from pathlib import Path
@@ -32,7 +32,7 @@ def build(out):
     """The command that builds testruntest into the folder `out`, and the program it makes."""
     if os.name == 'nt':
         exe = os.path.join(out, 'testruntest.exe')
-        return [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, *map(str, SOURCES), '/Fe' + exe,
+        return [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, *map(str, SOURCES), '/Fe' + exe,
                 '/Fo' + out + os.sep, '/link', *cc.LINK_OPTIONS], exe
     exe = os.path.join(out, 'testruntest')
     return [POSIX_CLANG, '-O1', '-Wall', '-Werror', *map(str, SOURCES), '-o', exe], exe

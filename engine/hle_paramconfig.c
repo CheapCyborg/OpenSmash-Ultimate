@@ -13,7 +13,7 @@
 
 #include "fight_test.h"
 #include "hle_paramconfig.h"
-#include "host.h"
+#include "core/host.h"
 
 #define MAIN_BASE 0x7100000000ull
 #define GET_PARAM_INT   0x4e53a0ull

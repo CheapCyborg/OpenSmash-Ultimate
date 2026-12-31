@@ -8,7 +8,7 @@
  *   t96+i      storage buffer i (ShaderInfo.sb_offset), as raw buffers (compute: u0+i, writable)
  *   b0         per-draw parameters (vertex attribute formats, viewport fix-up), see DrawParams */
 #pragma once
-#include "host.h"
+#include "core/host.h"
 
 enum { SHADER_VERTEX, SHADER_PIXEL, SHADER_COMPUTE };
 

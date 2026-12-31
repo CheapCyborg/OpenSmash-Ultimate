@@ -16,7 +16,7 @@ CLANG = shutil.which('clang')
 HAVE = (os.path.exists(cc.CLANG) or shutil.which(cc.CLANG) is not None) if os.name == 'nt' else CLANG is not None
 
 SOURCE = r'''
-#include "host.h"
+#include "core/host.h"
 #include "gpu_shader_info.h"
 #define N 300
 static ShaderInfo made[N], got;
