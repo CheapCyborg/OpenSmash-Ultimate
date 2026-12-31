@@ -84,6 +84,7 @@ int rb_fight_counts(long long *frame, long long *rollbacks) { *frame = 0; *rollb
 #include <stdarg.h>
 #include <math.h>
 
+#include "core/exit.h"
 #include "core/host.h"
 #include "core/frame_hooks.h"
 #include "cpu/fp_mode.h"
@@ -1889,12 +1890,10 @@ static int comp_refused;   /* (a peer whose competitive profile differs sent a h
 /* A competitive game that cannot agree with the other game plays no match: the rules could differ, and the game's own netcode
  * would play it. Says why, closes as the window's close does (gpu_window.c) and does not return. */
 static void comp_close(const char *why) {
-    void perf_session_write(int clean); void rbl_upnp_close(void); void gfx_closing(void);
     fprintf(stderr, "[rb] competitive: %s: no match is played, the game closes\n", why); fflush(NULL);
     gfx_set_status("Competitive rules: no agreement with the other game. Closing.");
     for (double c0 = now_ms(); now_ms() - c0 < 4000; ) { watchdog_present(); Sleep(16); }
-    perf_session_write(1); gfx_closing(); rbl_upnp_close(); fflush(NULL);
-    ExitProcess(4);
+    rt_exit(RT_EXIT_NO_START, "no competitive match with the other game");
 }
 static int peer_runs[RBN_PLAYERS];   /* (what each other game runs on, as its hello said: a desync's record) */
 static void desync_first(int p, u32 f, u32 ours, u32 theirs, u32 key);   /* (below) */
@@ -2807,7 +2806,7 @@ static void bn_snap(void) {
     bn_rounds0 = bn_rounds;
     bn0.rb = net_rollbacks; memcpy(bn0.depth, net_depth, sizeof bn0.depth); memcpy(bn0.waits, bn_waits, sizeof bn0.waits); memcpy(bn0.wait_ms, bn_wait_ms, sizeof bn0.wait_ms);
 }
-static DWORD WINAPI bn_exit(LPVOID unused) { (void)unused; Sleep(300); fflush(NULL); ExitProcess(0); return 0; }
+static DWORD WINAPI bn_exit(LPVOID unused) { (void)unused; Sleep(300); rt_exit(RT_EXIT_OK, "the rollback measurement is over"); }
 static void bn_segment_end(u32 key) {
     double med, p99, over, mean, nmed, np99, nover, nmean; int n, nn;
     bn_dist(1, &med, &p99, &over, &mean, &n);

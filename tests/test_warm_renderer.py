@@ -199,7 +199,7 @@ class RuntimeSourceTests(unittest.TestCase):
         i = src.index("getenv(\"SSBU_VK_WARM_ONLY\")")
         self.assertIn("b == &D3D11", src[i - 600:i])
         self.assertIn("SSBU_WARM_STRICT", src[i:i + 300])
-        self.assertIn("ExitProcess(0)", src[i:i + 600])
+        self.assertIn("rt_exit(RT_EXIT_OK,", src[i:i + 600])
         # (no "[vulkan] warm only:" line: shader_aot.py reads that one as a finished pass and writes its marker)
         self.assertNotIn("[vulkan] warm only:", src)
 

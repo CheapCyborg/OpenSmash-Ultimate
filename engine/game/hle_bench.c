@@ -20,6 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "core/exit.h"
 #include "core/host.h"
 
 int skyline_fighter_kind(const char *name);   /* (hle_skyline.c) */
@@ -67,7 +68,7 @@ static void result(const char *what, const char *why) {
     double ran = match_at >= 0 ? last_frame - match_at : 0;
     LOG("RESULT %s %s; fighters: %s; %ld fighter frames in %.1f s (%.0f/s)", what, why, *list ? list : "(none)", frames, ran,
         ran > 0 ? frames / ran : 0.0);
-    ExitProcess(0);
+    rt_exit(RT_EXIT_OK, "the benchmark is over");
 }
 
 static DWORD WINAPI bench_watch(void *unused) {

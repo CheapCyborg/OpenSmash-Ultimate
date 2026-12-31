@@ -20,6 +20,7 @@
 #include <string.h>
 
 #include "game/hle_paramconfig.h"
+#include "core/exit.h"
 #include "core/host.h"
 
 u64 rt_wrap_symbol(const char *name, GuestFn *fn);   /* (host.c) */
@@ -534,7 +535,7 @@ static void show_application_error(Cpu *c) {   /* (ApplicationErrorArg: SDK gett
     fprintf(stderr, "[skyline] a plugin showed an error: %.1000s\n  %.1500s\n", P(char, arg + 0x14), P(char, arg + 0x814));
     fflush(stderr);
 }
-static void exit_application(Cpu *c) { (void)c; fprintf(stderr, "[skyline] a plugin exited the game\n"); fflush(stderr); ExitProcess(0); }
+static void exit_application(Cpu *c) { (void)c; fprintf(stderr, "[skyline] a plugin exited the game\n"); rt_exit(RT_EXIT_OK, "a plugin ended the game"); }
 static void nothing(Cpu *c) { c->x[0] = 0; }
 
 /* nn::crypto::GenerateSha256Hash(out, out size, data, size): the SDK's uses the CPU's SHA-256
@@ -1553,8 +1554,7 @@ static DWORD WINAPI probe_timer(void *unused) {   /* (SSBU_SKYLINE_PROBE with th
     csk_publish();
     fprintf(stderr, "[skyline] probe done (%.1f s after the plugins loaded%s)\n", (rt_now_ns() - t0) / 1e9,
             e && *e == '1' ? "; early: SSBU_SKYLINE_PROBE_EARLY" : "");
-    fflush(stderr);
-    ExitProcess(0);
+    rt_exit(RT_EXIT_OK, "the plugins' check is over");
 }
 static u64 csk_current;   /* (the ui_chara_id of the entry being written) */
 typedef struct { u64 ui_chara, base; int start; } Redirect;   /* (base: the fighter's own ui_chara, found when needed) */
@@ -2070,8 +2070,7 @@ void skyline_load_plugins(Cpu *c) {
     fclose(f);
     if (missing && getenv("SSBU_SKYLINE_PROBE")) {
         fprintf(stderr, "[skyline] probe failed: %d plugins could not load\n", missing);
-        fflush(stderr);
-        ExitProcess(1);
+        rt_exit(RT_EXIT_PROBE_FAILED, "the plugins' check failed");
     }
     if (count > 0) __atomic_store_n(&plugin_patches_on, 1, __ATOMIC_RELEASE);
     for (int i = 0; i < count; i++) {
@@ -2113,7 +2112,7 @@ void skyline_load_plugins(Cpu *c) {
     if (getenv("SSBU_SKYLINE_PROBE")) {
         if (rt_symbol("arcrop_register_callback") && rt_module_export(rt_symbol("arcrop_register_callback") & ~0xFFFFFFull, "main"))
             CloseHandle(CreateThread(NULL, 0, probe_timer, NULL, 0, NULL));   /* (the real ARCropolis: the mods' plugins run later, as it mounts the mods) */
-        else { fprintf(stderr, "[skyline] probe done\n"); fflush(stderr); ExitProcess(0); }
+        else { fprintf(stderr, "[skyline] probe done\n"); rt_exit(RT_EXIT_OK, "the plugins' check is over"); }
     }
     fprintf(stderr, "[skyline] plugins installed %u acmd scripts, %u status scripts, %u line callbacks\n", acmd_n, status_n, line_n);
     u64 csk_add = rt_symbol("add_chara_db_entry_info");

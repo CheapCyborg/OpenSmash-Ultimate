@@ -353,9 +353,7 @@ class RuntimeTests(unittest.TestCase):
                 self.assertEqual(re.findall(r'\] fight (\d+) on .* at frame (\d+) shown', r.stderr), [('1', '3'), ('2', '56')])
                 with open(path) as f:
                     self.assertEqual(len(f.read().splitlines()), 19, 'the hash lines written out at the end')
-                # as the window's close: the relay's port mapping removed, then ExitProcess (no atexit handlers)
-                self.assertTrue(r.stderr.endswith('the run ends\n(the relay\'s port mapping removed)\n'), r.stderr[-300:])
-                self.assertNotIn('atexit', r.stdout)
+                self.assertTrue(r.stderr.endswith('the run ends\n(rt_exit: SSBU_DEBUG_END)\n'), r.stderr[-300:])
 
 
 class WrapTests(unittest.TestCase):

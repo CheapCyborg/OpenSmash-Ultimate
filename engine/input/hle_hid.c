@@ -9,6 +9,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 
+#include "core/exit.h"
 #include "input/pad.h"
 #include "input/input_seq.h"
 
@@ -56,8 +57,7 @@ static BOOL CALLBACK seq_start(PINIT_ONCE once, PVOID param, PVOID *ctx) {
     int n = seq_parse(&seq, text, why, sizeof why);
     if (n < 0) {   /* (at start-up: main asks first, through movie_test_start) */
         fprintf(stderr, "[seq] SSBU_SEQ: %s\n", why);
-        fflush(stderr);
-        exit(2);
+        rt_exit(RT_EXIT_USAGE, "SSBU_SEQ cannot be read");
     }
     if (n == 0) {   /* (as an empty SSBU_SPEED: e.g. SSBU_SEQ="$(cat run.seq)" of a missing file) */
         fprintf(stderr, "[seq] SSBU_SEQ has no steps: no sequence, player 1 plays as usual\n");
@@ -70,7 +70,7 @@ static BOOL CALLBACK seq_start(PINIT_ONCE once, PVOID param, PVOID *ctx) {
     seq_on = 1;
     if ((v = getenv("SSBU_SEQ2")) && *v) {
         n = seq_parse(&seq2, v, why, sizeof why);
-        if (n < 0) { fprintf(stderr, "[seq] SSBU_SEQ2: %s\n", why); fflush(stderr); exit(2); }
+        if (n < 0) { fprintf(stderr, "[seq] SSBU_SEQ2: %s\n", why); rt_exit(RT_EXIT_USAGE, "SSBU_SEQ2 cannot be read"); }
         seq2_on = n > 0;
         fprintf(stderr, "[seq] player 2: %d steps (SSBU_SEQ2), its pad is not read\n", n);
     }

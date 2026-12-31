@@ -20,6 +20,7 @@
 #include <stdio.h>
 
 #include "game/fight_test/fight_test.h"
+#include "core/exit.h"
 #include "core/frame_hooks.h"
 #include "core/game_addr.h"
 #include "core/host.h"
@@ -504,23 +505,12 @@ static int fights;
 static DebugEnd end;
 static volatile long long end_fired, end_count;
 
-#ifndef _WIN32
-void rt_upnp_remove(void);   /* (linux/upnp.c: the netplay relay's port mapping, if it made one) */
-#endif
-/* As the window's close button ends the game (gpu_d3d11.c, linux/window.c, macos/window.m), the
- * hash log written out first: ExitProcess, which runs no atexit handlers or libraries' destructors
- * under the game's threads, still running mid-fight (on Linux the shim's is fflush and _exit). */
+/* As the window's close button ends the game; rt_exit writes the hash log out. */
 static DWORD WINAPI end_watch(LPVOID unused) {
     (void)unused;
     while (!end_fired) Sleep(5);
     fprintf(stderr, "[fight] SSBU_DEBUG_END: %lld fight frames at frame %lld shown: the run ends\n", end_count, end_fired);
-    if (hash_out) fflush(hash_out);
-    fflush(NULL);
-#ifndef _WIN32
-    rt_upnp_remove();
-#endif
-    ExitProcess(0);
-    return 0;
+    rt_exit(RT_EXIT_OK, "SSBU_DEBUG_END");
 }
 
 /* The vsync thread, at each frame shown (ipc_vi.c): the fight frames SSBU_DEBUG_END counts, and

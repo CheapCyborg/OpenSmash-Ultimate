@@ -27,7 +27,7 @@ gfx/vk/gpu_vk.c: on_exit                    # Linux with Vulkan
 # Tests that play a crash or a game that vanishes: a clean end would test nothing
 gfx/vk/gpu_vk.c: ExitProcess                # SSBU_VK_TEST_CRASH
 rollback/hle_rb_core.c: TerminateProcess    # SSBU_TEST_QUIT_AT_END, Windows
-rollback/hle_rb_core.c: ExitProcess x3      # the same, Linux and macOS; and two that are to become rt_exit
+rollback/hle_rb_core.c: ExitProcess         # the same, Linux and macOS
 sdk/hle_fs.c: TerminateProcess              # SSBU_FS_CRASH_AT, in tools/dev/fstest.c alone
 sdk/hle_fs.c: _exit                         # the same, Linux and macOS
 
@@ -35,10 +35,3 @@ sdk/hle_fs.c: _exit                         # the same, Linux and macOS
 game/competitive/net_nex_ranked.c: abort x5 # to become rt_fatal
 net/nex/net_nex_core.c: abort x13           # to become rt_fatal
 net/nex/net_nex_match.c: abort x4           # to become rt_fatal
-
-# Tools and tests: to become rt_exit
-game/hle_bench.c: ExitProcess               # the benchmark's end
-game/fight_test/hle_fight_test.c: ExitProcess   # SSBU_DEBUG_END
-gfx/win32/gpu_backend.c: ExitProcess        # the shader pass with Direct3D 11
-input/hle_hid.c: exit x2                    # SSBU_SEQ cannot be read
-mods/hle_skyline.c: ExitProcess x4          # the plugins' check

@@ -15,6 +15,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "core/exit.h"
 #include "gfx/common/display.h"
 #include "gfx/d3d11/gpu_d3d11.h"
 #include "gfx/common/gpu_renderer.h"
@@ -91,8 +92,7 @@ static BOOL CALLBACK choose(PINIT_ONCE o, PVOID p, PVOID *c) {
         const char *w = getenv("SSBU_VK_WARM_ONLY"), *strict = getenv("SSBU_WARM_STRICT");
         if (w && *w == '1' && !(strict && *strict == '0')) {
             fprintf(stderr, "[vulkan] warm-only start: the game draws with Direct3D 11 here, nothing to make: it ends\n");
-            fflush(stderr);
-            ExitProcess(0);
+            rt_exit(RT_EXIT_OK, "the shader pass has nothing to make");
         }
     }
 #endif

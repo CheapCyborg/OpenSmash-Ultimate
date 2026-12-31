@@ -165,8 +165,7 @@ void Sleep(DWORD ms) { (void)ms; if (sleep_tick) sleep_tick(); }
 void gfx_match_want(unsigned long long key, int first) { (void)key; (void)first; }   /* (gpu_backend.c: no renderer here) */
 void gfx_match_wait(void) {}
 void gfx_warm_hint(unsigned long long key, int pick) { (void)key; (void)pick; }
-void rt_upnp_remove(void) { fprintf(stderr, "(the relay's port mapping removed)\n"); }
-void ExitProcess(UINT code) { fflush(NULL); _exit((int)code); }
+_Noreturn void rt_exit(int code, const char *reason) { fprintf(stderr, "(rt_exit: %s)\n", reason); fflush(NULL); _exit(code); }   /* (core/exit.c, not linked here) */
 
 /* the game's own functions behind the wraps */
 static int orig_calls;
@@ -506,10 +505,7 @@ static void end_tick(void) {
     test_fight_presented();
     if (shown_now > 1000) { printf("FAIL: no end after 1000 frames shown\n"); exit(5); }
 }
-/* (the end is the window close's, ExitProcess: no atexit handler runs under the game's threads) */
-static void at_exit(void) { printf("FAIL: an atexit handler ran at the end\n"); }
 static void end_run(void) {
-    atexit(at_exit);
     test_fight_start();
     CHECK(threads == 1 && thread_fn, "the exit's thread");
     printf("%d checks, %d failed\n", checks, failures);

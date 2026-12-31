@@ -27,6 +27,8 @@ class AutoTrialTests(unittest.TestCase):
 #include <stdio.h>
 #include <stdlib.h>
 typedef struct GfxBackend { void *x; } GfxBackend;
+enum { RT_EXIT_OK };
+static void rt_exit(int code, const char *reason) { exit(code); }
 static int warm_only, fails, vk_gated;
 static int vk_warm_only(void) { return warm_only; }
 static void vk_warm_only_go(void) {}
