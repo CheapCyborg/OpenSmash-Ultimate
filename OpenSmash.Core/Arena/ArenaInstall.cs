@@ -4,7 +4,7 @@
 //   ArenaEdition.Find), else the install the last setup started from here ended in (<cache>\install_dir.txt);
 // - which version: the file version of SSBU-Arena.exe (0.2.80.0 for 0.2.80). Only an exe of 0.2.80 or later is asked
 //   --os-status (an older one answers it with its window): one JSON line, about a second, exit 0 installed / 40 not installed.
-// On macOS and Linux (docs/ARENA.md, 10) the install's program is the script SSBU-Arena, which has no file version (--os-status says
+// On macOS and Linux (docs/reference/ssbu-arena.md, 10) the install's program is the script SSBU-Arena, which has no file version (--os-status says
 // it), and the setup's the release's tools/arena_cli/arena.py, run with OpenSmash's own Python.
 using System;
 using System.Collections.Generic;

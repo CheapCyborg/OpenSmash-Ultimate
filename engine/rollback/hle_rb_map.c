@@ -1,5 +1,5 @@
 /* Rollback (SSBU_RB): the fight state map by OWNER - which allocation a page a fight writes belongs to, and the
- * allocations left out of the savestates because they are presentation only (docs/TECHNICAL.md, "The fight's state
+ * allocations left out of the savestates because they are presentation only (docs/dev/how-it-works.md, "The fight's state
  * map"). hle_rb_state.c asks the write watch about, compares, copies and loads back every page a fight writes (the
  * hot pages, ~5,000-7,000 a save); a page of an allocation that only draws, plays or shows (render lists, effect
  * vertex buffers, the HUD's) is no fight state: leaving it out of the states makes every save and load cheaper.
@@ -123,7 +123,7 @@ static u64 orig_pm, orig_aa, orig_ra, orig_fr;
 
 /* The built-in list: allocation sites proven presentation only. R4 (plan R4_state_map.md, 13.0.4, the marked ring:
  * "rt_big3", IDENTICAL on 12 matches of 11 fighters) found them; here at their 13.0.5 addresses, with the census's
- * pages and the pairs that passed with them left out (docs/TECHNICAL.md, "The fight's state map"). The GPU's memory
+ * pages and the pairs that passed with them left out (docs/dev/how-it-works.md, "The fight's state map"). The GPU's memory
  * pools (nvmap: NVN's sync objects and their semaphores live there) are NOT in it: left out, a rollback's main thread
  * spun for good in nvnSyncWait (sdk+0x427010), as SSBU_RB_SKIP_GPU=1 did. */
 static const Site rb_map_sites[] = {
@@ -133,7 +133,7 @@ static const Site rb_map_sites[] = {
      * only, 1.4 MB blocks). Here from two callers: 0x710007e574 (14 blocks, 31 MB, ~80 hot pages a save; in none of R4's
      * lists: proven by the 2026-11-25 pairs alone) and 0x7100081980 (one 19 MB block, ~12). Almost none of their pages
      * change. The only owner of the 2026-11-25 census (whole pages of one block) that ran clean alone: the others tried
-     * hung or crashed at the first rollbacks (docs/TECHNICAL.md, "Left out by owner"). */
+     * hung or crashed at the first rollbacks (docs/dev/how-it-works.md, "Left out by owner"). */
     {0x71037612a8ull, 0x710007e574ull},
     {0x71037612a8ull, 0x7100081980ull},
 };

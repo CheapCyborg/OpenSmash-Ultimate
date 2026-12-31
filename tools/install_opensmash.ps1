@@ -1542,9 +1542,9 @@ function Step-CheckPc {
         }
     } elseif ($byName -and $last) {
         $other = if ($last.Target -eq 'avx2') { 'if the game then says the processor lacks AVX2, build it with SSBU_ISA=x86-64-v2' } else { 'SSBU_ISA=avx2 builds for AVX2' }
-        Write-Info "$name - $($has): the game stays built for $($last.Target), as it was (Windows cannot be asked; $($other): docs\BUILDING.md)"
+        Write-Info "$name - $($has): the game stays built for $($last.Target), as it was (Windows cannot be asked; $($other): docs\dev\player-build.md)"
     } elseif ($avx2 -eq $false) { Write-Info "$name - has no AVX2: the game is built for older processors (x86-64-v2), expected to be slower" }
-    else { Write-Warn "$name - whether it has AVX2 is unknown: the game is built for older processors (x86-64-v2), expected to be slower (with AVX2: docs\BUILDING.md, SSBU_ISA)" }
+    else { Write-Warn "$name - whether it has AVX2 is unknown: the game is built for older processors (x86-64-v2), expected to be slower (with AVX2: docs\dev\player-build.md, SSBU_ISA)" }
 
     $ramGb = [math]::Round($pc.RamBytes / 1GB)
     if (-not $ramGb) { Write-Warn "this PC's memory could not be read: OpenSmash needs at least $MinRamGb GB" }

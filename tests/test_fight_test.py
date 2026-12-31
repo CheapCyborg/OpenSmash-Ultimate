@@ -1,4 +1,4 @@
-"""The fight test switches (docs/TESTING-RUNS.md): SSBU_FIGHT_HASH, SSBU_DETERMINISTIC, SSBU_FIXED_SEED,
+"""The fight test switches (docs/dev/test-runs.md): SSBU_FIGHT_HASH, SSBU_DETERMINISTIC, SSBU_FIXED_SEED,
 SSBU_DEBUG_MATCH(_LIST) and SSBU_DEBUG_END. Their logic (engine/game/fight_test/fight_test.h) through
 tools/dev/fighttest.c, with the numbers it prints worked out here on our own: the hash line and its
 FNV-1a, the generators' fixed state, Hash40, XXH64 and the seed's streams. Then engine/game/fight_test/hle_fight_test.c

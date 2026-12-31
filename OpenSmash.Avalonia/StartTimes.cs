@@ -1,4 +1,4 @@
-// OPENSMASH_START_TIMES=<file>: how long each part of a start took, for measuring on a PC of its own (docs/AVALONIA-LAUNCHER.md).
+// OPENSMASH_START_TIMES=<file>: how long each part of a start took, for measuring on a PC of its own (docs/dev/launcher.md).
 // One line is added for each start, in milliseconds since the program was started: what .NET itself needs is in the first number.
 using System.Diagnostics;
 using System.Text;

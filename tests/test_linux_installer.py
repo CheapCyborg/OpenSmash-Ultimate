@@ -1,4 +1,4 @@
-"""The Linux installer (install-opensmash.sh, tools/linux/install_linux.py), the Linux build on a
+"""The Linux installer (tools/linux/install.sh, tools/linux/install_linux.py), the Linux build on a
 Linux host (tools/linux/toolchain.py, build_game.py's step 9, recomp.py all --generate-only) and the
 launchers of a folder built on Linux. What runs only on Linux is stood in for; no game files."""
 from pathlib import Path
@@ -509,7 +509,7 @@ class SystemTests(unittest.TestCase):
         self.assertEqual(il.desktop_quote('bash'), 'bash')
         self.assertEqual(il.desktop_quote('/home/me/My Games/$x"`\\/play-ssbu.sh'), '"/home/me/My Games/\\$x\\"\\`\\\\/play-ssbu.sh"')
         text = il.desktop_entry('/home/me/Win Smash')
-        self.assertIn('Exec=bash "/home/me/Win Smash/play-ssbu.sh"\nPath=/home/me/Win Smash\n', text)
+        self.assertIn('Exec=bash "/home/me/Win Smash/tools/linux/play.sh"\nPath=/home/me/Win Smash\n', text)
         self.assertIn('Terminal=true\n', text)
         self.assertTrue(text.startswith('[Desktop Entry]\nType=Application\n'))
 
@@ -968,7 +968,7 @@ needs_bash_4 = unittest.skipUnless(bash_major() >= 4, "the Linux launcher's onli
 
 @unittest.skipUnless(BASH, 'needs bash')
 class LauncherTests(unittest.TestCase):
-    """The launchers of a folder built on Linux (play-ssbu.sh and the rest) run the package's
+    """The launchers of a folder built on Linux (tools/linux/play.sh and the rest) run the package's
     launchers for it: build-linux/ssbu with dump/modules, from the folder, after their checks."""
 
     def setUp(self):
@@ -976,7 +976,7 @@ class LauncherTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.top = Path(self.temp.name) / 'Win Smash'
         top = self.top
-        for name in ('play-ssbu.sh', 'launchers/play-ssbu-offline.sh'):   # (one at the top, one in launchers/)
+        for name in ('tools/linux/play.sh', 'tools/linux/play-offline.sh'):
             (top / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / name, top / name)
         shutil.copytree(ROOT / 'tools' / 'linux' / 'bundle', top / 'tools' / 'linux' / 'bundle')
@@ -1003,17 +1003,17 @@ class LauncherTests(unittest.TestCase):
                               env=self.env, timeout=60)
 
     def test_offline(self):
-        r = self.run_launcher('launchers/play-ssbu-offline.sh')
+        r = self.run_launcher('tools/linux/play-offline.sh')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         game = [line for line in r.stdout.splitlines() if line.startswith('GAME ')]
         self.assertEqual(len(game), 1, r.stdout)
         self.assertTrue(game[0].endswith('| dump/modules --status 30'), game[0])
-        self.assertIn('Win Smash |', game[0])   # (started from the folder above launchers/)
+        self.assertIn('Win Smash |', game[0])   # (started from the install's folder)
         self.assertTrue((self.top / 'build' / 'play.log').exists())
 
     @needs_bash_4
     def test_online_off_plays_offline(self):
-        r = self.run_launcher('play-ssbu.sh')
+        r = self.run_launcher('tools/linux/play.sh')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn('Playing offline (no lobby in online_server.txt).', r.stdout)
 
@@ -1026,25 +1026,25 @@ class LauncherTests(unittest.TestCase):
         (self.top / 'config').mkdir()
         (self.top / 'config' / 'version.ini').write_text('version = 1\n', newline='\n')
         (self.top / 'config' / 'online_name.txt').write_text('Made-up Name\n', newline='\n')
-        r = self.run_launcher('play-ssbu.sh')
+        r = self.run_launcher('tools/linux/play.sh')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn('Online: lobby lobby.example:39421 (lobby code FRIENDS), as Made-up Name.', r.stdout)
         (self.top / 'config' / 'online_server.txt').write_text('off\n', newline='\n')
-        r = self.run_launcher('play-ssbu.sh')
+        r = self.run_launcher('tools/linux/play.sh')
         self.assertIn('Playing offline (no lobby in online_server.txt).', r.stdout)
 
     def test_data_gone(self):
         (self.top / 'game.nca').unlink()
-        r = self.run_launcher('launchers/play-ssbu-offline.sh')
+        r = self.run_launcher('tools/linux/play-offline.sh')
         self.assertNotEqual(r.returncode, 0)
         self.assertIn('The game data is not where it was when the game was built', r.stdout)
         self.assertNotIn('GAME ', r.stdout)
 
     def test_not_built(self):
         (self.top / 'build-linux' / 'ssbu').unlink()
-        r = self.run_launcher('launchers/play-ssbu-offline.sh')
+        r = self.run_launcher('tools/linux/play-offline.sh')
         self.assertNotEqual(r.returncode, 0)
-        self.assertIn('The game is not built yet (build-linux/ssbu): run  bash install-opensmash.sh', r.stdout)
+        self.assertIn('The game is not built yet (build-linux/ssbu): run  bash tools/linux/install.sh', r.stdout)
 
 
 @unittest.skipUnless(BASH, 'needs bash')

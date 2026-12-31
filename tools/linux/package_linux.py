@@ -205,8 +205,8 @@ def main():
                 out.write(text)
     # the guides, laid out as in the repository (the launchers' messages point at docs/...), and
     # online_server.txt: the online lobby run.sh joins
-    for doc in ("LINUX.md", "MULTIPLAYER.md", "DLC-AND-UNLOCKS.md", "UPDATES.md"):
-        copy(os.path.join(REPO, "docs", doc), os.path.join(BUNDLE, "docs", doc))
+    for doc in ("linux.md", "multiplayer.md", "dlc-and-unlocks.md", "game-version.md"):
+        copy(os.path.join(REPO, "docs", "player", doc), os.path.join(BUNDLE, "docs", "player", doc))
     if os.path.exists(os.path.join(REPO, "online_server.txt")):
         copy(os.path.join(REPO, "online_server.txt"), os.path.join(BUNDLE, "online_server.txt"))
     for tool in ("unlock_all.py",):

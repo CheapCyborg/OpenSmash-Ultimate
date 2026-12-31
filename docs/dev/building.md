@@ -1,6 +1,6 @@
 # Building and running, for developers
 
-For players' installs see [`../BUILDING.md`](../BUILDING.md). This page is about the `dev` command (since phase A, 2026-12-30).
+For players' installs see [the setup guides](../player/installing.md). This page is about the `dev` command (since phase A, 2026-12-30).
 On Windows it is `dev`, in Git Bash, on Linux and on macOS `./dev`.
 
 ## Start

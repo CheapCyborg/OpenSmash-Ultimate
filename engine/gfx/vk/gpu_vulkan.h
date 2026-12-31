@@ -1,4 +1,4 @@
-/* The Vulkan back end, in development (docs/TECHNICAL.md, "A second back end: Vulkan"): for now
+/* The Vulkan back end, in development (docs/dev/how-it-works.md, "A second back end: Vulkan"): for now
  * the check of Vulkan on this PC that display.ini's renderer = vulkan asks for (gpu_renderer.c). */
 #pragma once
 #include <stddef.h>

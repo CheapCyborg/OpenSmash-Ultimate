@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// PLAY for the Ranked card (the hand-off contract, docs/ARENA.md sections 3.2, 3.6, 6 and 7):
+// PLAY for the Ranked card (the hand-off contract, docs/reference/ssbu-arena.md sections 3.2, 3.6, 6 and 7):
 //   arena.PlayAsync(new ArenaAccount(account))                     // online (ranked): Starting -> Playing -> Ready
 //   arena.PlayAsync(new ArenaAccount(account), new ArenaPlayOptions { Offline = true })
 // - protocol 2 (SSBU Arena 0.2.81+): SSBU-Arena.exe --play --ticket-stdin, no window of SSBU Arena: its progress lines are

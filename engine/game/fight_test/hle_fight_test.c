@@ -1,4 +1,4 @@
-/* Fights in test runs (docs/TESTING-RUNS.md): SSBU_FIGHT_HASH, SSBU_DETERMINISTIC (SSBU_DET_OFF),
+/* Fights in test runs (docs/dev/test-runs.md): SSBU_FIGHT_HASH, SSBU_DETERMINISTIC (SSBU_DET_OFF),
  * SSBU_FIXED_SEED, SSBU_DEBUG_MATCH, SSBU_DEBUG_MATCH_LIST and SSBU_DEBUG_END, ported from
  * ssbu-recomp (fighter_sdk/fighter_host.c, runtime/debug_mode.c; fight_test.h has their logic).
  * Each is off unless its variable is set, and the wraps here then only call the game's function;

@@ -358,7 +358,7 @@ static void show_held(int hold) {   /* (hold: the buffer event is left to ll_rel
     if (lat_tf) { AcquireSRWLockExclusive(&lat_lock); fflush(lat_tf); ReleaseSRWLockExclusive(&lat_lock); }   /* (after the game has its buffer) */
 }
 
-/* SSBU_SPEED (docs/TESTING-RUNS.md): no clock of refreshes. Each frame the game queues is shown
+/* SSBU_SPEED (docs/dev/test-runs.md): no clock of refreshes. Each frame the game queues is shown
  * at its time - n x 60 a second, or at once when uncapped - and makes exactly one refresh, so
  * the game counts one refresh per frame shown however fast this PC is. With nothing queued there
  * is no refresh, however long that lasts (a load, a shader compile): the game would count one as

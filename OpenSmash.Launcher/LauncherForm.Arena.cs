@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The RANKED · SSBU ARENA panel of the Play page (drawn by LauncherForm.PlayMenu.cs PaintRankedHero) (docs/ARENA.md): SSBU Arena, the ranked 1v1 game of the same account, installed,
+// The RANKED · SSBU ARENA panel of the Play page (drawn by LauncherForm.PlayMenu.cs PaintRankedHero) (docs/reference/ssbu-arena.md): SSBU Arena, the ranked 1v1 game of the same account, installed,
 // updated and started from here through OpenSmash.Core.Arena.ArenaHandoff (SSBU-Arena.exe without its window). The card shows
 // every state of the hand-off: Windows only, not installed, installing (progress, Cancel), not finished, update available or
 // needed, ready, starting (progress, Cancel), running, an error with the button that fixes it.

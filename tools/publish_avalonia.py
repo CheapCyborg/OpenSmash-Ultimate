@@ -186,7 +186,7 @@ def main():
         copy_notices(notices)
         for source in (ROOT / "LICENSE", ROOT / "NOTICE.md", ROOT / "OpenSmash.Avalonia" / "Assets" / "Anton-OFL.txt"):
             shutil.copy2(source, notices / source.name)
-        shutil.copy2(ROOT / "docs" / "AVALONIA-LAUNCHER.md", notices / "README.md")
+        shutil.copy2(ROOT / "docs" / "dev" / "launcher.md", notices / "README.md")
         notice_archive = shutil.make_archive(str(staging / "ThirdPartyNotices"), "zip", notices)
         single = args.layout == "single-file"
         published = staging / "app"

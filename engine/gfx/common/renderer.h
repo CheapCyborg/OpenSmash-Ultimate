@@ -2,7 +2,7 @@
  * gpu_backend.c and gpu_renderer.c act on them at the renderer's start).
  *
  * The default is the system's own back end - Direct3D 11 through DXVK on Linux, Metal on macOS -
- * and on Windows "auto": the Vulkan back end (gpu_vk.c; docs/TECHNICAL.md, "A second back end:
+ * and on Windows "auto": the Vulkan back end (gpu_vk.c; docs/dev/how-it-works.md, "A second back end:
  * Vulkan") on an AMD, NVIDIA or Intel card, where it draws the game without Direct3D 11's first-use
  * stutter (and, on Intel's, without its driver's wrong colours: #81), and Direct3D 11 (gpu_d3d11.c)
  * on any other card and whenever Vulkan cannot start. vulkan and

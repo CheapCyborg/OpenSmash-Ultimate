@@ -125,18 +125,16 @@ static class BootstrapChecks
         await FirstInstall(temporary,check);
         string root=Path.Combine(temporary,"bootstrap-cases");Directory.CreateDirectory(root);
         string launcher=Path.Combine(root,"launcher.exe");File.WriteAllText(launcher,"synthetic launcher");
-        byte[] Zip(string prefix="",string? bad=null,bool symlink=false,bool incomplete=false,bool legacy=false)
+        byte[] Zip(string prefix="",string? bad=null,bool symlink=false,bool incomplete=false)
         {
             using var bytes=new MemoryStream();
             using(var zip=new ZipArchive(bytes,ZipArchiveMode.Create,true))
             {
                 string[] files=incomplete?["readme.txt"]:["engine/fixture.txt","tools/os_mods.py","tools/recomp.py","tools/install_opensmash.ps1","tools/linux/install.sh","tools/mac/install.sh"];
-                if(legacy)files=files.Select(f=>f.Replace("tools/install_opensmash.ps1","tools/install_windowsmash.ps1").Replace("tools/linux/install.sh","install-windowsmash.sh").Replace("tools/mac/install.sh","Install WindowSmash.command")).ToArray();
-                if(legacy)files=files.Concat(["tools/linux/install_linux.py","tools/mac/install_mac.py","opensmash-launcher.sh","OpenSmash Launcher.command","OpenSmash Launcher.desktop"]).ToArray();
                 foreach(string file in files)
                 {
                     var entry=zip.CreateEntry(prefix+file);using var writer=new StreamWriter(entry.Open());
-                    writer.Write(file.EndsWith("install_linux.py")?"import os, sys, shutil, posixpath\nLAUNCHERS = [\"opensmash-launcher.sh\", \"install-windowsmash.sh\"]\ndef sentinel():\n    return 9\ndef desktop_entry(root):\n    return 'old'\ndef sudo_run(cmd, dry):\n    return False\ndef step_launchers(a):\n    return None\ndef tail():\n    return 4\n":file.EndsWith("install_mac.py")?"LAUNCHERS = [\"Install WindowSmash.command\", \"OpenSmash Launcher.command\"]\ndef sentinel():\n    return 9\ndef step_launchers(a, files):\n    return None\ndef tail():\n    return 4\n":"synthetic fixture");
+                    writer.Write("synthetic fixture");
                 }
                 if(bad!=null){var entry=zip.CreateEntry(bad);if(symlink)entry.ExternalAttributes=unchecked((int)0xa1ff0000);using var writer=new StreamWriter(entry.Open());writer.Write("outside");}
             }
@@ -148,23 +146,14 @@ static class BootstrapChecks
         check(deployment.CopyInto(alongside)==Path.Combine(alongside,"OpenSmash.exe"),"a new install on Windows gets the launcher as OpenSmash.exe, the name its shortcuts and updates use");
         int index=0;
         string Parent()=>Path.Combine(root,"case "+(++index)+" ' & spaces");
-        foreach(var (prefix,legacy) in new[]{("",false),("OpenSmash-test/",false),("Legacy-source/",true)})
+        foreach(string prefix in new[]{"","OpenSmash-test/"})
         {
-            byte[] zip=Zip(prefix,legacy:legacy);var handler=new ArchiveHandler(zip);using var http=new HttpClient(handler);
+            byte[] zip=Zip(prefix);var handler=new ArchiveHandler(zip);using var http=new HttpClient(handler);
             string parent=Parent();var progress=new List<BootstrapProgress>();
             var result=await new ProjectBootstrap(http).Install(parent,Source(zip),deployment,progress.Add,CancellationToken.None);
             check(result.ProjectFolder==Path.Combine(parent,"OpenSmash")&&Project.IsProject(result.ProjectFolder),"bootstrap accepts "+(prefix==""?"release":"GitHub")+" archive layout into the selected OpenSmash folder");
             check(File.ReadAllText(result.Launcher!)=="synthetic launcher"&&progress.Any(p=>p.Phase=="extract"),"bootstrap copies the launcher and reports real download/extract progress");
             check(File.Exists(Path.Combine(result.ProjectFolder,"tools","linux","install.sh"))&&File.Exists(Path.Combine(result.ProjectFolder,"tools","mac","install.sh")),"downloaded source uses internal setup scripts");
-            check(File.Exists(Path.Combine(result.ProjectFolder,"install-windowsmash.sh"))==legacy&&File.Exists(Path.Combine(result.ProjectFolder,"Install WindowSmash.command"))==legacy,"legacy downloaded setup wrappers are preserved");
-            if(legacy)
-            {
-                string linux=File.ReadAllText(Path.Combine(result.ProjectFolder,"tools","linux","install_linux.py")),mac=File.ReadAllText(Path.Combine(result.ProjectFolder,"tools","mac","install_mac.py"));
-                check(linux.Contains("return 'old'")&&mac.Contains("return 9"),"downloaded installer backends remain unchanged");
-                check(new[]{"opensmash-launcher.sh","OpenSmash Launcher.command","OpenSmash Launcher.desktop"}.All(n=>File.ReadAllText(Path.Combine(result.ProjectFolder,n))=="synthetic fixture"),"existing browser entry points are preserved byte for byte");
-                check(File.Exists(Path.Combine(result.ProjectFolder,"tools","linux","askpass.sh")),"older archives receive the internal authorization helper");
-                ProjectLayout.Normalize(result.ProjectFolder);check(File.ReadAllText(Path.Combine(result.ProjectFolder,"tools","linux","install_linux.py"))==linux,"layout adaptation is idempotent");
-            }
             check(!Directory.GetDirectories(parent,".OpenSmash-download-*").Any(),"successful bootstrap cleans only its staging folder");
             var again=await new ProjectBootstrap(http).Install(parent,Source(zip),deployment,_=>{},CancellationToken.None);
             check(again.Existing&&handler.Requests==1,"existing projects are reused without another download");

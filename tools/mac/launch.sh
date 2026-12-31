@@ -1,11 +1,11 @@
 #!/bin/bash
-# The macOS launchers' shared part: Play SSBU.command, launchers/*.command and the Play SSBU app the
-# installer makes (~/Applications) run it, as Play SSBU.bat and launchers\*.bat do on Windows.
+# The macOS launchers' shared part: tools/mac/play.sh and the Play SSBU app the
+# installer makes (~/Applications) run it.
 #
 #   launch.sh [--gui] play|offline|host|join|unlock|miis|build [arguments for unlock_all.py, miis.py or build_game.py]
 #
 #   play     the game, online: it joins the lobby online_server.txt names, where Local Wireless lists
-#            everyone's rooms (docs/MULTIPLAYER.md), as the name in online_name.txt (asked the first
+#            everyone's rooms (docs/player/multiplayer.md), as the name in online_name.txt (asked the first
 #            time); off in online_direct.txt keeps a room's traffic going through the lobby. If the
 #            lobby does not answer, the game plays offline
 #   offline  the game without going online
@@ -14,7 +14,7 @@
 #            them shows here, from netplay_address.txt, and in the overlay (F2)
 #   join     the game joining a host's room (or an online lobby)
 #   unlock   tools/unlock_all.py on the game's save, with the game closed
-#   miis     tools/miis.py import: your own Miis into miis/ (launchers/Import Miis.command)
+#   miis     tools/miis.py import: your own Miis into miis/
 #   build    tools/build_game.py with OpenSmash's Python (as OpenSmash.exe builds on Windows)
 #
 # The game is build-mac/OpenSmash.app, started with open (so macOS treats it as the app it is: its
@@ -123,7 +123,7 @@ game_folder() {
     [ -x "$app/Contents/MacOS/ssbu" ] || [ ! -x "$tree/build-mac/WindowSmash.app/Contents/MacOS/ssbu" ] ||
         app="$tree/build-mac/WindowSmash.app"
     [ -x "$app/Contents/MacOS/ssbu" ] ||
-        fail "The game isn't built here yet: double-click Install OpenSmash.command (in $root) to build it."
+        fail "The game isn't built here yet: run bash tools/mac/install.sh (in $root) to build it."
 }
 
 # The game to start ($tree), built and with its game data where its romfs.cfg says
@@ -132,16 +132,16 @@ pick_game() {
     game_folder
     # (tools/mac/build_mac.py UNFINISHED: what is in the program's place may not be the game)
     [ ! -e "$tree/build-mac/ssbu.unfinished" ] ||
-        fail "The game's last build was stopped before its end: double-click Install OpenSmash.command (in $root) to finish it."
+        fail "The game's last build was stopped before its end: run bash tools/mac/install.sh (in $root) to finish it."
     cfg="$tree/dump/modules/romfs.cfg"
-    [ -f "$cfg" ] || fail "The game is not set up yet ($cfg is missing): double-click Install OpenSmash.command."
+    [ -f "$cfg" ] || fail "The game is not set up yet ($cfg is missing): run bash tools/mac/install.sh."
     while IFS= read -r path || [ -n "$path" ]; do
         path=${path%$'\r'}
         [ -n "$path" ] && [ ! -f "$path" ] || continue
         if ls -d "$path" 2>&1 | grep -q "not permitted"; then
             fail "macOS does not let the launcher read the game data ($path). Allow it in System Settings > Privacy & Security > Files and Folders (or Full Disk Access), then start it again."
         fi
-        fail "The game data is not where it was when the game was built: $path. Make it reachable there again (a disk that is not connected?), or double-click Install OpenSmash.command to set it up again from where it is now."
+        fail "The game data is not where it was when the game was built: $path. Make it reachable there again (a disk that is not connected?), or run bash tools/mac/install.sh to set it up again from where it is now."
     done < <(if [ "$(head -n 1 "$cfg" | tr -d '\r')" = layered ]; then tail -n +2 "$cfg"; else head -n 1 "$cfg"; fi)
 }
 
@@ -155,7 +155,7 @@ config_file() {
     fi
 }
 
-# Online play (docs/MULTIPLAYER.md): the lobby is the first line of online_server.txt that is not a
+# Online play (docs/player/multiplayer.md): the lobby is the first line of online_server.txt that is not a
 # comment - host:port, then an optional lobby code (only players with the same code see each other's
 # rooms) - or "off". The name the other players see is kept in online_name.txt, asked the first time.
 go_online() {
@@ -212,7 +212,7 @@ go_online() {
         say "Playing offline (no lobby in online_server.txt)."
     else
         say "Online: lobby $SSBU_NET_RELAY${SSBU_NET_ROOM:+ (lobby code $SSBU_NET_ROOM)}, as ${SSBU_NET_NAME:-the name the game picks}."
-        say "To play offline: launchers/Play SSBU Offline.command"
+        say "To play offline: bash tools/mac/launch.sh offline"
     fi
     for name in SSBU_NET_RELAY SSBU_NET_ROOM SSBU_NET_NAME SSBU_NET_DIRECT; do
         [ -n "${!name}" ] && export "$name"
@@ -234,7 +234,7 @@ ticket_expiry() {
 }
 
 # (v0.5.0) The official lobbies let in only a signed-in account's game. Play in the OpenSmash launcher names the
-# ticket file itself (SSBU_ONLINE_TICKET_FILE); started without it (the Play SSBU app, Play SSBU.command, the web
+# ticket file itself (SSBU_ONLINE_TICKET_FILE); started without it (the Play SSBU app, tools/mac/play.sh, the web
 # launcher), the game gets the file the launcher keeps (build/cache/online_pass.txt) - asked of the launcher first,
 # with no window, when it is missing or has less than 10 minutes left (OpenSmash.Avalonia.app --online-pass: the
 # session signed in there). The game reads the file again at each join, so a launcher signed in later still helps.
@@ -404,9 +404,9 @@ tools_python() {
         return 0
     fi
     if [ -x "$py" ]; then
-        fail "OpenSmash's Python (deps/venv) is one the tools cannot use (they need Python 3.10 or newer, as arm64): double-click Install OpenSmash.command, which makes it again."
+        fail "OpenSmash's Python (deps/venv) is one the tools cannot use (they need Python 3.10 or newer, as arm64): run bash tools/mac/install.sh, which makes it again."
     fi
-    fail "OpenSmash's Python (deps/venv) is not set up yet: double-click Install OpenSmash.command, which sets everything up."
+    fail "OpenSmash's Python (deps/venv) is not set up yet: run bash tools/mac/install.sh, which sets everything up."
 }
 
 mode_unlock() {

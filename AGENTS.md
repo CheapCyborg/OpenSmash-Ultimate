@@ -43,6 +43,7 @@ Today's layout; the target is in section 6 of the architecture.
 | `engine/` | The engine (C), one folder per subsystem. Includes are written from here (`"core/host.h"`); `tools/repo/includes.py` says which folder may use which |
 | `tools/*.py` | The recompiler, setup, mods. `tools/recomp.py` makes the game's code |
 | `OpenSmash.Avalonia/`, `OpenSmash.Core/` | The desktop app, and its logic without a window |
+| `docs/` | `player/` guides, `dev/` how it is built and works, `architecture/`, `adr/`, `research/`, `reference/` |
 | `OpenSmash.Launcher/`, `ssbu-recomp/` | Older. Not removed before phase B4: files of both are still compiled |
 
 ## Commands

@@ -298,4 +298,4 @@ if __name__ == "__main__":
     except OSError as e:
         if e.errno != errno.ENOSPC:
             raise
-        sys.exit("The disk is full: preparing the shaders takes 1.5 GB for a moment. Free some space, then run Install OpenSmash.command again.")
+        sys.exit("The disk is full: preparing the shaders takes 1.5 GB for a moment. Free some space, then run tools/mac/install.sh again.")

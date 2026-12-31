@@ -476,7 +476,7 @@ $modeBox = New-Choice @(
     @{ Value = 'host'; Text = 'Host a room' },
     @{ Value = 'lan'; Text = 'LAN' },
     @{ Value = 'offline'; Text = 'Offline' }) $netMode $RC 118 $RW `
-    "Official servers: everyone's rooms in Local Wireless, and Online.`nPrivate lobby: only the players with the same code.`nYour own server: the host:port of a lobby you run (docs\MULTIPLAYER.md)."
+    "Official servers: everyone's rooms in Local Wireless, and Online.`nPrivate lobby: only the players with the same code.`nYour own server: the host:port of a lobby you run (docs\player\multiplayer.md)."
 [void](New-Text 'Lobby code' $R 155 120)
 $codeBox = New-TextBox $lobbyCode 32 $RC 152 $RW 'A word your friends type too, without spaces. Capital letters count: Smash and smash are two lobbies.'
 [void](New-Text 'Server address' $R 189 120)

@@ -9,7 +9,7 @@ date: 2026-12-30
 > foundation first; a competitive mode then comes back as a feature on it, under [0011](0011-the-game-is-complete-without-its-launcher.md).
 
 Ranked play runs on OpenSmash's engine, started like any other mode, and is judged by a referee service of our own.
-The hand-off to SSBU Arena (`docs/ARENA.md`, `OpenSmash.Core/Arena`) is retired once Ranked has what the hand-off gave.
+The hand-off to SSBU Arena (`docs/reference/ssbu-arena.md`, `OpenSmash.Core/Arena`) is retired once Ranked has what the hand-off gave.
 
 Proposed, not accepted: it is accepted or dropped on the result of the first milestone, a full ranked match between
 two copies on one PC with its numbers beside Arena's (`docs/STATUS.md`).

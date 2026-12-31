@@ -36,7 +36,7 @@ float display_aspect(void);
 int display_shape_locked(void);
 /* (the renderer, between two frames) 1 when a new shape is taken now (never in an online fight). */
 int display_aspect_take(void);
-/* The view (docs/ULTRAWIDE-CONTEXT.md): display.ini view, SSBU_VIEW over it. */
+/* The view (docs/dev/ultrawide.md): display.ini view, SSBU_VIEW over it. */
 enum { VIEW_WIDE, VIEW_ZOOMED, VIEW_HYBRID };
 int display_view(void);
 /* (the settings menu) the picture shape as set, and a change to it; both are taken at once (the shape

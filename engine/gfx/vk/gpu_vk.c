@@ -1,4 +1,4 @@
-/* The rendering back end: Vulkan, in development (docs/TECHNICAL.md, "A second back end: Vulkan").
+/* The rendering back end: Vulkan, in development (docs/dev/how-it-works.md, "A second back end: Vulkan").
  *
  * A second implementation of gpu_backend.h beside gpu_d3d11.c, chosen at the first GPU work when
  * display.ini's renderer = vulkan (gpu_backend.c); if it cannot start, Direct3D 11 draws. As in

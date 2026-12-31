@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """glslang for the Windows build: the Vulkan back end's shader translator without vkd3d-shader
-(docs/TECHNICAL.md, "A second back end: Vulkan"; engine/gfx/common/gpu_spirv.c's spirv_from_hlsl).
+(docs/dev/how-it-works.md, "A second back end: Vulkan"; engine/gfx/common/gpu_spirv.c's spirv_from_hlsl).
 
 Usage:
   glslang_lib.py [--zip FILE] [--out DLL]   fetch glslang if missing, build the DLL (beside build\\ssbu.exe)

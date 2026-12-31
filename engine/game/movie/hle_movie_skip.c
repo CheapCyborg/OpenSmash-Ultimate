@@ -1,4 +1,4 @@
-/* Movies in test runs (docs/TESTING-RUNS.md): SSBU_SKIP_MOVIES, and SSBU_SEQ's mark "movie".
+/* Movies in test runs (docs/dev/test-runs.md): SSBU_SKIP_MOVIES, and SSBU_SEQ's mark "movie".
  *
  * SSBU_SKIP_MOVIES=<n>: every movie's stream reports its end after n samples (1: 12), and the
  * game ends the movie by its own end-of-stream path. ssbu-recomp found that an end before any

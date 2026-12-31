@@ -1,5 +1,5 @@
 /* Rollback netplay (SSBU_RB), M2: a whole savestate, saved and loaded at the frame safe point
- * (hle_rb_core.c; docs/TECHNICAL.md, "Rollback netplay (SSBU_RB)"). From Piaka11's WindowSmash PR #103.
+ * (hle_rb_core.c; docs/dev/how-it-works.md, "Rollback netplay (SSBU_RB)"). From Piaka11's WindowSmash PR #103.
  *
  * The game's state is its guest memory plus host state that holds guest values:
  *  - every guest thread's host stack and registers. The recompiled code keeps guest registers in

@@ -1,4 +1,4 @@
-"""The Vulkan back end's glslang path (docs/TECHNICAL.md, "A second back end: Vulkan"): ssbu_glslang.dll
+"""The Vulkan back end's glslang path (docs/dev/how-it-works.md, "A second back end: Vulkan"): ssbu_glslang.dll
 made by tools/glslang_lib.py, and tools/dev/glslangtest.c running a sample of Prepare Shaders' pack
 (dump/aot/programs.pack) through it. Windows with deps/glslang only; the pack part needs a game folder."""
 import os

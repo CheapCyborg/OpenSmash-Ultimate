@@ -14,7 +14,7 @@
 //   The player may keep playing OpenSmash meanwhile (below-normal priority). The task ends with the setup.
 // - UpdateAsync: the same with the install's own SSBU-Arena.exe (it first updates itself to the latest release).
 // - Cancel: the setup's whole process tree ended; it resumes at the next Install / Update.
-// Also (protocol 2, SSBU Arena 0.2.81+; docs/ARENA.md): PlayAsync (ArenaPlay.cs: --play --ticket-stdin, or 0.2.80's
+// Also (protocol 2, SSBU Arena 0.2.81+; docs/reference/ssbu-arena.md): PlayAsync (ArenaPlay.cs: --play --ticket-stdin, or 0.2.80's
 // --play-ranked), the settings, the actions, the pages and the uninstall (ArenaSettings.cs).
 // Never a ticket, token or password on a command line or in a log: nothing of the account goes through this file.
 using System;
@@ -96,7 +96,7 @@ namespace OpenSmash.Core.Arena
         /// <summary>a setup, an action or a play runs (Install / Update / Play / Refresh do nothing new then)</summary>
         public bool Busy { get { lock (gate) return running != null || proc != null || playing != null; } }
         bool Windows => opt.Windows ?? OperatingSystem.IsWindows();
-        /// <summary>SSBU Arena runs on this system: SSBU-Arena.exe on Windows, tools/arena_cli elsewhere (docs/ARENA.md, 10)</summary>
+        /// <summary>SSBU Arena runs on this system: SSBU-Arena.exe on Windows, tools/arena_cli elsewhere (docs/reference/ssbu-arena.md, 10)</summary>
         bool Here => opt.Here ?? (Windows || ArenaEdition.Here);
         /// <summary>whose download of a release: null = Windows'</summary>
         string SystemName => Windows ? null : ArenaReleases.SystemName ?? "linux";      // (a test of the others on Windows)

@@ -297,11 +297,11 @@ class Commands(unittest.TestCase):
             self.assertIn('"--update-only"', text(os.path.join(ROOT, path)))
 
     def test_play_commands(self):
-        self.assertEqual(launcher.play_command("/r", "online", "linux"), ["bash", os.path.join("/r", "play-ssbu.sh")])
-        self.assertEqual(launcher.play_command("/r", "offline", "linux")[1], os.path.join("/r", "launchers", "play-ssbu-offline.sh"))
+        self.assertEqual(launcher.play_command("/r", "online", "linux"), ["bash", os.path.join("/r", "tools", "linux", "play.sh")])
+        self.assertEqual(launcher.play_command("/r", "offline", "linux")[1], os.path.join("/r", "tools", "linux", "play-offline.sh"))
         self.assertEqual(launcher.play_command("/r", "online", "macos")[-1], "play")
         self.assertEqual(launcher.play_command("/r", "offline", "macos")[-1], "offline")
-        for path in ("play-ssbu.sh", os.path.join("launchers", "play-ssbu-offline.sh"), os.path.join("tools", "mac", "launch.sh")):
+        for path in (os.path.join("tools", "linux", "play.sh"), os.path.join("tools", "linux", "play-offline.sh"), os.path.join("tools", "mac", "launch.sh")):
             self.assertTrue(os.path.isfile(os.path.join(ROOT, path)), path)
 
     def test_online_pass(self):
@@ -389,7 +389,7 @@ class Commands(unittest.TestCase):
 
     def test_desktop_entry(self):
         entry = install_linux.launcher_desktop_entry("/home/deck/Open Smash")
-        self.assertIn('Exec=bash "/home/deck/Open Smash/opensmash-launcher.sh"\n', entry)
+        self.assertIn('Exec=bash "/home/deck/Open Smash/tools/linux/launcher.sh"\n', entry)
         self.assertIn("Terminal=false\n", entry)
         path = os.path.join(self.root, "apps", "x.desktop")
         self.assertTrue(install_linux.write_desktop_entry(path, entry))
@@ -677,9 +677,9 @@ class LinuxMods(unittest.TestCase):
         self.assertEqual(install_linux.sudo_command(["dnf"], euid=1000, tty=False, askpass=""), ["sudo", "dnf"])
 
     def test_scripts_exist_and_are_executable_in_git(self):
-        for path in ("opensmash-launcher.sh", "tools/linux/askpass.sh", "OpenSmash Launcher.command"):
+        for path in ("tools/linux/launcher.sh", "tools/linux/askpass.sh"):
             self.assertTrue(os.path.isfile(os.path.join(ROOT, path)), path)
-        self.assertIn("opensmash-launcher.sh", install_linux.LAUNCHERS)
+        self.assertIn("tools/linux/launcher.sh", install_linux.LAUNCHERS)
 
 
 if __name__ == "__main__":

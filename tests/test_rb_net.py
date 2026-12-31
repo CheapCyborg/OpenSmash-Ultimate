@@ -1,4 +1,4 @@
-"""Rollback netplay's netcode and link (engine/rollback/hle_rb_net.c, engine/rollback/hle_rb_link.c; SSBU_RB, docs/TECHNICAL.md)
+"""Rollback netplay's netcode and link (engine/rollback/hle_rb_net.c, engine/rollback/hle_rb_link.c; SSBU_RB, docs/dev/how-it-works.md)
 through tools/dev/rbnettest.c and tools/dev/rblinktest.c, with no game. rbnettest: two to four made-up
 peers run a toy fight over a link that drops, delays and reorders messages, each rolling back on its
 wrong guesses; it passes when every peer's confirmed states agree frame by frame and equal a run with

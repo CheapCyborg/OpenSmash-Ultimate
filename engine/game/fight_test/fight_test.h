@@ -1,4 +1,4 @@
-/* The fight test switches' own logic (docs/TESTING-RUNS.md), apart from the runtime so that
+/* The fight test switches' own logic (docs/dev/test-runs.md), apart from the runtime so that
  * tools/dev/fighttest.c can check it on made-up memory: SSBU_FIGHT_HASH's line, SSBU_DETERMINISTIC's
  * generator state, refresh report and sequence steps, SSBU_FIXED_SEED's numbers, and
  * SSBU_DEBUG_MATCH / SSBU_DEBUG_END. As ssbu-recomp has them (fighter_sdk/fighter_host.c,

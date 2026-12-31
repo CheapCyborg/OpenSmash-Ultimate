@@ -1,4 +1,4 @@
-/* Offline checks of the fight test switches' logic (engine/game/fight_test/fight_test.h, docs/TESTING-RUNS.md)
+/* Offline checks of the fight test switches' logic (engine/game/fight_test/fight_test.h, docs/dev/test-runs.md)
  * on made-up numbers and structures: the refresh report, the sequence's steps across a fight's
  * start and end, the hash line's length, the debug match's parsing, list and writes, and
  * SSBU_DEBUG_END's count. Plain C,

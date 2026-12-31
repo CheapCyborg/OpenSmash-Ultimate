@@ -1,4 +1,4 @@
-# Windows adapter shared by Build Launcher Windows.bat and the game installer.
+# Windows adapter of tools/build_avalonia.py for the game installer.
 param([ValidateSet('Release','Debug')][string]$Configuration = 'Release')
 $ErrorActionPreference = 'Stop'
 $launcherRoot = Split-Path -Parent $PSScriptRoot

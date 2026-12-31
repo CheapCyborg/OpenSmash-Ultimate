@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""OpenSmash on a Mac in one go: what Install OpenSmash.command runs (the macOS counterpart of
+"""OpenSmash on a Mac in one go: what tools/mac/install.sh runs (the macOS counterpart of
 OpenSmash.exe, tools/install_opensmash.ps1, and of tools/linux/install_linux.py, whose
 platform-neutral helpers it uses: the update, the downloads, the folder checks).
 
-Usage: Install OpenSmash.command [--game <dir>] [--keys <dir>] [--firmware <dir> | --no-firmware] [--online-name <name>]
+Usage: tools/mac/install.sh [--game <dir>] [--keys <dir>] [--firmware <dir> | --no-firmware] [--online-name <name>]
                                    [--jobs N] [--skip-build] [--no-update] [--no-wizard] [--no-launcher] [--keep-launcher]
                                    [--yes] [--dry-run]
 
@@ -85,12 +85,7 @@ SDL_IN_DMG = os.path.join("SDL3.xcframework", "macos-arm64_x86_64", "SDL3.framew
 FIREWALL = "/usr/libexec/ApplicationFirewall/socketfilterfw"
 LAUNCHER_NAME = "Play SSBU"
 LAUNCHER_ID = "io.github.sno2207.windowsmash.play"
-LAUNCHERS = ["Install OpenSmash.command", "Install WindowSmash.command", "Play SSBU.command", "launchers/Play SSBU Offline.command",
-             "launchers/Host SSBU Netplay.command", "launchers/Join SSBU Netplay.command",
-             "launchers/Unlock All Fighters.command", "launchers/Build OpenSmash.command",
-             "Mods.command", "launchers/OpenSmash Mods.command", "launchers/Uninstall OpenSmash Mods.command",
-             "launchers/Import Miis.command", "OpenSmash Launcher.command", "tools/mac/launch.sh",
-             "tools/mac/rebuild-all.command", "Build Launcher macOS.command"]
+LAUNCHERS = ["tools/mac/install.sh", "tools/mac/play.sh", "tools/mac/launch.sh", "tools/mac/rebuild-all.command"]
 EMULATORS = ("yuzu", "eden", "sudachi", "citron", "suyu", "torzu")   # yuzu and the forks with its layout
 SSBU_TITLES = "01006a800016"   # (Super Smash Bros. Ultimate's title ids: the game's, its update's and DLC's)
 NAME_MAX = 32   # (as the Windows setup window's box)
@@ -247,12 +242,12 @@ def launcher_script(root):
     """Contents/MacOS/play: tools/mac/launch.sh of this folder, asking in dialogs instead of in a
     Terminal window (--gui); or, when the folder has gone, a message saying so."""
     return f"""#!/bin/bash
-# {LAUNCHER_NAME}: starts OpenSmash's game, online, from the folder below, as Play SSBU.command does but
-# asking in dialogs. Made by Install OpenSmash.command; running that again makes this anew.
+# {LAUNCHER_NAME}: starts OpenSmash's game, online, from the folder below, as tools/mac/play.sh does but
+# asking in dialogs. Made by tools/mac/install.sh; running that again makes this anew.
 root={shlex.quote(root)}
 if [ ! -f "$root/tools/mac/launch.sh" ]; then
     osascript - "OpenSmash is not where it was" "{LAUNCHER_NAME} starts the game from $root, which is not there \\
-any more. Double-click Install OpenSmash.command in OpenSmash's folder to make {LAUNCHER_NAME} again." <<'EOF'
+any more. run bash tools/mac/install.sh in OpenSmash's folder to make {LAUNCHER_NAME} again." <<'EOF'
 on run argv
     activate
     display alert (item 1 of argv) message (item 2 of argv) as critical
@@ -566,7 +561,7 @@ def step_check_mac(dry_run=False):
     info(f"macOS {product or '?'}, {chip}, {machine}")
     if sysctl("sysctl.proc_translated") == "1":
         raise Stop("This runs under Rosetta (as an Intel program), so the build would be one too. Start Install "
-                   "OpenSmash.command again from Finder, or in Terminal with: arch -arm64 /bin/bash \"Install OpenSmash.command\"")
+                   "OpenSmash.command again in Terminal with: arch -arm64 /bin/bash tools/mac/install.sh")
     if machine != "arm64":
         raise Stop(f"OpenSmash needs a Mac with Apple silicon (M1 or newer); this one has {chip}.")
     if version and version < MIN_MACOS:
@@ -651,12 +646,12 @@ def wait_for_tools(minutes=60, grace=15, gone_for=10):
         now = time.time()
         if now - t0 > minutes * 60:
             raise Stop("The Command Line Tools are not installed yet. When macOS's window says the software was installed, "
-                       "run Install OpenSmash.command again; it carries on from here.")
+                       "run bash tools/mac/install.sh again; it carries on from here.")
         if now - t0 > grace and clt_installer_open() is False:
             gone = gone or now
             if now - gone >= gone_for and not developer_dir():
                 raise Stop("macOS's window installing the Command Line Tools was closed (Cancel or Not Now?) before they were "
-                           "installed. Run Install OpenSmash.command again to open it again, or install them from System "
+                           "installed. Run bash tools/mac/install.sh again to open it again, or install them from System "
                            "Settings > General > Software Update.")
         else:
             gone = None
@@ -738,7 +733,7 @@ def step_python(a):
         problem = python_problem(py)
         if problem:
             raise Stop(f"The Python this runs with ({sys.executable}: {problem}) cannot run the tools: they need Python 3.10 or "
-                       "newer, as arm64. Start Install OpenSmash.command from Finder: it finds or downloads one.")
+                       "newer, as arm64. Run bash tools/mac/install.sh: it finds or downloads one.")
     version = subprocess.run([py, "-c", "import sys; print(sys.version.split()[0])"], capture_output=True, text=True).stdout.strip()
     info(f"Python {version}: {os.path.relpath(py, ROOT)}")
     need = subprocess.run([py, "-c", "import Cryptodome; import sys, importlib.util as u; sys.exit(0 if u.find_spec('zstandard') "
@@ -969,7 +964,7 @@ def wizard(found, name, options, firewall, checks):
         button = dialog(summary(f, c, name, options, firewall), ["Cancel", "Change…", "Set up and build"],
                         "Set up and build", "Cancel")
         if button is None:
-            raise Stop("Cancelled. Run Install OpenSmash.command again when you are ready.")
+            raise Stop("Cancelled. Run bash tools/mac/install.sh again when you are ready.")
         if button == "Set up and build":
             bad = [key for key in ("keys", "firmware", "game") if not c[key][0]]
             if not bad:
@@ -1021,7 +1016,7 @@ def ask_folder(label, key, value, check, interactive):
         if not interactive:
             why = text.removeprefix("Problem: ").rstrip(".")
             raise Stop(f"The {label} folder cannot be used: {why}. "
-                       f"Name it with --{key} (see Install OpenSmash.command --help), or choose it in the launcher.")
+                       f"Name it with --{key} (see tools/mac/install.sh --help), or choose it in the launcher.")
         value = ask(f"{label.capitalize()} folder", value, True)
 
 
@@ -1141,7 +1136,7 @@ def step_build(a, files):
          "it can be used, but more slowly"))
     # (SSBU_TOOLS_CHECKED: step 5 has just checked them, in the same way)
     if subprocess.run(cmd, cwd=ROOT, env={**os.environ, "SSBU_TOOLS_CHECKED": "1"}).returncode:
-        raise Stop("The build stopped (the message above says why). Fix that, then run Install OpenSmash.command again: "
+        raise Stop("The build stopped (the message above says why). Fix that, then run bash tools/mac/install.sh again: "
                    "it carries on where it stopped.")
     return not a.skip_build and os.path.isdir(APP)
 
@@ -1254,7 +1249,7 @@ def launcher_ahead():
 def step_opensmash_launcher(a, ahead=None):
     """(v0.5.0) the OpenSmash launcher (OpenSmash.Avalonia.app: Windows' launcher, with the account sign-in the official
     lobbies need) into this folder: the published one, or in a git checkout its own build (tools/launcher_fetch.py).
-    Not needed to play: when neither works OpenSmash Launcher.command opens the web launcher, and nothing stops."""
+    Not needed to play: when neither works nothing stops."""
     sys.path.insert(0, os.path.join(ROOT, "tools"))
     import launcher_fetch
     try:
@@ -1271,8 +1266,7 @@ def step_launchers(a, files, ahead=None):
     if not a.dry_run:
         make_executable()
     step_opensmash_launcher(a, ahead)
-    info("in this folder: Play SSBU.command (online); in launchers/: Play SSBU Offline, Host SSBU Netplay, "
-         "Join SSBU Netplay, Unlock All Fighters, Build OpenSmash (.command)")
+    info("in Terminal: bash tools/mac/launch.sh play, offline, host, join, unlock, miis or build")
     if not files.get("launcher"):
         info(f"{LAUNCHER_NAME} in ~/Applications: not wanted")
         return None
@@ -1352,7 +1346,7 @@ def step_firewall(a, files, state):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="Install OpenSmash.command", description="Set up OpenSmash on this Mac in one go.")
+    ap = argparse.ArgumentParser(prog="tools/mac/install.sh", description="Set up OpenSmash on this Mac in one go.")
     ap.add_argument("--game", help="the folder with the game's files (found or asked)")
     ap.add_argument("--keys", help="the folder with prod.keys and title.keys (found or asked)")
     ap.add_argument("--firmware", help="the folder with the firmware's .nca files, for your console's own fonts (optional: "
@@ -1404,27 +1398,27 @@ def main(argv=None):
         step_firewall(a, files, firewall)
         print()
         if not built:
-            print("Setup done." + (" Run Install OpenSmash.command again without --skip-build to build the game."
+            print("Setup done." + (" Run bash tools/mac/install.sh again without --skip-build to build the game."
                                    if a.skip_build and not a.dry_run else ""))
             return 0
         desktop = app and os.path.islink(os.path.join(os.path.expanduser("~"), "Desktop", LAUNCHER_NAME + ".app"))
         where = ((f"{LAUNCHER_NAME} (in ~/Applications, the Applications folder in your home folder; Spotlight finds it)"
-                  + (" or on the Desktop" if desktop else "") + ", or ") if app else "") + "Play SSBU.command in this folder"
+                  + (" or on the Desktop" if desktop else "") + ", or ") if app else "") + "bash tools/mac/play.sh"
         if shaders_made():
             print("Everything is ready. Start the game with " + where + ".")
         else:
             print("The game is built, but its shaders are not all made (see above). The next start of the game goes on with them, before "
                   "its menu: " + where + ".")
-        print(f"  the game: {os.path.relpath(APP, ROOT)}; its log: build/play.log; the other launchers are in launchers/")
+        print(f"  the game: {os.path.relpath(APP, ROOT)}; its log: build/play.log")
         print("  the first time, macOS asks whether OpenSmash may find devices on your local network: Allow lets it "
-              "open your router's port and play with players at home (docs/MACOS.md)")
+              "open your router's port and play with players at home (docs/player/macos.md)")
         return 0
     except Stop as e:
         print(f"\nERROR: {e}")
         print("(everything above is also in install.log)")
         return 1
     except KeyboardInterrupt:
-        print("\nStopped. Run Install OpenSmash.command again to carry on from here.")
+        print("\nStopped. Run bash tools/mac/install.sh again to carry on from here.")
         return 1
 
 

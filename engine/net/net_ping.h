@@ -100,7 +100,7 @@ static inline float net_ping_width(float h, int chars, int delay_chars) {
     return 4 * dot + 3 * gap + dot * 2 + chars * cw + (delay_chars > 0 ? 3 * dot + delay_chars * cw : 0);
 }
 /* A 2-player fight: where player `slot`'s item ends (its right edge) and its bottom, over a w x h picture (the HUD stays
- * in the middle 16:9 part of a wider one: docs/ULTRAWIDE.md, damage meters). */
+ * in the middle 16:9 part of a wider one: docs/dev/ultrawide.md, damage meters). */
 static inline void net_ping_anchor(float w, float h, int slot, float *right, float *bottom) {
     static const float fx[2] = {0.243f, 0.628f};
     float pw = w, px = 0;

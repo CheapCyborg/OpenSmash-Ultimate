@@ -66,7 +66,7 @@ static struct {
     float render_scale;   /* 0: auto */
     double speed;         /* SSBU_SPEED (test runs): 1 normal */
     int renderer;         /* RENDERER_* (renderer.h) */
-    char aspect[16];      /* the picture shape: "16:9", "auto" or "W:H" (docs/ULTRAWIDE-CONTEXT.md) */
+    char aspect[16];      /* the picture shape: "16:9", "auto" or "W:H" (docs/dev/ultrawide.md) */
     int view;             /* VIEW_* (display.h) */
     int uw_online;        /* experimental_ultrawide_online: the picture shape kept in online matches (read at the start) */
     int timer;            /* TIMER_* (display.h): where a fight's timer is drawn */
@@ -484,7 +484,7 @@ int display_shape_locked(void) {
     return locked;
 }
 /* The shape a setting names on a monitor of shape `monitor` (0: unknown). "21:9" is a name for several
- * shapes (2560x1080 is 2.37, 3440x1440 2.39, true 21:9 2.33: docs/ULTRAWIDE-CONTEXT.md), so a shape in
+ * shapes (2560x1080 is 2.37, 3440x1440 2.39, true 21:9 2.33: docs/dev/ultrawide.md), so a shape in
  * one of these ranges takes the monitor's own when that is in the same range: no bars in fullscreen. */
 static float shape_for(const char *e, float monitor) {
     static const float RANGES[][2] = {{2.22f, 2.45f}, {3.38f, 3.73f}};   /* (the 21:9 class, the 32:9 class) */
@@ -1292,7 +1292,7 @@ void display_wait_tick(void) {
     }
 }
 
-/* ---- SSBU_SPEED (test runs: docs/TESTING-RUNS.md) ---------------------------------------- */
+/* ---- SSBU_SPEED (test runs: docs/dev/test-runs.md) ---------------------------------------- */
 double display_speed(void) { load(); return cfg.speed; }
 
 void display_speed_tick(void) {

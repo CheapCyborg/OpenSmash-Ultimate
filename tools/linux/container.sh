@@ -5,7 +5,7 @@
 # a tool for exactly this: Toolbx (toolbox) on Fedora's own, distrobox on Universal Blue's and SteamOS. The container
 # sees your home folder, the screen, the sound, the graphics card and the game pads; the system stays as it is.
 #
-# Sourced by the scripts (install-opensmash.sh, play-ssbu.sh, opensmash-launcher.sh, launchers/*.sh):
+# Sourced by the scripts (tools/linux/install.sh, play.sh and the others beside it):
 #   container_run <root> <script> [args]      goes on in OpenSmash's container, when it has one; else returns
 #   container_setup <root> <script> [args]    the installer's: also makes one where the system needs it - asking first
 # Run by the launcher (OpenSmash.Avalonia/Core/Commands.cs):  bash tools/linux/container.sh <root> <command> [args]

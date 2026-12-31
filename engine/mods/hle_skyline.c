@@ -1,4 +1,4 @@
-/* Skyline plugins (docs/SKYLINE.md): the code GameBanana's moveset and new-character mods ship
+/* Skyline plugins (docs/dev/skyline-plugins.md): the code GameBanana's moveset and new-character mods ship
  * (plugin.nro, Switch code built with skyline-rs), recompiled like the game's own NROs
  * (tools/recomp.py) and run here as Skyline runs them on the console.
  *

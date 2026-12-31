@@ -1,4 +1,4 @@
-/* Native lib_paramconfig toml path (docs/SKYLINE.md): dump/skyline/paramconfig.json. */
+/* Native lib_paramconfig toml path (docs/dev/skyline-plugins.md): dump/skyline/paramconfig.json. */
 #pragma once
 
 struct Cpu;

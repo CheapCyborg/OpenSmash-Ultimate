@@ -10,10 +10,8 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_linux_installer import find_bash  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-BASH = find_bash()
 TAKES_UPDATE_ONLY = r'\[switch\]\s*\$UpdateOnly\b'   # (LauncherForm.InstallerTakesUpdateOnly, v0.4)
 
 FAKE_PS1 = r'''param([switch]$UpdateOnly, [string]$Game = 'none', [int]$Code = 0, [switch]$Throw, [switch]$NativeFail)
@@ -75,29 +73,6 @@ class OldNames(unittest.TestCase):
         self.assertEqual(got[1], got[0])
         self.assertEqual(got[1][1], 'UpdateOnly=True Game=[C:/My Games/x y] bound=UpdateOnly,Game,Code')
         self.assertNotEqual(got[1][0], 0)   # (-Command: 1 for a script that ended with exit 3, both ways)
-
-    @unittest.skipUnless(BASH, 'needs bash')
-    def test_the_old_shell_setups_run_the_new_ones(self):
-        for old, new in (('install-windowsmash.sh', 'install-opensmash.sh'),
-                         ('Install WindowSmash.command', 'Install OpenSmash.command')):
-            top = self.dir / old.replace(' ', '_')
-            top.mkdir()
-            shutil.copy2(ROOT / old, top / old)
-            (top / new).write_bytes(b'#!/bin/bash\necho "args:$#:$1|$2"\nexit 4\n')
-            r = subprocess.run([BASH, str(top / old), '--game', 'a b'], capture_output=True, text=True, timeout=60)
-            self.assertEqual((r.returncode, r.stdout.strip()), (4, 'args:2:--game|a b'), old)
-            self.assertTrue((ROOT / old).read_bytes().startswith(b'#!/'), old)
-            self.assertNotIn(b'\r', (ROOT / old).read_bytes(), old)
-
-    @unittest.skipUnless(os.name == 'nt', 'cmd.exe')
-    def test_the_old_mods_launcher_runs_the_new_one(self):
-        launchers = self.dir / 'launchers'
-        launchers.mkdir()
-        shutil.copy2(ROOT / 'launchers' / 'WindowSmash Mods.bat', launchers)
-        (launchers / 'OpenSmash Mods.bat').write_text('@echo off\r\necho args:%*\r\nexit /b 3\r\n')
-        r = subprocess.run(['cmd.exe', '/c', 'call', str(launchers / 'WindowSmash Mods.bat'), 'x'], capture_output=True,
-                           text=True, timeout=60)
-        self.assertEqual((r.returncode, r.stdout.strip()), (3, 'args:x'))
 
     def test_the_old_icons_are_the_logo(self):
         # (shortcuts and applications-menu entries made by older versions point at these two files)

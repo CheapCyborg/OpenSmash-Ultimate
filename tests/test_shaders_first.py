@@ -25,7 +25,7 @@ class Linux(unittest.TestCase):
     def test_a_terminal_install_makes_them(self):
         call, _ = self.run_step()
         line = call.call_args.args[0]
-        self.assertTrue(line[1].replace("\\", "/").endswith("launchers/prepare-shaders.sh"))
+        self.assertTrue(line[1].replace("\\", "/").endswith("tools/linux/prepare-shaders.sh"))
         self.assertEqual(line[2:], ["--priority", "high"])
 
     def test_the_launcher_does_it_itself(self):

@@ -104,7 +104,7 @@ public static class Commands
         DesktopPlatform.Windows => new(project.GameExecutable,
             online ? ["dump/modules", "--status", "30", "--online"] : ["dump/modules", "--status", "30"], project.Root),
         DesktopPlatform.MacOS => new("/bin/bash", [project.PathIn("tools", "mac", "launch.sh"), "--gui", online ? "play" : "offline"], project.Root),
-        _ => new("/bin/bash", [online ? project.PathIn("tools","linux","play.sh") : project.PathIn("launchers", "play-ssbu-offline.sh")], project.Root)
+        _ => new("/bin/bash", [online ? project.PathIn("tools","linux","play.sh") : project.PathIn("tools","linux","play-offline.sh")], project.Root)
     };
 
     public static Command Mods(Project p) => new(p.Python,

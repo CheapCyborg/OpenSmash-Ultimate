@@ -1,4 +1,4 @@
-/* Addresses in the game's main module that the test-run tools use (docs/TESTING-RUNS.md): the
+/* Addresses in the game's main module that the test-run tools use (docs/dev/test-runs.md): the
  * fight hash, the deterministic mode and the debug match, ported from ssbu-recomp.
  *
  * OpenSmash builds game version 13.0.5 only (host.c game_version_ok, tools/game_version.py),

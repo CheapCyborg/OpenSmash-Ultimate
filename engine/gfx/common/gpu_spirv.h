@@ -1,4 +1,4 @@
-/* The shaders as SPIR-V for the Vulkan back end (gpu_spirv.c; docs/TECHNICAL.md, "A second back
+/* The shaders as SPIR-V for the Vulkan back end (gpu_spirv.c; docs/dev/how-it-works.md, "A second back
  * end: Vulkan"), by either of two translators: vkd3d-shader from their DXBC (gpu_shader.c's HLSL,
  * compiled and cached as the Direct3D 11 back end has it), where the build has it (SSBU_HAVE_VKD3D:
  * tools/vkd3d_lib.py on Windows; elsewhere spirv_from_dxbc says it cannot); or glslang from the

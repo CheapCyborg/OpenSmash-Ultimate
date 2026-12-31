@@ -1,5 +1,5 @@
 /* SSBU_SEQ: an input sequence for player 1 counted in the game's frames, not in seconds
- * (docs/TESTING-RUNS.md), so a test run does not depend on how fast this PC loads.
+ * (docs/dev/test-runs.md), so a test run does not depend on how fast this PC loads.
  *
  * The game asks for player 1's pad once a frame; each ask (a poll) moves the sequence on by one
  * step tick, or by what the steps hook says (input_seq_set_steps). The parser and the step

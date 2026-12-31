@@ -1,4 +1,4 @@
-/* Run-ahead's schedule (hle_rb_core.c, "Run-ahead"; docs/TECHNICAL.md). Plain C with nothing of
+/* Run-ahead's schedule (hle_rb_core.c, "Run-ahead"; docs/dev/how-it-works.md). Plain C with nothing of
  * the runtime in it, so tools/dev/ratest.c runs it on a toy game (tests/test_runahead.py).
  *
  * The game's main loop is cut at the safe point (hle_rb_core.c): a SEGMENT runs from one safe point

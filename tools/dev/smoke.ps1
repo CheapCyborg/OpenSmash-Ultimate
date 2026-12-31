@@ -6,7 +6,7 @@ $exefs = Join-Path $here 'dump\exefs'
 $build = Join-Path $here 'build'
 $image = Join-Path $here 'dump\modules\main.reloc.bin'
 if (-not (Test-Path -LiteralPath (Join-Path $exefs 'main'))) {
-    throw 'Prepare dump/exefs/main first. See docs/BUILDING.md.'
+    throw 'Prepare dump/exefs/main first. See docs/dev/player-build.md.'
 }
 $clang = python -c "import sys; sys.path.insert(0, sys.argv[1]); import cc; print(cc.CLANG)" $tools
 if ($LASTEXITCODE) { throw 'Could not locate clang-cl through tools/cc.py.' }

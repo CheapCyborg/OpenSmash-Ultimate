@@ -458,14 +458,14 @@ static void hunt_scan(Cpu *c, const u64 args[8], void *ctx) {
 void camera_hunt_watch(u64 guest) { (void)guest; }   /* (SSBU_DEBUG_CAMERA_HUNT: Windows only, a research tool) */
 #endif
 
-/* ---- ultrawide (docs/ULTRAWIDE.md): the views and the HUD for a picture wider than 16:9, on Windows and
+/* ---- ultrawide (docs/dev/ultrawide.md): the views and the HUD for a picture wider than 16:9, on Windows and
  * Linux (macOS is held at 16:9: display_shape_locked) ---------------------------------------------- */
 #ifndef __APPLE__
 #include <math.h>
 #include "core/frame_hooks.h"
 
 /* SSBU_DEBUG_CAM_TRACE=<n> (research): every n fight frames, both cameras on one line, to see how the 16:9
- * camera behaves (docs/ULTRAWIDE.md). The fight frame is SSBU_FIGHT_HASH's (hle_fight_test.c), so its
+ * camera behaves (docs/dev/ultrawide.md). The fight frame is SSBU_FIGHT_HASH's (hle_fight_test.c), so its
  * lines - the fighters' positions - join on it; it counts only with SSBU_FIGHT_HASH (or
  * SSBU_DETERMINISTIC) set. Render camera: position (its inverse view, +0x280), field of view (+0x15c),
  * width (+0x164). Game camera manager M (main+0x52b8f00): the stage's camera range (+0xc20: left,

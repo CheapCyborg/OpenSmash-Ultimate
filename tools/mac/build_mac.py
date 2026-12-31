@@ -911,7 +911,7 @@ def main():
     if GAME_ID:
         return library_alone()
     if not os.path.isfile(os.path.join(SDL3_FRAMEWORK, "Headers", "SDL.h")):
-        raise SystemExit(f"SDL3.framework is not in {SDL3_DIR}: Install OpenSmash.command downloads it "
+        raise SystemExit(f"SDL3.framework is not in {SDL3_DIR}: tools/mac/install.sh downloads it "
                          "(SSBU_SDL3_DIR names another folder holding one)")
     ahead = "--ahead" in sys.argv   # (tools/build_game.py's, while the game's files are read: what the game does not change)
     if not modules() and "--runtime-only" not in sys.argv and not ahead:

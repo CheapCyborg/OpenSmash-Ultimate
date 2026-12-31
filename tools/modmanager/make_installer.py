@@ -30,8 +30,8 @@ PAYLOAD = ["tools/mods.py", "tools/prc.py", "tools/msbt.py",
            "tools/modmanager/server.py", "tools/modmanager/packs.py", "tools/modmanager/arc_mods.py",
            "tools/modmanager/install_mods.py", "tools/modmanager/make_installer.py", "tools/modmanager/code_fixes.py",
            "tools/mac/ModsShell.swift", "tools/mac/build_mods_app.sh",
-           "launchers/OpenSmash Mods.bat", "launchers/OpenSmash Mods.command",
-           "launchers/Uninstall OpenSmash Mods.bat", "launchers/Uninstall OpenSmash Mods.command"]
+           "tools/modmanager/OpenSmash Mods.bat", "tools/modmanager/OpenSmash Mods.command",
+           "tools/modmanager/Uninstall OpenSmash Mods.bat", "tools/modmanager/Uninstall OpenSmash Mods.command"]
 
 MAC = r'''#!/bin/bash
 # Installs OpenSmash Mods (the mod manager) into your OpenSmash folder, and the modpack this
@@ -51,7 +51,7 @@ for p in "$target/deps/venv/bin/python" "$target/deps/python/bin/python3" python
     if command -v "$p" >/dev/null 2>&1 && "$p" -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then py="$p"; break; fi
 done
 if [ -z "$py" ]; then
-    echo "OpenSmash's Python wasn't found: install OpenSmash first (Install OpenSmash.command)."
+    echo "OpenSmash's Python wasn't found: install OpenSmash first."
     read -r -p "Press Return to close." _; exit 1
 fi
 "$py" "$here/installer/install_mods.py" --target "$target"
@@ -82,7 +82,7 @@ pushd "%TARGET%"
 %PY% "%HERE%installer\install_mods.py" --target "%TARGET%"
 set "RESULT=%ERRORLEVEL%"
 popd
-if "%RESULT%"=="0" start "" "%TARGET%\launchers\OpenSmash Mods.bat"
+if "%RESULT%"=="0" start "" "%TARGET%\tools\modmanager\OpenSmash Mods.bat"
 echo.
 pause
 exit /b %RESULT%
@@ -96,7 +96,7 @@ MAC_UNINSTALL = (MAC.replace("# Installs OpenSmash Mods (the mod manager) into y
 WIN_UNINSTALL = (WIN.replace("rem Installs OpenSmash Mods (the mod manager) into your OpenSmash folder, and the modpack this\n"
                              "rem installer carries, if it has one.", "rem Removes OpenSmash Mods from your OpenSmash folder and puts the game back as it was.")
                  .replace('--target "%TARGET%"\n', '--target "%TARGET%" --uninstall\n')
-                 .replace('if "%RESULT%"=="0" start "" "%TARGET%\\launchers\\OpenSmash Mods.bat"\n', ""))
+                 .replace('if "%RESULT%"=="0" start "" "%TARGET%\\tools\\modmanager\\OpenSmash Mods.bat"\n', ""))
 assert MAC_UNINSTALL.count("--uninstall") == 1 and WIN_UNINSTALL.count("--uninstall") == 1 and "start" not in WIN_UNINSTALL.split("--uninstall")[1]
 
 README = """OpenSmash Mods {what}

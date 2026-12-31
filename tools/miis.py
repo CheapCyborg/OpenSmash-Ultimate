@@ -18,7 +18,7 @@ Mii Edit Applet, yuzu's Open Mii Editor, in their menus), then import them. A so
     (.nfcd, 0x30)
   - a 3DS / Wii U Mii file (.ffsd, .cfsd, .bin: Ver3StoreData, 0x5C or 0x60 bytes; not a QR code)
 --name: the name for Miis that have none (Mii Studio's), up to 10 characters (default "Mii").
---ask: also ask for Mii Studio links, one at a time (Import Miis.bat / Import Miis.command).
+--ask: also ask for Mii Studio links, one at a time.
 
 Each Mii is one file, miis/<its name>.charinfo, which you can give to friends: put it in their
 miis folder. Importing a Mii again (the same Mii: its id) replaces its file. The game reads miis/

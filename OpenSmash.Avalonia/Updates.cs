@@ -283,7 +283,6 @@ public sealed partial class MainWindow
                     await OldInstaller.Refresh(p,()=>Http.GetByteArrayAsync(GitHubBase("OPENSMASH_GITHUB_RAW","https://raw.githubusercontent.com")+"/"+(_releaseCommit??"main")+"/tools/install_opensmash.ps1"));
                 if(_releaseCommit!=null&&OldInstaller.SourcesFirst(p,_releaseCommit) is {} first)await RunUpdateStep(first,"sources_first.log");   // (Linux)
                 await RunUpdateStep(command,"source_update.log");
-                ProjectLayout.Normalize(p.Root);
                 string after=await LocalSourceCommit();
                 // (Linux, macOS: a step that GitHub refuses says so in its log, ends well and leaves the files as they were. "OpenSmash updated" came after it)
                 if(_releaseCommit!=null&&after.Equals(before,StringComparison.OrdinalIgnoreCase)&&!after.Equals(_releaseCommit,StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("GitHub did not answer. Try again in a few minutes.");

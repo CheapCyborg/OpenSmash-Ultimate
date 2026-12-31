@@ -16,7 +16,7 @@ edits to tools/recomp.py and lift.py, then the game rebuilt by tools/build_game.
 --uninstall puts it all back: the game reads its own files again (romfs_vanilla.cfg), the modded
 data (dump/mods, the layer map) is deleted, the mod manager's files are removed and the ones it
 replaced restored, its app or desktop shortcut removed - and, if asked, the installed mods too.
-(Run from the installer zip or from the OpenSmash folder's launchers, or the app's button.)
+(Run from the installer zip or from the OpenSmash folder's tools/modmanager, or the app's button.)
 """
 import argparse
 import json
@@ -31,8 +31,8 @@ PACK = os.path.join(os.path.dirname(HERE), "modpack")
 MANIFEST = os.path.join("tools", "modmanager", "installed.json")
 # the mod manager's files, for an OpenSmash set up before installs kept a record of them
 KNOWN = ["tools/mods.py", "tools/prc.py", "tools/msbt.py", "tools/modmanager", "tools/mac/ModsShell.swift",
-         "tools/mac/build_mods_app.sh", "launchers/OpenSmash Mods.bat", "launchers/OpenSmash Mods.command",
-         "launchers/Uninstall OpenSmash Mods.bat", "launchers/Uninstall OpenSmash Mods.command",
+         "tools/mac/build_mods_app.sh", "tools/modmanager/OpenSmash Mods.bat", "tools/modmanager/OpenSmash Mods.command",
+         "tools/modmanager/Uninstall OpenSmash Mods.bat", "tools/modmanager/Uninstall OpenSmash Mods.command",
          # (their names before the rename)
          "launchers/WindowSmash Mods.bat", "launchers/WindowSmash Mods.command",
          "launchers/Uninstall WindowSmash Mods.bat", "launchers/Uninstall WindowSmash Mods.command"]
@@ -93,7 +93,7 @@ def copy_payload(target):
 def mac_app(target):
     if subprocess.run(["xcrun", "--find", "swiftc"], capture_output=True).returncode:
         say("  (the app needs Apple's Command Line Tools to build: run  xcode-select --install  then open")
-        say("   launchers/OpenSmash Mods.command; until then it opens in your browser)")
+        say("   tools/modmanager/OpenSmash Mods.command; until then it opens in your browser)")
         return False
     r = subprocess.run(["bash", os.path.join(target, "tools", "mac", "build_mods_app.sh")], capture_output=True, text=True)
     if r.returncode:
@@ -112,7 +112,7 @@ OLD_SHORTCUT = "WindowSmash Mods.lnk"   # (the name before the rename: replaced 
 
 def windows_shortcut(target):
     q = lambda path: path.replace("'", "''")   # (PowerShell's single-quoted strings)
-    bat = q(os.path.join(target, "launchers", "OpenSmash Mods.bat"))
+    bat = q(os.path.join(target, "tools", "modmanager", "OpenSmash Mods.bat"))
     ico = os.path.join(target, "tools", "modmanager", "ui", "icon.ico")
     ps = (f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\\OpenSmash Mods.lnk');"
           f"$s.TargetPath='{bat}';$s.WorkingDirectory='{q(target)}';$s.WindowStyle=7;"
@@ -146,7 +146,7 @@ def rebuild(target, code_fixes):
     """The game built again, when the recompiler changed since it was built."""
     if not code_fixes or not code_fixes.needs_build(target):
         return
-    retry = "launchers/Build OpenSmash" + (".bat" if os.name == "nt" else ".command")
+    retry = "bash tools/mac/launch.sh build" if sys.platform == "darwin" else "the OpenSmash launcher"
     if game_open():
         say(f"\nThe game is open: close it, then run {retry} to build it with the new fixes.")
         return

@@ -3,7 +3,7 @@
 [![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/pkgyYGf3YB)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
 
-**[Website: live players, rooms and leaderboard](https://denkishi.github.io/opensmash-site/) · [Discord](https://discord.gg/pkgyYGf3YB) · [Releases](https://github.com/OpenSmash-Ultimate/OpenSmash-Ultimate/releases) · [Installation guide](docs/INSTALL.md) · [Issues](https://github.com/OpenSmash-Ultimate/OpenSmash-Ultimate/issues)**
+**[Website: live players, rooms and leaderboard](https://denkishi.github.io/opensmash-site/) · [Discord](https://discord.gg/pkgyYGf3YB) · [Releases](https://github.com/OpenSmash-Ultimate/OpenSmash-Ultimate/releases) · [Installation guide](docs/player/installing.md) · [Issues](https://github.com/OpenSmash-Ultimate/OpenSmash-Ultimate/issues)**
 
 OpenSmash-Ultimate turns *Super Smash Bros. Ultimate* into a native PC program by static recompilation. It translates the game's ARM64 code into C once, ahead of time, compiles it, and links it with a runtime that stands in for the Nintendo Switch. The game's code and data come from a copy you dumped from your own console.
 
@@ -17,7 +17,7 @@ Play online from the launcher or the game's own menus. The **[website](https://d
 - **Rollback netplay** for fights, with no router setup.
 - **GSP ranked** matches and a public leaderboard. Sign in with Discord on the website to see your own GSP and rank and to choose whether your name is shown.
 - **Discord Rich Presence** with Join: friends can see what you play and join your room.
-- Details and troubleshooting: [Multiplayer guide](docs/MULTIPLAYER.md).
+- Details and troubleshooting: [Multiplayer guide](docs/player/multiplayer.md).
 
 > [!IMPORTANT]
 > **This repository does not contain the game.** It holds no game files, keys, firmware or saves, and never will. You need your own copy of the game, dumped from your own Switch.
@@ -32,7 +32,7 @@ Play online from the launcher or the game's own menus. The **[website](https://d
 
 The first start is faster than before.
 
-You need your own copy of the game, version 13.0.5, dumped from your own Switch, and a 64-bit Windows 10 or 11 PC; AVX2 is recommended, SSE4.2 works too. Linux and macOS (Apple silicon) are experimental. The [installation guide](docs/INSTALL.md) explains each step; [docs/BUILDING.md](docs/BUILDING.md) is the step-by-step setup and building from source.
+You need your own copy of the game, version 13.0.5, dumped from your own Switch, and a 64-bit Windows 10 or 11 PC; AVX2 is recommended, SSE4.2 works too. Linux and macOS (Apple silicon) are experimental. The [installation guide](docs/player/installing.md) explains each step; [Building](docs/dev/building.md) is for working on it.
 
 ## What's in it
 
@@ -50,17 +50,17 @@ You need your own copy of the game, version 13.0.5, dumped from your own Switch,
 
 | Guide | Read it to |
 | :--- | :--- |
-| [Installation guide](docs/INSTALL.md) | install, update, add mods and go online. |
-| [Setup guide](docs/BUILDING.md) | do every setup step by hand, and build from source. |
-| [Playing](docs/PLAYING.md) | change the controls or the window, and find saves, screenshots and problem reports. |
-| [Multiplayer](docs/MULTIPLAYER.md) | play online, in a private room, or on a LAN. |
-| [Mods and Skyline plugins](docs/SKYLINE.md) | install mods and plugins and turn them on or off. |
-| [DLC and unlocks](docs/DLC-AND-UNLOCKS.md) | use your DLC; the complete save (everything unlocked, no unlock notices). |
-| [The 13.0.5 update](docs/UPDATES.md) | see which copies of the game count as 13.0.5 and how the update is applied. |
-| [Linux](docs/LINUX.md) · [macOS](docs/MACOS.md) | install, build and run the experimental versions. The OpenSmash Launcher (`opensmash-launcher.sh`, `OpenSmash Launcher.command`) does setup, updates, Play, settings and mods in a window, with a game pad too (Steam Deck Game Mode). |
-| [How it works](docs/TECHNICAL.md) | understand the recompiler, the runtime and every tool. |
+| [Installation guide](docs/player/installing.md) | install, update, add mods and go online. |
+| [If something goes wrong](docs/player/troubleshooting.md) | look up a message from the setup, the build or the game. |
+| [Playing](docs/player/playing.md) | change the controls or the window, and find saves, screenshots and problem reports. |
+| [Multiplayer](docs/player/multiplayer.md) | play online, in a private room, or on a LAN. |
+| [Mods and Skyline plugins](docs/dev/skyline-plugins.md) | install mods and plugins and turn them on or off. |
+| [DLC and unlocks](docs/player/dlc-and-unlocks.md) | use your DLC; the complete save (everything unlocked, no unlock notices). |
+| [The 13.0.5 update](docs/player/game-version.md) | see which copies of the game count as 13.0.5 and how the update is applied. |
+| [Linux](docs/player/linux.md) · [macOS](docs/player/macos.md) | install, build and run the experimental versions. The OpenSmash Launcher does setup, updates, Play, settings and mods in a window, with a game pad too (Steam Deck Game Mode). |
+| [How it works](docs/dev/how-it-works.md) | understand the recompiler, the runtime and every tool. |
 
-UI language: the launcher and external menu offer English, Simplified Chinese, Japanese, Korean, Spanish, French and German, with a shared **Interface language** setting. See [UI languages and translation guide](docs/LOCALIZATION.md) for adding a language or translating new UI text.
+UI language: the launcher and external menu offer English, Simplified Chinese, Japanese, Korean, Spanish, French and German, with a shared **Interface language** setting. See [UI languages and translation guide](docs/dev/translations.md) for adding a language or translating new UI text.
 
 ## `ssbu-recomp/`
 
@@ -69,7 +69,7 @@ UI language: the launcher and external menu offer English, Simplified Chinese, J
 ## Getting help
 
 - **Questions and finding players:** the OpenSmash-Ultimate Discord, **[discord.gg/pkgyYGf3YB](https://discord.gg/pkgyYGf3YB)**.
-- **Setup problems:** see [If something goes wrong](docs/BUILDING.md#if-something-goes-wrong) in the setup guide.
+- **Setup problems:** see [If something goes wrong](docs/player/troubleshooting.md).
 - **Bugs:** use **Report a problem** in the launcher (**Settings -> Manage Install -> Update**), or open the [bug form](https://github.com/OpenSmash-Ultimate/OpenSmash-Ultimate/issues/new?template=bug_report.yml). **`play.log` is required**: it is at `<OpenSmash folder>\build\play.log` (the button opens that folder with the file selected). Drag it into the form. After a crash, also add the `.txt` report from the `reports\` folder. The form also asks for your version, renderer, graphics card and driver, operating system, and the steps that cause the bug.
 - **Security problems:** report them privately, as [SECURITY.md](SECURITY.md) explains. Don't open a public issue.
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Skyline plugins: the code moveset and new-character mods ship (plugin.nro), made part of the
-game (docs/SKYLINE.md).
+game (docs/dev/skyline-plugins.md).
 
 Usage:
   skyline.py sync  [--tree <dir>] [--jobs N]    the turned-on mods' plugins: recompiled, listed to load
@@ -1854,8 +1854,8 @@ NOT_BUILT_UPDATE = ("tools/source_version.txt", "tools/release/", "tools/build_a
 if os.environ.get("SSBU_UPDATE_GATE", "1").strip() != "0":
     NOT_BUILT += NOT_BUILT_UPDATE
     _EVERYWHERE += NOT_BUILT_UPDATE
-# (the launcher writes these at its first opening, after the build)
-_WRITTEN = tuple(f"tools/{system}/{name}" for system in ("mac", "linux") for name in ("install.sh", "play.sh"))
+# (what starts the setup and the game: nothing of them is in the program)
+_WRITTEN = tuple(f"tools/{system}/{name}" for system in ("mac", "linux") for name in ("install.sh", "play.sh", "play-offline.sh", "launcher.sh", "prepare-shaders.sh"))
 NOT_BUILT += _WRITTEN
 _EVERYWHERE += _WRITTEN
 

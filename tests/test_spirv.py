@@ -1,5 +1,5 @@
 """DXBC to SPIR-V for the Vulkan back end in development (engine/gfx/common/gpu_spirv.c, through vkd3d-shader;
-docs/TECHNICAL.md, "A second back end: Vulkan") through tools/dev/spirvtest.c: the binding map
+docs/dev/how-it-works.md, "A second back end: Vulkan") through tools/dev/spirvtest.c: the binding map
 (gpu_spirv.h) on a vertex, a pixel and a compute program with every kind of register gpu_shader.c's
 HLSL uses; and the build without vkd3d-shader, which says it has none. tools/vkd3d_lib.py's source
 is the Linux build's, pinned by SHA-256 in tools/linux/install_linux.py. Windows only; the

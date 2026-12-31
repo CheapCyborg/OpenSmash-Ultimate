@@ -401,7 +401,7 @@ namespace OpenSmash.Core
 
     /// <summary>SSBU Arena, the competitive edition with the same account: its launcher writes the folder holding SSBU-Arena.exe
     /// to %LOCALAPPDATA%\SSBU Arena\install_path.txt (one line) at each start. On macOS and Linux it has no launcher: the folder's
-    /// SSBU-Arena is a command line program with the same commands (docs/ARENA.md, 10).</summary>
+    /// SSBU-Arena is a command line program with the same commands (docs/reference/ssbu-arena.md, 10).</summary>
     public static class ArenaEdition
     {
         public const string Site = "https://www.ssbuarena.com";

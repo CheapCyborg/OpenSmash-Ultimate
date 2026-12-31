@@ -925,7 +925,7 @@ docs/
 ```
 
 - `docs/STATUS.md` stays as the one page that says where the work stands.
-- Generated reference replaces hand-kept lists (`TECHNICAL.md`'s settings, `TESTING-RUNS.md`'s variables).
+- Generated reference replaces hand-kept lists (`dev/how-it-works.md`'s settings, `dev/test-runs.md`'s variables).
 - **Three kinds of document, no more:** architecture pages written by hand, reference generated from the source, and a
   subsystem page where one is needed. A README in every folder is not one of them: it repeats what file names say and
   goes out of date first.
@@ -1071,6 +1071,12 @@ game code is rebuilt once.
   call them, and the Linux and macOS flags are read from them; they go in B4 with their callers.
 - **Later than planned:** `asan` and `werror` (B3), `dev impact` (B2), `dev package` (G).
 - **Not verified:** listed in the phase A record; above all macOS, which has never been built with it.
+
+### Taken early from B5 (2026-12-31)
+
+- **Root:** section 7's scripts are removed, before their replacement in phase G: nothing is released from this branch until then. What the app
+  starts on Linux and macOS is in `tools/linux/` and `tools/mac/`. Left: `online_server.txt`, `requirements.txt`, `recomplauncher*`.
+- **`launchers/`** is removed. **`docs/`** is sorted; `docs/reference/` holds two written pages until the generated ones exist.
 
 ### Phase B1 as built
 

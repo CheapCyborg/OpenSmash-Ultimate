@@ -1553,7 +1553,7 @@ static u32 get_info(Cpu *c, u32 id, u64 sub, u64 *out) {
     case 6: case 21: *out = 0xCD500000ull; break;       /* memory an application gets on the console */
     case 7: case 22: *out = image + heap_size; break;
     case 8: *out = 0; break;                            /* no debugger */
-    case 11: {   /* entropy; with SSBU_FIXED_SEED a function of the seed (docs/TESTING-RUNS.md) */
+    case 11: {   /* entropy; with SSBU_FIXED_SEED a function of the seed (docs/dev/test-runs.md) */
         static int fixed = -1;
         static u64 seed;
         if (fixed < 0) fixed = fixed_seed_parse(getenv("SSBU_FIXED_SEED"), &seed);

@@ -1,4 +1,4 @@
-"""Cheaper savestates (engine/rollback/hle_rb_state.c "the fight's state map", docs/TECHNICAL.md): what ties them into the
+"""Cheaper savestates (engine/rollback/hle_rb_state.c "the fight's state map", docs/dev/how-it-works.md): what ties them into the
 runtime, read from the sources. Proven on the game headless (fight hash logs and run-ahead traces against a run
 without run-ahead, SSBU_RB_CHECKLOAD): see the PR and plan/JOURNAL.md; these checks keep the pieces in place.
 

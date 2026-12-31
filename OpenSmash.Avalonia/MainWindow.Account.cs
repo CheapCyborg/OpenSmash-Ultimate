@@ -13,7 +13,7 @@ namespace OpenSmash;
 // reads it again while it runs; the launcher renews it at half its life until the game exits. The official lobbies let in
 // only a game that sends one. The ticket is also written as soon as the player is signed in (sign-in, or the session
 // resumed when the launcher opens) and kept fresh while the launcher is open, for a game started without it (macOS's
-// Play SSBU app and .command files, the web launcher, which also ask `--online-pass` for one: Program.cs). The
+// Play SSBU app, the web launcher, which also ask `--online-pass` for one: Program.cs). The
 // account's GSP, place and leaderboard choice are asked of the official lobbies with the ticket as the proof (OpenSmash.Core.LobbyBoard), as the WinForms launcher does. With no service in the build (a build
 // without OpenSmash.Core/account_service.json values) the older Discord sign-in (MainWindow.Discord.cs) stays.
 public sealed partial class MainWindow

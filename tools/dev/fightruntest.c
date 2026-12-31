@@ -1,4 +1,4 @@
-/* engine/game/fight_test/hle_fight_test.c on a made-up game (docs/TESTING-RUNS.md): its wraps and hooks called
+/* engine/game/fight_test/hle_fight_test.c on a made-up game (docs/dev/test-runs.md): its wraps and hooks called
  * as the game would call them (the frame line's and the frame end's through engine/core/hle_each_frame.c,
  * the frame hooks' wraps), with the runtime's calls stubbed here and made-up guest memory
  * mapped at the game addresses it reads (game_addr.h), as the runtime maps the game. The getters

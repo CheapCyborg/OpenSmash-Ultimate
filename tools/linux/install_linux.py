@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""OpenSmash on Linux in one go: what install-opensmash.sh runs (the Linux counterpart of
+"""OpenSmash on Linux in one go: what tools/linux/install.sh runs (the Linux counterpart of
 OpenSmash.exe, tools/install_opensmash.ps1).
 
-Usage: bash install-opensmash.sh [--game <dir>] [--keys <dir>] [--firmware <dir> | --no-firmware] [--online-name <name>]
+Usage: bash tools/linux/install.sh [--game <dir>] [--keys <dir>] [--firmware <dir> | --no-firmware] [--online-name <name>]
                                    [--jobs N] [--skip-build] [--no-update] [--no-packages] [--yes] [--dry-run]
 
   1. update     the newest OpenSmash from GitHub: a git checkout of main is pulled; a ZIP
@@ -20,7 +20,7 @@ Usage: bash install-opensmash.sh [--game <dir>] [--keys <dir>] [--firmware <dir>
                 and Ryujinx's folders, then asked), and the name other players see online. The
                 firmware is optional, for your console's own fonts: without it the game uses the
                 open fonts of third_party/fonts_open (no Chinese, Japanese or Korean text)
-  7. launchers  OpenSmash in the applications menu (play-ssbu.sh)
+  7. launchers  OpenSmash in the applications menu (tools/linux/play.sh)
   8. build      tools/build_game.py with those folders: the game's program, fonts, data, DLC and
                 fighters, then build-linux/ssbu, which compiles the whole game the first time
 
@@ -71,9 +71,7 @@ NEED_DISK_READY_GB, NEED_DISK_READY_SLOW_GB = 4, 14
 MIN_RAM_GB = 7   # (8 GB machines report a little less)
 PY7ZR = "py7zr==1.1.4"   # (the Windows installer's pin)
 PYTHON_EXTRA = ["pillow"]   # (the overlay font: tools/linux/make_overlay_font.py)
-LAUNCHERS = ["install-opensmash.sh", "install-windowsmash.sh", "play-ssbu.sh", "opensmash-launcher.sh", "tools/linux/askpass.sh",
-             "launchers/play-ssbu-offline.sh", "launchers/host-ssbu-netplay.sh", "launchers/join-ssbu-netplay.sh",
-             "launchers/unlock-all-fighters.sh", "launchers/prepare-shaders.sh", "tools/linux/rebuild-all.sh"]   # (made runnable: chmod 755)
+LAUNCHERS = [f"tools/linux/{n}.sh" for n in ("install", "play", "play-offline", "launcher", "prepare-shaders", "askpass", "rebuild-all")]   # (made runnable: chmod 755)
 # The third-party parts of the build (tools/linux/toolchain.py): (what, URL, SHA-256, file, where it goes,
 # the archive's folder whose contents go there)
 PARTS = [
@@ -323,9 +321,9 @@ def desktop_quote(arg):
 
 
 def desktop_entry(root):
-    """OpenSmash's entry in the applications menu: play-ssbu.sh in a terminal (it shows the log,
+    """OpenSmash's entry in the applications menu: tools/linux/play.sh in a terminal (it shows the log,
     and asks for the online name the first time)."""
-    exec_line = " ".join(desktop_quote(a) for a in ("bash", posixpath.join(root, "play-ssbu.sh")))
+    exec_line = " ".join(desktop_quote(a) for a in ("bash", posixpath.join(root, "tools", "linux", "play.sh")))
     return ("[Desktop Entry]\nType=Application\nName=OpenSmash\nGenericName=Super Smash Bros. Ultimate\n"
             "Comment=Super Smash Bros. Ultimate, recompiled from your own copy\n"
             f"Exec={exec_line}\nPath={root}\nIcon={posixpath.join(root, 'media', 'opensmash.ico')}\n"
@@ -333,9 +331,9 @@ def desktop_entry(root):
 
 
 def launcher_desktop_entry(root):
-    """The OpenSmash Launcher's entry in the applications menu (opensmash-launcher.sh: setup, update, Play, settings
+    """The OpenSmash Launcher's entry in the applications menu (tools/linux/launcher.sh: setup, update, Play, settings
     and mods in a window, no terminal); Steam's Add a Non-Steam Game lists it from there."""
-    exec_line = " ".join(desktop_quote(a) for a in ("bash", posixpath.join(root, "opensmash-launcher.sh")))
+    exec_line = " ".join(desktop_quote(a) for a in ("bash", posixpath.join(root, "tools", "linux", "launcher.sh")))
     return ("[Desktop Entry]\nType=Application\nName=OpenSmash Launcher\nGenericName=Super Smash Bros. Ultimate\n"
             "Comment=Set up, update, play and mod OpenSmash (Super Smash Bros. Ultimate, recompiled from your own copy)\n"
             f"Exec={exec_line}\nPath={root}\nIcon={posixpath.join(root, 'media', 'opensmash.ico')}\n"
@@ -533,7 +531,7 @@ def update_git(dry):
 
 def write_atomic(path, data):
     """A file replaced whole (a new file renamed over the old): a running script, such as
-    install-opensmash.sh itself, keeps reading the old one."""
+    tools/linux/install.sh itself, keeps reading the old one."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".new"
     with open(tmp, "wb") as f:
@@ -796,7 +794,7 @@ def step_check_pc():
              "(In a virtual machine, the host's processor may have AVX2 and not pass it through.)")
     else:
         info(f"{name} - its extensions are unknown: the game is built for older processors (x86-64-v2), expected to be "
-             "slower (with AVX2: docs/LINUX.md, SSBU_ISA)")
+             "slower (with AVX2: docs/player/linux.md, SSBU_ISA)")
     ram = mem_total_gb(read_text("/proc/meminfo"))
     if ram is not None and ram < MIN_RAM_GB:
         raise Stop(f"This PC has {ram:.1f} GB of RAM; OpenSmash needs at least 8 GB (16 GB is comfortable).")
@@ -959,8 +957,8 @@ def layer_failed(needed):
         return text
     return (text + " If it says it could not depsolve, or that a package is \"filtered out by exclude filtering\" "
             "(Bazzite and other images leave some of Fedora's packages out), this system can't take them: run bash "
-            "install-opensmash.sh without --host-packages, which sets OpenSmash up in a container (toolbox or distrobox). "
-            "docs/LINUX.md, \"Image-based systems\".")
+            "tools/linux/install.sh without --host-packages, which sets OpenSmash up in a container (toolbox or distrobox). "
+            "docs/player/linux.md, \"Image-based systems\".")
 
 
 def still_missing(wanted, is_installed):
@@ -1003,7 +1001,7 @@ def need_writable_system(names):
     if read_only():
         kit_off = "" if kit.offered() else "OpenSmash's build kit brings them instead, but it is switched off: leave out SSBU_KIT=0. "
         raise Stop(f"This system is read-only, so packages can't be added or put back, and a password would not help. Missing: {', '.join(names)}. "
-                   f"{kit_off}Or run bash install-opensmash.sh in a terminal without --host-packages: it sets OpenSmash up in a "
+                   f"{kit_off}Or run bash tools/linux/install.sh in a terminal without --host-packages: it sets OpenSmash up in a "
                    "container, which a system update leaves alone. To add them to the system all the same (SteamOS: sudo steamos-readonly "
                    "disable; its next update removes them), make it writable and run this again with --host-packages.")
 
@@ -1059,7 +1057,7 @@ def step_headers(manager, a):
         return
     if manager == "rpm-ostree":
         raise Stop(f"{names} not there yet (they come with {', '.join(pkgs)}). If rpm-ostree added them for the next "
-                   "start, restart the PC, then run bash install-opensmash.sh again.")
+                   "start, restart the PC, then run bash tools/linux/install.sh again.")
     what = (f"the package{'s' if len(pkgs) != 1 else ''} they come with: {', '.join(pkgs)}" if pkgs else
             "your distribution's packages for them (Debian calls them "
             f"{', '.join(dict.fromkeys(HEADERS[h]['apt'] for h, _ in gone))})")
@@ -1129,13 +1127,12 @@ def step_packages(a):
     elif manager == "rpm-ostree" and not a.host_packages:
         needed = [p for p in missing if p not in OPTIONAL]
         if needed:
-            script = next((p for p in (os.path.join(ROOT, "install-opensmash.sh"), os.path.join(ROOT, "tools", "linux", "install.sh"))
-                           if os.path.isfile(p)), "install-opensmash.sh")
+            script = os.path.join(ROOT, "tools", "linux", "install.sh")
             # (the command first: the launcher cuts a long line)
             raise Stop(f"one step needs you: open a terminal, run  bash \"{script}\"  and answer y. Then start the launcher again. "
                        "(It sets OpenSmash up in a container: this system comes as an image, and adding packages to it, rpm-ostree's "
                        f"layering, can hold back or break its updates. Missing: {', '.join(needed)}. To layer them all the same, add "
-                       "--host-packages. docs/LINUX.md, \"Image-based systems\".)")
+                       "--host-packages. docs/player/linux.md, \"Image-based systems\".)")
         info(f"not added to the system (an image-based one), and not needed for the build: {', '.join(missing)}")
     elif manager == "rpm-ostree":
         info(f"--host-packages: adding {', '.join(missing)} to the system with rpm-ostree (an image-based system); sudo asks for your "
@@ -1169,7 +1166,7 @@ def step_packages(a):
         still = still_missing([p for p in missing if p not in optional], lambda p: installed(manager, p))
         if still and manager == "rpm-ostree":
             raise Stop("The packages are added to the system for its next start (they could not be applied to the "
-                       "running one): restart the PC, then run bash install-opensmash.sh again.")
+                       "running one): restart the PC, then run bash tools/linux/install.sh again.")
         if still:
             raise Stop(f"These packages are still not installed: {', '.join(still)} (see above). Install them (or what "
                        "your distribution calls them) yourself, then run this again with --no-packages.")
@@ -1386,7 +1383,7 @@ def ask_folder(label, value, check, interactive):
         if not interactive:
             why = text.removeprefix("Problem: ").rstrip(".")
             raise Stop(f"The {label} folder cannot be used: {why}. "
-                       f"Name it with --{label} (see bash install-opensmash.sh --help), or choose it in the launcher.")
+                       f"Name it with --{label} (see bash tools/linux/install.sh --help), or choose it in the launcher.")
         value = ask(f"{label.capitalize()} folder", value, True)
 
 
@@ -1418,7 +1415,7 @@ def step_files(a):
     step("[6/8] Your game files")
     if not (a.game or a.keys or a.firmware) and not a.dry_run and os.path.isfile(venv_python()) and files_ready():
         info("already read from your game files (dump/): not asking for them again. To build from other game files, "
-             "run: bash install-opensmash.sh --game <folder>")
+             "run: bash tools/linux/install.sh --game <folder>")
         name_file = config_file("online_name.txt")
         name = a.online_name or read_text(name_file).strip()
         if name and name != read_text(name_file).strip():
@@ -1506,8 +1503,7 @@ def step_launchers(a):
     else:
         write_desktop_entry(launcher, launcher_desktop_entry(ROOT))
         info(f"applications menu: OpenSmash Launcher ({launcher}): setup, updates, Play, settings and mods in a window")
-    info("in this folder: play-ssbu.sh (online); in launchers/: play-ssbu-offline.sh, host-ssbu-netplay.sh, "
-         "join-ssbu-netplay.sh, unlock-all-fighters.sh, prepare-shaders.sh")
+    info("in a terminal: bash tools/linux/play.sh (online), bash tools/linux/play-offline.sh")
     firewall = None
     if shutil.which("ufw") and "Status: active" in subprocess.run(["ufw", "status"], capture_output=True, text=True).stdout:
         firewall = "sudo ufw allow 39420/udp"
@@ -1540,31 +1536,9 @@ def step_build(a, files):
     if shaders_follow():   # (build_linux.py early_shaders: begun beside the compile; the launcher asks for it itself)
         env.setdefault("SSBU_SHADERS_EARLY", "1")
     if subprocess.run(cmd, cwd=ROOT, env=env).returncode:
-        raise Stop("The build stopped (the message above says why). Fix that, then run bash install-opensmash.sh again: it "
+        raise Stop("The build stopped (the message above says why). Fix that, then run bash tools/linux/install.sh again: it "
                    "carries on where it stopped.")
     return not a.skip_build
-
-
-LAYOUT = {"tools/linux/" + n: "OpenSmash.Avalonia/Layout/linux/" + n for n in ("install.sh", "play.sh")}
-
-
-def refresh_layout(root=None):
-    """tools/linux/install.sh and play.sh are the launcher's: it wrote them once, from its own copy, and they are not in
-    GitHub's ZIP, so no update ever replaced them. One of 0.6.2 or older knows no container: on an image-based system
-    each install from the launcher then stopped at the packages (a Bazzite handheld, 0.6.4-rc.3). Those that are there
-    are brought to this source's."""
-    root = root or ROOT
-    for own, source in LAYOUT.items():
-        try:
-            with open(os.path.join(root, source), "rb") as f:
-                new = f.read().replace(b"\r\n", b"\n")
-            with open(os.path.join(root, own), "rb") as f:
-                old = f.read()
-            if old != new:
-                write_atomic(os.path.join(root, own), new)
-                os.chmod(os.path.join(root, own), 0o755)
-        except OSError:
-            pass   # (not there: the launcher writes it when it needs it)
 
 
 def image_system():
@@ -1576,10 +1550,10 @@ def image_system():
 
 
 def through_install_sh(a, args):
-    """The command that starts this again through install-opensmash.sh, which asks about the container first; None when it
+    """The command that starts this again through tools/linux/install.sh, which asks about the container first; None when it
     came from there (SSBU_INSTALL_SH) or there is nothing to ask. An older installer that updated itself, or an older
     install.sh, starts this file directly."""
-    script = os.path.join(ROOT, "install-opensmash.sh")
+    script = os.path.join(ROOT, "tools", "linux", "install.sh")
     if (os.environ.get("SSBU_INSTALL_SH") or os.environ.get("SSBU_CONTAINER") == "0" or a.update_only or a.dry_run
             or a.no_packages or a.host_packages or not os.path.isfile(script) or not image_system()):
         return None
@@ -1606,7 +1580,7 @@ def step_shaders():
     print("\nThe game is built. Its shaders are made now, about 5 minutes on a PC with 4 cores (Ctrl+C stops it; what is made is kept).",
           flush=True)
     try:
-        made = subprocess.call(["bash", os.path.join(ROOT, "launchers", "prepare-shaders.sh"), "--priority", "high"]) == 0
+        made = subprocess.call(["bash", os.path.join(ROOT, "tools", "linux", "prepare-shaders.sh"), "--priority", "high"]) == 0
     except KeyboardInterrupt:   # (the set-up itself is done: this is no "stopped")
         made = False
     print("\nEverything is ready. Start OpenSmash from your applications menu." if made else
@@ -1614,7 +1588,7 @@ def step_shaders():
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="install-opensmash.sh", description="Set up OpenSmash on Linux in one go.")
+    ap = argparse.ArgumentParser(prog="tools/linux/install.sh", description="Set up OpenSmash on Linux in one go.")
     ap.add_argument("--game", help="the folder with the game's files (found or asked)")
     ap.add_argument("--keys", help="the folder with prod.keys and title.keys (found or asked)")
     ap.add_argument("--firmware", help="the folder with the firmware's .nca files, for your console's own fonts (optional: "
@@ -1642,8 +1616,6 @@ def main(argv=None):
     if a.check_kit:
         return 0 if kit.offered() and "python" in build_tools() else 1
     given = list(argv if argv is not None else sys.argv[1:])
-    if not a.dry_run:
-        refresh_layout()
     again = through_install_sh(a, given)
     if again:
         start_install_sh(again)
@@ -1655,7 +1627,7 @@ def main(argv=None):
         if step_update(a):
             step("Starting the updated installer")
             args = [x for x in given if x != "--no-update"]
-            script = os.path.join(ROOT, "install-opensmash.sh")
+            script = os.path.join(ROOT, "tools", "linux", "install.sh")
             if os.path.isfile(script):   # (what the new version asks or needs before this file: the container)
                 start_install_sh(["bash", script, *args, "--no-update"])
             os.execv(sys.executable, [sys.executable, "-u", os.path.join(ROOT, "tools", "linux", "install_linux.py"),
@@ -1689,7 +1661,7 @@ def main(argv=None):
         return 1
     except KeyboardInterrupt:
         python_optional_said()   # (its pip was stopped by the same Ctrl+C)
-        print("\nStopped. Run bash install-opensmash.sh again to carry on from here.")
+        print("\nStopped. Run bash tools/linux/install.sh again to carry on from here.")
         return 1
 
 

@@ -41,14 +41,14 @@ try {
         throw 'Close every SSBU game window before unlocking fighters, then run this again.'
     }
     if (-not (Test-Path -LiteralPath $SavePath -PathType Leaf)) {
-        throw 'No save found. Start the updated game once, reach the main menu, close it, then run launchers\Unlock All Fighters.bat again.'
+        throw 'No save found. Start the updated game once, reach the main menu, close it, then run this again.'
     }
     $SavePath = (Resolve-Path -LiteralPath $SavePath).Path
     # save\<user>.commit: the game stopped while it saved; its next start finishes that save, which
     # could write over what this tool changes
     $commitMarker = (Split-Path -Parent (Split-Path -Parent $SavePath)) + '.commit'
     if (Test-Path -LiteralPath $commitMarker) {
-        throw 'The game was stopped while it saved. Start the game once, reach the main menu (it finishes that save), close it, then run launchers\Unlock All Fighters.bat again.'
+        throw 'The game was stopped while it saved. Start the game once, reach the main menu (it finishes that save), close it, then run this again.'
     }
     $originalInfo = Get-Item -LiteralPath $SavePath
     $originalWriteTime = $originalInfo.LastWriteTimeUtc

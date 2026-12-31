@@ -4,8 +4,8 @@ sign-in the official lobbies need) put beside this folder's game:
 
     python3 tools/launcher_fetch.py [--release | --build] [--force] [--dry-run]
 
-Linux: ./OpenSmash-Launcher (one program; not ./OpenSmash.Avalonia, the launcher's source folder). macOS: ./OpenSmash.Avalonia.app. opensmash-launcher.sh and
-"OpenSmash Launcher.command" start it when it is there, else the web launcher (tools/weblauncher).
+Linux: ./OpenSmash-Launcher (one program; not ./OpenSmash.Avalonia, the launcher's source folder). macOS: ./OpenSmash.Avalonia.app. tools/linux/launcher.sh
+starts it when it is there, else the web launcher (tools/weblauncher).
 
 Where it comes from (default: the first that works; nothing is done when the one here is already this folder's version):
   1. in a git checkout only (a player's folder never builds it, 0.6.4: that takes minutes), or with --build: built here from

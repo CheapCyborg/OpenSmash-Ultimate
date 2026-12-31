@@ -10,7 +10,7 @@ It is a file of its own so that nothing of the shared generator changes: its sou
 an edit there would have every Windows and Linux install write the whole game's C again.
 
 Which functions go where: ours takes all it can of the modules tools/coverage's lists hold, the ones that take a fight's time too
-(measured in fights, where this compiler's code costs the processor what clang -O2's does: docs/MACOS.md); clang -O2 has what is
+(measured in fights, where this compiler's code costs the processor what clang -O2's does: docs/player/macos.md); clang -O2 has what is
 left, and whole a module the lists do not hold or whose file is another. Ours are objects beside the module's C (g####_occ.obj,
 listed in occ.tsv), which build_mac.py links.
 

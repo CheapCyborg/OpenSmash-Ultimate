@@ -117,7 +117,7 @@ def main():
     version, SAVE_SIZE, FLAGS, MILESTONES, _REACHED = LAYOUTS[build_id]
     a.save = a.save or os.path.join(a.root, SAVE)
     print(f"game version {version}: {a.save}")
-    launcher = "launchers/Unlock All Fighters.command" if sys.platform == "darwin" else "Unlock All Fighters"
+    launcher = "bash tools/mac/launch.sh unlock" if sys.platform == "darwin" else "this"
     if not os.path.isfile(a.save):   # (the game makes it: the first time it reaches the main menu)
         raise SystemExit(f"No save found ({a.save}). Start the game once, reach the main menu, close it, then run "
                          f"{launcher} again.")

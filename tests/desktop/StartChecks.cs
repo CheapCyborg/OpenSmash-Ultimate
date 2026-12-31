@@ -48,7 +48,7 @@ case "$(cat game)" in
 esac
 """;
 
-    // SSBU Arena's side of a Ranked start: its lines (docs/ARENA.md 3.2), and the ticket it was given
+    // SSBU Arena's side of a Ranked start: its lines (docs/reference/ssbu-arena.md 3.2), and the ticket it was given
     const string Arena = """
 #!/bin/sh
 cd "$(dirname "$0")"

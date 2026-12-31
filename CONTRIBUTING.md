@@ -55,7 +55,7 @@ You do not need to be a reverse engineer for most of these.
 
 ## Building
 
-- **The base (repository root):** follow the [setup guide](docs/BUILDING.md), or the [Linux](docs/LINUX.md) and [macOS](docs/MACOS.md) guides. You need your own dump of game version 13.0.5.
+- **The base (repository root):** follow [Building](docs/dev/building.md), or the [Linux](docs/player/linux.md) and [macOS](docs/player/macos.md) guides. You need your own dump of game version 13.0.5.
 - **ssbu-recomp (staged):** [`ssbu-recomp/BUILDING.md`](ssbu-recomp/BUILDING.md) and its Linux and macOS guides beside it. It takes version 13.0.4 or 13.0.5.
 
 Both builds generate several gigabytes of files that git ignores.
@@ -69,11 +69,11 @@ python -m pip install -r tests/requirements-dev.txt
 python -m unittest discover -s tests -v
 ```
 
-Tests that start the game should be scripted, not played by hand. The base presses buttons on a timetable (`SSBU_INPUT`) or in sequences counted in frames (`SSBU_SEQ`), saves frames (`SSBU_CAPTURE`), runs fast-forward (`SSBU_SPEED`), cuts movies short (`SSBU_SKIP_MOVIES`), logs a hash of every fight frame (`SSBU_FIGHT_HASH`), makes the fight repeat (`SSBU_DETERMINISTIC`, `SSBU_FIXED_SEED`), picks the fighters and stage (`SSBU_DEBUG_MATCH`) and ends after a number of fight frames (`SSBU_DEBUG_END`): see [Test runs](docs/TESTING-RUNS.md). It has run scripts in `tools/dev/` such as `autobattle.sh` and `menurun.sh` (see the [tool reference](docs/TECHNICAL.md#7-tool-reference)). Frame-time measurements run at normal speed.
+Tests that start the game should be scripted, not played by hand. The base presses buttons on a timetable (`SSBU_INPUT`) or in sequences counted in frames (`SSBU_SEQ`), saves frames (`SSBU_CAPTURE`), runs fast-forward (`SSBU_SPEED`), cuts movies short (`SSBU_SKIP_MOVIES`), logs a hash of every fight frame (`SSBU_FIGHT_HASH`), makes the fight repeat (`SSBU_DETERMINISTIC`, `SSBU_FIXED_SEED`), picks the fighters and stage (`SSBU_DEBUG_MATCH`) and ends after a number of fight frames (`SSBU_DEBUG_END`): see [Test runs](docs/dev/test-runs.md). It has run scripts in `tools/dev/` such as `autobattle.sh` and `menurun.sh` (see the [tool reference](docs/dev/how-it-works.md#7-tool-reference)). Frame-time measurements run at normal speed.
 
 Two checks carry most of the weight:
 
-- **Lifter and decompiler changes:** the differential tests against the Unicorn emulator (the base: [Verification and debugging](docs/TECHNICAL.md#verification-and-debugging); ssbu-recomp: `ssbu-recomp/tools/lifter/difftest.py`, and the offline and in-match differentials of its fighter SDK for decompiled scripts). A function counts as equal when it was compared, not when it compiles.
+- **Lifter and decompiler changes:** the differential tests against the Unicorn emulator (the base: [Verification and debugging](docs/dev/how-it-works.md#verification-and-debugging); ssbu-recomp: `ssbu-recomp/tools/lifter/difftest.py`, and the offline and in-match differentials of its fighter SDK for decompiled scripts). A function counts as equal when it was compared, not when it compiles.
 - **Anything that could change game behaviour:** run the same scripted fight before and after your change and compare. Where a deterministic mode with a per-frame state log exists (ssbu-recomp has one), the two logs must be identical; the first differing line tells you the frame and the fighter.
 
 Renderer changes additionally need a run under the Vulkan validation layer (where the renderer is Vulkan) with no new messages, and, for anything that can cost time in a fight, frame-time numbers before and after, on the GPU you have.

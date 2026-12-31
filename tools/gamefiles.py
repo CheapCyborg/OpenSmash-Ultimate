@@ -6,7 +6,7 @@ version OpenSmash needs, 13.0.5 (tools/game_version.py scan_problem).
 Usage:
   gamefiles.py <folder> --keys <dir> [--json]
 
-The folder can be the setup guide's (program.nca and friends: docs/BUILDING.md) or an
+The folder can be the setup guide's (program.nca and friends: docs/dev/player-build.md) or an
 emulator's installed-content folder - yuzu's nand\\user\\Contents\\registered, Ryujinx's
 bis\\user\\Contents\\registered - where every content is <content id>.nca, as a file or as a
 folder holding the file as 00, next to other games' contents, which are ignored. Folders one

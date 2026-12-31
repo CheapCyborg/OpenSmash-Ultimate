@@ -131,7 +131,7 @@ In the first start 640 pipelines took 5 ms or more, in the second none.
 | Pipelines beyond 6,000 are given back | The same. Only the windowless pass does |
 | `SHADER_CACHE_VERSION` drops every program | It has been 10 since the first commit. `SHADER_CACHE_SPV_VERSION` is the one that changes: 1001, 1002, 1003 |
 | Files already there may be kept | Yes. Only missing ones are translated |
-| The log gives the wait | It gives the drawing thread's, always near 0. `TESTING-RUNS.md` still describes a 6 ms wait whose code is used by nobody (`gpu_wait_budget.h`) |
+| The log gives the wait | It gives the drawing thread's, always near 0. `../dev/test-runs.md` still describes a 6 ms wait whose code is used by nobody (`gpu_wait_budget.h`) |
 | `VK_EXT_graphics_pipeline_library` is not used; 65,536 records; own misses kept per card; one key over everything; the folder is in it | All right |
 | `dev bench match` cannot show the problem | Right, and it never sees the shipped list: that file is not beside the `dev` program |
 
@@ -158,7 +158,7 @@ extension ([158](https://github.com/GPUOpen-Drivers/AMD-Gfx-Drivers/issues/158))
 
 ## Figures from elsewhere, used in the proposal
 
-- 93 frames with draws left out, RX 6800 XT: message of commit `6c75be19`. Early Play and its cost: commits `114fe65b` and `76ac7b57`, [`TECHNICAL.md`](../TECHNICAL.md), "What the short preparation costs".
+- 93 frames with draws left out, RX 6800 XT: message of commit `6c75be19`. Early Play and its cost: commits `114fe65b` and `76ac7b57`, [`../dev/how-it-works.md`](../dev/how-it-works.md), "What the short preparation costs".
 - AMD on Windows gives a pipeline back in 0.1 to 0.2 ms in a new process, instead of 130 ms: comment at `driver_keeps`, `runtime/gpu_vk.c`.
 - NVIDIA's compiler crashing in processes that make many pipelines: comment at `SSBU_VK_REST_OUTSIDE`, the same file.
 - 384 drawing states, and 8 to 15% fewer pipelines with more state set at the draw: counted from the list.

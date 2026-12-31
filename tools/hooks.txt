@@ -34,7 +34,7 @@
 # it: list the function such a call returns to as an exact-caller. (For the same reason, what
 # an exact-caller jumps to without a call sees registers only as exact as the call that reached
 # the exact-caller.) A register the caller never writes holds what the context held when the
-# caller was entered, which is exact only if that call was too. docs/TECHNICAL.md has the rest.
+# caller was entered, which is exact only if that call was too. docs/dev/how-it-works.md has the rest.
 #
 # <address>  where the function starts in game version 13.0.5, in main, subsdk0 or sdk (a
 #            fighter module's address is each install's own)

@@ -10,7 +10,7 @@
 //   status   (--os-status) installed, ready, version, commit, install_dir, build_dir, exe, game_version, shared_from, cleanup,
 //            update_pending; protocol 2 adds protocol, min_protocol, commands, game_running, launcher_open, setup_running,
 //            play_running, settings_rev
-// Protocol 2 (SSBU Arena 0.2.81+, docs/ARENA.md) adds: error "action" (what fixes it) and codes 50-56 (--play); play
+// Protocol 2 (SSBU Arena 0.2.81+, docs/reference/ssbu-arena.md) adds: error "action" (what fixes it) and codes 50-56 (--play); play
 // (state game_started / game_exited, online, pid, adopted, exit_code, hint, msg); info renewed / expires / expiring /
 // account_changed; crash_report (kind, send, product, stamp, crash_file, log_file, exception, stack, gpu, version, commit,
 // windows, exit_code); settings (--settings-get / --settings-set: ArenaSettings.cs reads Raw); page (state, page, handoff).

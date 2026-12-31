@@ -29,7 +29,7 @@ The starts, each showing the game's window for a moment:
   open      open -n -W -a <app>, with no arguments, as Finder starts it: the program finds the tree's
             dump/modules and the port's root (the nearest folder up with tools/recomp.py: here the
             tree) from where the app is; the log through SSBU_LOG
-  launcher  launchers/Play SSBU Offline.command with SSBU_TREE=<tree>: open -n -W with SSBU_CWD and
+  launcher  tools/mac/launch.sh offline with SSBU_TREE=<tree>: open -n -W with SSBU_CWD and
             SSBU_LOG, as every launcher starts the game (tools/mac/launch.sh)
 Exits 0 when the build and every start pass; a failed start's log is printed."""
 import os
@@ -283,7 +283,7 @@ def start(how, tree, app, exe, game_dll=False):
         else:
             env.update(SSBU_TREE=tree, SSBU_DISPLAY=os.path.join(tree, "display.ini"))   # (not written into the repository)
             log = os.path.join(build, "play.log")
-            r = subprocess.run(["/bin/bash", os.path.join(REPO, "launchers", "Play SSBU Offline.command")], env=env,
+            r = subprocess.run(["/bin/bash", os.path.join(REPO, "tools", "mac", "launch.sh"), "offline"], env=env,
                                stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=90)
             status = r.returncode
             if "Starting the game, offline" not in r.stdout:

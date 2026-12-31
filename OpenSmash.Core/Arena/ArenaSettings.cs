@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// SSBU Arena's settings, actions, pages and uninstall from OpenSmash (protocol 2, SSBU Arena 0.2.81+; docs/ARENA.md 3.4-3.9).
+// SSBU Arena's settings, actions, pages and uninstall from OpenSmash (protocol 2, SSBU Arena 0.2.81+; docs/reference/ssbu-arena.md 3.4-3.9).
 // No window here: the Settings > SSBU Arena tab draws ArenaSettings (the schema SSBU Arena gives: groups, rows, types, choices,
 // ranges, English labels and help), so a setting SSBU Arena adds later shows up without an OpenSmash release.
 //   var s = await arena.GetSettingsAsync();                    // --settings-get: s.Groups[i].Items[j] (Type, Value, Choices...)

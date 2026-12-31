@@ -5,7 +5,7 @@ Usage: occ_linux_check.py --work DIR [--jobs N] [--save DIR] [--steps compiler,e
        occ_linux_check.py --make-list          (on any system: writes tools/dev/occ_linux_objects.tsv, by this source)
        occ_linux_check.py --make-build-list DIR   (writes tools/dev/occ_linux_build.tsv, from DIR/build as SSBU_OCC_SYSTEM=linux recomp.py all --generate-only made it)
 
-Run it in an OpenSmash folder set up by install-opensmash.sh (its dump/ and its tools: --skip-build --no-update is enough), with nothing else at work. The steps, each written down in
+Run it in an OpenSmash folder set up by tools/linux/install.sh (its dump/ and its tools: --skip-build --no-update is enough), with nothing else at work. The steps, each written down in
 <work>/done.json when it has passed, and skipped then (--again: this one once more); the first that fails ends it (but for stack and same-build):
   stack       what the rollback saves of a thread's stack (tools/dev/stacktest.c): with the top engine/platform/posix/win32.c had until 0.6.4-rc.3 the system's own
               thread data must be found in it, with today's none.
@@ -15,7 +15,7 @@ Run it in an OpenSmash folder set up by install-opensmash.sh (its dump/ and its 
   build-occ   the game with our compiler, <work>/occ/build-linux/ssbu, and what it took.
   same-build  its generated C and our objects, module by module, are those the same source made on Windows (occ_linux_build.tsv: SHA-256).
   build-clang (--clang) the game by clang alone (SSBU_OCC=0), hours on a small PC: a stopped build goes on where it was.
-  fight       one scripted, repeatable fight (docs/TESTING-RUNS.md) twice: the same fight, frame for frame; and the same as --want's, the fight hash of the
+  fight       one scripted, repeatable fight (docs/dev/test-runs.md) twice: the same fight, frame for frame; and the same as --want's, the fight hash of the
               same fight run on another PC (<work>/fight_occ0.hash there), and as clang's own two runs with --clang.
   speed       (--clang) the same fight as fast as it goes, in turns (occ, clang, clang, occ, ...): the frames' times and the processor time a frame.
 Without --jobs: as many as tools/build_game.py takes for this PC's memory and processors.
@@ -333,7 +333,7 @@ class Check:
         if not save or not os.path.isdir(os.path.join(save, "save")):
             raise SystemExit("--save: a folder with save/ in it (python3 tools/dev/rb_bench.py save DIR)")
         if not os.path.isfile(os.path.join(ROOT, "dump", "modules", "romfs.cfg")):
-            raise SystemExit("no dump/modules/romfs.cfg here: the game's data is not connected (install-opensmash.sh --skip-build --no-update)")
+            raise SystemExit("no dump/modules/romfs.cfg here: the game's data is not connected (tools/linux/install.sh --skip-build --no-update)")
         data = os.path.join(self.work, "run", tag)
         shutil.rmtree(data, ignore_errors=True)
         shutil.copytree(os.path.join(save, "save"), os.path.join(data, "save"))

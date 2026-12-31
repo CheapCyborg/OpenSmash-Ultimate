@@ -1,5 +1,5 @@
-"""The macOS installer (Install OpenSmash.command, tools/mac/install_mac.py) and launchers
-(Play SSBU.command, launchers/*.command, tools/mac/launch.sh, the Play SSBU app the
+"""The macOS installer (tools/mac/install.sh, tools/mac/install_mac.py) and launchers
+(tools/mac/play.sh, tools/mac/launch.sh, the Play SSBU app the
 installer makes). What decides is tested on any POSIX system with bash; what needs macOS (open,
 osacompile, hdiutil, sips, codesign) only on a Mac, where a stand-in game app records how it was
 started. No dialog is ever shown: osascript is stood in for. No game files."""
@@ -30,7 +30,7 @@ import install_mac as im  # noqa: E402
 
 BASH = '/bin/bash' if os.path.exists('/bin/bash') else shutil.which('bash')
 DARWIN = sys.platform == 'darwin'
-INSTALL = ROOT / 'Install OpenSmash.command'
+INSTALL = ROOT / 'tools/mac/install.sh'
 SCRIPTS = [ROOT / n for n in im.LAUNCHERS]
 
 
@@ -356,7 +356,7 @@ class UnlockTests(unittest.TestCase):
         self.assertNotIn('Traceback', r.stderr)
         self.assertIn('No save found', r.stderr)
         self.assertIn('Start the game once, reach the main menu, close it, then run '
-                      + ('launchers/Unlock All Fighters.command' if DARWIN else 'Unlock All Fighters') + ' again.', r.stderr)
+                      + ('bash tools/mac/launch.sh unlock' if DARWIN else 'this') + ' again.', r.stderr)
 
 
 @unittest.skipUnless(DARWIN, "needs macOS's security tool and its root certificates")
@@ -999,7 +999,7 @@ class LauncherAppTests(unittest.TestCase):
 
 @unittest.skipUnless(BASH, 'needs bash')
 class BootstrapTests(unittest.TestCase):
-    """Install OpenSmash.command: which Python it runs the installer with, and the Python it
+    """tools/mac/install.sh: which Python it runs the installer with, and the Python it
     downloads when there is none (stood in for: curl copies a local file)."""
 
     def setUp(self):
@@ -1046,11 +1046,11 @@ class BootstrapTests(unittest.TestCase):
 
     def test_runs_the_installer(self):
         root = self.top / 'Win Smash'
-        root.mkdir()
-        shutil.copy2(INSTALL, root / INSTALL.name)
+        (root / 'tools' / 'mac').mkdir(parents=True)
+        shutil.copy2(INSTALL, root / 'tools/mac/install.sh')
         write(root / 'tools' / 'mac' / 'install_mac.py', '# (stand-in)\n')
         py = self.fake_python(self.bin / 'python3', code=7)
-        r = subprocess.run([BASH, str(root / INSTALL.name), '--dry-run', '--game', '/My Games'], cwd='/',
+        r = subprocess.run([BASH, str(root / 'tools/mac/install.sh'), '--dry-run', '--game', '/My Games'], cwd='/',
                            capture_output=True, text=True, stdin=subprocess.DEVNULL,
                            env={**os.environ, 'PATH': f'{py.parent}:/usr/bin:/bin:/usr/sbin:/sbin'})
         if os.uname().machine != 'arm64':
@@ -1070,26 +1070,25 @@ class BootstrapTests(unittest.TestCase):
         self.fake_python(old / 'python3', usable=False)        # (Apple's 3.9 in this one's place)
         py = self.fake_python(new / 'python3')
         write(self.bin / 'uname', '#!/bin/bash\necho arm64\n', 0o755)
-        for n, script in enumerate((INSTALL, ROOT / 'OpenSmash.Avalonia/Layout/mac/install.sh')):
-            root = self.top / f'Open Smash {n}'
-            own = root / ('tools/mac/install.sh' if n else INSTALL.name)
-            own.parent.mkdir(parents=True)
-            shutil.copy2(script, own)
-            for ready in (True, False):
-                if not ready:   # (none that fits: it gets its own, which cannot be downloaded here)
-                    write(self.bin / 'curl', '#!/bin/bash\nexit 6\n', 0o755)
-                line = 'export PATH="$1"; exec bash "$2"'
-                path = ':'.join([self.shell_path(self.bin), self.shell_path(old)] + [self.shell_path(new)] * ready + ['/usr/bin', '/bin'])
-                r = subprocess.run([BASH, '-c', line, 'x', path, own.as_posix()], capture_output=True, text=True, stdin=subprocess.DEVNULL,
-                                   env={**os.environ, 'OPENSMASH_FIND_PYTHON': '1'})
-                if ready:
-                    self.assertEqual((r.returncode, r.stdout.strip()), (0, f'PYTHON {self.shell_path(py)}'), r.stderr)
-                elif not any(os.path.exists(d + '/' + p) for d in ('/opt/homebrew/bin', '/usr/local/bin', '/Library/Frameworks/Python.framework/Versions/Current/bin')
-                             for p in ('python3', 'python3.10', 'python3.11', 'python3.12', 'python3.13', 'python3.14', 'python3.15')):
-                    self.assertEqual(r.returncode, 1, r.stdout)
-                    self.assertIn('Could not download Python', r.stdout)
-                    self.assertNotIn('PYTHON ', r.stdout)
-                self.assertFalse((root / 'install.log').exists())   # (nothing was set up)
+        root = self.top / 'Open Smash'
+        own = root / 'tools/mac/install.sh'
+        own.parent.mkdir(parents=True)
+        shutil.copy2(INSTALL, own)
+        for ready in (True, False):
+            if not ready:   # (none that fits: it gets its own, which cannot be downloaded here)
+                write(self.bin / 'curl', '#!/bin/bash\nexit 6\n', 0o755)
+            line = 'export PATH="$1"; exec bash "$2"'
+            path = ':'.join([self.shell_path(self.bin), self.shell_path(old)] + [self.shell_path(new)] * ready + ['/usr/bin', '/bin'])
+            r = subprocess.run([BASH, '-c', line, 'x', path, own.as_posix()], capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                               env={**os.environ, 'OPENSMASH_FIND_PYTHON': '1'})
+            if ready:
+                self.assertEqual((r.returncode, r.stdout.strip()), (0, f'PYTHON {self.shell_path(py)}'), r.stderr)
+            elif not any(os.path.exists(d + '/' + p) for d in ('/opt/homebrew/bin', '/usr/local/bin', '/Library/Frameworks/Python.framework/Versions/Current/bin')
+                         for p in ('python3', 'python3.10', 'python3.11', 'python3.12', 'python3.13', 'python3.14', 'python3.15')):
+                self.assertEqual(r.returncode, 1, r.stdout)
+                self.assertIn('Could not download Python', r.stdout)
+                self.assertNotIn('PYTHON ', r.stdout)
+            self.assertFalse((root / 'install.log').exists())   # (nothing was set up)
 
     @staticmethod
     def shell_path(path):
@@ -1171,9 +1170,7 @@ def make_tree(top, tree='.', version=None, data=True, built=True):
 
 
 def copy_launchers(top):
-    for name in ('Play SSBU.command', 'launchers/Play SSBU Offline.command', 'launchers/Host SSBU Netplay.command',
-                 'launchers/Join SSBU Netplay.command', 'launchers/Unlock All Fighters.command',
-                 'launchers/Build OpenSmash.command', 'tools/mac/launch.sh'):
+    for name in ('tools/mac/play.sh', 'tools/mac/launch.sh'):
         (Path(top) / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / name, Path(top) / name)
 
@@ -1357,7 +1354,7 @@ class LaunchScriptTests(unittest.TestCase):
     def test_game_checks(self):
         r = self.sh('pick_game; echo "not here"')
         self.assertEqual(r.returncode, 1)
-        self.assertIn("The game isn't built here yet: double-click Install OpenSmash.command", r.stdout)
+        self.assertIn("The game isn't built here yet: run bash tools/mac/install.sh", r.stdout)
         self.assertNotIn('not here', r.stdout)
         make_tree(self.top, '.', '13.0.5')
         r = self.sh('pick_game >/dev/null; echo "tree=$tree"')
@@ -1365,7 +1362,7 @@ class LaunchScriptTests(unittest.TestCase):
         mark = write(self.top / 'build-mac' / 'ssbu.unfinished', '')   # (a build killed before the app was signed)
         r = self.sh('pick_game; echo "not here"')
         self.assertEqual(r.returncode, 1)
-        self.assertIn('stopped before its end: double-click Install OpenSmash.command', r.stdout)
+        self.assertIn('stopped before its end: run bash tools/mac/install.sh', r.stdout)
         self.assertNotIn('not here', r.stdout)
         mark.unlink()
         other = make_tree(self.top, 'made-up game', '1.0.0')   # (SSBU_TREE: another folder, as tools/mac/boottest's)
@@ -1387,16 +1384,16 @@ class LaunchScriptTests(unittest.TestCase):
         self.assertIn(f'built: {self.top}/base.nca.', r.stdout)
 
     def test_not_built(self):
-        for name in ('Play SSBU.command', 'launchers/Play SSBU Offline.command', 'launchers/Host SSBU Netplay.command',
-                     'launchers/Join SSBU Netplay.command', 'launchers/Unlock All Fighters.command'):
-            r = subprocess.run([BASH, str(self.top / name)], capture_output=True, text=True, stdin=subprocess.DEVNULL,
+        for name in ('play', 'offline', 'host',
+                     'join', 'unlock'):
+            r = subprocess.run([BASH, str(self.top / 'tools/mac/launch.sh'), name], capture_output=True, text=True, stdin=subprocess.DEVNULL,
                                cwd='/', timeout=60)
             self.assertEqual(r.returncode, 1, name)
-            self.assertIn("The game isn't built here yet: double-click Install OpenSmash.command", r.stdout, name)
-        r = subprocess.run([BASH, str(self.top / 'launchers/Build OpenSmash.command')], capture_output=True, text=True,
+            self.assertIn("The game isn't built here yet: run bash tools/mac/install.sh", r.stdout, name)
+        r = subprocess.run([BASH, str(self.top / 'tools/mac/launch.sh'), 'build'], capture_output=True, text=True,
                            stdin=subprocess.DEVNULL, cwd='/', timeout=60)
         self.assertEqual(r.returncode, 1)
-        self.assertIn("OpenSmash's Python (deps/venv) is not set up yet: double-click Install OpenSmash.command", r.stdout)
+        self.assertIn("OpenSmash's Python (deps/venv) is not set up yet: run bash tools/mac/install.sh", r.stdout)
 
     def test_unlock(self):
         make_tree(self.top, '.', '13.0.5')
@@ -1404,12 +1401,12 @@ class LaunchScriptTests(unittest.TestCase):
         fake = Path(self.temp.name) / 'bin'
         write(fake / 'pgrep', '#!/bin/bash\nexit 1\n', 0o755)   # (no game running)
         env = {**os.environ, 'PATH': f'{fake}:{os.environ["PATH"]}'}
-        r = subprocess.run([BASH, str(self.top / 'launchers/Unlock All Fighters.command'), '--dry-run'], capture_output=True,
+        r = subprocess.run([BASH, str(self.top / 'tools/mac/launch.sh'), 'unlock', '--dry-run'], capture_output=True,
                            text=True, stdin=subprocess.DEVNULL, cwd='/', env=env, timeout=60)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn(f'PY {self.top} | tools/unlock_all.py --root {self.top} --dry-run', r.stdout)
         write(fake / 'pgrep', '#!/bin/bash\n[ "$1 $2" = "-x ssbu" ] && exit 0\nexit 1\n', 0o755)   # (the game is running)
-        r = subprocess.run([BASH, str(self.top / 'launchers/Unlock All Fighters.command')], capture_output=True,
+        r = subprocess.run([BASH, str(self.top / 'tools/mac/launch.sh'), 'unlock'], capture_output=True,
                            text=True, stdin=subprocess.DEVNULL, cwd='/', env=env, timeout=60)
         self.assertEqual(r.returncode, 1)
         self.assertIn('Close every SSBU game window before unlocking fighters, then run this again.', r.stdout)
@@ -1419,18 +1416,18 @@ class LaunchScriptTests(unittest.TestCase):
         """A deps/venv the tools cannot use (one made by hand from Apple's Python 3.9, or an Intel
         one): the launcher says to run the installer, which makes it again."""
         write(self.top / 'deps' / 'venv' / 'bin' / 'python', '#!/bin/bash\n[ "$1" = -c ] && exit 1\necho "PY $*"\n', 0o755)
-        r = subprocess.run([BASH, str(self.top / 'launchers/Build OpenSmash.command')], capture_output=True, text=True,
+        r = subprocess.run([BASH, str(self.top / 'tools/mac/launch.sh'), 'build'], capture_output=True, text=True,
                            stdin=subprocess.DEVNULL, cwd='/', timeout=60)
         self.assertEqual(r.returncode, 1)
         self.assertIn("OpenSmash's Python (deps/venv) is one the tools cannot use (they need Python 3.10 or newer, as "
-                      "arm64): double-click Install OpenSmash.command, which makes it again.", r.stdout)
+                      "arm64): run bash tools/mac/install.sh, which makes it again.", r.stdout)
         self.assertNotIn('PY ', r.stdout)
 
     def test_build(self):
         write(self.top / 'deps' / 'venv' / 'bin' / 'python', '#!/bin/bash\n[ "$1" = -c ] && exit 0\necho "PY $PWD | $*"\nexit 4\n', 0o755)
         fake = Path(self.temp.name) / 'bin'
         write(fake / 'caffeinate', '#!/bin/bash\necho "AWAKE $1"\nshift\nexec "$@"\n', 0o755)
-        r = subprocess.run([BASH, str(self.top / 'launchers/Build OpenSmash.command'), '--jobs', '4'], capture_output=True,
+        r = subprocess.run([BASH, str(self.top / 'tools/mac/launch.sh'), 'build', '--jobs', '4'], capture_output=True,
                            text=True, stdin=subprocess.DEVNULL, cwd='/', timeout=60,
                            env={**os.environ, 'PATH': f'{fake}:{os.environ["PATH"]}'})
         self.assertEqual(r.returncode, 4)
@@ -1457,7 +1454,7 @@ class OpenTests(unittest.TestCase):
 
     def run_launcher(self, name, stdin='', **env):
         clean = {k: v for k, v in os.environ.items() if not k.startswith('SSBU_')}
-        return subprocess.run([BASH, str(self.top / name)], capture_output=True, text=True, input=stdin, cwd='/',
+        return subprocess.run([BASH, str(self.top / 'tools/mac/launch.sh'), name], capture_output=True, text=True, input=stdin, cwd='/',
                               env={**clean, **env}, timeout=120)
 
     def test_play(self):
@@ -1465,7 +1462,7 @@ class OpenTests(unittest.TestCase):
         (self.top / 'online_server.txt').write_text('# the lobby\nlobby.example:39421 FRIENDS\n')
         (self.top / 'online_name.txt').write_text('Tester\n')
         (self.top / 'online_direct.txt').write_text('off\n')
-        r = self.run_launcher('Play SSBU.command', SSBU_HITCH='40', SSBU_NET_HOST='1', SSBU_DATA_ROOT='/elsewhere',
+        r = self.run_launcher('play', SSBU_HITCH='40', SSBU_NET_HOST='1', SSBU_DATA_ROOT='/elsewhere',
                               SSBU_NET_BIND='127.0.0.1', SSBU_NET_ROOM='mine', SSBU_LOG='/tmp/not-this', SSBU_CWD='/tmp')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         cwd, args, env = self.record()
@@ -1484,7 +1481,7 @@ class OpenTests(unittest.TestCase):
     def test_offline(self):
         tree = make_tree(self.top, '.', '13.0.5')
         (self.top / 'online_server.txt').write_text('lobby.example:39421\n')
-        r = self.run_launcher('launchers/Play SSBU Offline.command', SSBU_NET_RELAY='lobby.example:1', SSBU_NET_NAME='x')
+        r = self.run_launcher('offline', SSBU_NET_RELAY='lobby.example:1', SSBU_NET_NAME='x')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         _cwd, args, env = self.record()
         self.assertEqual(args, [f'{tree}/dump/modules', '--status', '30'])
@@ -1494,7 +1491,7 @@ class OpenTests(unittest.TestCase):
         # (a folder built before the rename has the game as build-mac/WindowSmash.app until its next build)
         tree = make_tree(self.top, '.', '13.0.5')
         (tree / 'build-mac' / 'OpenSmash.app').rename(tree / 'build-mac' / 'WindowSmash.app')
-        r = self.run_launcher('launchers/Play SSBU Offline.command', SSBU_NET_RELAY='lobby.example:1', SSBU_NET_NAME='x')
+        r = self.run_launcher('offline', SSBU_NET_RELAY='lobby.example:1', SSBU_NET_NAME='x')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         _cwd, args, _env = self.record()
         self.assertEqual(args, [f'{tree}/dump/modules', '--status', '30'])
@@ -1506,7 +1503,7 @@ class OpenTests(unittest.TestCase):
         exe.write_text(exe.read_text().replace('sleep 1', 'echo "203.0.113.7:$SSBU_NET_PORT" > "$(dirname "$(dirname "$1")")/'
                                                           'netplay_address.txt"\nsleep 1'))
         (self.top / 'netplay_address.txt').write_text('stale, from the last time\n')   # (removed before the game starts)
-        r = self.run_launcher('launchers/Host SSBU Netplay.command', 'Host Name\n\n40000\n')
+        r = self.run_launcher('host', 'Host Name\n\n40000\n')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         _cwd, _args, env = self.record()
         self.assertEqual((env['SSBU_NET_HOST'], env['SSBU_NET_NAME'], env['SSBU_NET_ROOM'], env['SSBU_NET_PORT']),
@@ -1517,14 +1514,14 @@ class OpenTests(unittest.TestCase):
 
     def test_join(self):
         make_tree(self.top, '.', '13.0.5')
-        r = self.run_launcher('launchers/Join SSBU Netplay.command', '203.0.113.7:39420\n\nfriends\n')
+        r = self.run_launcher('join', '203.0.113.7:39420\n\nfriends\n')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         _cwd, _args, env = self.record()
         self.assertEqual((env['SSBU_NET_RELAY'], env['SSBU_NET_NAME'], env['SSBU_NET_ROOM']),
                          ('203.0.113.7:39420', os.environ.get('USER') or subprocess.run(['id', '-un'], capture_output=True,
                                                                                         text=True).stdout.strip(), 'friends'))
         self.assertNotIn('SSBU_NET_HOST', env)
-        r = self.run_launcher('launchers/Join SSBU Netplay.command', '\n')
+        r = self.run_launcher('join', '\n')
         self.assertEqual(r.returncode, 1)
         self.assertIn('An address is needed - ask the host for theirs.', r.stdout)
 
@@ -1533,7 +1530,7 @@ class OpenTests(unittest.TestCase):
         exe = tree / 'build-mac' / 'OpenSmash.app' / 'Contents' / 'MacOS' / 'ssbu'
         exe.write_text(exe.read_text().replace('sleep 1', 'echo "*** stopped during boot: cannot open x" >> "$SSBU_LOG"\nsleep 1'))
         (self.top / 'online_server.txt').write_text('off\n')
-        r = self.run_launcher('Play SSBU.command')
+        r = self.run_launcher('play')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn('The game stopped with an error: stopped during boot: cannot open x. Its report is in', r.stdout)
 
@@ -1543,7 +1540,7 @@ class OpenTests(unittest.TestCase):
         exe = tree / 'build-mac' / 'OpenSmash.app' / 'Contents' / 'MacOS' / 'ssbu'
         exe.write_text(exe.read_text().replace('echo "stand-in game: running" >> "$SSBU_LOG"\nsleep 1\n', 'exit 0\n'))
         (self.top / 'online_server.txt').write_text('off\n')
-        r = self.run_launcher('Play SSBU.command')
+        r = self.run_launcher('play')
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn('The game did not start.', r.stdout)
 
@@ -1618,8 +1615,7 @@ class AheadTests(unittest.TestCase):
 @unittest.skipUnless(BASH, 'needs bash')
 class ScriptSyntaxTests(unittest.TestCase):
     def test_bash_syntax(self):
-        scripts = SCRIPTS + sorted((ROOT / 'launchers').glob('*.command'))
-        self.assertEqual(len({s.name for s in scripts}), 16)   # (v0.5.0: + "Build Launcher macOS.command"; + the old "Install WindowSmash.command")
+        scripts = SCRIPTS
         for s in scripts:
             with self.subTest(s.name):
                 r = subprocess.run([BASH, '-n', str(s)], capture_output=True, text=True)
@@ -1631,9 +1627,6 @@ class ScriptSyntaxTests(unittest.TestCase):
                 self.assertTrue(os.stat(s).st_mode & stat.S_IXUSR, f'{s.name} is not executable')
 
     def test_launchers_listed(self):
-        # (the installer makes each runnable: every .command, and the scripts they run)
-        commands = {p.relative_to(ROOT).as_posix() for p in [*ROOT.glob('*.command'), *(ROOT / 'launchers').glob('*.command')]}
-        self.assertEqual(commands | {'tools/mac/launch.sh', 'tools/mac/rebuild-all.command'}, set(im.LAUNCHERS))
         self.assertTrue(all((ROOT / n).is_file() for n in im.LAUNCHERS))
 
     def test_install_body_is_one_block(self):

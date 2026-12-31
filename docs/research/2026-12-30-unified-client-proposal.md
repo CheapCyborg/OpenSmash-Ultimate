@@ -43,7 +43,7 @@ Times and sizes are the documents' own claims.
 | Rollback | `runtime/hle_rb_*.c`, protocol 18; Windows, Linux, macOS | Its own; Windows, Linux and macOS play together since 0.2.95 |
 | Game update | 13.0.5 | 13.0.5 only (older ones behind `SSBU_ARENA_OLD_GAMES=1`) |
 | Launcher | `OpenSmash.Avalonia`: about 32,000 lines, painted by its own code, shipped as `OpenSmash.exe` on three systems | WPF on .NET Framework 4.8 |
-| Ranked | Starts SSBU Arena through a hand-off ([`docs/ARENA.md`](../ARENA.md)); shows Arena's rank, board and replays | Rule lock, Quickplay queue, result report; the referee is closed |
+| Ranked | Starts SSBU Arena through a hand-off ([`docs/reference/ssbu-arena.md`](../reference/ssbu-arena.md)); shows Arena's rank, board and replays | Rule lock, Quickplay queue, result report; the referee is closed |
 | Server | Private since 2026-11-18 (`25b2e991`) | Private |
 | Accounts | One Supabase project, shared by both | The same |
 
@@ -68,12 +68,12 @@ one ranked instead of two split ladders". It names no technical fault. The profi
 
 Two commits on `main` `7ddc7d11`, off unless `SSBU_COMPETITIVE=1`:
 
-- [`runtime/competitive_rule.h`](../../runtime/competitive_rule.h), [`runtime/hle_competitive.c`](../../runtime/hle_competitive.c):
+- [`runtime/competitive_rule.h`](../../engine/game/competitive/competitive_rule.h), [`runtime/hle_competitive.c`](../../engine/game/competitive/hle_competitive.c):
   Arena's official rule on every networked match (stock, 3 stocks, 7:00, no items, no Final Smash meter, no hazards);
   one of Arena's six stages; no mod and no plugin loaded; a hash of the rule really played, in Arena's layout.
-- [`runtime/hle_rb_net.c`](../../runtime/hle_rb_net.c): the rollback hello carries a profile hash in bytes 40-43. It
+- [`runtime/hle_rb_net.c`](../../engine/rollback/hle_rb_net.c): the rollback hello carries a profile hash in bytes 40-43. It
   covers the enforced values, the build and the game data; a ranked game plays only a peer that sends the same value.
-- [`runtime/net_ranked.c`](../../runtime/net_ranked.c): each finished Quickplay match is reported to a referee on this
+- [`runtime/net_ranked.c`](../../engine/game/competitive/net_ranked.c): each finished Quickplay match is reported to a referee on this
   PC, and its verdict is shown. Any address that is not this PC is refused, and no account ticket is sent.
 - [`tools/dev/ranked_referee.py`](../../tools/dev/ranked_referee.py): a stand-in referee with an Elo ladder.
   [`tools/dev/ranked_pair.py`](../../tools/dev/ranked_pair.py): two games, a local lobby and the referee on one PC.
@@ -298,7 +298,7 @@ Only those with a consequence; none is a condition for the demonstration unless 
 | D3 | Ranked's variables can reach a normal game: they are not in the list the launcher clears | `OpenSmash.Avalonia/Core/Commands.cs:99` | Phase 2 |
 | D4 | The launch path is in the launcher's assembly, so it can be tested only through the window | 27 files in `OpenSmash.Avalonia/Core`; `MainWindow.Play.cs` | Phase 4 |
 | D5 | The launcher's surface is one class of about 20,000 lines; a new page touches about 12 switches | `OpenSmash.Avalonia/Visuals/ClassicSurface*.cs` | Left alone: Ranked is added as a menu, not a page |
-| D6 | The player's data is inside the folder an update replaces | [`docs/PLAYING.md`](../PLAYING.md); `SSBU_DATA_ROOT` is a start | Phase 5 |
+| D6 | The player's data is inside the folder an update replaces | [`docs/player/playing.md`](../player/playing.md); `SSBU_DATA_ROOT` is a start | Phase 5 |
 | D7 | `ssbu-recomp/` cannot be deleted yet: one of its files is in every Windows and Linux build | `ssbu-recomp/runtime/tex_decode.c`, through `tools/recomp.py:1898` | Phase 4 |
 | D8 | `OpenSmash.Core`'s tests run only when a release is made | `.github/workflows/release.yml:121` | Phase 2 |
 | D9 | The update channel is read from two files | `OpenSmash.Avalonia/Updates.cs:195`, `OpenSmash.Core/Updater.cs:98` | Phase 5 |

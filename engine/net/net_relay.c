@@ -921,7 +921,7 @@ static void write_share_file(void) {
     if (upnp_state == 5 && stun_code[0]) {
         fprintf(f, "Your router did not open the port, but it shows the relay outside as %s:%u (STUN).\n"
                    "Give your friends this room code: %s. It works if your router keeps that mapping for everyone\n"
-                   "(most home routers do); if friends can't join, open UDP port %u on the router or see docs/MULTIPLAYER.md.\n",
+                   "(most home routers do); if friends can't join, open UDP port %u on the router or see docs/player/multiplayer.md.\n",
                 stun_ip, stun_port, stun_code, port);
         fprintf(stderr, "[net] room code for friends (through STUN): %s\n", stun_code);
     } else if (upnp_state == 1 && code[0]) {
@@ -930,10 +930,10 @@ static void write_share_file(void) {
     } else if (upnp_state == 1) fprintf(f, "Give your friends this address to join: %s:%u\n", public_ip[0] ? public_ip : "(your public IP)", port);
     else if (upnp_state == 4) fprintf(f, "Your router opened the port, but its own internet address (%s) is not reachable from outside:\n"
                                          "it is behind another router or your provider's NAT. Friends on the same network can join %s:%u.\n"
-                                         "For friends elsewhere, use a VPN or tools/ssbu_relay.py on a reachable machine (see docs/MULTIPLAYER.md).\n",
+                                         "For friends elsewhere, use a VPN or tools/ssbu_relay.py on a reachable machine (see docs/player/multiplayer.md).\n",
                                       public_ip, lan_ip, port);
     else fprintf(f, "Your router did not open the port (UPnP %s).\nFriends on the same network can join %s:%u.\n"
-                    "For friends elsewhere, run tools/ssbu_relay.py on a reachable machine (see docs/MULTIPLAYER.md).\n",
+                    "For friends elsewhere, run tools/ssbu_relay.py on a reachable machine (see docs/player/multiplayer.md).\n",
                  upnp_state == 2 ? "not available" : "refused", lan_ip, port);
     if (lan_code[0]) fprintf(f, "Friends on the same network can also use the room code %s.\n", lan_code);
     if (lan_state == NET_LAN_ANNOUNCING)

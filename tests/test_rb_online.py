@@ -1,5 +1,5 @@
 """Rollback netplay in the game's own Online mode (SSBU_RB_NET=online: engine/rollback/hle_rb_core.c "the game's Online
-mode", docs/MULTIPLAYER.md "Rollback in Online mode"): what ties it into the runtime, read from the sources.
+mode", docs/player/multiplayer.md "Rollback in Online mode"): what ties it into the runtime, read from the sources.
 Proven on the game headless (two games on one PC, Quickplay through the Online menu against a local lobby with the
 NEX game server: both reach the fight, the final fight hashes of both games identical frame by frame, the results
 and GSP reported, both back in Quickplay): see the PR and plan/JOURNAL.md. The link's part (an Online match's

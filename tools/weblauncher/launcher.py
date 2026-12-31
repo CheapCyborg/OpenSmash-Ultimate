@@ -7,14 +7,14 @@ made OpenSmash's own Python.
 Usage:
   launcher.py [--tree <OpenSmash folder>] [--port N] [--no-window] [--fullscreen]
 
-opensmash-launcher.sh (Linux) and OpenSmash Launcher.command (macOS) start it. The page asks /api/...; the
+tools/linux/launcher.sh (Linux) starts it; on macOS it is started by hand. The page asks /api/...; the
 work is done by the same programs the Windows launcher and the command-line guides run:
 
   first-run setup   tools/linux/install_linux.py, tools/mac/install_mac.py (packages, Python, parts, your
                     folders, the build), given the folders and name chosen on the page
   build             tools/build_game.py (after an update)
   update            the installers' --update-only (GitHub's main: git pull, or the ZIP's newer files)
-  play              play-ssbu.sh / launchers/play-ssbu-offline.sh (Linux), tools/mac/launch.sh (macOS), after
+  play              tools/linux/play.sh / tools/linux/play-offline.sh (Linux), tools/mac/launch.sh (macOS), after
                     tools/os_mods.py apply or vanilla (as OpenSmash.exe's Play); a plugin build first when the
                     turned-on mods need one (os_mods.py build)
   settings          display.ini, controllers.ini, online_server.txt, online_name.txt, online_direct.txt, online_rooms_relay.txt,
@@ -498,7 +498,7 @@ def setup_command(root, body, python=None):
 def play_command(root, mode, host=HOST):
     """The launcher script that starts the game: online (the lobby online_server.txt names) or offline."""
     if host == "linux":
-        return ["bash", os.path.join(root, "launchers", "play-ssbu-offline.sh") if mode == "offline" else os.path.join(root, "play-ssbu.sh")]
+        return ["bash", os.path.join(root, "tools", "linux", "play-offline.sh") if mode == "offline" else os.path.join(root, "tools", "linux", "play.sh")]
     if host == "macos":
         return ["/bin/bash", os.path.join(root, "tools", "mac", "launch.sh"), "offline" if mode == "offline" else "play"]
     raise Error("On Windows, use OpenSmash.exe")
@@ -553,7 +553,7 @@ def online_pass(root, settings, now=None, renew=False):
     if renew:
         renew_pass(root)
     if discord_account.stored_ticket(root, TICKET_MARGIN, now) is None:
-        if os.environ.get("OPENSMASH_LAUNCHER_FAILED"):   # (opensmash-launcher.sh: OpenSmash-Launcher did not start here)
+        if os.environ.get("OPENSMASH_LAUNCHER_FAILED"):   # (tools/linux/launcher.sh: OpenSmash-Launcher did not start here)
             return {}, SIGN_IN_SAY + (" The OpenSmash launcher did not start on this computer: its reason is in "
                                       "build/launcher.log (please report it).")
         return {}, SIGN_IN_SAY
@@ -805,7 +805,7 @@ class App:
             raise Error("The game isn't built yet: run the setup first")
         settings = read_settings(self.root)
         if mode != "offline" and settings["lobby"] != "offline" and not settings["name"]:
-            # (play-ssbu.sh would ask in its terminal, which there is none of here)
+            # (tools/linux/play.sh would ask in its terminal, which there is none of here)
             set_first_line(config_file(self.root, "online_name.txt"), f"Player{secrets.randbelow(9000) + 1000}")
         os.makedirs(os.path.join(self.root, "build"), exist_ok=True)
         out = open(os.path.join(self.root, "build", "launcher-play.log"), "w", encoding="utf-8")

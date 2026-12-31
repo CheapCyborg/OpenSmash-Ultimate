@@ -591,16 +591,14 @@ class LauncherFetch(unittest.TestCase):
                 self.assertEqual(len(asked), 3)
 
     def test_launch_scripts_prefer_it(self):
-        for path, needle in (("opensmash-launcher.sh", '"$launcher" --project "$root"'),
-                             ("OpenSmash Launcher.command", 'open "$root/OpenSmash.Avalonia.app" --args --project "$root"')):
-            with open(os.path.join(ROOT, path), encoding="utf-8") as f:
-                text = f.read()
-            self.assertIn(needle, text, path)
-            if path == "opensmash-launcher.sh":   # (the new name first; an older install's program file as the fallback)
-                self.assertIn('launcher="$root/OpenSmash-Launcher"', text)
-                self.assertIn('[ ! -f "$launcher" ] && [ -f "$root/OpenSmash.Avalonia" ]', text)
-            self.assertIn("--web", text, path)                       # (the web launcher stays, as the fallback)
-            self.assertIn("tools/weblauncher/launcher.py", text, path)
+        path = "tools/linux/launcher.sh"
+        with open(os.path.join(ROOT, path), encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn('"$launcher" --project "$root"', text)
+        self.assertIn('launcher="$root/OpenSmash-Launcher"', text)   # (the new name first; an older install's program file as the fallback)
+        self.assertIn('[ ! -f "$launcher" ] && [ -f "$root/OpenSmash.Avalonia" ]', text)
+        self.assertIn("--web", text)                       # (the web launcher stays, as the fallback)
+        self.assertIn("tools/weblauncher/launcher.py", text)
         for path in (os.path.join("tools", "linux", "install_linux.py"), os.path.join("tools", "mac", "install_mac.py")):
             with open(os.path.join(ROOT, path), encoding="utf-8") as f:
                 self.assertIn("launcher_fetch.ensure(ROOT", f.read(), path)

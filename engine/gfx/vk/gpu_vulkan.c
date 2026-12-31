@@ -1,4 +1,4 @@
-/* The Vulkan back end, in development (docs/TECHNICAL.md, "A second back end: Vulkan").
+/* The Vulkan back end, in development (docs/dev/how-it-works.md, "A second back end: Vulkan").
  *
  * It will be a second implementation of gpu_backend.h beside gpu_d3d11.c, as macos/gpu_metal.m is
  * for Metal. For now it is the check that display.ini's renderer = vulkan asks for at the

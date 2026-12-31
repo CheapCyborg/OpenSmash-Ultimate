@@ -34,7 +34,7 @@ class ContainerTests(unittest.TestCase):
         self.root, self.probe, self.bin = self.top / "Open Smash", self.top / "system", self.top / "bin"
         for d in (self.root / "tools" / "linux", self.probe / "etc", self.probe / "run", self.bin):
             d.mkdir(parents=True)
-        for rel in ("install-opensmash.sh", "play-ssbu.sh", "tools/linux/container.sh"):
+        for rel in ("tools/linux/install.sh", "tools/linux/play.sh", "tools/linux/container.sh"):
             shutil.copy(ROOT / rel, self.root / rel)
         # (the installer proper: says it ran; --check-packages: what FAKE_READY says)
         (self.root / "tools/linux/install_linux.py").write_text(
@@ -77,13 +77,13 @@ class ContainerTests(unittest.TestCase):
         self.system(BAZZITE, ostree=True)
         self.tool("distrobox")
         self.tool("toolbox")
-        code, out, ran = self.run_script("install-opensmash.sh", "--jobs", "4", answer="y\n", env={"SSBU_X": "a b", "PRIVATE": "no"})
+        code, out, ran = self.run_script("tools/linux/install.sh", "--jobs", "4", answer="y\n", env={"SSBU_X": "a b", "PRIVATE": "no"})
         self.assertEqual(code, 0, out)
         self.assertEqual(ran[0], "distrobox create --yes --name opensmash --image registry.fedoraproject.org/fedora-toolbox:45")
         self.assertTrue(ran[1].startswith("distrobox enter opensmash -- env "), ran)
         self.assertIn("SSBU_X=a b", ran[1])
         self.assertNotIn("PRIVATE", ran[1])
-        self.assertTrue(ran[1].endswith("install-opensmash.sh --jobs 4"), ran)
+        self.assertTrue(ran[1].endswith("tools/linux/install.sh --jobs 4"), ran)
         self.assertEqual(self.noted(), "distrobox opensmash")
         self.assertIn("4 GB of disk", out)           # (said before the question)
         self.assertNotIn("INSTALLER", out)
@@ -91,15 +91,13 @@ class ContainerTests(unittest.TestCase):
     def test_says_its_python(self):
         """OPENSMASH_FIND_PYTHON=1 (the launcher's check of the game files): the Python the set-up would use, nothing asked or
         installed; none where a container is still to be made, which has its own."""
-        (self.root / "tools/linux/install.sh").write_bytes((ROOT / "OpenSmash.Avalonia/Layout/linux/install.sh").read_bytes())
         self.tool("python3", "exit 1")   # (3.9)
         self.tool("python3.14", f'exec "{Path(sys.executable).as_posix()}" "$@"')
         for system, env, there in (('ID=ubuntu\n', {}, True), (BAZZITE, {}, False), (BAZZITE, {"FAKE_KIT": "1"}, True)):
             self.system(system, ostree=system == BAZZITE)
-            for script in ("install-opensmash.sh", "tools/linux/install.sh"):
-                code, out, ran = self.run_script(script, env={"OPENSMASH_FIND_PYTHON": "1", **env})
-                self.assertEqual((code, ran), (0 if there else 1, []), out)
-                self.assertRegex(out, r"^PYTHON /.*/bin/python3\.14\n$" if there else "^$")
+            code, out, ran = self.run_script("tools/linux/install.sh", env={"OPENSMASH_FIND_PYTHON": "1", **env})
+            self.assertEqual((code, ran), (0 if there else 1, []), out)
+            self.assertRegex(out, r"^PYTHON /.*/bin/python3\.14\n$" if there else "^$")
         self.assertIsNone(self.noted())
 
     def test_silverblue_uses_its_toolbox(self):
@@ -107,7 +105,7 @@ class ContainerTests(unittest.TestCase):
             self.skipTest("a real distrobox is here, and it comes first")
         self.system(SILVERBLUE, ostree=True)
         self.tool("toolbox")
-        _code, _out, ran = self.run_script("install-opensmash.sh", answer="yes\n")
+        _code, _out, ran = self.run_script("tools/linux/install.sh", answer="yes\n")
         self.assertEqual(ran[0], "toolbox --assumeyes create --image registry.fedoraproject.org/fedora-toolbox:45 opensmash")
         self.assertTrue(ran[1].startswith("toolbox run --container opensmash env "), ran)
         self.assertEqual(self.noted(), "toolbox opensmash")
@@ -117,7 +115,7 @@ class ContainerTests(unittest.TestCase):
         self.tool("distrobox")
         self.tool("sudo")
         for answer in ("n\n", "\n", ""):
-            code, out, ran = self.run_script("install-opensmash.sh", answer=answer)
+            code, out, ran = self.run_script("tools/linux/install.sh", answer=answer)
             self.assertEqual((code, ran, self.noted()), (1, [], None), out)
 
     def test_the_launcher_makes_none_by_itself(self):
@@ -125,11 +123,11 @@ class ContainerTests(unittest.TestCase):
         self.system(BAZZITE, ostree=True)
         self.tool("distrobox")
         self.tool("sudo")
-        code, out, ran = self.run_script("install-opensmash.sh", "--yes")
+        code, out, ran = self.run_script("tools/linux/install.sh", "--yes")
         self.assertEqual((code, ran, self.noted()), (1, [], None), out)
         # (the launcher shows the ERROR line alone: what to run is on it)
-        self.assertRegex(out, r'ERROR: one step needs you: open a terminal, run  bash ".*/install-opensmash.sh"')
-        code, _out, ran = self.run_script("install-opensmash.sh", "--yes", "--container")
+        self.assertRegex(out, r'ERROR: one step needs you: open a terminal, run  bash ".*/tools/linux/install.sh"')
+        code, _out, ran = self.run_script("tools/linux/install.sh", "--yes", "--container")
         self.assertEqual((code, len(ran)), (0, 2))
 
     def test_the_launcher_asks_in_its_window(self):
@@ -137,11 +135,11 @@ class ContainerTests(unittest.TestCase):
         self.system(BAZZITE, ostree=True)
         self.tool("distrobox")
         for answer, code_, made in (("yes\n", 0, 2), ("no\n", 130, 0), ("", 130, 0), ("y\n", 130, 0)):
-            code, out, ran = self.run_script("install-opensmash.sh", "--yes", answer=answer, env={"SSBU_CONTAINER_GUI": "1"})
+            code, out, ran = self.run_script("tools/linux/install.sh", "--yes", answer=answer, env={"SSBU_CONTAINER_GUI": "1"})
             self.assertEqual((code, len(ran)), (code_, made), out)
             self.assertIn("CONTAINER? distrobox", out.splitlines())
             self.assertNotIn("ERROR", out)
-        code, out, ran = self.run_script("install-opensmash.sh", "--yes", "--container", env={"SSBU_CONTAINER_GUI": "1"})
+        code, out, ran = self.run_script("tools/linux/install.sh", "--yes", "--container", env={"SSBU_CONTAINER_GUI": "1"})
         self.assertEqual((code, len(ran)), (0, 2), out)
         self.assertNotIn("CONTAINER?", out)
 
@@ -149,15 +147,15 @@ class ContainerTests(unittest.TestCase):
         if shutil.which("distrobox") or shutil.which("toolbox"):
             self.skipTest("a real one is here")
         self.system(BAZZITE, ostree=True)
-        code, out, ran = self.run_script("install-opensmash.sh", "--yes", env={"SSBU_CONTAINER_GUI": "1"})
+        code, out, ran = self.run_script("tools/linux/install.sh", "--yes", env={"SSBU_CONTAINER_GUI": "1"})
         self.assertEqual((code, ran), (1, []), out)
         self.assertEqual(sum(line.startswith("ERROR: ") and "Install distrobox" in line for line in out.splitlines()), 1, out)
 
     def test_install_log_is_written_once(self):
         self.system(ARCH)
-        self.run_script("install-opensmash.sh", "--one")
+        self.run_script("tools/linux/install.sh", "--one")
         self.assertEqual((self.root / "install.log").read_text().strip(), "INSTALLER --one")
-        code, out, _ran = self.run_script("install-opensmash.sh", "--two", env={"SSBU_INSTALL_LOG": "0"})
+        code, out, _ran = self.run_script("tools/linux/install.sh", "--two", env={"SSBU_INSTALL_LOG": "0"})
         self.assertEqual((code, out.strip()), (0, "INSTALLER --two"))
         self.assertEqual((self.root / "install.log").read_text().strip(), "INSTALLER --one")
 
@@ -165,17 +163,17 @@ class ContainerTests(unittest.TestCase):
         self.tool("distrobox")
         for system in (BAZZITE, STEAMOS):
             self.system(system, ostree=system is BAZZITE)
-            code, out, ran = self.run_script("install-opensmash.sh", "--yes", env={"FAKE_KIT": "1"})
+            code, out, ran = self.run_script("tools/linux/install.sh", "--yes", env={"FAKE_KIT": "1"})
             self.assertEqual((code, ran, self.noted()), (0, [], None), out)
             self.assertIn("INSTALLER --yes", out)
         # (a container asked for is made all the same)
-        code, _out, ran = self.run_script("install-opensmash.sh", "--container", env={"FAKE_KIT": "1"})
+        code, _out, ran = self.run_script("tools/linux/install.sh", "--container", env={"FAKE_KIT": "1"})
         self.assertEqual((code, len(ran)), (0, 2))
 
     def test_steamos_gets_arch(self):
         self.system(STEAMOS)
         self.tool("distrobox")
-        _code, _out, ran = self.run_script("install-opensmash.sh", answer="y\n")
+        _code, _out, ran = self.run_script("tools/linux/install.sh", answer="y\n")
         self.assertEqual(ran[0], "distrobox create --yes --name opensmash --image docker.io/library/archlinux:latest")
 
     def test_no_tool_is_not_installed_for_you(self):
@@ -183,7 +181,7 @@ class ContainerTests(unittest.TestCase):
             self.skipTest("a real one is here")
         self.system(BAZZITE, ostree=True)
         self.tool("sudo")
-        code, out, ran = self.run_script("install-opensmash.sh", answer="y\n")
+        code, out, ran = self.run_script("tools/linux/install.sh", answer="y\n")
         self.assertEqual((code, ran), (1, []), out)
         self.assertIn("neither distrobox nor toolbox", out)
         self.assertIn("ERROR: this system needs distrobox first", out)
@@ -191,36 +189,34 @@ class ContainerTests(unittest.TestCase):
     def test_no_container_where_none_is_needed(self):
         self.tool("distrobox")
         self.system(ARCH)
-        self.assertIn("INSTALLER", self.run_script("install-opensmash.sh")[1])
+        self.assertIn("INSTALLER", self.run_script("tools/linux/install.sh")[1])
         self.system(BAZZITE, ostree=True)
         for args, env in (((), {"FAKE_READY": "1"}), (("--host-packages",), {}), ((), {"SSBU_CONTAINER": "0"})):
-            code, out, ran = self.run_script("install-opensmash.sh", *args, env=env)
+            code, out, ran = self.run_script("tools/linux/install.sh", *args, env=env)
             self.assertEqual((code, ran), (0, []), out)
             self.assertIn("INSTALLER", out)
 
     def test_a_container_of_your_own_is_remembered(self):
         self.system(ARCH, inside="my-arch")
-        code, out, ran = self.run_script("install-opensmash.sh", env={"CONTAINER_ID": "my-arch"})
+        code, out, ran = self.run_script("tools/linux/install.sh", env={"CONTAINER_ID": "my-arch"})
         self.assertEqual((code, ran, self.noted()), (0, [], "distrobox my-arch"), out)
         self.assertIn("INSTALLER", out)
         # outside, from the applications menu: on in it
         (self.probe / "run/.containerenv").unlink()
         self.tool("distrobox")
-        _code, out, ran = self.run_script("play-ssbu.sh", "--x", there=True)
+        _code, out, ran = self.run_script("tools/linux/play.sh", "--x", there=True)
         self.assertEqual(len(ran), 1, out)
         self.assertTrue(ran[0].startswith("distrobox enter my-arch -- env "), ran)
-        self.assertTrue(ran[0].endswith("play-ssbu.sh --x"), ran)
+        self.assertTrue(ran[0].endswith("tools/linux/play.sh --x"), ran)
         # (a container that was removed: said)
-        _code, out, ran = self.run_script("play-ssbu.sh", there=False)
+        _code, out, ran = self.run_script("tools/linux/play.sh", there=False)
         self.assertEqual(ran, [])
         self.assertIn("not there any more", out)
 
     def test_every_script_that_starts_something_goes_on_in_it(self):
-        names = ["play-ssbu.sh", "opensmash-launcher.sh", "tools/linux/rebuild-all.sh", "OpenSmash.Avalonia/Layout/linux/play.sh"]
-        names += [f"launchers/{p.name}" for p in (ROOT / "launchers").glob("*.sh")]
-        for name in names:
-            own = "tools/linux/play.sh" if "Layout" in name else name
-            self.assertIn(f'container_run "$root" bash "$root/{own}" "$@"', (ROOT / name).read_text(encoding="utf-8"), name)
+        for name in ("play", "play-offline", "launcher", "prepare-shaders", "rebuild-all"):
+            own = f"tools/linux/{name}.sh"
+            self.assertIn(f'container_run "$root" bash "$root/{own}" "$@"', (ROOT / own).read_text(encoding="utf-8"), name)
 
     def test_the_command_the_launcher_wraps(self):
         self.system(ARCH)
@@ -230,15 +226,13 @@ class ContainerTests(unittest.TestCase):
 
 @unittest.skipIf(os.name == "nt", "the Linux installer")
 class ThroughInstallShTests(unittest.TestCase):
-    """install_linux.py started without install-opensmash.sh (an older installer that updated itself, an older
-    tools/linux/install.sh): it goes on through the script, once."""
+    """install_linux.py started without tools/linux/install.sh (an older installer that updated itself): it goes on through the script, once."""
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name) / "Open Smash"
-        for rel in ("tools/linux/install_linux.py", "tools/linux/container.sh", "tools/linux/kit.py", "install-opensmash.sh",
-                    "OpenSmash.Avalonia/Layout/linux/install.sh", "OpenSmash.Avalonia/Layout/linux/play.sh"):
+        for rel in ("tools/linux/install_linux.py", "tools/linux/container.sh", "tools/linux/kit.py", "tools/linux/install.sh"):
             (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / rel, self.root / rel)
 
@@ -268,14 +262,6 @@ class ThroughInstallShTests(unittest.TestCase):
     def test_after_an_update(self):
         for image in (True, False):
             self.assertEqual(self.run_main("--yes", env={"SSBU_INSTALL_SH": "1"}, updated=True, image=image), "EXEC --yes --no-update 0")
-
-    def test_the_launchers_old_script_is_replaced(self):
-        own = self.root / "tools/linux/install.sh"
-        own.write_text("#!/bin/sh\n# 0.6.2's: knows no container\n")
-        self.run_main("--yes")
-        self.assertEqual(own.read_text(), (ROOT / "OpenSmash.Avalonia/Layout/linux/install.sh").read_text())
-        self.assertTrue(os.access(own, os.X_OK))
-        self.assertFalse((self.root / "tools/linux/play.sh").exists())   # (not there: not made)
 
 
 if __name__ == "__main__":

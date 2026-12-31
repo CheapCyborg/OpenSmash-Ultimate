@@ -1905,7 +1905,7 @@ static void emit_body(Ctx *c) {
     /* An exit inside the loop, for glslang's SPIR-V: a flag and a break out of the switch, then out of the loop, and
      * the one return after it. A return from inside the switch was a loop that never ended on NVIDIA's Vulkan driver
      * for the vertices that took it - each ran the loop's 1,000,000 turns: 35-40 ms of GPU time for every draw of
-     * some effects (their particles' early exit), whatever its size (2026-11-12, docs/TECHNICAL.md). */
+     * some effects (their particles' early exit), whatever its size (2026-11-12, docs/dev/how-it-works.md). */
     c->exit_flag = c->texel_bufs;
     if (c->exit_flag) line(c, "bool exit_ = false;");
     line(c, "%sfor (uint guard_ = 0u; guard_ < 1000000u; guard_++) {", c->msl ? "" : "[loop] ");

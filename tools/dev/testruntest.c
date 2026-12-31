@@ -1,4 +1,4 @@
-/* Offline checks of the test-run tools (docs/TESTING-RUNS.md), on made-up sequences and numbers:
+/* Offline checks of the test-run tools (docs/dev/test-runs.md), on made-up sequences and numbers:
  * SSBU_SEQ's parser and step machine (engine/input/hle_input_seq.c), the arithmetic of SSBU_SPEED and
  * SSBU_SKIP_MOVIES (engine/core/testrun.h) and the game address table's mapping (engine/core/game_addr.h).
  * Plain C, no runtime: any compiler.

@@ -13,9 +13,9 @@ import unittest
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / 'tools'
 CALLERS = [TOOLS / 'build_game.py', TOOLS / 'install_opensmash.ps1',
-           TOOLS / 'mac' / 'install_mac.py', *ROOT.glob('*.bat'), *(ROOT / 'launchers').glob('*.bat'), *TOOLS.glob('*.bat'),
-           *ROOT.glob('*.command'), *(ROOT / 'launchers').glob('*.command'), *ROOT.glob('*.sh'),
-           *(ROOT / 'launchers').glob('*.sh'), *(TOOLS / 'mac').glob('*.sh')]
+           TOOLS / 'mac' / 'install_mac.py', *TOOLS.glob('*.bat'), *(TOOLS / 'modmanager').glob('*.bat'),
+           *(TOOLS / 'modmanager').glob('*.command'),
+           *(TOOLS / 'linux').glob('*.sh'), *(TOOLS / 'mac').glob('*.sh')]
 NAMED = re.compile(r'''tools[\\/]+(\w+)\.py|["']tools["'],\s*["'](\w+)\.py|TOOLS,\s*["'](\w+)\.py''')
 # loads the script as a module (its imports, not its main); with "folder", also says whether its
 # folder is then on sys.path (for the imports it makes later, inside functions)

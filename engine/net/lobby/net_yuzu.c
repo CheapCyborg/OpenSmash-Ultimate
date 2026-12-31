@@ -1,6 +1,6 @@
 /* Optional Windows yuzu-compatible ROOM CLIENT. No server is started here.
  * Dependencies are loaded from build/yuzu beside ssbu.exe, never from DLL search PATH.
- * Build them using python tools/yuzu_client_deps.py. See docs/YUZU_CLIENT.md. */
+ * Build them using python tools/yuzu_client_deps.py. See docs/player/yuzu-rooms.md. */
 #include "net/net.h"
 #include "net/yuzu_wire.h"
 #include <stdio.h>

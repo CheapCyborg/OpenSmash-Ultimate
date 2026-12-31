@@ -2,7 +2,7 @@
 page and answers. The checks in tests/desktop run a plain build, which hides a part that the trimming took away.
 
 Needs a window system and a published launcher: dist/avalonia/<rid>, or the program that OPENSMASH_PUBLISHED names. Skipped
-without one. Prints how long each start took (docs/AVALONIA-LAUNCHER.md, OPENSMASH_START_TIMES)."""
+without one. Prints how long each start took (docs/dev/launcher.md, OPENSMASH_START_TIMES)."""
 import os
 from pathlib import Path
 import platform

@@ -21,6 +21,10 @@ other cards yet. What B1 made and where it differs from the plan: "Phase B1 as b
 - `tools/repo/includes.py`, run by the tests, says which folder may include which. 78 includes already went the wrong way: they are in
   `tools/repo/include_breaks.txt`, in seven batches, and the list may only get shorter.
 
+**A first cleanup is done (2026-12-31), part of B5 taken early.** The root has 17 files instead of 30: the install, play, mods and launcher
+scripts are gone, and so is `launchers/`. The few the app needs on Linux and macOS are in `tools/linux/` and `tools/mac/` (`install.sh`,
+`play.sh`); it no longer unpacks copies of its own. The guides are in `docs/player/`, `docs/dev/` and `docs/reference/`.
+
 ## Verified
 
 On one Windows PC, 2026-12-30; numbers, methods and gaps in

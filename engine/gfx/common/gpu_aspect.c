@@ -1,4 +1,4 @@
-/* A picture wider than 16:9: the renderers' shared decisions (gpu_aspect.h, docs/ULTRAWIDE.md). Every
+/* A picture wider than 16:9: the renderers' shared decisions (gpu_aspect.h, docs/dev/ultrawide.md). Every
  * 16:9-shaped render target is made wider by the picture's widening (aspect_widening), so the scene shows
  * more at the sides; each draw on one is then squeezed back, clipped and moved here (aspect_draw), and
  * Direct3D 11 and Vulkan apply the same answer. */
@@ -78,7 +78,7 @@ void aspect_draw(const AspectDraw *d, AspectDecision *o) {
     o->clip_l = (int)floorf((cx + (l - cx) / d->wide) * d->rt_sx);
     o->clip_r = (int)ceilf((cx + (r - cx) / d->wide) * d->rt_sx);
     /* A magnifying bubble at a side of the 16:9 view is moved out to the same side of the picture, as far
-     * from its edge as it was from the 16:9 one (docs/ULTRAWIDE-CONTEXT.md). Known by its portrait - a
+     * from its edge as it was from the 16:9 one (docs/dev/ultrawide.md). Known by its portrait - a
      * program of its own, the fighter's picture - and the two draws right after it at the same place (ring,
      * arrow). The element's x, in the HUD's pixels from the middle, is in its vertex bank 3 at +0x4c, or
      * +0x5c (the ring). When the bubble shows stays the game's. Not in the wide view: there the fighter is

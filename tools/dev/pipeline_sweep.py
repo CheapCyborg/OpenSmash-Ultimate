@@ -11,7 +11,7 @@ every compute program, engine/gfx/vk/gpu_vk.c) is then merged into the shipped l
   media/shader_prewarm.txt      the programs those records name, as Direct3D 11's prewarm keys
                                 (<stage>_<hash>_<vs outputs>_<tables>: the same key as the cache files)
 
-Only keys go into the lists: no game code or data. Re-run it for each release (docs/BUILDING.md,
+Only keys go into the lists: no game code or data. Re-run it for each release (docs/dev/player-build.md,
 "The pipeline sweep").
 
   python tools/dev/pipeline_sweep.py run   --exe <test exe> [--tree <checkout with dump/modules>]

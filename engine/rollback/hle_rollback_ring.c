@@ -8,7 +8,7 @@
  * threads run on through the save (audio, loading, the GPU's), so a frame is not one moment of
  * every thread; and putting one back under a running game would change memory under them. That
  * needs the guest's threads stopped at known places first, which is later work, as is the state
- * that is not guest memory at all (docs/TECHNICAL.md, "Rollback ring"). Restoring is for
+ * that is not guest memory at all (docs/dev/how-it-works.md, "Rollback ring"). Restoring is for
  * tools/dev/ringtest.c until then.
  *
  * What a frame holds: every page of the memory map's writable regions (heap, alias memory, the

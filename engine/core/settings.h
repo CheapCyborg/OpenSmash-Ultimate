@@ -3,7 +3,7 @@
  * comments and every line it does not change, so the files stay what players and the docs edit
  * by hand.
  *
- * Started with --online (Play SSBU.bat, play-ssbu.sh), the game takes its netplay settings from
+ * Started with --online (Play SSBU.bat, tools/linux/play.sh), the game takes its netplay settings from
  * online_server.txt, online_name.txt and online_direct.txt itself (net_relay.c); SSBU_NET_*
  * variables still win. */
 #pragma once

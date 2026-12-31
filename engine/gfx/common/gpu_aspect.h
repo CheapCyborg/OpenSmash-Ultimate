@@ -1,4 +1,4 @@
-/* A picture wider than 16:9 (docs/ULTRAWIDE.md): the decisions both renderers take, in one place so they
+/* A picture wider than 16:9 (docs/dev/ultrawide.md): the decisions both renderers take, in one place so they
  * cannot drift (gpu_aspect.c). Each back end only applies them: Direct3D 11 (gpu_d3d11.c) and Vulkan
  * (gpu_vk.c). macOS (Metal) stays at 16:9 (display_shape_locked). */
 #pragma once

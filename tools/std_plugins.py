@@ -25,7 +25,7 @@ sys.path.insert(0, HERE)   # (port_plugin, imported in fetch: the embeddable Pyt
 # name: (version, url, file in the zip (None: the url is the .nro), sha256 of the .nro, source, status here)
 # status: "runs" (tools/skyline.py runs it; the CSK Collection ported to 13.0.5 first, PORTS), "native" (the runtime
 # provides it: not fetched by default; lib_paramconfig: its main hangs here, and movesets link its code in anyway),
-# "not yet" (doesn't run here yet: docs/PLUGINS-REPORT.md)
+# "not yet" (doesn't run here yet: docs/research/2026-10-24-skyline-plugins-report.md)
 PLUGINS = {
     "libone_slot_eff.nro": ("13.0.5 build (2026-09)", "https://gamebanana.com/dl/1806494",
                             "one_slot_eff_13-0-5/atmosphere/contents/01006A800016E000/romfs/skyline/plugins/libone_slot_eff.nro",

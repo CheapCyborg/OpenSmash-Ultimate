@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare two SSBU_FIGHT_HASH logs (docs/TESTING-RUNS.md): the first line that differs, its frame,
+"""Compare two SSBU_FIGHT_HASH logs (docs/dev/test-runs.md): the first line that differs, its frame,
 fighter and the fields that differ, or how many lines are the same.
 
 Usage: fight_hash_diff.py <log A> <log B> [--context N]

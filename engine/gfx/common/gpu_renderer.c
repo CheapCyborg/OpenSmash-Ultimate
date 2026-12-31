@@ -3,7 +3,7 @@
  *
  * The default is the system's own back end: Direct3D 11 (gpu_d3d11.c) on Windows, the same through
  * DXVK on Linux, Metal on macOS. vulkan asks for the Vulkan back end behind gpu_backend.h
- * (gpu_vulkan.c; docs/TECHNICAL.md, "A second back end: Vulkan"), which is in development: until
+ * (gpu_vulkan.c; docs/dev/how-it-works.md, "A second back end: Vulkan"), which is in development: until
  * it draws the game, asking for it checks Vulkan on this PC, says what was found in the log, and
  * the default renderer draws. */
 #include <stdio.h>
@@ -29,7 +29,7 @@ void gfx_renderer_chosen(int renderer, const char *why) {
     tried = 1;
     snprintf(failed, sizeof failed, "%s", why ? why : "");
     if (renderer == RENDERER_VULKAN)
-        fprintf(stderr, "[gfx] renderer = %s: the Vulkan back end draws (docs/TECHNICAL.md, \"A second back end: Vulkan\")\n",
+        fprintf(stderr, "[gfx] renderer = %s: the Vulkan back end draws (docs/dev/how-it-works.md, \"A second back end: Vulkan\")\n",
                 display_renderer() == RENDERER_VULKAN ? "vulkan" :
 #ifdef _WIN32
                 "auto (an AMD, NVIDIA or Intel card)");
@@ -56,7 +56,7 @@ int gfx_renderer_start(void *window) {
     double ms = (double)(GetTickCount64() - t0);
     if (works)
         fprintf(stderr, "[gfx] renderer = vulkan: Vulkan works here: %s (checked in %.0f ms). The Vulkan renderer cannot draw the game "
-                        "yet (docs/TECHNICAL.md, \"A second back end: Vulkan\"): " DEFAULT_WORDS " draws\n", what, ms);
+                        "yet (docs/dev/how-it-works.md, \"A second back end: Vulkan\"): " DEFAULT_WORDS " draws\n", what, ms);
     else
         fprintf(stderr, "[gfx] renderer = vulkan: Vulkan cannot be used here: %s. " DEFAULT_WORDS " draws\n", what);
     return drawing = RENDERER_DEFAULT;

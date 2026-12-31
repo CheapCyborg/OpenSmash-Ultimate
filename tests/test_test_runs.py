@@ -1,4 +1,4 @@
-"""The test-run tools (docs/TESTING-RUNS.md) through tools/dev/testruntest.c, on made-up sequences
+"""The test-run tools (docs/dev/test-runs.md) through tools/dev/testruntest.c, on made-up sequences
 and numbers: SSBU_SEQ's parser and step machine (engine/input/hle_input_seq.c: parse errors, exact holds,
 waits, the steps hook, the end), SSBU_SPEED's pacing and SSBU_SKIP_MOVIES' count (engine/core/testrun.h)
 and the game address mapping (engine/core/game_addr.h); and the documentation's example sequence, which
@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT / 'tools'))
 import cc  # noqa: E402
 
 SOURCES = [ROOT / 'tools' / 'dev' / 'testruntest.c', ROOT / 'engine' / 'input/hle_input_seq.c']
-DOC = ROOT / 'docs' / 'TESTING-RUNS.md'
+DOC = ROOT / 'docs' / 'dev' / 'test-runs.md'
 POSIX_CLANG = shutil.which('clang')
 if os.name == 'nt':
     HAVE = os.path.exists(cc.CLANG) or shutil.which(cc.CLANG) is not None
@@ -60,7 +60,7 @@ class TestRunToolTests(unittest.TestCase):
     def test_documented_example_parses(self):
         text = DOC.read_text(encoding='utf-8')
         m = re.search(r'<!-- example sequence[^>]*-->\n```text\n(.*?)```', text, re.S)
-        self.assertIsNotNone(m, 'no example sequence in docs/TESTING-RUNS.md')
+        self.assertIsNotNone(m, 'no example sequence in docs/dev/test-runs.md')
         path = os.path.join(self.dir, 'example.seq')
         with open(path, 'w', encoding='utf-8') as f:
             f.write(m.group(1))
@@ -71,7 +71,7 @@ class TestRunToolTests(unittest.TestCase):
     def test_documented_gate_sequence_parses(self):
         text = DOC.read_text(encoding='utf-8')
         m = re.search(r'<!-- gate sequence[^>]*-->\n```text\n(.*?)```', text, re.S)
-        self.assertIsNotNone(m, 'no gate sequence in docs/TESTING-RUNS.md')
+        self.assertIsNotNone(m, 'no gate sequence in docs/dev/test-runs.md')
         path = os.path.join(self.dir, 'gate.seq')
         with open(path, 'w', encoding='utf-8') as f:
             f.write(m.group(1))
@@ -81,7 +81,7 @@ class TestRunToolTests(unittest.TestCase):
 
 
 class SpeedLoopTests(unittest.TestCase):
-    """SSBU_SPEED has no clock of refreshes (docs/TESTING-RUNS.md): engine/services/ipc_vi.c's speed loop
+    """SSBU_SPEED has no clock of refreshes (docs/dev/test-runs.md): engine/services/ipc_vi.c's speed loop
     signals the game's vsync event in one place only, right after it showed a frame. A refresh
     with no frame (as an idle refresh after a stall would be) counts as a dropped frame in the
     game and runs an extra logic frame."""
@@ -107,7 +107,7 @@ class DocumentedTests(unittest.TestCase):
                 'SSBU_SHADER_BACKGROUND': 'game/fight_test/hle_fight_test.c', 'SSBU_CSS_HINT': 'game/fight_test/hle_fight_test.c', 'SSBU_CSS_LOG': 'game/fight_test/hle_fight_test.c'}
 
     def test_switches(self):
-        doc, technical = DOC.read_text(encoding='utf-8'), (ROOT / 'docs' / 'TECHNICAL.md').read_text(encoding='utf-8')
+        doc, technical = DOC.read_text(encoding='utf-8'), (ROOT / 'docs' / 'dev' / 'how-it-works.md').read_text(encoding='utf-8')
         for name, source in self.SWITCHES.items():
             with self.subTest(name):
                 self.assertIn('getenv("%s")' % name, (ROOT / 'engine' / source).read_text(encoding='utf-8'))

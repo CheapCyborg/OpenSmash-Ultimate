@@ -1,4 +1,4 @@
-/* Rollback netplay (SSBU_RB): the switch, the log and the frame safe point. docs/TECHNICAL.md,
+/* Rollback netplay (SSBU_RB): the switch, the log and the frame safe point. docs/dev/how-it-works.md,
  * "Rollback netplay (SSBU_RB)", has the design. Ported from Piaka11's WindowSmash PR #103 (GPL-3.0),
  * whose design follows ssbu-recomp PR #116 by Rsoto95.
  *
