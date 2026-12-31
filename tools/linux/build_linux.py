@@ -8,7 +8,7 @@ The recompiled game is the C the Windows build already generated (tools/recomp.p
 <port>/build/{main,subsdk0,sdk,nro/*}); this compiles each file again for Linux, next to nothing
 of the Windows objects, into <out>/<module>/. <port> is a game tree, a folder with dump/ and
 build/ at its top: the port's own (toolchain.default_port). Files with exception landing sites (guest C++ try/catch) are
-compiled as C++ (see recomp.h). The runtime is engine/*.c with the Linux platform layer
+compiled as C++ (see recomp.h). The runtime is engine/'s shared sources with the Linux platform layer
 (engine/platform/posix, engine/platform/linux), and the program links against DXVK (Direct3D 11 on Vulkan), SDL2, vkd3d-shader
 (built by build_vkd3d.py), libopus and libvpx, the last three statically (on Linux, libopus and
 libvpx as the system has them). Built on Linux, the DXVK libraries go into <out>/lib, so the

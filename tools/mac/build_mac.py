@@ -9,7 +9,7 @@ The recompiled game is the C tools/recomp.py generates into <tree>/build/{main,s
 compiles and links it, with the runtime, into <out> (default <tree>/build-mac). <tree> is a game tree, a folder with dump/ and build/ at its top: the port's
 own (the default), or another laid out the same way (tools/mac/boottest's made-up game). Files
 with exception landing
-sites (guest C++ try/catch) are compiled as C++ (see recomp.h). The runtime is engine/*.c without
+sites (guest C++ try/catch) are compiled as C++ (see recomp.h). The runtime is engine/'s shared sources without
 the Direct3D 11 renderer, the POSIX parts of the platform layer (engine/platform/posix) and the
 macOS one (the macos and metal folders: memory, fibers, window, the Metal renderer); it links against
 SDL3.framework (deps/SDL3) and libopus and libvpx, built from third_party/ (tools/codec_libs.py).

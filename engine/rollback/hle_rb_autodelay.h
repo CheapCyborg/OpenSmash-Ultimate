@@ -1,4 +1,4 @@
-/* hle_rb_autodelay.h - (0.6.0) the Auto input delay rule, the same as SSBU Arena's: a copy of its engine/rb_autodelay.h
+/* hle_rb_autodelay.h - (0.6.0) the Auto input delay rule, the same as SSBU Arena's: a copy of its runtime/rb_autodelay.h
  * (SSBU Arena test/merge-0289-ad5 ecfe762, GPL-3.0-or-later), game-free. hle_rb_core.c uses rbad_v5_* (v4 + this PC's rollback
  * cost); the rest is kept as it is in SSBU Arena so the two files can be compared. Keep the two copies alike. */
 /* rb_autodelay.h - (0.2.80) the Auto input delay rule of online rollback matches, game-free (rb_net.c includes it; the unit

@@ -2,7 +2,7 @@
  * tools/dev/fighttest.c can check it on made-up memory: SSBU_FIGHT_HASH's line, SSBU_DETERMINISTIC's
  * generator state, refresh report and sequence steps, SSBU_FIXED_SEED's numbers, and
  * SSBU_DEBUG_MATCH / SSBU_DEBUG_END. As ssbu-recomp has them (fighter_sdk/fighter_host.c,
- * engine/debug_mode.c, os_threads.c, nnsdk.c); hle_fight_test.c runs them on the game. Guest
+ * runtime/debug_mode.c, os_threads.c, nnsdk.c); hle_fight_test.c runs them on the game. Guest
  * structures are reached through host pointers here, little-endian like the guest. */
 #pragma once
 #include <limits.h>

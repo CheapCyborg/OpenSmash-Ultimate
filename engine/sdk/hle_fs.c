@@ -1004,7 +1004,7 @@ static const char *data_root(char *out, size_t n, const char *leaf) {   /* nativ
 /* ---- the save data journal --------------------------------------------------------
  * On the console nothing the game writes to its save is kept until nn::fs::Commit, and a
  * commit is all or nothing: a crash or power cut mid-save leaves the last committed save.
- * Here, as in ssbu-recomp (engine/nnfs.c):
+ * Here, as in ssbu-recomp (runtime/nnfs.c):
  *   - save/<user> holds the committed save. Only a commit writes there.
  *   - Mounting makes the working folder save/<user>.work.<process id>. A file is copied
  *     there the first time it is opened for writing; new files and folders are made there;

@@ -32,7 +32,7 @@ flowchart TD
     D --> E
     E --> F[lift.py + lift_simd.py: emit C]
     F --> G[cc.py: clang-cl compile and link]
-    H[engine/*.c: native host services] --> G
+    H[engine/: native host services] --> G
     G --> I[build/ssbu.exe]
     C --> J[dump/modules/*.reloc.bin]
     J --> I

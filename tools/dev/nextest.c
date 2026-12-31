@@ -1,4 +1,4 @@
-/* The in-game NEX server (engine/net_nex*.c) driven by commands on stdin, one a line, for tests/test_nex_c.py: what it
+/* The in-game NEX server (engine/net/nex/) driven by commands on stdin, one a line, for tests/test_nex_c.py: what it
  * sends goes to stdout, each command's output ending with a "." line.
  *
  *   init <seed hex> <datetime> <next round> <verbose>   a server: test randomness (MD5 of seed + counter), a fixed clock

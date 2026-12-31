@@ -1002,7 +1002,7 @@ static void sm_gone(const u8 *p) {   /* a page decommitted: its protection went 
 enum { U_CONTENT, U_COMMIT, U_ABSENT };   /* U_COMMIT: content, and the page was decommitted since */
 /* An entry has the bytes of the 256-byte blocks of its page that `part` names, one after another from `at` on (counted in 256 bytes); a whole
  * page is 0xFFFF. A block is in one entry of a record at most, whatever their order (Chunk.noted). Records by the block, not the page, are
- * AlephZeroChill's idea, from osu-dragoon (engine/hle_rb_marked.h, GPL-3.0). */
+ * AlephZeroChill's idea, from osu-dragoon (runtime/hle_rb_marked.h, GPL-3.0). */
 typedef struct Undo { u8 **cur; u8 *how; u16 *part; u32 *at; u16 *blk; u32 n, cap, acap, fill; } Undo;   /* blk: its blocks of the pool, cap: the pages they hold; fill: used, in 256 bytes; acap: entries the lists have room for */
 #define UNDO_ALL 0xFFFFu
 static Undo *undo_to;

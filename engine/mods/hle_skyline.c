@@ -519,7 +519,7 @@ static void display_version(Cpu *c) {
 }
 
 /* nn::oe::GetPseudoDeviceId(nn::util::Uuid *): an application-local identifier used by
- * Training Modpack v7.1.1 (ssbu-recomp#63, engine/sky_compat.c). There is no console
+ * Training Modpack v7.1.1 (ssbu-recomp#63, runtime/sky_compat.c). There is no console
  * device service here: use a fixed synthetic UUID, never a host device identifier. */
 static void pseudo_device_id(Cpu *c) {
     static const u8 id[16] = {'O', 'p', 'e', 'n', 'S', 'm', 'a', 's', 'h', 0, 0, 0, 0, 0, 0, 1};

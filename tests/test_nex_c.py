@@ -1,4 +1,4 @@
-"""The NEX game server inside the game (engine/net_nex*.c, SSBU_NEX_LOCAL=1) against tools/nex, the lobby server's (tests/netproto.py): both are
+"""The NEX game server inside the game (engine/net/nex/, SSBU_NEX_LOCAL=1) against tools/nex, the lobby server's (tests/netproto.py): both are
 fed the same requests and must answer byte for byte the same.
 
 tools/dev/nextest.c drives the C server from stdin. A Tee stands where tools/nex's tests expect their server: every

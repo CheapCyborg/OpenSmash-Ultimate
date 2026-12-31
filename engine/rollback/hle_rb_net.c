@@ -457,7 +457,7 @@ int rbn_gen_draws(const uint32_t from[4], const uint32_t to[4], int most) {
 static void sync_clear(void) { memset(ndiff, 0, sizeof ndiff); memset(next_diff, 0, sizeof next_diff); }
 void rbn_sync_reset(void) { sync_clear(); owed = 0; N.ts_extra = N.ts_gap = 0; N.ts_left = 0; }
 static int cmp_i32(const void *a, const void *b) { int32_t x = *(const int32_t *)a, y = *(const int32_t *)b; return (x > y) - (x < y); }
-/* Ported from SSBU Arena's engine/rb_timesync.c and rb_net.c rbn_pace_extra (GPL-3.0-or-later; the robust mean, half the
+/* Ported from SSBU Arena's runtime/rb_timesync.c and rb_net.c rbn_pace_extra (GPL-3.0-or-later; the robust mean, half the
  * lead given back over 30 frames, at most 4 ms a frame) on GGPO's frame advantage (timesync.cpp, MIT: each side's
  * advantage as both measure it, the difference halved). See hle_rb_net.h. */
 double rbn_sync_extra_ms(uint32_t frame, double frame_ms) {

@@ -37,7 +37,7 @@ wrap-sig  print the code signature (a hash) of a guest function, for an HLE_WRAP
 
 Each module is recompiled for a fixed load address (see MODULES); a function is named after
 its guest address, so names are unique across modules. A module function whose exported
-name has a native implementation - `HLE(name)` in engine/*.c - is emitted as a forwarder to
+name has a native implementation - `HLE(name)` in engine/ - is emitted as a forwarder to
 it, so the replacement is reached by every caller, including direct calls inside the module.
 tools/hooks.txt lists functions whose callers' whole register state a hook needs (hook_list),
 and the hookable ones, which every caller reaches through a slot a hook can take over

@@ -6,7 +6,7 @@
  * the shadow's, and put the shadow's copy of the blocks that are not into the record that the next save will fill. Nothing is
  * written to the shadow, so for a load the newest state stays what it is (it uses no record of the newest state, and empties it).
  *
- * The idea of a look during that wait is AlephZeroChill's, from osu-dragoon (engine/hle_rb_marked.h, GPL-3.0: rb_early_pass, mk_lead). There the marks
+ * The idea of a look during that wait is AlephZeroChill's, from osu-dragoon (runtime/hle_rb_marked.h, GPL-3.0: rb_early_pass, mk_lead). There the marks
  * are set before the writes, and the look waits until every guest thread has called something native; here:
  *
  * When a mark may go. It is taken (an exchange) before the memory it speaks of is read, and set again if a block differs. Compiled

@@ -14,8 +14,8 @@
  * is not in this list: a guessed one would hook the wrong function.
  *
  * What each is, as ssbu-recomp found it in 13.0.4 (a hardware write watch with the guest's frame
- * chain, and Ghidra: ssbu-recomp/tests/DEBUG_MODE.md, engine/debug_mode.c,
- * fighter_sdk/fighter_host.c, engine/nnsdk.c):
+ * chain, and Ghidra: ssbu-recomp/tests/DEBUG_MODE.md, runtime/debug_mode.c,
+ * fighter_sdk/fighter_host.c, runtime/nnsdk.c):
  *   FRAME_END             the graphics module's frame end: acquires the window texture, then
  *                         compares the refreshes the game's VSync Count Thread counted (window
  *                         object + 0x138) with the count at the last frame (+ 0x140) and reports

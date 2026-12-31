@@ -1,6 +1,6 @@
 /* The competitive profile's rule (SSBU_COMPETITIVE=1, hle_competitive.c): SSBU Arena 0.2.78's official ranked rule, the
  * values its owner confirmed on 2026-11-27: 1 on 1, stock, 3 stocks, 7:00, launch rate 1.0x, no items (the whole item list
- * off), no Final Smash meter, no stage hazards, no stage morph, no pause. Ported from SSBU Arena's engine/ranked_rule.h
+ * off), no Final Smash meter, no stage hazards, no stage morph, no pause. Ported from SSBU Arena's runtime/ranked_rule.h
  * (feat/ranked-rule-0278, 61182c2). Pure logic, no game memory: hle_competitive.c writes the image into the game's rule
  * copies and reads them back for the hash, hle_rb_net.c hashes the profile for the rollback hello, and tools/dev/rbnettest.c
  * runs these functions alone. Nothing here is game data: these are the profile's chosen values and the layout they go in.

@@ -1,5 +1,5 @@
 /* nn::album's screenshots: the pictures the game saves (the Vault's snapshots) kept as files, and
- * listed and loaded back for the Vault's album. Ported from ssbu-recomp's engine/nnalbum.c (its
+ * listed and loaded back for the Vault's album. Ported from ssbu-recomp's runtime/nnalbum.c (its
  * screenshot half; the movie half, the replays' video maker, stays "not available" in
  * hle_offline.c).
  *

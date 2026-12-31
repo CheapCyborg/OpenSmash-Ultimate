@@ -52,7 +52,7 @@
 #  define ZSTD_NO_FORWARD_PROGRESS_MAX 16
 #endif
 
-/* SSBU Arena change (round 21; in OpenSmash engine/hle_zstd.c): the only edit of this file besides this note. In the "predefined" mode a
+/* SSBU Arena change (round 21; in OpenSmash engine/sdk/hle_zstd.c): the only edit of this file besides this note. In the "predefined" mode a
  * sequence table pointer of the DCtx is set to a static default table; the runtime maps it to the game's own copy of that table
  * (byte-identical, in main.elf), so the DCtx in guest memory holds the same bytes as the game's lifted decoder writes. */
 #ifndef ZSTDN_DEFAULT_DTABLE
@@ -905,7 +905,7 @@ static size_t ZSTD_buildSeqTable(ZSTD_seqSymbol* DTableSpace, const ZSTD_seqSymb
         *DTablePtr = DTableSpace;
         return 1;
     case set_basic :
-        *DTablePtr = ZSTDN_DEFAULT_DTABLE(defaultTable);   /* OpenSmash change (engine/hle_zstd.c): the game's own copy of the table */
+        *DTablePtr = ZSTDN_DEFAULT_DTABLE(defaultTable);   /* OpenSmash change (engine/sdk/hle_zstd.c): the game's own copy of the table */
         return 0;
     case set_repeat:
         if (!flagRepeatTable) return ERROR(corruption_detected);

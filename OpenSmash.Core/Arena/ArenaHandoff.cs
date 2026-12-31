@@ -517,7 +517,7 @@ namespace OpenSmash.Core.Arena
         volatile bool shadersGivenUp;      // (SSBU Arena itself had to be ended: Play is offered without them until they are tried again)
 
         /// <summary>SSBU Arena's hidden game speaks twice a second while it prepares the shaders, also when its percent stands still
-        /// (engine/nvn_vk_m4.c, prep_only_progress). It is silent only between its work's end and its first picture, 148 s after its start
+        /// (runtime/nvn_vk_m4.c, prep_only_progress). It is silent only between its work's end and its first picture, 148 s after its start
         /// on the slowest PC measured (GTX 1050 Ti). One that said nothing for 5 minutes (10 on a Mac) hangs, or was done and did not close: it is ended,
         /// never waited for. SSBU Arena then tries again or goes on without them, as after any preparation that failed. Without a hidden
         /// game to end, SSBU Arena itself is.</summary>

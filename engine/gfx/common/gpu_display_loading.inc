@@ -1,4 +1,4 @@
-/* The loading animation in the black window (ported from ssbu-recomp's engine/loading_anim.c, its U3), Windows. Included by gpu_display.c; the PNGs are looked for beside the exe, then in media\ (the repository's).
+/* The loading animation in the black window (ported from ssbu-recomp's runtime/loading_anim.c, its U3), Windows. Included by gpu_display.c; the PNGs are looked for beside the exe, then in media\ (the repository's).
  *
  * From the moment the window exists until the game's first present, nothing draws into it: the boot (main.elf, the game
  * DLL, the Vulkan device and its pipeline cache, the container store, the game's own boot) left it black for seconds, and

@@ -211,7 +211,7 @@ class Check:
             src, exe = os.path.join(self.work, f"win32_{what}.c"), os.path.join(self.work, f"stacktest_{what}")
             with open(src, "w", encoding="utf-8", newline="\n") as f:
                 f.write(text)
-            if self.run("stack", [occ_opt.linux_clang(), "-O2", "-w", "-I", "engine/platform/macos/include", "-I", "engine/platform/posix/include", "-I", "engine", "-I", "engine/linux",
+            if self.run("stack", [occ_opt.linux_clang(), "-O2", "-w", "-I", "engine/platform/macos/include", "-I", "engine/platform/posix/include", "-I", "engine",
                                   os.path.join("tools", "dev", "stacktest.c"), src, "-lpthread", "-o", exe]):
                 return False
             try:
