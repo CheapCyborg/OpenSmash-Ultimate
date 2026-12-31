@@ -62,8 +62,8 @@ The merge of v0.6.7 and phase C1, on the same PC, 2026-12-31:
 - The real game, each way out once: the window closed (also 0.6 s after the start), Quit, a restart: code 0 in 0.1 to 0.2 s, the reason in the log, a setting
   changed just before is kept. No game library: code 4. The game's files missing: code 3. A crash: code 5 and its report.
 - The benchmark fight is the same, line for line, before the merge, after it and after C1.
-- Startup is the same as just before C1 (2.60 and 2.53 s, then 2.60 and 2.61 s, on Vulkan). So is the match, in six pairs of runs in turn; but another program used
-  a third to half of the graphics card, and both engines had up to 12 % late frames.
+- `dev bench compare` against `be4b0a2d`: build, startup and match within the thresholds; no late frame in the match (the owner's run, on a quiet PC). With another
+  program using a third to half of the graphics card, up to 12 % of the frames were late, with the engine from before C1 too.
 - 293 engine test files pass, 35 skip themselves; the app's tests pass on the merge. Linux, in a container: both builds and the tests of what changed.
 
 A new person's start, on the same PC, 2026-12-31: a fresh clone and a plain Python 3.12.14 (no packages), with Visual Studio and the .NET SDK there:
@@ -74,8 +74,6 @@ A new person's start, on the same PC, 2026-12-31: a fresh clone and a plain Pyth
 
 ## Not verified
 
-- **`dev bench compare` against the accepted match:** late frames are over its limit, with the engine from before C1 too. To be run again on a quiet PC. The accepted
-  reports are from `be4b0a2d` and do not say their renderer.
 - **C1:** a real lobby told goodbye and a real router's port given back (only against a made-up lobby); a fatal error in the middle of a match; a save of shaders that takes
   long; macOS (not compiled); the real game on Linux.
 - **What v0.6.7 brought for online play** (Max ping, mods compared, arenas with spectators): its tests pass, no match between two PCs was played.
