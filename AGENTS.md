@@ -5,7 +5,8 @@ For any coding assistant, and useful to people too. Keep it short: it points to 
 ## What this is
 
 **OpenSmash Next** (working name), an independent successor to OpenSmash-Ultimate: a static recompilation of *Super Smash Bros.
-Ultimate* for PCs, being moved to a new foundation phase by phase. It keeps no compatibility with upstream or with old installs.
+Ultimate* for PCs, being moved to a new foundation phase by phase. It keeps no compatibility with upstream or with old installs;
+an update is to convert those (ADR 0018).
 
 ## Read first, in this order
 

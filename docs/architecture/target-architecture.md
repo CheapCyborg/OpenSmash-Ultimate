@@ -877,8 +877,10 @@ a fixed seed. The rollback engine already counts most of what is needed (`runtim
 - **Version:** `VERSION` at the root, compiled into engine and app, equal to the tag (checked in
   `release.yml`).
 - **Channels:** stable and preview, a field of the manifest.
-- **Fresh installs only.** No migration from upstream's or today's installs; the first run offers to reuse an
-  existing dump folder to save extraction time.
+- **Old installs are converted by an update** ([0018](../adr/0018-an-update-converts-an-old-install.md); until 2026-12-31 this said "fresh installs
+  only"). If we are released to upstream's players, Update in the launcher or in RecompLauncher carries them over: saves, mods and the
+  extracted game stay where they are, the program and the compiled game are made new beside them, and the player is told first what takes how long and
+  which settings are reset. In such an install the data folder is the install's own folder, with the program in one folder inside it.
 
 ---
 
@@ -1062,7 +1064,7 @@ settings and the interface must exist before the app can drop its copies.
 | **D. Boundaries** | Features (`FEATURE`, hook sets); rollback publishes events and knows no mode; `lobby.h`/`link.h`; `endpoints.json`; named patch sites | The competitive feature can be removed by deleting its folder and the engine still builds and plays; no address in code (check) |
 | **E. Contracts and app** | `INTERFACE.md`, launch/status/result files; app moves to `app/`, reads generated schema; `IUpdateSource` in `app/Core`; C# tests consolidated | The app launches the engine with no environment variables of its own; integration tests use the same interface |
 | **F. Split the giants** | `gpu_vk.c`, `hle_rb_core.c`, `gpu_menu.c`, `hle_rb_state.c`, `net_relay.c`, `host.c` along the seams of section 7; begin `platform.h` conversion per subsystem | Each file has one responsibility that its header states; a recorded match replays identically before and after each split |
-| **G. Product** | Setup as steps with events; packaging; signed manifest updates; install/data folder model; identity and naming; four CI workflows | A fresh PC goes from installer to menu with no script; an update replaces the program folder and keeps the data folder |
+| **G. Product** | Setup as steps with events; packaging; signed manifest updates; install/data folder model; conversion of old installs (0018); identity and naming; four CI workflows | A fresh PC goes from installer to menu with no script; an update replaces the program folder and keeps the data folder; a v0.6.7 install is carried over by Update, from our launcher and from RecompLauncher, and stopped at each step loses nothing |
 | **H. One renderer** | Vulkan made the default on Windows, native on Linux; measured against Direct3D 11; Direct3D 11, DXVK and vkd3d removed | Every criterion of section 8's table; `gfx/d3d11/` gone |
 | **I. The game on its own** | Session, identity, competitive, profile and news services in the engine; signing in stays in the app; screens in the game for queue, results, rating and leaderboards | After one sign-in in the app, the game queues, plays and queues again for longer than a ticket's life with no app running |
 | **Later, separately decided** | The native plugin interface; our own servers | — |
@@ -1080,7 +1082,7 @@ Phase C is five parts, each approved on its own:
 |---|---|---|
 | **C1. Start and stop** | Start-up as named stages in a fixed order, shutdown in reverse; `rt_exit(code, reason)` | The engine ends only through `rt_exit`, but for a list of exceptions with reasons; a check run with the tests |
 | **C2. Events** | `engine/core/events.h`; the includes marked "events" | Features subscribe; core systems name none of them |
-| **C3. Settings** | One table, generated accessors, the 612 names moved | No `getenv` outside the allowed folders; the reference is generated |
+| **C3. Settings** | One table, generated accessors, the 612 names moved; each setting's old file and name in the table (0018) | No `getenv` outside the allowed folders; the reference is generated |
 | **C4. Logs and diagnostics** | `log.h`, `diag/` | No raw print outside the allowed folders |
 | **C5. Lifetimes** | Section 8, "Lifetimes" | A match begins and ends 20 times in one process with no growth and the same checksums |
 

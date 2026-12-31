@@ -7,6 +7,7 @@ date: 2026-12-30
 
 This fork becomes its own project, working name **OpenSmash Next**, with its own architecture, installs and data folder.
 It keeps no compatibility with existing installs, scripts or upstream's file layout. Files may be moved, renamed and removed.
+([0018](0018-an-update-converts-an-old-install.md): an update converts an old install, so that its player need not install again.)
 
 Accepted by the project's owner on 2026-12-30. Supersedes the "no moves before the demonstration" gate of
 [0005](0005-demonstrate-first-restructure-after.md) and the framing of [0003](0003-ranked-on-opensmash-engine.md) as a

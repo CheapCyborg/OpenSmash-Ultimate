@@ -100,6 +100,8 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
 
 ## Known issues
 
+- **This branch must not be released to upstream's players yet:** its launcher does not know an old install's folder. An update is to convert those installs
+  ([0018](adr/0018-an-update-converts-an-old-install.md), accepted, built in phase G).
 - **Two engine builds exist** until phase B4: `dev`, and the older scripts that packaging, the installers and the updater call.
 - Slow tests: `tests/desktop` (13 minutes), `tests/core` and `test_rb_page_hash.py` (over 2 minutes each). To split in B3.
 - Shaders: what is still open is at the end of [`architecture/shaders.md`](architecture/shaders.md); mods are the largest part of it.
