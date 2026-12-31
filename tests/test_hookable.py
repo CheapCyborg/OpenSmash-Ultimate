@@ -407,10 +407,10 @@ def native_compile(src, obj):
     elif CLANG is None:
         return None
     elif sys.platform == 'darwin':
-        cmd = [CLANG, *(MAC_CFLAGS if platform.machine() == 'arm64' else ['-w']), '-O2', '-c', '-I', str(ROOT / 'engine'),
+        cmd = [CLANG, *(MAC_CFLAGS if platform.machine() == 'arm64' else ['-w']), '-O2', '-c', '-I', str(ROOT / 'engine' / 'include' / 'engine'),
                str(src), '-o', str(obj)]
     else:
-        cmd = [CLANG, '-O2', '-c', '-fno-strict-aliasing', '-ffp-contract=off', '-fno-pic', '-w', '-I', str(ROOT / 'engine'),
+        cmd = [CLANG, '-O2', '-c', '-fno-strict-aliasing', '-ffp-contract=off', '-fno-pic', '-w', '-I', str(ROOT / 'engine' / 'include' / 'engine'),
                str(src), '-o', str(obj)]
     return subprocess.run(cmd, capture_output=True, text=True, timeout=300)
 
@@ -419,7 +419,7 @@ def windows_compile(src, obj, stubs):
     """clang compiling for Windows as clang-cl, /O2 (which puts each function in a COMDAT: /Gy),
     with stand-in system headers."""
     return subprocess.run([CLANG, '--driver-mode=cl', '--target=x86_64-pc-windows-msvc', '/c', '/O2', '-w', '/I', str(stubs),
-                           '/I', str(ROOT / 'engine'), str(src), '/Fo' + str(obj)], capture_output=True, text=True, timeout=300)
+                           '/I', str(ROOT / 'engine' / 'include' / 'engine'), str(src), '/Fo' + str(obj)], capture_output=True, text=True, timeout=300)
 
 
 def relocations_overflowed(data):
@@ -584,7 +584,7 @@ int main(void) {
             path = Path(tmp) / 'nested.c'
             exe = Path(tmp) / 'nested'
             path.write_text(source)
-            r = subprocess.run([CLANG, '-std=c11', '-I', str(ROOT / 'engine'), str(path),
+            r = subprocess.run([CLANG, '-std=c11', '-I', str(ROOT / 'engine' / 'include' / 'engine'), '-I', str(ROOT / 'engine'), str(path),
                                 str(ROOT / 'engine' / 'mods/hle_hooks.c'), '-o', str(exe)], capture_output=True, text=True, timeout=30)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             r = subprocess.run([str(exe)], capture_output=True, text=True, timeout=30)
@@ -719,7 +719,7 @@ class MacRunTests(unittest.TestCase):
             harness = Path(tmp) / 'harness.c'
             harness.write_text(HARNESS, encoding='utf-8')
             exe = Path(tmp) / 'run'
-            r = subprocess.run([CLANG, *MAC_CFLAGS, '-O2', '-I', str(ROOT / 'engine'), str(Path(tmp) / 'main' / 'g0000.c'),
+            r = subprocess.run([CLANG, *MAC_CFLAGS, '-O2', '-I', str(ROOT / 'engine' / 'include' / 'engine'), str(Path(tmp) / 'main' / 'g0000.c'),
                                 str(Path(tmp) / 'sdk' / 'g0000.c'), str(ROOT / 'engine' / 'mods/hle_hooks.c'), str(harness),
                                 '-o', str(exe)], capture_output=True, text=True, timeout=300)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)

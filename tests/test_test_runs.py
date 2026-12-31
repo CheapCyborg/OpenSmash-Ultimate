@@ -35,7 +35,7 @@ def build(out):
         return [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, *map(str, SOURCES), '/Fe' + exe,
                 '/Fo' + out + os.sep, '/link', *cc.LINK_OPTIONS], exe
     exe = os.path.join(out, 'testruntest')
-    return [POSIX_CLANG, '-O1', '-Wall', '-Werror', *map(str, SOURCES), '-o', exe], exe
+    return [POSIX_CLANG, '-O1', '-Wall', '-Werror', '-I', str(ROOT / 'engine'), *map(str, SOURCES), '-o', exe], exe
 
 
 @unittest.skipUnless(HAVE, WHY)

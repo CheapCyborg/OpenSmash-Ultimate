@@ -9,7 +9,7 @@ Evidence is cited as `path:line`. Paths that start with a project name (`mkw/`, 
 `sw/`, `recompia/`, `longshot/`) are in the local clones under `G:\Projects\opensmash-references\`; the commits
 inspected are listed in section 2. All other paths are in this repository as it is today.
 
-Names used here: **engine** (the C program that runs the game, today `runtime/` → `ssbu.exe`), **game library**
+Names used here: **engine** (the C program that runs the game: `engine/` → `ssbu.exe`), **game library**
 (the recompiled game, today `ssbu_game.dll`, 1 GB), **recompiler** (the Python tools that turn the player's
 dump into C and objects), **app** (the desktop launcher), **workspace** (everything generated on a PC).
 
@@ -1044,7 +1044,7 @@ settings and the interface must exist before the app can drop its copies.
 |---|---|---|
 | **A. Build foundation** (done, see below) | `dev` command; `toolchain.toml`; engine built by Ninja on all three systems; workspace folder; game library always separate, with id; `compile_commands.json`; benchmarks | Clean engine build under 15 s and unchanged under 1 s on the reference PC; one header change rebuilds only its users; engine and game library boot and play a match |
 | **A2. Shaders** (next) | Preparation that is true, repeats nothing without need, and makes a missed pipeline cheap; Vulkan only. [Brief](../research/2026-12-30-phase-a2-shader-brief.md) | No late frame from a shader on a first-use route after "ready"; an update prepares only what is new |
-| **B1. Engine source organisation** | `runtime/` → `engine/` subsystem folders, moves only, no logic; include rules checked; Direct3D 11 moved whole | The game id is unchanged or changed once, on purpose; benchmark within thresholds; no file-name rule in the engine build |
+| **B1. Engine source organisation** (done, see below) | `runtime/` → `engine/` subsystem folders, moves only, no logic; include rules checked; Direct3D 11 moved whole | The game id is unchanged or changed once, on purpose; benchmark within thresholds; no file-name rule in the engine build |
 | **B2. Recompiler and tooling organisation** | `tools/` → `recomp/` and `tools/*`; explicit list of inputs per chunk; `dev impact` | A game build from the moved recompiler has the same generated C, byte for byte |
 | **B3. Testing infrastructure** | Tests mirror the tree and declare needs; text-reading tests become behaviour tests or repository checks; C tests built by Ninja; `asan` and `werror` | `dev test` is the only runner; no test opens an engine source by path |
 | **B4. Legacy consolidation and removal** | `build_linux.py`, `build_mac.py`, `recomp.py`'s engine link, `runtime_compile_check.py`; `ssbu-recomp/`; WinForms and web launchers; install scripts | One engine build, one launcher; what was removed is listed with what replaces it |
@@ -1071,6 +1071,21 @@ game code is rebuilt once.
   call them, and the Linux and macOS flags are read from them; they go in B4 with their callers.
 - **Later than planned:** `asan` and `werror` (B3), `dev impact` (B2), `dev package` (G).
 - **Not verified:** listed in the phase A record; above all macOS, which has never been built with it.
+
+### Phase B1 as built
+
+- **Exists:** `engine/` with section 6's folders and nothing loose at its top. Which system's program a source is in, its
+  processor flags, and which changes make a player's build stale all follow from its folder (`tools/source_inventory.py`),
+  in every build. `tools/repo/includes.py` checks section 6's directions; the tests run it.
+- **Folders section 6 does not have,** each for a reason the build needs: `posix/` (what Linux and macOS share), `gfx/win32/`
+  (the window, overlay and write watch, which Linux has through its Win32 layer and macOS does not), `cpu/x86_64/` (compiled
+  for the plain processor), and a system's folder inside a subsystem (`diag/linux/`, `input/macos/`).
+- **Simpler than section 6:** `sdk/` is one folder until an area of it has several files; `game/` has a folder only for a feature of
+  several files; `net/link/` waits for `net_relay.c` to be split. Nothing was renamed and nothing split (phase F).
+- **Its own rule:** `mods/` may use `loader/` and `sdk/`. Section 6's drawing does not say.
+- **Not clean yet:** 78 of the engine's 445 includes go the wrong way. They are in `tools/repo/include_breaks.txt`, in batches, with the phase
+  that ends each.
+- **The game id changed once,** because the recompiler and the interface headers named the engine's folder; they no longer do.
 
 ### Decided by the owner (2026-12-30)
 

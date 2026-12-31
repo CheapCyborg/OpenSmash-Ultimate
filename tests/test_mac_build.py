@@ -765,7 +765,7 @@ class TestProgramTests(unittest.TestCase):
     each exits 0 when all its checks pass. A minute or so with Metal's shader cache cold, much
     less after. (tools/mac/boottest, which shows the game's window, is run by hand.)"""
     F = ['-arch', 'arm64', '-mmacosx-version-min=14.0']
-    INCLUDES = ['-I', 'engine/platform/macos/include', '-I', 'engine/platform/posix/include', '-I', 'engine']
+    INCLUDES = ['-I', 'engine/platform/macos/include', '-I', 'engine/platform/posix/include', '-I', 'engine', '-I', 'engine/include/engine']
 
     def build(self, *cmd):
         r = subprocess.run(['clang', *cmd], cwd=ROOT, capture_output=True, text=True)

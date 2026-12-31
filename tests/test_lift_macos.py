@@ -304,7 +304,7 @@ class MacBuildTests(unittest.TestCase):
         shutil.rmtree(cls.dir, ignore_errors=True)
 
     def cc(self, *args):
-        r = subprocess.run([CLANG, *MAC_CFLAGS, '-I', str(ROOT / 'engine'), *args], capture_output=True, text=True, timeout=300)
+        r = subprocess.run([CLANG, *MAC_CFLAGS, '-I', str(ROOT / 'engine' / 'include' / 'engine'), *args], capture_output=True, text=True, timeout=300)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         return r
 

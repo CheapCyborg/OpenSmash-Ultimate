@@ -186,7 +186,7 @@ def _build(sample, work, fault=0, level="-O0", today=False, per=20000, stops=Fal
         at[sample.funcs[i][0], q] = rest
     for a, size in done:
         firsts[a], first = first, first + size // 4
-    flags = ["-target", "arm64-apple-macos14", "-isysroot", tc.SDK, "-w", "-I", tc.RUNTIME, "-fno-strict-aliasing", "-ffp-contract=off"]
+    flags = ["-target", "arm64-apple-macos14", "-isysroot", tc.SDK, "-w", "-I", tc.INTERFACE, "-fno-strict-aliasing", "-ffp-contract=off"]
     flags += ["-mcpu=apple-m1", "-O2", *(["-DRT_EXACT_NAN=1"] if exact == "checked" or "--exact-nan" in sys.argv else [])] if today else [level, "-DRT_EXACT_NAN=1"]
     files, chunk, count, called = [], [], 0, set()
     parts = []

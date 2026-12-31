@@ -242,7 +242,7 @@ def library_check(how, tree, app, exe):
     with open(other, "w", encoding="utf-8") as f:   # (a library of the next interface, which this runtime does not know)
         f.write('#include "game_dll.h"\nstatic RtGameTables t = {RT_GAME_ABI + 1};\n'
                 "RT_GAME_EXPORT const RtGameTables *rt_game_tables(void) { return &t; }\n")
-    r = subprocess.run([CLANG, *CFLAGS, "-I", os.path.join(REPO, "engine"), "-dynamiclib", other, "-o", library],
+    r = subprocess.run([CLANG, *CFLAGS, "-I", os.path.join(REPO, "engine", "include", "engine"), "-dynamiclib", other, "-o", library],
                        capture_output=True, text=True)
     if r.returncode:
         return said + r.stdout + r.stderr, "the other interface's library did not build"

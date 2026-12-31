@@ -45,7 +45,7 @@ def build(folder, name, sources, libs=()):
                '/link', *cc.LINK_OPTIONS, *libs]
     else:
         exe = os.path.join(folder, name)
-        cmd = ['clang', '-O2', '-w', *srcs, '-o', exe]
+        cmd = ['clang', '-O2', '-w', '-I', str(ROOT / 'engine'), *srcs, '-o', exe]
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     if r.returncode:
         raise AssertionError(f'{name} did not build:\n' + r.stdout + r.stderr)

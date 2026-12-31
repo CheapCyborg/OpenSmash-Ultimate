@@ -7,7 +7,7 @@ namespace OpenSmash.Core;
 // they name the file that changed instead of saying only that something did.
 public static class BuildReason
 {
-    static readonly Regex Source = new(@"(?<file>(?:runtime|tools)/[^\s()]+) (?:changed since the game was built|changed\)|is newer than (?:the game|it))",
+    static readonly Regex Source = new(@"(?<file>(?:engine|tools)/[^\s()]+) (?:changed since the game was built|changed\)|is newer than (?:the game|it))",
                                        RegexOptions.CultureInvariant);
     static readonly Regex Needs = new(@"^\s*the game needs a build: (?<why>.+?)\s*$", RegexOptions.CultureInvariant | RegexOptions.Multiline);
 

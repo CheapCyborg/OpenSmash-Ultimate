@@ -84,7 +84,7 @@ class Same(unittest.TestCase):
                 src = os.path.join(tmp, name + ".c")
                 with open(src, "w") as f:
                     f.write('#include "recomp.h"\n#include <stdio.h>\n#include <string.h>\n' + text)
-                r = subprocess.run([tc.CLANG, *tc.CFLAGS, "-I", tc.RUNTIME, *flags, "-c", src, "-o", src + ".o"], capture_output=True, text=True)
+                r = subprocess.run([tc.CLANG, *tc.CFLAGS, "-I", tc.INTERFACE, *flags, "-c", src, "-o", src + ".o"], capture_output=True, text=True)
                 self.assertEqual(r.returncode, 0, r.stderr[:2000])
                 return src + ".o"
             table = "".join(f"void {x}_{i}(Cpu *);" for x in "gh" for i in range(len(seqs))) + "".join(

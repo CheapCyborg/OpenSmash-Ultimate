@@ -26,8 +26,8 @@
 #include <wchar.h>
 #include <sys/types.h>
 
-#include "platform/macos/include/windows_base.h"   /* (DXVK's; macOS: engine/platform/macos/include's) */
-#include "platform/macos/include/unknwn.h"
+#include <windows_base.h>   /* (DXVK's; macOS: engine/platform/macos/include's) */
+#include <unknwn.h>
 
 #ifdef __cplusplus
 extern "C" {

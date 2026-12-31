@@ -24,7 +24,7 @@ namespace OpenSmash.Core
 
         const string Ext = @"xci|xcz|bmp|jpeg|webp|wav|nsp|nsz|nca|ncz|nro|nso|keys|exe|dll|bat|cmd|ps1|sh|py|txt|json|jsonl|ini|cfg|toml|yml|yaml|xml|csv|log|bin|dat|zip|7z|rar|" +
             @"tar|gz|tmp|partial|part|old|arc|lib|obj|o|c|h|cc|cpp|hpp|pdb|so|dylib|a|spv|cache|pipelines|app|appimage|dmp|png|jpg|ico|ttf|otf|url|lnk";
-        const string Own = @"dump|build|tools|deps|config|media|mods|save|runtime|ssbu-recomp|cache|reports|docs|launchers|locales|notices|tests|third_party|skyline|" +
+        const string Own = @"dump|build|tools|deps|config|media|mods|save|engine|ssbu-recomp|cache|reports|docs|launchers|locales|notices|tests|third_party|skyline|" +
             @"OpenSmash\.(?:Avalonia|Core|Launcher)|obj|nro|modules|shadercache|exefs|include|src";
         // (the words our own programs write after a path: only these end one, a folder may be called "Games --old")
         const string Options = @"accept-license|add|app|apply|ask|base|build|bundle-all|by-game|channel|check|check-packages|check-ready|commit|container|convert-nsz|dlc|dry|dry-run|" +

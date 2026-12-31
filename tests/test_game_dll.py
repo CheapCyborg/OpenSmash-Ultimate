@@ -217,7 +217,7 @@ class RealRuntime(unittest.TestCase):
             src = made_up.write(Path(tmp, game_dll.TABLES), game_dll.tables_text(RUNTIME))
             obj = Path(tmp, 'game_tables.obj')
             code, out = tc.run([tc.CLANG, '-target', 'x86_64-pc-windows-msvc', '-fms-extensions', '-c', '-O1', '-mavx2', '-mfma',
-                                '-Wall', '-Wextra', '-Werror', '-nostdlibinc', '-isystem', str(inc), '-I', str(RUNTIME),
+                                '-Wall', '-Wextra', '-Werror', '-nostdlibinc', '-isystem', str(inc), '-I', str(RUNTIME), '-I', str(RUNTIME / 'include' / 'engine'),
                                 str(src), '-o', str(obj)])
             self.assertEqual(code, 0, out)
             data = obj.read_bytes()

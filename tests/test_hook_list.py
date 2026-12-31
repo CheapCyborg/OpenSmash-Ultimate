@@ -556,7 +556,7 @@ class MacRunTests(unittest.TestCase):
         harness = Path(tmp) / 'harness.c'
         harness.write_text(HARNESS.replace('ENTRY', f'f_{BASE + entry:x}'), encoding='utf-8')
         exe = Path(tmp) / 'run'
-        r = subprocess.run([CLANG, *MAC_CFLAGS, '-O2', '-I', str(ROOT / 'engine'), str(gen), str(harness), '-o', str(exe)],
+        r = subprocess.run([CLANG, *MAC_CFLAGS, '-O2', '-I', str(ROOT / 'engine' / 'include' / 'engine'), str(gen), str(harness), '-o', str(exe)],
                            capture_output=True, text=True, timeout=300)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         r = subprocess.run([str(exe)], capture_output=True, text=True, timeout=60)

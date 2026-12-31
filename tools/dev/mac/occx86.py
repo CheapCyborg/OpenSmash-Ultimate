@@ -27,7 +27,7 @@ import lift  # noqa: E402
 import occ_arm  # noqa: E402
 import toolchain as tc  # noqa: E402
 
-COMMON = ["-isysroot", tc.SDK, "-w", "-I", tc.RUNTIME, "-fno-strict-aliasing", "-ffp-contract=off"]
+COMMON = ["-isysroot", tc.SDK, "-w", "-I", tc.INTERFACE, "-fno-strict-aliasing", "-ffp-contract=off"]
 X86 = ["-target", "x86_64-apple-macos14", *COMMON]
 ARM = ["-target", "arm64-apple-macos14", *COMMON]
 SIDES = {"windows": [*X86, "-O2", "-mavx2", "-mfma", "-mbmi", "-mbmi2", "-mlzcnt", "-mno-movbe", "-mno-f16c"],
