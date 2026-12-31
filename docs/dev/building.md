@@ -39,8 +39,12 @@ Everything generated is in `work/`, or in the folder `OSN_WORK` names. A second 
 ## What happens when
 
 - **A source or header changes:** `dev build` compiles what the compiler itself said reads it.
-- **A new source is added:** it is built because of where it is. No list to edit. `windows/`, `linux/` and `macos/` folders are for
-  that system only (`python tools/source_inventory.py` prints the list).
+- **A new source is added:** it is built because of where it is. No list to edit. A folder named for a system
+  (`windows/`, `linux/`, `macos/`, `posix/`, `win32/`, `d3d11/`, `metal/`, `x86_64/`) is only for the systems
+  `tools/source_inventory.py` gives it (run it to print the list).
+- **An engine file includes another:** by its path from `engine/` (`#include "core/host.h"`), and only from a folder below its own.
+  `python tools/repo/includes.py` checks it, and the tests run it. What already went the wrong way is in
+  `tools/repo/include_breaks.txt`, in batches; that list may only get shorter.
 - **"the game library was made for other sources":** you changed what the game's code is made of: the recompiler, or `recomp.h`,
   `module.h`, `hookable.h`, `game_dll.h`, or added or removed a function the engine replaces. Run `dev game`; only what really changed
   is compiled. `SSBU_GAME_ID_CHECK=0` loads the old one at your own risk.
