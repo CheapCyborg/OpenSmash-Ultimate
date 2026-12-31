@@ -1,0 +1,41 @@
+# The places that end the program without rt_exit (tools/repo/exits.py), each with its reason. The list may only get shorter.
+
+core/host.c: ExitProcess x4   # from before rt_exit
+core/host.c: TerminateProcess   # from before rt_exit
+core/host.c: __fastfail   # from before rt_exit
+core/host.c: _exit x2   # from before rt_exit
+core/host.c: exit   # from before rt_exit
+cpu/macos/fiber.c: abort   # from before rt_exit
+cpu/x86_64/cpu_check.c: ExitProcess   # from before rt_exit
+cpu/x86_64/cpu_check.c: _exit x2   # from before rt_exit
+game/hle_bench.c: ExitProcess   # from before rt_exit
+game/competitive/net_nex_ranked.c: abort x5   # from before rt_exit
+game/fight_test/hle_fight_test.c: ExitProcess   # from before rt_exit
+gfx/d3d11/gpu_d3d11.c: _exit   # from before rt_exit
+gfx/d3d11/gpu_d3d11.c: on_exit   # from before rt_exit
+gfx/vk/gpu_vk.c: ExitProcess x5   # from before rt_exit
+gfx/vk/gpu_vk.c: _exit   # from before rt_exit
+gfx/vk/gpu_vk.c: on_exit   # from before rt_exit
+gfx/win32/gpu_backend.c: ExitProcess   # from before rt_exit
+gfx/win32/gpu_window.c: ExitProcess   # from before rt_exit
+input/hle_hid.c: exit x2   # from before rt_exit
+kernel/kernel.c: ExitProcess   # from before rt_exit
+kernel/kernel.c: exit   # from before rt_exit
+mods/hle_skyline.c: ExitProcess x4   # from before rt_exit
+net/net_relay.c: atexit x4   # from before rt_exit
+net/lobby/net_yuzu.c: atexit   # from before rt_exit
+net/nex/net_nex_core.c: abort x13   # from before rt_exit
+net/nex/net_nex_match.c: abort x4   # from before rt_exit
+platform/linux/window.c: ExitProcess   # from before rt_exit
+platform/macos/window.m: ExitProcess   # from before rt_exit
+platform/posix/win32.c: abort x2   # from before rt_exit
+platform/posix/win32.c: _exit   # from before rt_exit
+rollback/hle_rb_core.c: ExitProcess x3   # from before rt_exit
+rollback/hle_rb_core.c: TerminateProcess   # from before rt_exit
+rollback/hle_rb_link.c: atexit x2   # from before rt_exit
+sdk/hle_fs.c: TerminateProcess   # from before rt_exit
+sdk/hle_fs.c: _exit   # from before rt_exit
+sdk/hle_settings.c: ExitProcess   # from before rt_exit
+sdk/hle_settings.c: POSIX_SPAWN_SETEXEC   # from before rt_exit
+sdk/hle_settings.c: execv   # from before rt_exit
+ui/gpu_menu.c: ExitProcess   # from before rt_exit
