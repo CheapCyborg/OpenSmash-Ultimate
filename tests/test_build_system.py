@@ -200,6 +200,26 @@ class Play(Case):
             self.assertFalse(play.local(there), there)
 
 
+class StartedAgain(Case):
+    """A game that starts itself again ends with 0 as a process of another number: a run must wait for that one, and end it."""
+
+    @unittest.skipUnless(os.name == "nt", "elsewhere it keeps its process")
+    def test_the_second_one_is_followed_and_ended(self):
+        import subprocess
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            log = os.path.join(folder, "log.txt")
+            code = ("import subprocess, sys; p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); "
+                    "print('[settings] started again as process', p.pid)")
+            with open(log, "wb") as out:
+                run = play.Game(subprocess.Popen([getattr(sys, "_base_executable", sys.executable), "-c", code], stdout=out), log)
+            with self.assertRaises(subprocess.TimeoutExpired):
+                run.wait(3)
+            self.assertIsInstance(run.process, play.Process)
+            play.stop(run)
+            self.assertIsNotNone(run.poll())
+
+
 class Bench(Case):
     def one(self, median, spread=0.0):
         return {"median": median, "spread": spread}

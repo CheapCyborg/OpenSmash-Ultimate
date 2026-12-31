@@ -3,6 +3,7 @@
 The rules a development run keeps, whoever starts it: never a player's save or settings, never the official servers, never
 Discord. A setting given by the caller's environment wins only where it is not one of those."""
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -102,6 +103,68 @@ def fresh_save(config, profile, always=False, say=print):
         shutil.copytree(first, save, ignore=shutil.ignore_patterns("*.work.*"))
 
 
+AGAIN = re.compile(rb"\[settings\] started again as process (\d+)")
+
+
+class Process:
+    """A process of a number, on Windows, with what the callers of subprocess.Popen use here."""
+    def __init__(self, pid):
+        import ctypes
+        self.api, self.pid = ctypes.WinDLL("kernel32", use_last_error=True), pid
+        self.api.OpenProcess.restype = ctypes.c_void_p
+        self.handle = ctypes.c_void_p(self.api.OpenProcess(0x100000 | 0x1000 | 1, False, pid))   # (to wait for it, read its exit code, end it)
+
+    def poll(self):
+        import ctypes
+        if not self.handle or self.api.WaitForSingleObject(self.handle, 0) != 0x102:   # (WAIT_TIMEOUT: it runs)
+            code = ctypes.c_uint32(0)
+            if self.handle:
+                self.api.GetExitCodeProcess(self.handle, ctypes.byref(code))
+            return code.value
+        return None
+
+    def terminate(self):
+        self.api.TerminateProcess(self.handle, 1)
+
+
+class Game:
+    """The game, also after it has started itself again (Windows: a new process, said in the log; the old one ends with 0)."""
+    def __init__(self, process, log):
+        self.process, self.log, self.seen, self.returncode = process, log, 0, None
+
+    def again(self):
+        with open(self.log, "rb") as f:
+            said = AGAIN.findall(f.read())
+        if len(said) <= self.seen:
+            return False
+        self.seen, self.process = len(said), Process(int(said[-1]))
+        return True
+
+    def poll(self):
+        code = self.process.poll()
+        while code == 0 and os.name == "nt" and self.again():
+            code = self.process.poll()
+        self.returncode = code
+        return code
+
+    def wait(self, timeout=None):
+        t0 = time.monotonic()
+        while self.poll() is None:
+            if timeout is not None and time.monotonic() - t0 > timeout:
+                raise subprocess.TimeoutExpired("ssbu", timeout)
+            time.sleep(0.05)
+        return self.returncode
+
+    @property
+    def pid(self):
+        return self.process.pid
+
+    def terminate(self):
+        self.process.terminate()
+
+    kill = terminate
+
+
 def start(config="dev", profile="dev", hidden=False, args=(), extra=None, log=None, prepared=True):
     """The game's process and its log file. It runs with work/run/<profile> as its folder, so that what it writes beside
     itself (reports/, build/) stays there too."""
@@ -119,7 +182,7 @@ def start(config="dev", profile="dev", hidden=False, args=(), extra=None, log=No
     with open(log, "wb") as out:
         process = subprocess.Popen([exe, modules, *args], cwd=folder, env={**environment(profile, hidden), **(extra or {})},
                                    stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
-    return process, log
+    return Game(process, log), log
 
 
 def stop(process):
