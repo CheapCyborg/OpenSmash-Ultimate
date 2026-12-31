@@ -308,7 +308,7 @@ int rt_upnp_add(u16 port, const char *lan_ip, const char *what, char *public_ip,
     return 1;
 }
 
-void rt_upnp_remove(void) {   /* (once: the window's quit and svcExitProcess may both come here) */
+void rt_upnp_remove(void) {   /* (once: the lobby's and the rollback link's stop both come here) */
     u16 port = __atomic_exchange_n(&mapped_port, 0, __ATOMIC_ACQ_REL);
     if (port) delete_mapping(port);
 }

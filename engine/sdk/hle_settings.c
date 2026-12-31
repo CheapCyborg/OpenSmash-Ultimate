@@ -18,6 +18,7 @@ extern char **environ;
 const char *rt_exe_path(void);   /* (macos/platform.c: the program, from _NSGetExecutablePath) */
 #endif
 
+#include "core/exit.h"
 #include "core/host.h"
 #include "core/settings.h"
 
@@ -400,8 +401,7 @@ void settings_restart(void) {
     fflush(stderr);
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
-    { void perf_session_clean_exit(void); perf_session_clean_exit(); }   /* (a clean end: debug_perf_session.c) */
-    ExitProcess(0);
+    rt_exit(RT_EXIT_OK, "the game goes on in the new process");
 }
 #elif defined __APPLE__
 /* The program in place of this one (the same process, so the launcher's `open -W` keeps waiting
@@ -423,12 +423,12 @@ void settings_restart(void) {
     posix_spawn_file_actions_init(&files);
     for (int fd = 0; fd < 3; fd++) posix_spawn_file_actions_addinherit_np(&files, fd);
     fprintf(stderr, "[settings] starting the game again\n");
-    fflush(stderr);
-    fflush(stdout);
+    rt_stages_stop("the game starts again in this process");
     int err = posix_spawn(NULL, exe, &files, &attr, start_argv, environ);   /* (returns only when it failed) */
     posix_spawn_file_actions_destroy(&files);
     posix_spawnattr_destroy(&attr);
     fprintf(stderr, "[settings] could not start the game again (error %d)\n", err);
+    rt_exit(RT_EXIT_STOPPED, "it could not start again");
 }
 #else
 void settings_restart(void) {
@@ -445,9 +445,9 @@ void settings_restart(void) {
     argv[argc] = NULL;
     if (!argc) { fprintf(stderr, "[settings] could not start the game again (no command line)\n"); return; }
     fprintf(stderr, "[settings] starting the game again\n");
-    fflush(stderr);
-    fflush(stdout);
+    rt_stages_stop("the game starts again in this process");
     execv("/proc/self/exe", argv);
-    fprintf(stderr, "[settings] could not start the game again\n");
+    fprintf(stderr, "[settings] could not start the game again (errno %d)\n", errno);
+    rt_exit(RT_EXIT_STOPPED, "it could not start again");
 }
 #endif

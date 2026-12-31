@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "core/exit.h"
 #include "gfx/common/display.h"
 #include "gfx/common/gpu_backend.h"   /* (gfx_closing, gfx_window_handle) */
 #include "ui/gpu_menu.h"
@@ -92,11 +93,10 @@ void gfx_set_status(const char *text) {
     SendMessageTimeoutA(window, WM_SETTEXT, 0, (LPARAM)t, SMTO_ABORTIFHUNG, 200, NULL);
 }
 
-void rbl_upnp_close(void);   /* (rollback netplay, hle_rb_link.c: the router's port mapping, if SSBU_RB_UPNP=1 made one; ExitProcess runs no atexit) */
 static LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     LRESULT result;
     if (display_message(h, msg, w, l, &result)) return result;   /* size, full screen, pointer (gpu_display.c) */
-    if (msg == WM_CLOSE) { fprintf(stderr, "[gfx] window closed\n"); { void kernel_thread_line(const char *tag); kernel_thread_line("end"); } { void perf_session_write(int clean); perf_session_write(1); } gfx_closing(); rbl_upnp_close(); fflush(stderr); ExitProcess(0); }
+    if (msg == WM_CLOSE) { fprintf(stderr, "[gfx] window closed\n"); rt_exit(RT_EXIT_OK, "the window was closed"); }
     if (msg == WM_KEYDOWN && ((w >= VK_F1 && w <= VK_F6) || w == VK_F9) && !(l & (1 << 30))) InterlockedOr(&hotkeys, 1 << (w - VK_F1));
     if (menu_keys(msg, w, l)) return 0;
     if (msg == WM_MOUSEACTIVATE && LOWORD(l) == HTCLIENT && menu_is_open()) return MA_ACTIVATEANDEAT;   /* (the click that brings the window back isn't a press in the menu) */

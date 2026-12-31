@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "core/exit.h"
 #include "core/host.h"
 char rt_romfs_warning[320];   /* (hle_fs.c fills it: unconfirmed game data, for crash reports) */   /* (every platform) */
 #include "core/clock.h"
@@ -1455,7 +1456,7 @@ static void marks_again(int check, const char *why) {
     fflush(stdout);
     ResumeThread(pi.hThread);
     if (check) { WaitForSingleObject(pi.hProcess, INFINITE); GetExitCodeProcess(pi.hProcess, &code); }
-    ExitProcess(code);
+    rt_exit((int)code, "the second start goes on in its place");
 }
 #endif
 static LONG WINAPI on_fault(EXCEPTION_POINTERS *e) {
@@ -1870,8 +1871,7 @@ _Noreturn void rt_fatal(const char *fmt, ...) {
     if (rt_romfs_warning[0]) out("%s\n", rt_romfs_warning);
     rt_backtrace();
     report_close(report);
-    fflush(stderr);
-    ExitProcess(3);
+    rt_exit_failed(RT_EXIT_STOPPED, "it stopped itself, as said above");
 }
 
 _Noreturn void rt_trap(Cpu *c, u64 pc, const char *why) {
@@ -2288,7 +2288,7 @@ static void load(const char *dir) {
 
     if (VirtualAlloc(G2V(NATIVE_BASE), 0x100000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE) != G2H(NATIVE_BASE)) {
         fprintf(stderr, "cannot map the native-function region\n");
-        exit(2);
+        rt_exit(RT_EXIT_USAGE, "no memory at the place of the native functions");
     }
 #ifdef __APPLE__
     discord_init();   /* (before the modules are linked: it wraps some of main's exports) */
@@ -2672,7 +2672,7 @@ static void print_status(void) {
 
 #ifndef _WIN32
 int rt_window_init(void);                                  /* (linux/window.c; macos/window.m) */
-_Noreturn void rt_window_loop(int every, void (*status)(void));
+void rt_window_loop(int every, void (*status)(void));   /* returns when the window is closed */
 
 /* (the main thread runs the window's events: the status dumps, which stop every thread a
  * moment, go on a thread of their own so that input never waits for them) */
@@ -2751,7 +2751,7 @@ static void mac_start(const char **dir, int *options) {
     mac_folder();
     if (!rt_guest_window()) {
         fprintf(stderr, "cannot reserve the guest's memory (512 GiB of address space at %#llx): see above\n", RT_MEMBASE);
-        ExitProcess(2);
+        rt_exit(RT_EXIT_USAGE, "no address space for the guest's memory");
     }
     if (mac_log_failed) fprintf(stderr, "[boot] cannot write the log %s (errno %d)\n", getenv("SSBU_LOG"), mac_log_failed);
     int max_files = 0;
@@ -2989,7 +2989,7 @@ static DWORD WINAPI crash_test(void *seconds) {
     return 0;
 }
 
-/* ---- the start, in pieces (main, below, says their order) ---------------------------------------- */
+/* ---- the start, in stages (STAGES, below, says their order) -------------------------------------- */
 static int start_argc, start_options_at = 2;   /* (where the options after the folder start) */
 static char **start_argv;
 static HANDLE guest_thread;
@@ -3060,7 +3060,7 @@ static int start_process(void) {
 /* The game library, and that it is the right version's. */
 static int start_library(void) {
 #ifdef SSBU_GAME_DLL
-    if (!game_open(0)) return 4;
+    if (!game_open(0)) return RT_EXIT_NO_START;
 #elif defined(SSBU_STORE_MARKS)
     if (!marks_there) {   /* (the game is in this program, its stores set marks) */
         char why[512];
@@ -3069,12 +3069,12 @@ static int start_library(void) {
         marks_again(0, why);
 #endif
         fprintf(stderr, "[boot] the game cannot start: %s\n", why);
-        return 4;
+        return RT_EXIT_NO_START;
     }
     rt_marks_on = 1;
 #endif
     rt_build_commit_boot();   /* (the commit this build is, and the sources': SSBU_BUILD_COMMIT_CHECK) */
-    if (!game_version_ok()) return 4;
+    if (!game_version_ok()) return RT_EXIT_NO_START;
     return 0;
 }
 
@@ -3188,6 +3188,43 @@ static int start_guest(void) {
     return 0;
 }
 
+/* ---- the stops ------------------------------------------------------------------------------------ */
+static void stop_log(void) { fflush(NULL); }   /* (every open file's lines, the test switches' too) */
+static void stop_kernel(void) { kernel_thread_line("end"); }
+void net_closing(void);        /* (net_relay.c: the lobby told, the router's port given back) */
+void rbl_upnp_close(void);     /* (hle_rb_link.c: the rollback link's port) */
+void vk_trial_closed(void);    /* (gpu_vk.c) */
+void gfx_closing(void);        /* (gpu_backend.c: the shaders made in this run saved) */
+static void stop_picture(void) {
+    vk_trial_closed();   /* (first: no renderer may be chosen yet, and a save may be cut off) */
+    gfx_closing();
+}
+void perf_session_clean_exit(void);   /* (debug_perf_session.c) */
+
+/* The program's start, in this order; its end in reverse. The launcher waits 2 s after it has closed the game's window, or 95 s once the log
+ * says that the shaders are being saved (OpenSmash.Launcher/Program.cs Close): the picture is stopped before what can wait for a router.
+ * A save and the settings are not here: they are written as they change. */
+static const RtStage STAGES[] = {
+    /* name            start                stop                     within, ms   after a failure too */
+    {"log",            0,                   stop_log,                2000,        1},
+    {"process",        start_process},
+    {"game library",   start_library},
+    {"options",        start_options},
+    {"crash reports",  start_crash_reports},
+    {"mods",           start_mods},
+    {"discord",        start_discord},
+    {"kernel",         start_kernel,        stop_kernel,             2000,        0},
+    {"modules",        start_modules},
+    {"movies",         start_movies},
+    {"test switches",  start_test_switches},
+    {"lobby",          0,                   net_closing,             3000,        1},   /* (it starts when the game first asks for it) */
+    {"rollback link",  0,                   rbl_upnp_close,          3000,        1},   /* (the same) */
+    {"window",         start_window},
+    {"picture",        start_picture,       stop_picture,            95000,       0},   /* (its own longest wait is 90 s: gpu_vk.c vk_closing) */
+    {"session",        0,                   perf_session_clean_exit, 2000,        0},
+    {"guest",          start_guest},
+};
+
 int main(int argc, char **argv) {
     const char *dir = argc >= 2 ? argv[1] : NULL;
 #if defined(SSBU_STORE_MARKS) && !defined(__APPLE__)   /* (macOS: once mac_start has opened the window it is in) */
@@ -3213,24 +3250,11 @@ int main(int argc, char **argv) {
 #ifdef SSBU_GAME_DLL
     if (argc == 2 && !strcmp(argv[1], "--game-library")) return game_open(1) ? 0 : 4;
 #endif
-    if (!dir) { fprintf(stderr, "usage: ssbu <directory with *.reloc.bin images> [--trace]\n"); return 2; }
+    if (!dir) { fprintf(stderr, "usage: ssbu <directory with *.reloc.bin images> [--trace]\n"); rt_exit(RT_EXIT_USAGE, "no folder of the game's modules was named"); }
     start_argc = argc;
     start_argv = argv;
-    int failed = start_process();
-    if (!failed) failed = start_library();
-    if (failed) return failed;
-    start_options();
-    start_crash_reports();
     rt_data_dir = dir;
-    start_mods();
-    start_discord();
-    start_kernel();
-    start_modules();
-    start_movies();
-    start_test_switches();
-    start_window();
-    start_picture();
-    start_guest();
+    rt_stages_start(STAGES, sizeof STAGES / sizeof *STAGES);
 #ifdef _WIN32
     if (!exit_report)
         while (WaitForSingleObject(guest_thread, status_every ? status_every * 1000 : INFINITE) == WAIT_TIMEOUT) print_status();
@@ -3244,6 +3268,7 @@ int main(int argc, char **argv) {
 #else
     if (status_every > 0) CloseHandle(CreateThread(NULL, 0, status_thread, NULL, 0, NULL));
     rt_window_loop(0, NULL);
+    rt_exit(RT_EXIT_OK, "the window was closed");
 #endif
-    return 0;
+    rt_exit(RT_EXIT_OK, "the game's main thread has returned");
 }

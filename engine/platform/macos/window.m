@@ -39,13 +39,11 @@
 #include "ui/gpu_menu.h"
 
 /* (the Win32 shim's, engine/platform/posix/include/windows.h, whose BOOL is not Objective-C's) */
-__attribute__((noreturn)) void ExitProcess(unsigned code);
 enum { VK_BACK = 0x08, VK_TAB = 0x09, VK_RETURN = 0x0D, VK_SHIFT = 0x10, VK_CONTROL = 0x11, VK_MENU = 0x12,
        VK_ESCAPE = 0x1B, VK_SPACE = 0x20, VK_LEFT = 0x25, VK_UP = 0x26, VK_RIGHT = 0x27, VK_DOWN = 0x28,
        VK_DELETE = 0x2E, VK_LWIN = 0x5B, VK_RWIN = 0x5C, VK_F1 = 0x70 };
 
 void gfx_hotkey(int n);   /* (the renderer) F1 + n, or Cmd+1 + n, was pressed */
-void rt_upnp_remove(void);   /* (linux/upnp.c: the netplay relay's port mapping, if it made one) */
 
 static SDL_Window *window;
 static NSWindow *nswindow;          /* (SDL's, for the display it is on) */
@@ -279,19 +277,8 @@ int rt_window_init(void) {
     return 1;
 }
 
-/* The router's port mapping goes as the game quits, on a thread of its own: waited for 3 s at
- * most (a router slow to answer takes that again after connecting), so the window closes. */
-static void upnp_remove_bounded(void) {
-    dispatch_semaphore_t done = dispatch_semaphore_create(0);
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        rt_upnp_remove();
-        dispatch_semaphore_signal(done);
-    });
-    dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 3 * (int64_t)NSEC_PER_SEC));
-}
-
-/* Runs on the main thread for good. `status` is called every `every` seconds (0: never). */
-_Noreturn void rt_window_loop(int every, void (*status)(void)) {
+/* Runs on the main thread until the window is closed. `status` is called every `every` seconds (0: never). */
+void rt_window_loop(int every, void (*status)(void)) {
     Uint64 last = SDL_GetTicks();
     for (;;) {
         SDL_Event e;
@@ -302,9 +289,7 @@ _Noreturn void rt_window_loop(int every, void (*status)(void)) {
             switch (e.type) {
             case SDL_EVENT_QUIT:   /* (the close button, Cmd+Q) */
                 fprintf(stderr, "[gfx] window closed\n");
-                { void perf_session_clean_exit(void), gfx_closing(void); perf_session_clean_exit(); gfx_closing(); }   /* (as gpu_menu.c's Quit: a clean end, and what Metal has compiled is noted) */
-                upnp_remove_bounded();   /* (ExitProcess runs no atexit handlers: as svcExitProcess does) */
-                ExitProcess(0);
+                return;
             case SDL_EVENT_WINDOW_FOCUS_GAINED: focused = 1; break;
             case SDL_EVENT_WINDOW_FOCUS_LOST: focused = 0; show_pointer(); break;
             case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:

@@ -17,6 +17,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "core/exit.h"
 #include "core/host.h"
 #include "gfx/common/gpu.h"   /* (gpu_memory_unmapping) */
 #include "cpu/fp_mode.h"   /* (fp_look) */
@@ -30,11 +31,7 @@
 #include <unistd.h>         /* (geteuid) */
 #endif
 #undef R_OK   /* (unistd.h's access() flag: here R_OK is the kernel's result code, below) */
-void perf_session_clean_exit(void);   /* (debug_perf_session.c: svcExitProcess is a clean end) */
 
-#ifdef __APPLE__
-void rt_upnp_remove(void);   /* (linux/upnp.c: the netplay relay's port mapping, if it made one) */
-#endif
 
 enum { R_OK = 0, R_TIMEOUT = 0xEA01, R_CANCELLED = 0xEC01, R_INVALID_HANDLE = 0xE401, R_INVALID_STATE = 0xFA01,
        R_INVALID_ADDRESS = 0xCC01, R_INVALID_ENUM = 0xF001, R_OUT_OF_MEMORY = 0xD001, R_INVALID_PRIORITY = 0xE001,
@@ -1744,11 +1741,7 @@ static void system_call(Cpu *c, u32 n) {
         if (x[2] == 4 && x[1])   /* the info is a failed result */
             rt_fatal("the guest aborted on result %#x (module %u, description %u)", ld32(x[1]), ld32(x[1]) & 0x1FF, (ld32(x[1]) >> 9) & 0x1FFF);
         rt_fatal("the guest called svcBreak (reason %#llx, info %#llx, size %#llx)", x[0], x[1], x[2]);
-#ifdef __APPLE__   /* (not exit(): atexit handlers and C++ destructors under the threads still running - Metal's, AppKit's - can crash on the way out) */
-    case 0x07: fprintf(stderr, "guest process exited\n"); kernel_thread_line("end"); perf_session_clean_exit(); rt_upnp_remove(); ExitProcess(0);
-#else
-    case 0x07: fprintf(stderr, "guest process exited\n"); kernel_thread_line("end"); perf_session_clean_exit(); exit(0);
-#endif
+    case 0x07: fprintf(stderr, "guest process exited\n"); rt_exit(RT_EXIT_OK, "the game ended itself");
     case 0x0A: exit_thread(me);
     case 0x1F: {   /* ConnectToNamedPort(name) -> session handle */
         void *s = ipc_connect(P(const char, x[1]));

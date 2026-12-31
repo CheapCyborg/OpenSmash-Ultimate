@@ -15,6 +15,7 @@ typedef struct NetBackend {
     void (*ldn_send)(uint32_t dst, unsigned type, const void *data, uint32_t len);
     int (*has_peer)(uint32_t ip);
     void (*status)(char *out, size_t cap);
+    void (*closing)(void);   /* (the program ends) */
 } NetBackend;
 extern const NetBackend *net_backend_candidate, *net_backend;
 extern NetLdnSink net_backend_ldn_sink;

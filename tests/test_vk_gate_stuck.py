@@ -23,7 +23,7 @@ class GateStuckTests(unittest.TestCase):
         still = part("#define PASS_STILL_MS", "\n") + "\n" + part("typedef struct PassRound", "\n") + "\n" + part("static int pass_stuck(", "typedef struct PassText")
         gate = part("#define GATE_STILL_MS", "\n/* ---- a match's groups")
         closing = part("static void vk_closing(void) {", "\n}\n") + "\n}\n"   # (whole: the save itself is a stub)
-        trial = part("#define TRIAL_STRIKES", "static int trial_count(") + part("static int trial_count(", "#ifndef _WIN32\nvoid vk_window_closed")
+        trial = part("#define TRIAL_STRIKES", "static int trial_count(") + part("static int trial_count(", "void vk_trial_closed(void)")
         harness = r"""
 #include <windows.h>
 #include <stdio.h>

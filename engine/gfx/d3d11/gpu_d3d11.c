@@ -12,6 +12,7 @@
 
 #include "diag/debug_profile.h"
 #include "gfx/common/display.h"
+#include "core/exit.h"
 #include "core/find_files.h"
 #include "gfx/common/gpu_aspect.h"
 #include "gfx/d3d11/gpu_d3d11.h"
@@ -474,14 +475,12 @@ static void game_lock_take(void) {
 #endif
 
 #ifdef __linux__
-/* Any exit() once the renderer runs - the game's own, or Xlib's when the X server goes (a Game Mode session closing) -
- * ends here, with the code it was given: the C++ libraries' destructors would otherwise run under DXVK's and the
- * driver's threads ("terminate called after throwing an instance of 'std::system_error'"). What the game registered
- * later (the lobby's goodbye, the router's port) has run by then; ExitProcess ends the same way. */
+/* Any exit() once the renderer runs, a library's (Xlib's when the X server goes: a Game Mode session closing), ends as every other way out
+ * does, with the code it was given: the C++ libraries' destructors would otherwise run under DXVK's and the driver's threads
+ * ("terminate called after throwing an instance of 'std::system_error'"). */
 static void exit_now(int code, void *unused) {
     (void)unused;
-    fflush(NULL);
-    _exit(code);
+    rt_exit(code, "a library ended the program");
 }
 #endif
 

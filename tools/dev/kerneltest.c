@@ -693,5 +693,6 @@ int main(int argc, char **argv) {
     return failures ? 1 : 0;
 }
 
-/* (debug_perf_session.c, not linked here: the session summary's clean end, kernel.c svcExitProcess, gpu_menu.c Quit, hle_settings.c restart) */
-void perf_session_clean_exit(void) {}
+/* (core/exit.c, not linked here: the program's one end) */
+void rt_stages_stop(const char *reason) { (void)reason; }
+_Noreturn void rt_exit(int code, const char *reason) { (void)reason; exit(code); }

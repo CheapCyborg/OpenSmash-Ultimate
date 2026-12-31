@@ -259,7 +259,7 @@ static void start(void) {
     const char *rb=getenv("SSBU_RB");
     if(rb && *rb && strcmp(rb,"0")) { detail("yuzu rooms require SSBU_RB=0 (mixed rollback is unsupported)"); goto fail; }
     if(!load_api() || Y.init()) { if(!Y.detail[0]) detail("could not initialize ENet"); goto fail; }
-    Y.initialized=1; atexit(stop); Y.thread=CreateThread(NULL,0,worker,NULL,0,NULL);
+    Y.initialized=1; Y.thread=CreateThread(NULL,0,worker,NULL,0,NULL);
     if(!Y.thread) { detail("could not start client thread"); goto fail; } return;
 fail:
     Y.terminal=1; fprintf(stderr,"[yuzu] %s\n",Y.detail);
@@ -283,7 +283,7 @@ static void status(char *out,size_t cap) {
     else snprintf(out,cap,"yuzu room: %s",Y.detail[0]?Y.detail:"starting");
     ReleaseSRWLockShared(&Y.lock);
 }
-static const NetBackend backend={selected,start,local_ip,player_name,unreachable,send_data,send_ldn,has_peer,status};
+static const NetBackend backend={selected,start,local_ip,player_name,unreachable,send_data,send_ldn,has_peer,status,stop};
 __attribute__((constructor)) static void install(void) { net_backend_candidate=&backend; }
 #else
 /* Other platforms keep native networking and explicitly report this optional mode. */

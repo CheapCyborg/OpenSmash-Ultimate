@@ -95,7 +95,6 @@ void display_fit(unsigned w, unsigned h, unsigned *x, unsigned *y, unsigned *fw,
     *y = (h - *fh) / 2;
 }
 int gfx_window_focused(void) { return 1; }
-void gfx_closing(void) {}
 static volatile LONG osk_frames;   /* (osk: a "renderer" that shows frames again, so the keyboard is the menu's) */
 int gfx_present_again(void) { return osk_frames; }
 static int renderer_saved;   /* (the Display page's Renderer row: what it saved, shown again) */
@@ -549,5 +548,6 @@ int main(int argc, char **argv) {
     exit(0);   /* (net_relay.c's exit handler: LEAVE) */
 }
 
-/* (debug_perf_session.c, not linked here: the session summary's clean end, kernel.c svcExitProcess, gpu_menu.c Quit, hle_settings.c restart) */
-void perf_session_clean_exit(void) {}
+/* (core/exit.c, not linked here: the program's one end) */
+void rt_stages_stop(const char *reason) { (void)reason; }
+_Noreturn void rt_exit(int code, const char *reason) { (void)reason; exit(code); }

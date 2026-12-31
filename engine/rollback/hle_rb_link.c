@@ -157,7 +157,7 @@ static void upnp_remove(void) {   /* (engine/net/posix/upnp.c: DeletePortMapping
     fprintf(stderr, "[rb] link: UPnP: the router's UDP port %d mapping removed (the next start replaces it)\n", upnp_port);
 }
 #endif
-/* (gpu_d3d11.c, as the window closes: the game ends with ExitProcess, which runs no atexit) */
+/* (the program ends: core/host.c, the stage "rollback link") */
 void rbl_upnp_close(void) { upnp_remove(); }
 static void upnp_report(LONG state) {
     /* (Host/Join: both addresses - friends on this network type the first, friends elsewhere the second) */
@@ -205,7 +205,6 @@ static DWORD WINAPI upnp_main(LPVOID unused) {
                 }
                 IStaticPortMapping_Release(map);
                 upnp_maps = maps;
-                atexit(upnp_remove);
                 state = upnp_unreachable(upnp_public) ? 4 : 1;
             } else {
                 state = 3;
@@ -227,7 +226,6 @@ static DWORD WINAPI upnp_main(LPVOID unused) {   /* (engine/net/posix/upnp.c: th
     LONG state = rt_upnp_add((uint16_t)upnp_port, upnp_lan, "SSBU rollback netplay", pub, sizeof pub);
     if (state == 1) {
         snprintf(upnp_public, sizeof upnp_public, "%s", pub);
-        atexit(upnp_remove);
         state = upnp_unreachable(upnp_public) ? 4 : 1;   /* (the router's own outside address sits behind another NAT: friends elsewhere can't reach this PC through it) */
     }
     InterlockedExchange(&upnp_state, state);

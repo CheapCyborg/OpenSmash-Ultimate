@@ -1,41 +1,44 @@
 # The places that end the program without rt_exit (tools/repo/exits.py), each with its reason. The list may only get shorter.
 
-core/host.c: ExitProcess x4   # from before rt_exit
-core/host.c: TerminateProcess   # from before rt_exit
-core/host.c: __fastfail   # from before rt_exit
-core/host.c: _exit x2   # from before rt_exit
-core/host.c: exit   # from before rt_exit
-cpu/macos/fiber.c: abort   # from before rt_exit
-cpu/x86_64/cpu_check.c: ExitProcess   # from before rt_exit
-cpu/x86_64/cpu_check.c: _exit x2   # from before rt_exit
-game/hle_bench.c: ExitProcess   # from before rt_exit
-game/competitive/net_nex_ranked.c: abort x5   # from before rt_exit
-game/fight_test/hle_fight_test.c: ExitProcess   # from before rt_exit
-gfx/d3d11/gpu_d3d11.c: _exit   # from before rt_exit
-gfx/d3d11/gpu_d3d11.c: on_exit   # from before rt_exit
-gfx/vk/gpu_vk.c: ExitProcess x5   # from before rt_exit
-gfx/vk/gpu_vk.c: _exit   # from before rt_exit
-gfx/vk/gpu_vk.c: on_exit   # from before rt_exit
-gfx/win32/gpu_backend.c: ExitProcess   # from before rt_exit
-gfx/win32/gpu_window.c: ExitProcess   # from before rt_exit
-input/hle_hid.c: exit x2   # from before rt_exit
-kernel/kernel.c: ExitProcess   # from before rt_exit
-kernel/kernel.c: exit   # from before rt_exit
-mods/hle_skyline.c: ExitProcess x4   # from before rt_exit
-net/net_relay.c: atexit x4   # from before rt_exit
-net/lobby/net_yuzu.c: atexit   # from before rt_exit
-net/nex/net_nex_core.c: abort x13   # from before rt_exit
-net/nex/net_nex_match.c: abort x4   # from before rt_exit
-platform/linux/window.c: ExitProcess   # from before rt_exit
-platform/macos/window.m: ExitProcess   # from before rt_exit
-platform/posix/win32.c: abort x2   # from before rt_exit
-platform/posix/win32.c: _exit   # from before rt_exit
-rollback/hle_rb_core.c: ExitProcess x3   # from before rt_exit
-rollback/hle_rb_core.c: TerminateProcess   # from before rt_exit
-rollback/hle_rb_link.c: atexit x2   # from before rt_exit
-sdk/hle_fs.c: TerminateProcess   # from before rt_exit
-sdk/hle_fs.c: _exit   # from before rt_exit
-sdk/hle_settings.c: ExitProcess   # from before rt_exit
-sdk/hle_settings.c: POSIX_SPAWN_SETEXEC   # from before rt_exit
-sdk/hle_settings.c: execv   # from before rt_exit
-ui/gpu_menu.c: ExitProcess   # from before rt_exit
+# rt_exit itself
+core/exit.c: ExitProcess                    # the one end
+platform/posix/win32.c: _exit               # what ExitProcess is on Linux and macOS
+
+# A crash: the memory, the heap and the locks may be broken, so the report is written and nothing else runs
+core/host.c: ExitProcess                    # Windows: the crash report is written
+core/host.c: TerminateProcess               # Windows: a second crash, and the first one's report has not come to an end in 90 s
+core/host.c: _exit x2                       # Linux, macOS: the crash report is written; a crash inside it
+core/host.c: __fastfail                     # a C function was given a broken argument: Windows' own end for that, with its event
+platform/posix/win32.c: abort x2            # Linux: a fiber came back from its last function; a processor the layer has no context switch for
+cpu/macos/fiber.c: abort                    # macOS: a fiber came back from its last function
+
+# Before main: nothing has started, and the program may not even run its own code
+cpu/x86_64/cpu_check.c: ExitProcess         # Windows: the processor lacks what the program is compiled for
+cpu/x86_64/cpu_check.c: _exit x2            # Linux: the same
+
+# Another program in the place of this one: the stages are stopped first (rt_stages_stop)
+sdk/hle_settings.c: execv                   # Linux: the game starts itself again
+sdk/hle_settings.c: POSIX_SPAWN_SETEXEC     # macOS: the same
+
+# A library that ends the program by itself (Xlib when the X server goes): caught here, and handed to rt_exit
+gfx/d3d11/gpu_d3d11.c: on_exit              # Linux with DXVK
+gfx/vk/gpu_vk.c: on_exit                    # Linux with Vulkan
+
+# Tests that play a crash or a game that vanishes: a clean end would test nothing
+gfx/vk/gpu_vk.c: ExitProcess                # SSBU_VK_TEST_CRASH
+rollback/hle_rb_core.c: TerminateProcess    # SSBU_TEST_QUIT_AT_END, Windows
+rollback/hle_rb_core.c: ExitProcess x3      # the same, Linux and macOS; and two that are to become rt_exit
+sdk/hle_fs.c: TerminateProcess              # SSBU_FS_CRASH_AT, in tools/dev/fstest.c alone
+sdk/hle_fs.c: _exit                         # the same, Linux and macOS
+
+# Out of memory in the online session's code
+game/competitive/net_nex_ranked.c: abort x5 # to become rt_fatal
+net/nex/net_nex_core.c: abort x13           # to become rt_fatal
+net/nex/net_nex_match.c: abort x4           # to become rt_fatal
+
+# Tools and tests: to become rt_exit
+game/hle_bench.c: ExitProcess               # the benchmark's end
+game/fight_test/hle_fight_test.c: ExitProcess   # SSBU_DEBUG_END
+gfx/win32/gpu_backend.c: ExitProcess        # the shader pass with Direct3D 11
+input/hle_hid.c: exit x2                    # SSBU_SEQ cannot be read
+mods/hle_skyline.c: ExitProcess x4          # the plugins' check

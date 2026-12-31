@@ -67,6 +67,7 @@
 #include "gfx/vk/gpu_vulkan.h"
 #include "gfx/win32/gpu_watch.h"
 #include "gfx/win32/gpu_window.h"
+#include "core/exit.h"
 #include "core/cpu_count.h"
 #include "diag/debug_profile.h"
 #include "ui/gpu_menu.h"
@@ -6710,8 +6711,7 @@ static void pass_give_up(void) {
         load_safe_over();
         fprintf(stderr, "[vulkan] warm only: ready, %u given up: the graphics driver stops at them each time\n", nguilty);
     } else fprintf(stderr, "[vulkan] warm only: the graphics driver stops each time, %u of the %u listed are not done, %u found to leave out\n", left, warm_nrecords, nguilty);
-    fflush(stderr);
-    ExitProcess(ready ? 0 : PASS_GAVE_UP);
+    rt_exit(ready ? 0 : PASS_GAVE_UP, "the shader pass leaves out what the driver stops at");
 }
 /* (warm_start, before the threads) */
 static void suspects_open(void) {
@@ -6724,7 +6724,7 @@ static void suspects_open(void) {
     if (clean) memset(was, 0, sizeof *was);
     if (pass && !at_driver) {   /* (without it a crash would come again for ever) */
         fprintf(stderr, "[vulkan] warm only: nothing can be noted in the shader folder\n");
-        ExitProcess(PASS_GAVE_UP);
+        rt_exit(PASS_GAVE_UP, "the shader pass cannot keep notes");
     }
     u32 busy = 0;
     u64 last = 0;
@@ -7443,8 +7443,7 @@ static void vk_warm_only_run(void) {
     at_driver_over();
     if (at_driver && !stopped && !pass_again) at_driver->magic = 0;   /* (all done: the next pass begins anew) */
     fprintf(stderr, "[vulkan] warm only, new: %ld\n", (long)done_new);
-    fflush(stderr);
-    ExitProcess(stopped ? 3 : pass_again ? PASS_AGAIN : 0);
+    rt_exit(stopped ? 3 : pass_again ? PASS_AGAIN : 0, stopped ? "the shader pass stopped: a game was started" : pass_again ? "the shader pass wants a new process" : "the shader pass is done");
 }
 /* (gpu_backend.c, the back end just started) The windowless pass needs the graphics card and the list, not the game: it is
  * run here and the process ends, without the game's start-up beside it. */
@@ -7877,7 +7876,7 @@ static void warm_start(void) {
 #ifdef __linux__
     if (vk_warm_only()) {   /* (it goes with whoever started it, as Windows' job objects do) */
         prctl(PR_SET_PDEATHSIG, SIGKILL);
-        if (getppid() == 1) ExitProcess(3);
+        if (getppid() == 1) rt_exit(3, "whoever started the shader pass is gone");
     }
 #endif
     if (pass_apart()) {   /* (its own on every system, and not counted: how often it is started again is the tool's to say) */
@@ -10364,6 +10363,10 @@ static void pc_session_told(void) {
  * for the first's save, which ExitProcess would otherwise cut: up to 90 s, as the first itself may wait 60 s for the cache to come back,
  * 15 s for a save under way and 10 s for a pipeline before it writes. The line it begins with tells the launcher to wait longer too. SSBU_VK_CACHE_QUIT=0: as before. */
 static void vk_closing(void) {
+#ifndef _WIN32
+    prep_child_stop();
+#endif
+    if (vk_warm_only()) return;   /* (the pass saves by itself, and is no game that closes) */
     static volatile LONG stood = -1;   /* (read once, before warm_stopped lets the threads and the gate go on; a second close finds the first's) */
     InterlockedCompareExchange(&stood, gate_still, -1);
     trial_closed();   /* (first: a save may be cut off) */
@@ -10747,16 +10750,13 @@ static void trial_closed(void) {
     ReleaseSRWLockExclusive(&trial_lock);
 }
 
+void vk_trial_closed(void) { trial_closed(); }   /* (core/host.c: also before a renderer is chosen) */
 #ifndef _WIN32
-void vk_window_closed(void) {   /* (linux/window.c) */
-    trial_closed();
-    if (gfx_backend.closing == vk_closing) gfx_closing();   /* (as gpu_window.c's WM_CLOSE: the pipelines saved, and no warm start that seems to have died) */
-}
+/* Any exit() once the renderer runs - Xlib's when the X server goes (a Game Mode session closing) - ends as every other way out does, with
+ * the code it was given: the C++ libraries' destructors would otherwise run under the driver's threads. */
 static void exit_now(int code, void *unused) {
     (void)unused;
-    prep_child_stop();
-    fflush(NULL);
-    _exit(code);
+    rt_exit(code, "a library ended the program");
 }
 #endif
 static const GfxBackend *start_backend(char *why, size_t size, int automatic);
@@ -11137,6 +11137,7 @@ int vk_present_again(void) {
 
 #include "gfx/common/gpu_backend.h"   /* (ShaderPrep) */
 
+void vk_trial_closed(void) {}
 int vk_present_again(void) { return 0; }
 volatile int gfx_shader_prep_asks;
 void gfx_shader_prep(ShaderPrep *out) { memset(out, 0, sizeof *out); out->left_s = -1; }

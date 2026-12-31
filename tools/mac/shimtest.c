@@ -1302,7 +1302,9 @@ u64 rt_guest_copy(const void *data, size_t size);
 DWORD kernel_lock_owner(void);
 
 /* what the rest of the runtime would give the loader and kernel */
-void perf_session_clean_exit(void) {}   /* (debug_perf_session.c: kernel.c's svcExitProcess, a clean end) */
+/* (core/exit.c, not linked here: the program's one end) */
+void rt_stages_stop(const char *reason) { (void)reason; }
+_Noreturn void rt_exit(int code, const char *reason) { (void)reason; exit(code); }
 u64 gpu_stat_batches, gpu_stat_lists, gpu_stat_draws, gpu_stat_dispatches, gfx_stat_dispatched, gfx_stat_residents, gfx_stat_residents_retired, gfx_stat_clears,
     gfx_stat_drawn, gfx_stat_skipped, gfx_stat_shaders, gfx_stat_shader_failures, gfx_stat_textures, gfx_stat_unpacked, gfx_stat_watch_us,
     gfx_skip_shader, gfx_skip_topology, gfx_skip_target, gfx_stat_unmap_dropped;
@@ -1333,7 +1335,7 @@ void *ipc_connect(const char *port) { return !strcmp(port, "sm:") ? (void *)&che
 u32 ipc_request(Cpu *c, void *session, u64 message, u64 size) { (void)c; (void)session; (void)message; (void)size; return 0; }
 void ipc_close(void *session) { (void)session; }
 int rt_window_init(void) { return 0; }
-_Noreturn void rt_window_loop(int every, void (*status)(void)) { (void)every; (void)status; for (;;) Sleep(1000); }
+void rt_window_loop(int every, void (*status)(void)) { (void)every; (void)status; for (;;) Sleep(1000); }
 /* (PR #54's: Skyline plugins, nn::ro's lists, Discord, the mods' switch - none here) */
 GuestFn *rt_detour_entry(GuestFn *body, GuestFn *hook, int allow_new, u32 room) { (void)body; (void)hook; (void)allow_new; (void)room; return NULL; }
 u64 rt_moved_in_13_0_5(u64 at) { return at; }

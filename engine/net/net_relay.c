@@ -846,10 +846,13 @@ static void lan_address(void) {
 static u16 upnp_port;   /* the port mapped (one at most: a hosted room's relay, or the client's in a lobby) */
 #ifdef _WIN32
 static void upnp_close(void) {
-    if (!upnp_mappings) return;
+    IStaticPortMappingCollection *maps = InterlockedExchangePointer((void *volatile *)&upnp_mappings, NULL);   /* (once) */
+    if (!maps) return;
+    CoInitializeEx(NULL, COINIT_MULTITHREADED);   /* (any thread may close) */
     BSTR udp = SysAllocString(L"UDP");
-    IStaticPortMappingCollection_Remove(upnp_mappings, upnp_port, udp);
+    IStaticPortMappingCollection_Remove(maps, upnp_port, udp);
     SysFreeString(udp);
+    IStaticPortMappingCollection_Release(maps);
 }
 #else
 /* (linux/upnp.c: the router's port mapping through SSDP and SOAP, as Windows' UPnP NAT API does) */
@@ -859,11 +862,11 @@ static void upnp_close(void) { rt_upnp_remove(); }
 #endif
 
 /* UDP port p of this PC (lan_ip) the same port outside, through the router's UPnP: 1 open (pub: the
- * router's outside address), 2 no UPnP router, 3 refused. Taken back at exit. */
+ * router's outside address), 2 no UPnP router, 3 refused. Taken back as the program ends (net_closing). */
 static LONG upnp_add(u16 p, const char *what, char *pub, size_t n) {
 #ifndef _WIN32
     LONG state = rt_upnp_add(p, lan_ip, what, pub, n);
-    if (state == 1) { upnp_port = p; atexit(upnp_close); }
+    if (state == 1) upnp_port = p;
     return state;
 #else
     CoInitializeEx(NULL, COINIT_MULTITHREADED);
@@ -887,7 +890,6 @@ static LONG upnp_add(u16 p, const char *what, char *pub, size_t n) {
                 IStaticPortMapping_Release(map);
                 upnp_mappings = maps;
                 upnp_port = p;
-                atexit(upnp_close);
                 state = 1;
             } else {
                 state = 3;
@@ -1973,7 +1975,6 @@ static DWORD WINAPI map_thread(LPVOID unused) {
         InterlockedExchange(&map_port, ext);
         InterlockedExchange(&map_state, 2);
         InterlockedExchange(&sim_upnp, 1);   /* (tests: the simulated router forwards the port now) */
-        atexit(map_close);
         fprintf(stderr, "[net] %s: the router forwards outside UDP port %u to this game's port %u: direct paths even where it changes ports\n",
                 map_how, ext, lp);
     } else {
@@ -3202,6 +3203,14 @@ static void leave(void) {
     send_udp(client_sock, p, sizeof p, &relay_at);
 }
 
+/* The program ends (core/host.c, the stage "lobby"): the others told, the router's ports given back. Nothing when nothing was started. */
+void net_closing(void) {
+    if (net_backend && net_backend->closing) net_backend->closing();
+    leave();
+    map_close();
+    upnp_close();   /* (a hosted room's) */
+}
+
 /* Started on first use (the overlay asks every frame), once Winsock is up. */
 static void start(void) {
     static INIT_ONCE once = INIT_ONCE_STATIC_INIT;
@@ -3246,10 +3255,7 @@ static void start(void) {
             }
         }
         client_sock = client_socket();
-        if (client_sock != INVALID_SOCKET) {
-            CloseHandle(CreateThread(NULL, 0, client_thread, NULL, 0, NULL));
-            atexit(leave);
-        }
+        if (client_sock != INVALID_SOCKET) CloseHandle(CreateThread(NULL, 0, client_thread, NULL, 0, NULL));
     }
     InitOnceComplete(&once, 0, NULL);
 }

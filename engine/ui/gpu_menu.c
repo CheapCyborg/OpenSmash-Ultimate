@@ -24,6 +24,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "core/exit.h"
 #include "core/host.h"
 #include "core/config_folder.h"
 #include "gfx/common/display.h"
@@ -3978,10 +3979,7 @@ static int wait_buttons(int id[3])
 static void quit_now(void)
 {
     fprintf(stderr, "[menu] quit\n");
-    { void perf_session_clean_exit(void); perf_session_clean_exit(); }   /* (a clean end: debug_perf_session.c) */
-    gfx_closing();
-    fflush(stderr);
-    ExitProcess(0);
+    rt_exit(RT_EXIT_OK, "the player quit from the menu");
 }
 
 int menu_shader_wait(const ShaderPrep *p)

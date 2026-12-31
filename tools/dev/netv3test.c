@@ -27,7 +27,7 @@
  *   status                "status TEXT" (net_status, its lines on one)
  *   lan SECS STATE        LAN discovery: net_lan until in that state (-1: at once): "lan STATE ROOMS OTHERS ROOM", ROOM
  *                         the room this game joins (or hosts)
- *   quit                  ends (net_relay.c's exit handler sends LEAVE)
+ *   quit                  ends (net_closing sends LEAVE)
  * Anything else: "error". */
 #include "../../engine/net/net_relay.c"
 #include "../../engine/net/lobby/net_region.c"   /* (the server region: net_relay.c asks it for the official lobby) */
@@ -248,5 +248,6 @@ int main(void) {
         else say("error");
     }
     fflush(stdout);
-    exit(0);   /* (net_relay.c's exit handler: LEAVE) */
+    net_closing();   /* (as the program's end does: LEAVE) */
+    exit(0);
 }

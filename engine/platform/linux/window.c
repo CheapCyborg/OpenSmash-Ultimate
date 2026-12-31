@@ -239,10 +239,7 @@ int rt_window_init(void) {
     return 1;
 }
 
-/* Runs on the main thread for good. `status` is called every `every` seconds (0: never). */
-#if defined(__linux__) && defined(SSBU_HAVE_VULKAN)
-void vk_window_closed(void);   /* gpu_vk.c */
-#endif
+/* Runs on the main thread until the window is closed. `status` is called every `every` seconds (0: never). */
 void rt_window_loop(int every, void (*status)(void)) {
     Uint64 last = SDL_GetTicks64();
     for (;;) {
@@ -256,11 +253,7 @@ void rt_window_loop(int every, void (*status)(void)) {
             switch (e.type) {
             case SDL_QUIT:
                 fprintf(stderr, "[gfx] window closed\n");
-                { void perf_session_clean_exit(void); perf_session_clean_exit(); }   /* (as gpu_menu.c's Quit: a clean end; vk_window_closed calls gfx_closing) */
-#if defined(__linux__) && defined(SSBU_HAVE_VULKAN)
-                vk_window_closed();
-#endif
-                ExitProcess(0);
+                return;
             case SDL_WINDOWEVENT:
                 if (e.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) focused = 1;
                 if (e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) focused = 0;

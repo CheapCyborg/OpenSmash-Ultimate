@@ -259,7 +259,9 @@ class LauncherIniTests(unittest.TestCase):
 
 DRIVER = r'''
 #include "%s"
-void perf_session_clean_exit(void) {}   /* (debug_perf_session.c, not linked here: hle_settings.c restart) */
+/* (core/exit.c, not linked here: the program's one end) */
+void rt_stages_stop(const char *reason) { (void)reason; }
+_Noreturn void rt_exit(int code, const char *reason) { (void)reason; exit(code); }
 /* driver <file> then edits: ini <section|-> <key> <value|-> | line <text>; "-" is NULL */
 int main(int argc, char **argv) {
     for (int i = 2; i < argc;) {
