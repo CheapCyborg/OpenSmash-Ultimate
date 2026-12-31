@@ -11,10 +11,8 @@ The program is not started (tools/mac/boottest/boottest.py starts it on a Mac), 
 --game-dll, to load its library (below). SSBU_ISA chooses the instruction set on Windows and
 Linux, as for a player's build (tools/isa.py).
 
-Then every runtime source must be in the program, by its link's list of objects, unless LEFT_OUT
-(below) says why it is not, and no source may be where no build looks for one (only the top of
-runtime/, runtime/linux and runtime/macos): a file left out of a build's list, or moved into a
-subfolder, fails the check rather than dropping out of the program unseen.
+Then the program must have exactly the sources tools/source_inventory.py gives this system, by its
+link's list of objects: one a build left out fails the check rather than dropping out unseen.
 
 With --game-dll the build is build_game.py --game-dll's: the program is the runtime alone and the
 game's modules are a library of their own, which it loads (tools/game_dll.py). Then the program
@@ -34,7 +32,7 @@ The tools are a player's: on Windows clang-cl (tools/cc.py finds it) and SDL3 in
 there; on Linux install-opensmash.sh's packages and deps/linux-toolchain; on macOS the Command
 Line Tools and SDL3.framework in deps/SDL3 (SSBU_SDL3_DIR names another folder).
 Exit status: 0 the program linked with every source (and with --game-dll loaded the library), 1 a
-step failed (its output says why), a source is missing or misplaced, or the library is wrong, 2 a
+step failed (its output says why), a source is missing, or the library is wrong, 2 a
 wrong argument."""
 import importlib.util
 import os
@@ -47,40 +45,11 @@ TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO = os.path.dirname(TOOLS)
 sys.path.insert(0, TOOLS)
 import game_dll  # noqa: E402
-RUNTIME = os.path.join(REPO, "runtime")
+import source_inventory  # noqa: E402
+RUNTIME = source_inventory.ENGINE
 BOOTTEST = os.path.join(TOOLS, "mac", "boottest", "boottest.py")
 MODULES = ("main", "subsdk0", "sdk")
 TREE = os.path.join(tempfile.gettempdir(), "opensmash-runtime-check")
-SOURCES = (".c", ".m", ".mm", ".cpp", ".S")
-# The platform layers, each a folder of runtime/: Linux's program is built with runtime/linux, macOS's
-# with runtime/macos and parts of runtime/linux; Windows' layer is in runtime/ itself. The builds take
-# sources from these folders and the top of runtime/, none from a subfolder of them.
-FOLDERS = ("linux", "macos")
-PLATFORMS = {"windows": (), "linux": ("linux",), "macos": ("linux", "macos")}
-
-# The sources (paths in runtime/) each system's program is built without on purpose, and why. Any other
-# source at the top of runtime/ or in that system's PLATFORMS that its program has no object of fails
-# the check, and so does one listed here that it has, or that is gone.
-TESTS = {"difftest.c": "the lifter's differential test: tools/dev/difftest.py builds it with the instructions' C",
-         "functest.c": "the whole-function test: tools/dev/functest.py builds it with functions lifted from the game",
-         "smoke.c": "a first end-to-end test: tools/dev/smoke.ps1 builds it with a function from the game"}
-LEFT_OUT = {
-    "windows": TESTS,
-    "linux": {**TESTS,
-              "debug_profile.c": "Windows' profiler: linux/profile.c is Linux's"},
-    "macos": {**TESTS,
-              "cpu_check.c": "the x86-64 processor check (CPUID): the Mac program is arm64",
-              "debug_profile.c": "Windows' profiler: macos/profile.c is macOS's",
-              "gpu_backend.c": "the back ends' table (Direct3D 11, Vulkan): macos/gpu_metal.m is macOS's only one",
-              "gpu_d3d11.c": "the Direct3D 11 renderer: macos/gpu_metal.m is macOS's",
-              "gpu_watch.c": "the write watch's stamps: macos/gpu_metal.m keeps its own",
-              "gpu_window.c": "the Win32 / SDL2 window: macos/window.m is macOS's",
-              "gpu_overlay.c": "the overlay, drawn with Direct3D 11: macos/gpu_metal_overlay.m is macOS's",
-              "linux/d3dcompile_vkd3d.c": "D3DCompile through vkd3d-shader, for DXVK: the Metal renderer takes no DXBC",
-              "linux/power_profile.c": "the desktop's power profile, over Linux's system bus",
-              "linux/profile.c": "Linux's profiler: macos/profile.c is macOS's",
-              "linux/window.c": "Linux's SDL2 window: macos/window.m is macOS's"},
-}
 
 
 def arg(argv, name, default=None):
@@ -162,22 +131,8 @@ def linked(objects, rt):
 
 
 def runtime_sources(runtime):
-    """Every source file under runtime/ (SOURCES), as its path in runtime/ with /, in order."""
-    found = []
-    for folder, dirs, files in os.walk(runtime):
-        dirs.sort()
-        rel = os.path.relpath(folder, runtime).replace(os.sep, "/")
-        found += [n if rel == "." else f"{rel}/{n}" for n in sorted(files) if n.endswith(SOURCES) and not n.startswith("._")]
-    return found
-
-
-def misplaced(sources):
-    """The sources in a folder no build takes sources from: neither the top of runtime/ nor FOLDERS."""
-    return [rel for rel in sources if rel.rpartition("/")[0] not in ("",) + FOLDERS]
-
-
-MISPLACED = ("the builds take the runtime's sources only from the top of runtime/, runtime/linux and runtime/macos: "
-             "no program has it")
+    """Every source file in the runtime's folder, as its path there with /, in order."""
+    return source_inventory.files(runtime, source_inventory.SOURCES)
 
 
 def runtime_keys(rel, host):
@@ -190,23 +145,20 @@ def runtime_keys(rel, host):
 
 def source_problems(runtime, host, have):
     """What is wrong with the program's runtime sources, in words ([]: nothing). have: linked's, of its
-    link list. A source misplaced; one at the top of runtime/ or in this system's PLATFORMS that the
-    program has no object of, unless LEFT_OUT lists it; one LEFT_OUT lists that it has, or that is gone."""
-    sources, left_out = runtime_sources(runtime), LEFT_OUT[host]
-    problems = [f"runtime/{rel}: {MISPLACED}" for rel in misplaced(sources)]
-    for rel in sources:
-        folder = rel.rpartition("/")[0]
-        if folder and folder not in PLATFORMS[host]:
-            continue   # (another system's platform layer, or misplaced)
-        has = bool(runtime_keys(rel, host) & have)
-        if rel in left_out and has:
-            problems.append(f"runtime/{rel}: in the {host} program, though LEFT_OUT says it is left out ({left_out[rel]}): "
-                            "take it off LEFT_OUT")
-        elif rel not in left_out and not has:
-            problems.append(f"runtime/{rel}: not in the {host} program: add it to the build's runtime sources, or to LEFT_OUT "
-                            "in tools/dev/runtime_compile_check.py with why")
-    problems += [f"runtime/{rel}: in LEFT_OUT for {host}, but there is no such file: take it off LEFT_OUT"
-                 for rel in sorted(set(left_out) - set(sources))]
+    link list. A source tools/source_inventory.py gives this system that the program has no object of, one it
+    does not give it that the program has, and one LEFT_OUT lists that is gone."""
+    every, mine = runtime_sources(runtime), source_inventory.sources(runtime, host)
+    keys = {rel: runtime_keys(rel, host) for rel in every}
+    wanted = set().union(*(keys[rel] for rel in mine)) if mine else set()
+    problems = []
+    for rel in every:
+        if rel in mine and not keys[rel] & have:
+            problems.append(f"{rel}: not in the {host} program, though tools/source_inventory.py says it is: the build lists "
+                            "its sources some other way, or dropped it")
+        elif rel not in mine and (keys[rel] - wanted) & have:   # (one name in two folders: the other's object)
+            problems.append(f"{rel}: in the {host} program, though tools/source_inventory.py says it is not")
+    problems += [f"{rel}: in LEFT_OUT for {host}, but there is no such file: take it off tools/source_inventory.py"
+                 for rel in sorted(set(source_inventory.LEFT_OUT[host]) - set(every))]
     return problems
 
 
@@ -219,7 +171,7 @@ def library_problems(runtime, tree, host, program_objects, library_objects):
                 "are the library's" for o in program_objects
                 if not inside(o, rt) and not o.lower().endswith(".res")]   # (.res: the program's manifest, tools/cc.py)
     have = linked(library_objects, rt)
-    problems += [f"the game's library has runtime/{rel}'s object: it is linked without the runtime's (tools/game_dll.py)"
+    problems += [f"the game's library has {rel}'s object: it is linked without the runtime's (tools/game_dll.py)"
                  for rel in runtime_sources(runtime) if runtime_keys(rel, host) & have]
     for m in MODULES:
         folder = module_folder(tree, host, m)
@@ -286,8 +238,6 @@ def main(argv=None, run=subprocess.run, host=None):
     if same_path(tree, REPO):
         print(f"--tree {tree}: this checkout, whose build/ is the real game's: name another folder")
         return 2
-    for rel in misplaced(runtime_sources(RUNTIME)):   # (said now too: its build may stop for want of it)
-        print(f"runtime/{rel}: {MISPLACED}", flush=True)
     print(f"the made-up game (tools/mac/boottest's modules) in {tree}", flush=True)
     make_tree(tree)
     if host == "windows":
@@ -333,11 +283,10 @@ def main(argv=None, run=subprocess.run, host=None):
         lines = [f"{host}, {built_for(tree, host)}, --game-dll: the runtime compiled and linked into {os.path.basename(exe)} "
                  f"({os.path.getsize(exe) / 1048576:,.1f} MB) and the made-up game into {os.path.basename(lib)} "
                  f"({os.path.getsize(lib) / 1048576:,.1f} MB) in {seconds:,.0f} s, which the program loaded "
-                 f"({loaded.rsplit(': ', 1)[-1]}), every source in it but those left out on purpose: {', '.join(LEFT_OUT[host])}"]
+                 f"({loaded.rsplit(': ', 1)[-1]}), every source in it"]
     else:
         lines = [f"{host}, {built_for(tree, host)}: the runtime compiled and linked into {os.path.basename(exe)} "
-                 f"({os.path.getsize(exe) / 1048576:,.1f} MB) in {seconds:,.0f} s, every source in it but those left out "
-                 f"on purpose: {', '.join(LEFT_OUT[host])}"]
+                 f"({os.path.getsize(exe) / 1048576:,.1f} MB) in {seconds:,.0f} s, every source in it"]
     print("\n" + "\n".join(lines))
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:   # (the job's page on GitHub)

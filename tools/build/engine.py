@@ -1,6 +1,6 @@
 """The engine: the program that loads the game library (`dev build`). One Ninja file, written here for this system.
 
-The sources are tools/source_inventory.py's: every source under runtime/, in any folder, unless it is another system's or
+The sources are tools/source_inventory.py's: every source in the engine's folder, whatever folder of it, unless it is another system's or
 left out there with its reason; an object keeps its source's path. The build holds nothing of the game: it needs no game
 files, and the library is put beside the program when there is one (tools/build/game.py makes it).
 
@@ -18,8 +18,10 @@ import time
 
 from . import identity, ninja, toolchain, workspace
 
+import source_inventory
+
 ROOT = workspace.ROOT
-RUNTIME = os.path.join(ROOT, "runtime")
+RUNTIME = source_inventory.ENGINE
 CONFIGS = ("dev", "release")
 PROGRAM = {"windows": "ssbu.exe", "linux": "ssbu", "macos": "ssbu"}
 
@@ -45,7 +47,6 @@ def load(name, file, argv):
 def generated(isa):
     """The engine's generated sources: {name: text}."""
     import game_dll
-    import source_inventory
     names = source_inventory.game_functions(RUNTIME)[0]
     return {"hle_table.c": '#include "host.h"\n\n' + "".join(f"GuestFn hle_{n};\n" for n in names)
             + "const HleEntry hle_table[] = {\n" + "".join(f'    {{"{n}", hle_{n}}},\n' for n in names)
@@ -192,7 +193,6 @@ def place(src, dst):
 
 def write(target, out):
     """build.ninja: (the file, the program)."""
-    import source_inventory as inventory
     file = ninja.File(out, target.suffix == ".obj")
     gen, obj = os.path.join(out, "gen"), os.path.join(out, "obj")
     program = os.path.join(out, PROGRAM[workspace.SYSTEM])
@@ -202,9 +202,9 @@ def write(target, out):
         made = os.path.join(obj, *rel.split("/"))
         file.compile(src, made, target.command(src, made, opt, own, more), name)
         objects.append(made)
-    rels = inventory.sources(RUNTIME, workspace.SYSTEM)
-    for rel, made in inventory.objects(rels, target.suffix).items():
-        compile_(os.path.join(RUNTIME, *rel.split("/")), made, "/O2" if file.msvc else "-O2", rel, rel in inventory.OWN_FLAGS)
+    rels = source_inventory.sources(RUNTIME, workspace.SYSTEM)
+    for rel, made in source_inventory.objects(rels, target.suffix).items():
+        compile_(os.path.join(RUNTIME, *rel.split("/")), made, "/O2" if file.msvc else "-O2", rel, rel in source_inventory.OWN_FLAGS)
     for src, more in target.outside():
         base = os.path.basename(src)
         compile_(src, "_outside/" + base[:-2] + target.suffix, "/O2" if file.msvc else "-O2", os.path.relpath(src, ROOT).replace(os.sep, "/"), more=more)

@@ -1,6 +1,6 @@
 /* The runtime/game split: a build given --game-dll (tools/game_dll.py) links the game's modules
  * (main, subsdk0, sdk and the NROs, as tools/recomp.py writes their C) into a library of their
- * own, which the runtime program loads at start (runtime/host.c), instead of linking both into
+ * own, which the runtime program loads at start (host.c), instead of linking both into
  * one program. So the runtime can be built once, and a player's PC compiles and links only the
  * game.
  *

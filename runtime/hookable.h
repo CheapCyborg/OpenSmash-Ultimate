@@ -40,7 +40,7 @@ void rt_hook_add(RtHook *h);   /* (at start-up, from each slot's constructor) */
 #define RT_HOOKABLE __attribute__((noinline))
 #endif
 
-/* ---- for hooks (runtime/hle_hooks.c) ---- */
+/* ---- for hooks (hle_hooks.c) ---- */
 RtHook *rt_hook_list(void);                 /* every hookable function in the program */
 GuestFn **rt_hook_slot(u64 guest_addr);     /* its slot, or NULL: no hookable function starts there */
 GuestFn *rt_hook_body(u64 guest_addr);      /* the function itself, or NULL */

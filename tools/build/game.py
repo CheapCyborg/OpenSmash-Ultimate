@@ -16,8 +16,10 @@ import sys
 
 from . import identity, workspace
 
+import source_inventory
+
 ROOT = workspace.ROOT
-RUNTIME = os.path.join(ROOT, "runtime")
+RUNTIME = source_inventory.ENGINE
 MODULES = ("main", "subsdk0", "sdk")
 LIBRARY = {"windows": "ssbu_game.dll", "linux": "ssbu_game.so", "macos": "ssbu_game.dylib"}[workspace.SYSTEM]
 

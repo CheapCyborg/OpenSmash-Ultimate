@@ -45,7 +45,7 @@ def stub_toolchain(runtime=ROOT / 'runtime', sdl3_dir=ROOT / 'deps' / 'SDL3'):
     tc.TARGET = ['-arch', 'arm64', '-mmacosx-version-min=14.0', '-isysroot', '/sdk']
     tc.CFLAGS = tc.TARGET + ['-mcpu=apple-m1', '-ffp-contract=off', '-w']
     tc.CXXFLAGS = ['-x', 'c++', '-std=gnu++20', '-fexceptions']
-    tc.MIN_MACOS, tc.REPO, tc.RUNTIME = '14.0', str(ROOT), str(runtime)
+    tc.MIN_MACOS, tc.REPO, tc.RUNTIME, tc.INTERFACE = '14.0', str(ROOT), str(runtime), str(runtime)
     tc.SDL3_DIR, tc.SDL3_FRAMEWORK = str(sdl3_dir), str(Path(sdl3_dir) / 'SDL3.framework')
     tc.compile_each = lambda jobs, n=16, extra=(): []
     tc.run = lambda cmd: (0, '')
@@ -271,7 +271,7 @@ class BuildMacTests(unittest.TestCase):
         runtime = self.top / 'runtime'
         for n in ('recomp.h', 'module.h', 'hookable.h'):
             write(runtime / n, '#pragma once\n')
-        self.ns['RUNTIME'] = str(runtime)
+        self.ns['INTERFACE'] = str(runtime)
         main = self.tree / 'build' / 'main'
         write(main / 'g0000.c', '#include "recomp.h"\n#include "hookable.h"\nvoid f(void) {}\n')
         self.compile(self.ns['game_jobs']())   # (objects an hour from now)
@@ -287,7 +287,7 @@ class BuildMacTests(unittest.TestCase):
         runtime = self.top / 'runtime'
         for n in ('recomp.h', 'module.h', 'hookable.h'):
             write(runtime / n, '#pragma once\n')
-        self.ns['RUNTIME'] = str(runtime)
+        self.ns['INTERFACE'] = str(runtime)
         write(self.tree / 'build' / 'main' / 'g0000.c', '#include "recomp.h"\n\nvoid f(void) {\n' + '    x = x + 1;\n' * 4000 + '}\n')
         self.compile(self.ns['game_jobs']())   # (objects an hour from now)
         later = time.time() + 7200
@@ -414,31 +414,18 @@ class BuildMacTests(unittest.TestCase):
             self.assertFalse((out / p).exists(), p)
         self.assertTrue((out / 'obj' / 'rt' / 'host.o').exists())   # (the runtime has its own flags stamp)
 
-    def test_object_names(self):
-        names = self.ns['object_names'](['/r/macos/fiber.S', '/r/macos/fiber.c', '/r/macos/window.m'], '/o')
-        self.assertEqual(names, [os.path.join('/o', n) for n in ('fiber_S.o', 'fiber_c.o', 'window.o')])
-
     def test_runtime_sources(self):
+        """tools/source_inventory.py's for macOS, each object in its source's folder."""
         rt = self.top / 'runtime'
-        for n in ('host.c', 'kernel.c', 'gpu.c', 'gpu_d3d11.c', 'gpu_overlay.c', 'gpu_menu.c', 'gpu_texture.c', 'hle_fs.c', 'ipc_audio.c',
-                  'net_relay.c', 'debug_watchdog.c', 'debug_perf_session.c', 'debug_profile.c', 'smoke.c', 'difftest.c', '._host.c', 'recomp.h',
-                  'linux/win32.c', 'linux/upnp.c', 'linux/eh.cpp', 'linux/window.c', 'linux/profile.c',
-                  'linux/d3dcompile_vkd3d.c', 'linux/include/windows.h', 'macos/window.m', 'macos/memory.c',
-                  'macos/fiber_arm64.S', 'macos/gpu_metal.m', 'macos/gpu_metal.h', 'macos/._window.m',
-                  'macos/include/dxgiformat.h', 'macos/include/x.c'):
+        for n in ('host.c', '._host.c', 'recomp.h', 'gfx/gpu.c', 'gfx/win32/gpu_window.c', 'posix/win32.c', 'posix/include/windows.h',
+                  'gfx/d3d11/linux/x.c', 'macos/window.m', 'macos/._window.m', 'macos/fiber.S', 'macos/fiber.c', 'gfx/metal/gpu_metal.h'):
             write(rt / n)
         ns = load_build_mac(['--port', str(self.tree)], stub_toolchain(runtime=rt))
-        got = {os.path.relpath(s, rt): os.path.relpath(o, ns['OBJ']) for s, o in ns['runtime_sources']()}
-        want = ['debug_perf_session.c', 'debug_watchdog.c', 'gpu.c', 'gpu_menu.c', 'gpu_texture.c', 'hle_fs.c', 'host.c', 'ipc_audio.c', 'kernel.c', 'net_relay.c',
-                'linux/win32.c', 'linux/upnp.c', 'linux/eh.cpp', 'macos/fiber_arm64.S', 'macos/gpu_metal.m',
-                'macos/memory.c', 'macos/window.m']
-        self.assertEqual(sorted(got), sorted(n.replace('/', os.sep) for n in want))
-        self.assertEqual(got[os.path.join('macos', 'window.m')], os.path.join('rt', 'macos', 'window.o'))
-        self.assertEqual(got[os.path.join('linux', 'eh.cpp')], os.path.join('rt', 'linux', 'eh.o'))
-        self.assertEqual(got['host.c'], os.path.join('rt', 'host.o'))
-        headers = {os.path.relpath(h, rt) for h in ns['runtime_headers']() if h.startswith(str(rt))}
-        self.assertEqual(headers, {'recomp.h', os.path.join('linux', 'include', 'windows.h'),
-                                   os.path.join('macos', 'gpu_metal.h'), os.path.join('macos', 'include', 'dxgiformat.h')})
+        got = {os.path.relpath(s, rt).replace(os.sep, '/'): os.path.relpath(o, ns['OBJ']).replace(os.sep, '/') for s, o in ns['runtime_sources']()}
+        self.assertEqual(got, {'host.c': 'rt/host.o', 'gfx/gpu.c': 'rt/gfx/gpu.o', 'posix/win32.c': 'rt/posix/win32.o',
+                               'macos/window.m': 'rt/macos/window.o', 'macos/fiber.S': 'rt/macos/fiber_S.o', 'macos/fiber.c': 'rt/macos/fiber_c.o'})
+        headers = {os.path.relpath(h, rt).replace(os.sep, '/') for h in ns['runtime_headers']() if h.startswith(str(rt))}
+        self.assertEqual(headers, {'recomp.h', 'posix/include/windows.h', 'gfx/metal/gpu_metal.h'})
 
     def test_runtime_flags_stamp(self):
         with contextlib.redirect_stdout(io.StringIO()):

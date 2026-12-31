@@ -142,7 +142,7 @@ def base_of(path):
 
 def hle_names():
     """Exported names that have a native implementation in the runtime sources."""
-    return set(source_inventory.game_functions(os.path.join(ROOT, "runtime"))[0])
+    return set(source_inventory.game_functions(source_inventory.ENGINE)[0])
 
 
 # `/* signature: 16 words, sha256 0123456789abcdef */`, then `HLE_WRAP(<address>)` or
@@ -180,26 +180,26 @@ def runtime_wraps():
     theirs do (wrap_uses_unread), one wrapped twice and a name both replaced (HLE) and wrapped
     stop the build."""
     by_address, by_name, replaced = {}, {}, set()
-    runtime = os.path.join(ROOT, "runtime")
+    runtime = source_inventory.ENGINE
     for name in source_inventory.shared_sources(runtime):
         with open(os.path.join(runtime, *name.split("/")), encoding="utf-8") as f:
             text = f.read()
         if WORDS_SIGNATURE.search(text):
-            raise SystemExit(f"runtime/{name}: an HLE_WRAP signature spells out the game's instruction words; "
+            raise SystemExit(f"{name}: an HLE_WRAP signature spells out the game's instruction words; "
                              "give its hash instead (`tools/recomp.py wrap-sig <module> <address>` prints it)")
         wraps = WRAP.findall(text)
         if len(ANY_SIGNATURE.findall(text)) != sum(1 for n, _d, _a, _s in wraps if n):
-            raise SystemExit(f"runtime/{name}: an HLE_WRAP signature is not in the form "
+            raise SystemExit(f"{name}: an HLE_WRAP signature is not in the form "
                              "`/* signature: <n> words, sha256 <16 hex digits> */`")
         if "HLE_WRAP" in text and wrap_uses_unread(text):
-            raise SystemExit(f"runtime/{name}: an HLE_WRAP is not `HLE_WRAP(<hex address>)` or "
+            raise SystemExit(f"{name}: an HLE_WRAP is not `HLE_WRAP(<hex address>)` or "
                              "`HLE_WRAP_EXPORT(<exported name>)` at the start of a line, outside comments "
                              "(and code names no other that starts as they do: a string or comment may)")
         replaced |= set(re.findall(r"^HLE\((\w+)\)", text, re.M))
         for n, digest, a, symbol in wraps:
             key, found = (int(a, 16), by_address) if a else (symbol, by_name)
             if key in found:
-                raise SystemExit(f"runtime/{name}: {f'HLE_WRAP({a})' if a else f'HLE_WRAP_EXPORT({symbol})'} "
+                raise SystemExit(f"{name}: {f'HLE_WRAP({a})' if a else f'HLE_WRAP_EXPORT({symbol})'} "
                                  "is wrapped twice")
             found[key] = (int(n), digest) if n else None
     both = sorted(replaced & set(by_name))
@@ -1484,12 +1484,12 @@ def plan(outdir, times=None):
         rows = [line.split("\t") for line in f.read().splitlines()]
     # (a folder an older version built, without a record: its objects that the date said were current are kept -
     # only if they were compiled with today's flags, for today's instruction set: isa.adopts, which no target is today)
-    adopt = (objcache.header_files(cc.RUNTIME, "recomp.h", "module.h")
+    adopt = (objcache.header_files(cc.INTERFACE, "recomp.h", "module.h")
              if isa.adopts(build_folder(outdir), cc.ISA, isa.CLANG_CL[cc.ISA], isa.LEGACY_CLANG_CL) else None)
     record = objcache.Record(outdir, scan=(objcache.HOOK_SLOTS,), adopt_by_date=adopt,
-                             adopt_found={objcache.HOOK_SLOTS: objcache.header_files(cc.RUNTIME, "hookable.h")})
+                             adopt_found={objcache.HOOK_SLOTS: objcache.header_files(cc.INTERFACE, "hookable.h")})
     compiler = cc.compiler_key()
-    headers = {h: objcache.digest_files(objcache.header_files(cc.RUNTIME, *h)) for h in objcache.GAME_HEADERS}
+    headers = {h: objcache.digest_files(objcache.header_files(cc.INTERFACE, *h)) for h in objcache.GAME_HEADERS}
     times = times or ladder.Times(build_folder(outdir))
     above = ladder.optnone_setting()
     scripts = scripts_level(outdir)
@@ -1874,7 +1874,7 @@ def link(dirs, exe, rt_dir=None, steps=None):
     # An object is compiled again when its source, a runtime header, the compiler or its compile command
     # changes (objcache.py): cc.CFLAGS change as SDL3, libopus or libvpx come and go.
     record, compiler = objcache.Record(rt_dir), cc.compiler_key()
-    headers = objcache.digest_files([os.path.join(cc.RUNTIME, n) for n in os.listdir(cc.RUNTIME) if n.endswith(".h")])
+    headers = objcache.digest_files([os.path.join(cc.RUNTIME, *n.split("/")) for n in source_inventory.headers(cc.RUNTIME, "windows") if n.endswith(".h")])
     jobs, keys, why = {}, {}, Counter()   # (jobs: by their flags, None for cc.CFLAGS)
     print(f"instruction set: {cc.ISA} ({cc.ISA_WHY})")
 
@@ -1888,9 +1888,11 @@ def link(dirs, exe, rt_dir=None, steps=None):
     # (the runtime has the marks' table, tools/marks.py, when the game's stores set them; with GAME_DLL it loads the library: runtime/host.c)
     more = [*cc.STORE_MARKS, *(["/D" + game_dll.DEFINE] if GAME_DLL else [])]
     rt_flags = [*cc.CFLAGS, *more] if more else None
-    sources = [n for n in os.listdir(cc.RUNTIME) if re.fullmatch(r"(host|kernel|gpu\w*|hle\w*|ipc\w*|debug\w*|net\w*)\.c", n)]
-    for n in sources:
-        want(os.path.join(cc.RUNTIME, n), os.path.join(rt_dir, n[:-2] + ".obj"), "/O2", rt_flags)
+    # (the processor check is for any x64 processor: it runs before the rest, source_inventory.OWN_FLAGS)
+    own_objs = []
+    for n in source_inventory.sources(cc.RUNTIME, "windows"):
+        own_objs.append(os.path.join(rt_dir, os.path.splitext(os.path.basename(n))[0] + ".obj"))
+        want(os.path.join(cc.RUNTIME, *n.split("/")), own_objs[-1], "/O2", cc.CHECK_CFLAGS if n in source_inventory.OWN_FLAGS else rt_flags)
     # BC7 and the other block formats, decoded on the CPU for UI icons (runtime/gpu_d3d11.c). Found beside
     # the runtime being built (cc.RUNTIME's tree), not the checkout's, so a runtime elsewhere (a test's) has its own.
     decode_src = os.path.join(os.path.dirname(os.path.abspath(cc.RUNTIME)), "ssbu-recomp", "runtime", "tex_decode.c")
@@ -1898,9 +1900,6 @@ def link(dirs, exe, rt_dir=None, steps=None):
     if os.path.isfile(decode_src):
         decode_flags = [*(rt_flags if rt_flags is not None else cc.CFLAGS), "/I" + os.path.dirname(decode_src)]
         want(decode_src, decode_obj, "/O2", decode_flags)
-    # the processor check, for any x64 processor (it runs before the rest: runtime/cpu_check.c)
-    check = os.path.join(rt_dir, "cpu_check.obj")
-    want(os.path.join(cc.RUNTIME, "cpu_check.c"), check, "/O2", cc.CHECK_CFLAGS)
     # Native implementations by name, for symbols no module defines.
     names = sorted(hle_names())
     table = os.path.join(rt_dir, "hle_table.c")
@@ -2059,7 +2058,7 @@ def link(dirs, exe, rt_dir=None, steps=None):
             linking.exception()
         return False
     ladder.remove_abandoned(rt_dir)   # (as compile_dirs: what a killed build's compilers left)
-    objs = [os.path.join(rt_dir, n[:-2] + ".obj") for n in sources] + [check, table[:-2] + ".obj", kind_room[:-2] + ".obj"]
+    objs = own_objs + [table[:-2] + ".obj", kind_room[:-2] + ".obj"]
     if os.path.isfile(decode_src):
         objs.append(decode_obj)
     objs.append(nro_table[:-2] + ".obj")   # (last: a --game-dll build moves it into the library)

@@ -29,8 +29,9 @@ sys.path.append(HERE)   # (kit.py, also when this file is loaded by its path, as
 import isa  # noqa: E402
 import kit  # noqa: E402  (beside this file)
 import marks  # noqa: E402
+import source_inventory  # noqa: E402
 
-RUNTIME = os.path.join(REPO, "runtime")
+RUNTIME, INTERFACE = source_inventory.ENGINE, source_inventory.INTERFACE   # (INTERFACE: what the game's generated C includes)
 HOST_LINUX = sys.platform.startswith("linux")   # building on Linux itself, not cross-compiling on Windows
 KIT = kit.here()
 EXE = "" if HOST_LINUX else ".exe"
@@ -160,7 +161,7 @@ ISA, ISA_TOLD, ISA_WHY = isa.target(os.path.join(REPO, "build-linux"))
 def cflags(target):
     """CFLAGS for an instruction set (tools/isa.py)."""
     return TARGET + list(isa.CLANG[target]) + ["-fno-strict-aliasing", "-ffp-contract=off", "-fno-pic", "-fno-plt", "-w",
-                                               "-fasynchronous-unwind-tables", "-I", RUNTIME]
+                                               "-fasynchronous-unwind-tables", "-I", INTERFACE]
 
 
 ARCH = list(isa.CLANG[ISA])

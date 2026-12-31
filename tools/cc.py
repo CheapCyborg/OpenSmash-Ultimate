@@ -14,13 +14,15 @@ import isa
 import ladder
 import marks
 import progress
+import source_inventory
 from ladder import CRASH_SIGNS, RETRY, crash_cause, crash_report, crashed  # noqa: F401 (the crash retry's, here before)
 
 # The folder as Windows spells it on disk (realpath there): the compile commands name it (runtime/, deps/), and
 # objcache.py keys each object on its command, so a build started from a folder typed in other capitals
 # (C:\users\... for C:\Users\..., as a WSL shell or a typed cd gives) compiled the whole game again.
 ROOT = os.path.dirname(os.path.dirname((os.path.realpath if os.name == "nt" else os.path.abspath)(__file__)))
-RUNTIME = os.path.join(ROOT, "runtime")
+RUNTIME = source_inventory.ENGINE
+INTERFACE = source_inventory.INTERFACE   # (what the game's generated C includes)
 DEPS_LLVM = os.path.join(ROOT, "deps", "llvm")   # tools/msvc_deps.py sets these two up
 DEPS_MSVC = os.path.join(ROOT, "deps", "msvc")
 
@@ -151,7 +153,7 @@ CHECK_CFLAGS = [*base_cflags(isa.ANY), "/I", RUNTIME]
 # functions has a 32-byte register (tools/upper_halves_check.py looks, before a release). It changes no result: nothing here
 # lets clang reorder floats, in a loop or out of one.
 GAME_NARROW = [*NARROW, "/clang:-fno-vectorize"] if NARROW else []
-GAME_CFLAGS = [*BASE_CFLAGS, *STORE_MARKS, *GAME_NARROW, "/I", RUNTIME]
+GAME_CFLAGS = [*BASE_CFLAGS, *STORE_MARKS, *GAME_NARROW, "/I", INTERFACE]
 # Linking through clang-cl: with lld-link when it is next to clang-cl (else Visual Studio's link.exe),
 # and LINK_OPTIONS after /link. With deps\msvc both are given the system root. clang-cl, given
 # /winsysroot, hands lld-link the root's library folders (-libpath:). lld-link, given /winsysroot:,

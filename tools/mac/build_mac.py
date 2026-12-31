@@ -48,7 +48,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)                          # (toolchain, also under a Python that keeps
 sys.path.insert(1, os.path.dirname(HERE))         # a script's folder off sys.path; codec_libs)
-from toolchain import (AR, CFLAGS, CLANG, CODESIGN, CXXFLAGS, MIN_MACOS, NM, REPO, RUNTIME, SDL3_DIR,  # noqa: E402
+from toolchain import (AR, CFLAGS, CLANG, CODESIGN, CXXFLAGS, INTERFACE, MIN_MACOS, NM, REPO, RUNTIME, SDL3_DIR,  # noqa: E402
                        SDL3_FRAMEWORK, TARGET, compile_command, run, wrapped)
 import build_commit  # noqa: E402
 import game_dll  # noqa: E402
@@ -60,6 +60,7 @@ import ladder  # noqa: E402
 import landing_tables  # noqa: E402
 import progress  # noqa: E402
 import signing  # noqa: E402
+import source_inventory  # noqa: E402
 import tidy  # noqa: E402
 
 
@@ -87,14 +88,6 @@ STORE_MARKS = marks.on()
 STORE_MARKS_FLAGS = ["-DSSBU_STORE_MARKS"] if STORE_MARKS else []
 CONST_KEPT = ["-Wno-everything", "-Werror=incompatible-pointer-types-discards-qualifiers"]
 RUNTIME_DEFINES = ["-DSSBU_HAVE_OPUS", "-DSSBU_HAVE_VPX", "-DSSBU_HAVE_SDL3", *STORE_MARKS_FLAGS]
-# runtime/*.c as on Linux, but for Direct3D 11 and its overlay: the Metal renderer (runtime/macos) instead
-# (its overlay draws the settings menu, gpu_menu.c, too)
-RUNTIME_PATTERN = r"(host|kernel|gpu\w*|hle\w*|ipc\w*|net\w*|debug_watchdog|debug_perf_session)\.c"
-# The back ends' table, window and write watch stamps of Windows and Linux are left out too (gpu_metal.m
-# and window.m have their own).
-RUNTIME_LEFT_OUT = ("gpu_d3d11.c", "gpu_overlay.c", "gpu_backend.c", "gpu_window.c", "gpu_watch.c")
-LINUX_PARTS = ("win32.c", "upnp.c", "eh.cpp")   # (runtime/linux: the Win32 calls on POSIX, UPnP, C++ landing sites)
-MAC_SOURCES = (".c", ".m", ".cpp", ".S")
 FRAMEWORKS = ("SDL3", "Metal", "QuartzCore", "AppKit", "Foundation", "CoreFoundation", "IOKit", "CoreGraphics")
 # --game-dll (tools/game_dll.py): the game's modules in LIBRARY, which the program's runtime, compiled to
 # (game_dll.DEFINE), loads. Then a guest C++ exception the runtime throws (linux/eh.cpp) is caught by a
@@ -233,7 +226,7 @@ def game_command():
     flags = list(CFLAGS)
     if "-isysroot" in flags[:-1]:
         flags[flags.index("-isysroot") + 1] = "<sdk>"
-    return subprocess.list2cmdline([CLANG, *flags, *CXXFLAGS, *STORE_MARKS_FLAGS, "-I", RUNTIME])
+    return subprocess.list2cmdline([CLANG, *flags, *CXXFLAGS, *STORE_MARKS_FLAGS, "-I", INTERFACE])
 
 
 def source_id(path):
@@ -318,8 +311,8 @@ def record_compiled(job, _level=None, step=None):
 
 def game_jobs():
     global TIMES
-    recomp_h, module_h = os.path.join(RUNTIME, "recomp.h"), os.path.join(RUNTIME, "module.h")
-    hookable_h = os.path.join(RUNTIME, "hookable.h")   # (what a file with hook slots includes too)
+    recomp_h, module_h = os.path.join(INTERFACE, "recomp.h"), os.path.join(INTERFACE, "module.h")
+    hookable_h = os.path.join(INTERFACE, "hookable.h")   # (what a file with hook slots includes too)
     hookable_time = os.path.getmtime(hookable_h) if os.path.exists(hookable_h) else None
     record, why = read_game_sources()
     TIMES, above = ladder.Times(OBJ), ladder.optnone_setting()
@@ -363,9 +356,9 @@ def game_jobs():
                 if not os.path.exists(wrapper) or read(wrapper) != text:
                     with open(wrapper, "w") as f:
                         f.write(text)
-                jobs.append((wrapper, obj, opt, ["-I", RUNTIME, *STORE_MARKS_FLAGS] + (GAME_DLL_CXX if GAME_DLL else [])))
+                jobs.append((wrapper, obj, opt, ["-I", INTERFACE, *STORE_MARKS_FLAGS] + (GAME_DLL_CXX if GAME_DLL else [])))
             else:
-                jobs.append((src, obj, opt, ["-I", RUNTIME, *STORE_MARKS_FLAGS]))
+                jobs.append((src, obj, opt, ["-I", INTERFACE, *STORE_MARKS_FLAGS]))
     os.makedirs(OBJ, exist_ok=True)
     with open(GAME_SOURCES, "w", encoding="utf-8", newline="\n") as f:   # (what is up to date; record_compiled adds the rest)
         f.write("# " + game_command() + "\n" + "".join(kept))
@@ -373,20 +366,12 @@ def game_jobs():
 
 
 def hle_names():
-    names = set()
-    for n in listing(RUNTIME, ".c"):
-        with open(os.path.join(RUNTIME, n), encoding="utf-8") as f:
-            names |= set(re.findall(r"^HLE\((\w+)\)", f.read(), re.M))
-    return sorted(names)
+    return source_inventory.game_functions(RUNTIME)[0]
 
 
 def hle_wraps():
     """The guest functions the runtime wraps (HLE_WRAP(<address>), as tools/recomp.py finds them)."""
-    found = set()
-    for n in listing(RUNTIME, ".c"):
-        with open(os.path.join(RUNTIME, n), encoding="utf-8") as f:
-            found |= {int(a, 16) for a in re.findall(r"^HLE_WRAP\(([0-9a-fA-F]+)\)", f.read(), re.M)}
-    return sorted(found)
+    return source_inventory.game_functions(RUNTIME)[1]
 
 
 def read(path, mode="r"):
@@ -478,34 +463,14 @@ def app_icon():
     return icns
 
 
-def object_names(sources, folder):
-    """The object of each source in `folder`: <name>.o, or <name>_<extension>.o for sources of
-    one name (fiber.S and fiber.c)."""
-    stems = [os.path.splitext(os.path.basename(s))[0] for s in sources]
-    out = []
-    for src, stem in zip(sources, stems):
-        ext = os.path.splitext(src)[1][1:]
-        out.append(os.path.join(folder, (stem if stems.count(stem) == 1 else f"{stem}_{ext}") + ".o"))
-    return out
-
-
 def runtime_sources():
-    """(source, object) of every runtime file the macOS program is made of."""
-    rt_out = os.path.join(OBJ, "rt")
-    own = [os.path.join(RUNTIME, n) for n in listing(RUNTIME)
-           if re.fullmatch(RUNTIME_PATTERN, n) and n not in RUNTIME_LEFT_OUT]
-    linux = [os.path.join(RUNTIME, "linux", n) for n in LINUX_PARTS]
-    mac = [os.path.join(RUNTIME, "macos", n) for n in listing(os.path.join(RUNTIME, "macos"), MAC_SOURCES)]
-    return list(zip(own + linux + mac, object_names(own, rt_out) + object_names(linux, os.path.join(rt_out, "linux"))
-                    + object_names(mac, os.path.join(rt_out, "macos"))))
+    """(source, object) of every runtime file the macOS program is made of (each object in its source's own folder)."""
+    objects = source_inventory.objects(source_inventory.sources(RUNTIME, "macos"))
+    return [(os.path.join(RUNTIME, *n.split("/")), os.path.join(OBJ, "rt", *o.split("/"))) for n, o in objects.items()]
 
 
 def runtime_headers():
-    found = [os.path.join(RUNTIME, n) for n in listing(RUNTIME, ".h")]
-    for folder in (os.path.join(RUNTIME, "linux", "include"), os.path.join(RUNTIME, "macos"),
-                   os.path.join(RUNTIME, "macos", "include")):
-        for dp, _dirs, files in os.walk(folder):
-            found += [os.path.join(dp, n) for n in files if n.endswith(".h") and not n.startswith("._")]
+    found = [os.path.join(RUNTIME, *n.split("/")) for n in source_inventory.headers(RUNTIME, "macos") if n.endswith(".h")]
     font = os.path.join(GEN, "overlay_font.h")
     return found + ([font] if os.path.exists(font) else [])
 
@@ -521,7 +486,7 @@ def generated_sources():
     os.makedirs(GEN, exist_ok=True)
     made = (("hle_table", hle_table_text(hle_names()), RUNTIME_INCLUDES + RUNTIME_DEFINES),
             ("wrap_missing", wrap_missing_text(hle_wraps()), RUNTIME_INCLUDES + RUNTIME_DEFINES),
-            ("nro_table", nro_table_text(nro_names()), ["-I", RUNTIME]))
+            ("nro_table", nro_table_text(nro_names()), ["-I", INTERFACE]))
     if GAME_DLL:
         made = (made[0], (game_dll.FUNCS[:-2], game_dll.funcs_text(RUNTIME), RUNTIME_INCLUDES + RUNTIME_DEFINES))
     out = []
@@ -546,14 +511,14 @@ def library_sources():
     for name, text in ((game_dll.TABLES[:-2], game_dll.tables_text(RUNTIME, GAME_ID, kind_room())), ("nro_table", nro_table_text(nro_names()))):
         src = os.path.join(GEN, name + ".c")
         write_if_changed(src, text)
-        out.append((src, os.path.join(OBJ, "game", name + ".o"), ["-I", RUNTIME, *STORE_MARKS_FLAGS]))
+        out.append((src, os.path.join(OBJ, "game", name + ".o"), ["-I", INTERFACE, *STORE_MARKS_FLAGS]))
     return out
 
 
 def landing_source():
     """tools/mac/occ_landed.cpp, which our own compiler's code calls where a guest exception lands: (source, object, flags). It
     goes where that code goes, into the program or the library, and names the exception's type as that side's C++ does."""
-    return (os.path.join(HERE, "occ_landed.cpp"), os.path.join(OBJ, "rt", "occ_landed.o"), ["-I", RUNTIME] + (GAME_DLL_CXX if GAME_DLL else []))
+    return (os.path.join(HERE, "occ_landed.cpp"), os.path.join(OBJ, "rt", "occ_landed.o"), ["-I", INTERFACE] + (GAME_DLL_CXX if GAME_DLL else []))
 
 
 def runtime_command():

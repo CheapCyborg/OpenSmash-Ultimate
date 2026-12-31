@@ -16,7 +16,6 @@ import tokenize
 
 from . import workspace
 
-RUNTIME = os.path.join(workspace.ROOT, "runtime")
 FILE = "ssbu_game.id"
 # what the generated C and the library's side of the interface include, by way of these: tools/objcache.py header_files
 INTERFACE = ("recomp.h", "module.h", "hookable.h", "game_dll.h")
@@ -54,6 +53,7 @@ def of(isa):
     import modcache
     import objcache
     import recomp
+    import source_inventory
     by_address, by_name = recomp.runtime_wraps()
     h = hashlib.sha256(b"game library id 1\0")
     h.update(isa.encode() + b"\0")
@@ -62,7 +62,7 @@ def of(isa):
     for name in modcache.GENERATOR:
         with open(os.path.join(workspace.ROOT, "tools", name), "rb") as f:
             h.update(name.encode() + b"\0" + code(name, f.read()).encode() + b"\0")
-    for file in sorted(objcache.header_files(RUNTIME, *INTERFACE), key=os.path.basename):
+    for file in sorted(objcache.header_files(source_inventory.INTERFACE, *INTERFACE), key=os.path.basename):
         with open(file, "rb") as f:
             h.update(os.path.basename(file).encode() + b"\0" + f.read().replace(b"\r\n", b"\n") + b"\0")
     return h.hexdigest()[:16]

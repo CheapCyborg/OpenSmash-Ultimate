@@ -841,7 +841,7 @@ class CompileCheck(unittest.TestCase):
                                   f"the game's library has none of sdk's objects (in {check.module_folder(tree, host, 'sdk')})"])
                 host_o = os.path.join(check.runtime_folder(tree, host), 'host.o')
                 self.assertEqual(check.library_problems(check.RUNTIME, tree, host, program, library + [host_o]),
-                                 ["the game's library has runtime/host.c's object: it is linked without the runtime's "
+                                 ["the game's library has host.c's object: it is linked without the runtime's "
                                   "(tools/game_dll.py)"])
 
     def run_check(self, host, top, code=0, output=None, library=True):
@@ -887,7 +887,7 @@ class CompileCheck(unittest.TestCase):
                     self.assertRegex(out, rf'\n{host}, [\w?-]+, --game-dll: the runtime compiled and linked into ssbu(\.exe)? '
                                           rf'\(0\.0 MB\) and the made-up game into ssbu_game\.\w+ \(0\.0 MB\) in \d+ s, which the '
                                           r'program loaded \(interface 1, 9 runtime functions bound, 1 hook slots, 0 NROs\), every '
-                                          r'source in it but those left out on purpose: ')
+                                          r'source in it\n')
 
     def test_a_library_the_program_refuses_fails(self):
         with tempfile.TemporaryDirectory(prefix='runtime check ') as top:

@@ -40,7 +40,7 @@ def main():
     includes = [gen if x == build_linux.GEN else x for x in build_linux.RUNTIME_INCLUDES]
     defines = [d for d in build_linux.RUNTIME_DEFINES if d not in build_linux.RUNTIME_LENIENT]
     base = [f for f in CFLAGS if f != "-w"]
-    sources = build_linux.runtime_sources() + [os.path.join(RUNTIME, "cpu_check.c")]
+    sources = build_linux.runtime_sources() + [build_linux.engine_file(n) for n in build_linux.source_inventory.OWN_FLAGS]
 
     def one(src):
         lang = ["-x", "c++", "-std=gnu++20", "-fexceptions"] if src.endswith((".cpp", ".cc")) else []

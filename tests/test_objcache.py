@@ -411,7 +411,7 @@ class WindowsBuildTests(Folder):
         self.rt_flags = list(self.flags)   # cc.CFLAGS: the runtime's, with its libraries' defines and folders
         for patch in (mock.patch.object(cc, 'CLANG', self.cc.name), mock.patch.object(cc, 'GAME_CFLAGS', self.flags),
                       mock.patch.object(cc, 'ISA', 'avx2'),   # (what an older version's folder, without build/isa.txt, is for)
-                      mock.patch.object(cc, 'CFLAGS', self.rt_flags), mock.patch.object(cc, 'RUNTIME', str(self.runtime)),
+                      mock.patch.object(cc, 'CFLAGS', self.rt_flags), mock.patch.object(cc, 'RUNTIME', str(self.runtime)), mock.patch.object(cc, 'INTERFACE', str(self.runtime)),
                       self.cc.patch()):
             patch.start()
             self.addCleanup(patch.stop)
@@ -595,7 +595,7 @@ class WindowsBuildTests(Folder):
             fresh = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(fresh)
         self.assertIn('/DSSBU_HAVE_OPUS', fresh.CFLAGS)
-        self.assertEqual(fresh.GAME_CFLAGS, [*fresh.BASE_CFLAGS, *fresh.STORE_MARKS, *fresh.GAME_NARROW, '/I', fresh.RUNTIME])
+        self.assertEqual(fresh.GAME_CFLAGS, [*fresh.BASE_CFLAGS, *fresh.STORE_MARKS, *fresh.GAME_NARROW, '/I', fresh.INTERFACE])
         self.assertNotIn('/DSSBU_HAVE_OPUS', fresh.compile_command('g0000.c', 'g0000.obj', '/O2', fresh.GAME_CFLAGS))
 
     def test_a_crash_compiled_at_O1_is_kept(self):
@@ -795,7 +795,7 @@ class MovedInstallTests(Folder):
         flags = [*base, '/I', str(i / 'runtime')]
         with mock.patch.multiple(cc, CLANG=self.cc.name, WINSYSROOT=str(i / 'deps' / 'msvc'), TOOLCHAIN=self.toolchain, ISA='avx2',
                                  GAME_CFLAGS=flags, CFLAGS=[*flags, '/I', str(i / 'deps' / 'SDL3')], CHECK_CFLAGS=flags, SDL3_DLL=None,
-                                 RUNTIME=str(i / 'runtime'), base_cflags=lambda target: base, LINK_OPTIONS=['/winsysroot:' + base[-1]],
+                                 RUNTIME=str(i / 'runtime'), INTERFACE=str(i / 'runtime'), base_cflags=lambda target: base, LINK_OPTIONS=['/winsysroot:' + base[-1]],
                                  link=lambda objs, exe, options=(): Path(exe).write_bytes(b'MZ')), \
                 mock.patch.object(objcache, 'ROOTS', (str(i),)), self.cc.patch(), contextlib.redirect_stdout(io.StringIO()):
             yield
@@ -923,7 +923,7 @@ class LinuxBuildTests(Folder):
             self.tc = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(self.tc)
         self.cc.name = self.tc.CLANG
-        self.tc.RUNTIME = str(self.runtime)
+        self.tc.RUNTIME = self.tc.INTERFACE = str(self.runtime)
         write(self.runtime / 'host.h', '#pragma once\n#include "module.h"\n')
         write(self.runtime / 'host.c', '#include "host.h"\nint host;\n')
         write(self.runtime / 'cpu_check.c', '#include "cpu_check.h"\n')

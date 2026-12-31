@@ -69,7 +69,7 @@ def runtime_with(source):
 
 class HleWraps(unittest.TestCase):
     def wraps(self, source):
-        with runtime_with(source) as root, mock.patch.object(recomp, 'ROOT', root):
+        with runtime_with(source) as root, mock.patch.object(recomp.source_inventory, 'ENGINE', str(Path(root) / 'runtime')):
             return recomp.hle_wraps()
 
     def test_reads_the_count_and_hash(self):
@@ -125,7 +125,7 @@ class ResolveWraps(unittest.TestCase):
 
     def resolve(self, signature_line, words=WORDS):
         with runtime_with(f'{signature_line}\nHLE_WRAP({self.BASE + 0x40:x}) {{}}\n') as root, \
-                mock.patch.object(recomp, 'ROOT', root):
+                mock.patch.object(recomp.source_inventory, 'ENGINE', str(Path(root) / 'runtime')):
             mod = FakeModule([0] * 16 + words)
             return recomp.resolve_wraps(mod, self.BASE, {0x40: 4 * len(words)}, 'main')
 
@@ -153,7 +153,7 @@ class ResolveWraps(unittest.TestCase):
             self.resolve(self.comment(), WORDS[:4])   # its first 4 words match, but the hash is of 11
 
     def test_no_function_there_stops_the_build(self):
-        with runtime_with(f'HLE_WRAP({self.BASE + 0x44:x}) {{}}\n') as root, mock.patch.object(recomp, 'ROOT', root):
+        with runtime_with(f'HLE_WRAP({self.BASE + 0x44:x}) {{}}\n') as root, mock.patch.object(recomp.source_inventory, 'ENGINE', str(Path(root) / 'runtime')):
             with self.assertRaises(SystemExit) as e:
                 recomp.resolve_wraps(FakeModule(WORDS), self.BASE, {0x40: 44}, 'main')
         self.assertIn('no function starts there', str(e.exception))

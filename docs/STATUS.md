@@ -1,7 +1,7 @@
 # Status
 
 Where the project stands. This file says what is true now; history is in git, findings in [`research/`](research/), decisions in
-[`adr/`](adr/). Last updated 2026-12-30.
+[`adr/`](adr/). Last updated 2026-12-31.
 
 ## Objective
 
@@ -12,7 +12,11 @@ Where the project stands. This file says what is true now; history is in git, fi
 
 **Phase A, the build foundation, and phase A2, shaders, are finished; A2 has not been run on other cards yet.** The owner accepted it on 2026-12-30:
 [`architecture/shaders.md`](architecture/shaders.md), measured in [`research/2026-12-30-phase-a2-shader-measurements.md`](research/2026-12-30-phase-a2-shader-measurements.md).
-Phase B needs the owner's go-ahead.
+**Phase B1, engine source organisation, is being done (the owner's go-ahead and answers: 2026-12-31).** Every build takes its
+sources from `tools/source_inventory.py`. That changed the game id once, on purpose, to `1c0d182f780eefce`: the recompiler no longer names the
+engine's folder, so moving files does not change the id again. The game's generated code is byte for byte what it was.
+The benchmark baselines (build, startup, match) were taken again at `be4b0a2d`, after A2; the old ones were from before it.
+A reference fight-hash log of the benchmark match (deterministic, two runs, identical) is in `work/reports/b1/`.
 
 ## Verified
 
@@ -66,5 +70,6 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
 
 ## Next action
 
-The owner tries A2 in the launcher and in a match (`dev app`). Runs on an AMD card on Windows, a two-card laptop and a Steam Deck. Then, on the owner's word, phase B1:
-`runtime/` into `engine/`'s folders, moves only.
+B1's moves: `runtime/` becomes `engine/`, then its folders, then the check of which folder may include which. The owner's answers: the app
+knows an install by `engine/` alone, no fallback to `runtime/`; the folders stay simple; today's wrong includes go on a list, in batches, that may
+only get shorter; Windows and Linux first, macOS kept in mind. Still open from A2: runs on an AMD card, a two-card laptop and a Steam Deck.

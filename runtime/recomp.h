@@ -93,7 +93,7 @@ int rt_eh_filter(struct _EXCEPTION_POINTERS *e, u64 sp, u64 lp);
 #else
 /* Linux and macOS have no structured exception handling in C: the landing sites' __try /
  * __except become a C++ try and a catch of the exception rt_unwind_jumpto throws
- * (runtime/linux/eh.cpp), which goes on unwinding unless the filter matches this frame - the
+ * (linux/eh.cpp), which goes on unwinding unless the filter matches this frame - the
  * same test, the same result. */
 typedef struct RtEhSignal { u64 lp, sp; } RtEhSignal;
 int rt_eh_filter(const RtEhSignal *e, u64 sp, u64 lp);
@@ -108,10 +108,10 @@ void rt_svc(Cpu *c, u32 number);   /* a guest system call */
 u64 rt_ticks(void);                /* the 19.2 MHz system counter */
 /* Whether the code patches the build lifted both ways are on (recomp.py CODE_PATCHES: ARCropolis'
  * costume-slot fixes, tools/lift.py "switch"): mods/mods.json's code_patches, read once at start
- * (runtime/mod_switch.c). Off: the game's own code, as a build without them. */
+ * (mod_switch.c). Off: the game's own code, as a build without them. */
 int rt_code_patches_on(void);
 /* Whether Skyline plugin code patches (dump/skyline/patches.txt, lifted with tools/lift.py "switch")
- * are active: turned on only when skyline_load_plugins() actually loads plugins (runtime/hle_skyline.c).
+ * are active: turned on only when skyline_load_plugins() actually loads plugins (hle_skyline.c).
  * Off when running without plugins, so stale or seeded plugin patches never skip original instructions. */
 int rt_plugin_patches_on(void);
 

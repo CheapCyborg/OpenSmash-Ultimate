@@ -539,7 +539,7 @@ class WindowsLadderTests(made_up.Folder):
         self.flags = ['/nologo', '/arch:AVX2', '-mfma', '/I', str(self.runtime)]
         for patch in (mock.patch.object(cc, 'CLANG', self.cc.name), mock.patch.object(cc, 'GAME_CFLAGS', self.flags),
                       mock.patch.object(cc, 'CFLAGS', list(self.flags)), mock.patch.object(cc, 'ISA', 'avx2'),
-                      mock.patch.object(cc, 'RUNTIME', str(self.runtime)), mock.patch.object(ladder, 'THRESHOLDS', SMALL),
+                      mock.patch.object(cc, 'RUNTIME', str(self.runtime)), mock.patch.object(cc, 'INTERFACE', str(self.runtime)), mock.patch.object(ladder, 'THRESHOLDS', SMALL),
                       self.cc.patch()):
             patch.start()
             self.addCleanup(patch.stop)
@@ -944,7 +944,7 @@ class LinuxLadderTests(made_up.Folder):
             self.tc = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(self.tc)
         self.cc.name = self.tc.CLANG
-        self.tc.RUNTIME = str(self.runtime)
+        self.tc.RUNTIME = self.tc.INTERFACE = str(self.runtime)
         self.tree, self.out = self.dir / 'tree', self.dir / 'build-linux'
         self.main = self.tree / 'build' / 'main'
         made_up.write(self.main / 'manifest.tsv', 'g0000.c\t40000\t5000\ng0001.c\t40000\t30000\n')
@@ -1064,7 +1064,7 @@ def mac_toolchain(runtime):
     tc.TARGET = ['-arch', 'arm64', '-mmacosx-version-min=14.0', '-isysroot', '/sdk']
     tc.CFLAGS = tc.TARGET + ['-mcpu=apple-m1', '-ffp-contract=off', '-w']
     tc.CXXFLAGS = ['-x', 'c++', '-std=gnu++20', '-fexceptions']
-    tc.MIN_MACOS, tc.REPO, tc.RUNTIME = '14.0', str(ROOT), str(runtime)
+    tc.MIN_MACOS, tc.REPO, tc.RUNTIME, tc.INTERFACE = '14.0', str(ROOT), str(runtime), str(runtime)
     tc.SDL3_DIR, tc.SDL3_FRAMEWORK = str(ROOT / 'deps' / 'SDL3'), str(ROOT / 'deps' / 'SDL3' / 'SDL3.framework')
     tc.compile_each = lambda jobs, n=16, extra=(): []
     tc.run = lambda cmd: (0, '')

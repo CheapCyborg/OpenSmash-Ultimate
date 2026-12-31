@@ -12,11 +12,14 @@ import json
 import os
 import re
 import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
-RUNTIME = os.path.join(REPO, "runtime")
+sys.path.insert(0, os.path.join(REPO, "tools"))
+import source_inventory  # noqa: E402
+RUNTIME, INTERFACE = source_inventory.ENGINE, source_inventory.INTERFACE   # (INTERFACE: what the game's generated C includes)
 MIN_MACOS = "14.0"   # (Info.plist's LSMinimumSystemVersion says the same: tools/mac/build_mac.py)
 # The oldest macOS SDK the runtime compiles with (Metal's math mode is macOS 15's; tools/mac/install_mac.py
 # checks the same). The Command Line Tools 16 and newer have it; on macOS 14 they need 14.5 or newer.

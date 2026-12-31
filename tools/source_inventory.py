@@ -4,39 +4,48 @@ object goes, which headers they depend on and which functions the game may call.
 
     python tools/source_inventory.py [windows|linux|macos]     prints that system's sources
 
-The rule is by place, not by name. Every source under runtime/, in any folder, is part of every
-system's program, except:
-  - a source in a platform folder (a folder named windows, linux or macos anywhere in its path) is only
-    in the programs TARGET_FOLDERS gives that folder to;
+The rule is by place, not by name. Every source under the engine's folder (ENGINE), in any folder, is
+part of every system's program, except:
+  - a source in a platform folder (one FOLDER_TARGETS names, anywhere in its path) is only in the
+    programs of the systems every such folder in its path is for;
   - a source in a folder named include is a stand-in header's, never compiled;
   - a source in LEFT_OUT, for the reason written there.
 So a source moved into a subfolder stays in the build, and a new one is in it without being named
-anywhere. An object keeps its source's path in runtime/, so two sources of one name in two folders
-have two objects.
+anywhere. An object keeps its source's path in the engine's folder, so two sources of one name in two
+folders have two objects.
 
-The `dev` build is made from this (2026-12-30): tools/recomp.py, tools/linux/build_linux.py and
-tools/mac/build_mac.py each still list the sources themselves, from the top of runtime/ by name.
-tests/test_source_inventory.py holds this file to what they do today, so they can change over to it
-one at a time and be compared. Sources from outside runtime/ (ssbu-recomp's tex_decode.c, the
-generated tables, tools/glslang_shim.c) are the builds' own business, as before."""
+Every build takes its list from here: the `dev` build (tools/build/engine.py) and the older ones
+(tools/recomp.py link, tools/linux/build_linux.py, tools/mac/build_mac.py, tools/linux/wintest.py),
+until phase B4 removes those. Sources from outside the engine's folder (ssbu-recomp's tex_decode.c, the
+generated tables, tools/glslang_shim.c) are the builds' own business."""
 import os
 import re
 import sys
 
+# (as tools/cc.py spells it: the compile commands name it)
+ROOT = os.path.dirname(os.path.dirname((os.path.realpath if os.name == "nt" else os.path.abspath)(__file__)))
+ENGINE = os.path.join(ROOT, "runtime")
+# The headers the game's generated C is compiled with (tools/build/identity.py INTERFACE): its include folder
+INTERFACE = ENGINE
 SOURCES = (".c", ".m", ".mm", ".cpp", ".S")
 HEADERS = (".h", ".inc")
 TARGETS = ("windows", "linux", "macos")
-PLATFORM_FOLDERS = ("windows", "linux", "macos")
-# (macOS's program is built with parts of runtime/linux too: the Win32 calls on POSIX)
-TARGET_FOLDERS = {"windows": ("windows",), "linux": ("linux",), "macos": ("linux", "macos")}
+# The platform folders, and the systems each one's sources are for. A source is in a system's program when
+# every platform folder in its path is for that system (gfx/d3d11/linux/x.c: Linux's alone).
+# (linux: macOS's program has parts of it too, less LEFT_OUT's, until those are in posix/)
+FOLDER_TARGETS = {"windows": ("windows",), "linux": ("linux", "macos"), "macos": ("macos",),
+                  "posix": ("linux", "macos"),      # the Win32 calls on POSIX, and what else those two share
+                  "win32": ("windows", "linux"),    # Win32 code, which Linux has too through its Win32 layer
+                  "d3d11": ("windows", "linux"),    # Direct3D 11: Linux's is DXVK
+                  "x86_64": ("windows", "linux"),   # (the Mac program is arm64)
+                  "metal": ("macos",)}
 HEADER_ONLY_FOLDER = "include"
 
 # Sources no program has: each is built by its own test tool (tools/dev/runtime_compile_check.py TESTS).
 TESTS = {"difftest.c": "the lifter's differential test: tools/dev/difftest.py builds it with the instructions' C",
          "functest.c": "the whole-function test: tools/dev/functest.py builds it with functions lifted from the game",
          "smoke.c": "a first end-to-end test: tools/dev/smoke.ps1 builds it with a function from the game"}
-# What each system's program is built without on purpose, and why (the same table as
-# tools/dev/runtime_compile_check.py LEFT_OUT: the test compares them).
+# What each system's program is built without on purpose, and why.
 LEFT_OUT = {
     "windows": TESTS,
     "linux": {**TESTS,
@@ -64,7 +73,7 @@ HLE_WRAP_EXPORT = re.compile(r"^HLE_WRAP_EXPORT\(([A-Za-z_]\w*)\)", re.M)
 
 
 def files(runtime, kinds):
-    """Every file under runtime/ ending in one of kinds, as its path in runtime/ with /, in order
+    """Every file in the engine's folder ending in one of kinds, as its path there with /, in order
     (a folder's files, then its folders', each by name). Not macOS's ._* files (exFAT)."""
     found = []
     for folder, dirs, names in os.walk(runtime):
@@ -74,28 +83,33 @@ def files(runtime, kinds):
     return found
 
 
-def platform_of(rel):
-    """The platform folder a path in runtime/ is in (the first in its path), or None: every system's."""
-    for part in rel.split("/")[:-1]:
-        if part in PLATFORM_FOLDERS:
-            return part
-    return None
+def targets_of(rel):
+    """The systems a file is for: those every platform folder in its path is for; all of them outside one."""
+    folders = [FOLDER_TARGETS[part] for part in rel.split("/")[:-1] if part in FOLDER_TARGETS]
+    return tuple(t for t in TARGETS if all(t in f for f in folders))
+
+
+def shared(rel):
+    """Whether a file belongs to no one system: it is in no platform folder."""
+    return not any(part in FOLDER_TARGETS for part in rel.split("/")[:-1])
 
 
 def sources(runtime, target):
-    """The sources target's program is built from, as paths in runtime/, in order."""
+    """The sources target's program is built from, as paths in its folder, in order."""
     if target not in TARGETS:
         raise ValueError(f"{target}: not one of {', '.join(TARGETS)}")
     left_out = LEFT_OUT[target]
     return [rel for rel in files(runtime, SOURCES)
-            if rel not in left_out and HEADER_ONLY_FOLDER not in rel.split("/")[:-1]
-            and platform_of(rel) in (None,) + TARGET_FOLDERS[target]]
+            if rel not in left_out and HEADER_ONLY_FOLDER not in rel.split("/")[:-1] and target in targets_of(rel)]
 
 
 def shared_sources(runtime):
-    """The sources that belong to no one system and are no test: where the game's functions are."""
-    return [rel for rel in files(runtime, SOURCES)
-            if rel not in TESTS and HEADER_ONLY_FOLDER not in rel.split("/")[:-1] and platform_of(rel) is None]
+    """The sources that belong to no one system and are no test: where the game's functions are. In the order of
+    their names, whatever folder each is in: the order the exported wraps are nested in follows it
+    (tools/recomp.py runtime_wraps), and a move must not change the game's code."""
+    return sorted((rel for rel in files(runtime, SOURCES)
+                   if rel not in TESTS and HEADER_ONLY_FOLDER not in rel.split("/")[:-1] and shared(rel)),
+                  key=lambda rel: (rel.rpartition("/")[2], rel))
 
 
 def objects(rels, suffix=".o"):
@@ -110,13 +124,13 @@ def objects(rels, suffix=".o"):
 
 
 def headers(runtime, target=None):
-    """The headers a source may include (HEADERS), as paths in runtime/, in order: target's, or all."""
+    """The headers a source may include (HEADERS), as paths in its folder, in order: target's, or all."""
     return [rel for rel in files(runtime, HEADERS)
-            if target is None or platform_of(rel) in (None,) + TARGET_FOLDERS[target]]
+            if target is None or target in targets_of(rel)]
 
 
 def include_folders(runtime, target):
-    """The folders of runtime/ that hold a header of target's, as paths in runtime/ ("" is runtime/ itself)."""
+    """The engine's folders that hold a header of target's, as paths in its folder ("" is itself)."""
     return sorted({rel.rpartition("/")[0] for rel in headers(runtime, target)})
 
 
@@ -140,7 +154,7 @@ def game_functions(runtime):
 
 
 def main():
-    runtime = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "runtime")
+    runtime = ENGINE
     targets = sys.argv[1:] or TARGETS
     for target in targets:
         rels = sources(runtime, target)

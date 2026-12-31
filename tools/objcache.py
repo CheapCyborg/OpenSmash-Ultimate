@@ -42,6 +42,8 @@ import subprocess
 import threading
 import time
 
+import source_inventory
+
 RECORD = "objcache.json"
 # A build folder whose generated C was removed after it compiled (tools/trim.py --c, to save disk: 6 GB of a
 # Windows install): the record's digest of a source that is gone stands for it (Record.source), so its object
@@ -124,14 +126,14 @@ def file_sha(path, scan=()):
     return h.hexdigest(), found
 
 
-def header_files(folder, *names):
+def header_files(folder, *names, root=None):
     """The headers `names` (in folder) and each header they include with quotes, and so on: found
-    beside the file including it, else in folder. A name found in neither is left out (a system
-    header: the compiler's, which compiler_id stands for)."""
+    beside the file including it, else in folder, else from root (the engine's folder, which its
+    sources name their includes from). A name found nowhere is left out (a system header: the compiler's, which compiler_id stands for)."""
     found, todo = set(), [(folder, n) for n in names]
     while todo:
         here, name = todo.pop()
-        path = next((p for p in (os.path.join(here, name), os.path.join(folder, name)) if os.path.isfile(p)), None)
+        path = next((p for p in (os.path.join(here, name), os.path.join(folder, name), *([os.path.join(root, name)] if root else [])) if os.path.isfile(p)), None)
         if path is None or os.path.normpath(path) in found:
             continue
         path = os.path.normpath(path)
@@ -146,7 +148,8 @@ def included_files(src, exts=(".inc",)):
     walk, from src's own folder): a runtime object's inputs besides its source. The runtime's headers (.h) are
     keyed whole (digest_files); a text included into one source alone (runtime/gpu_display_loading.inc, the
     zstd135 and hde .inc files) was in no key, so changing only it compiled nothing again."""
-    return [p for p in header_files(os.path.dirname(os.path.abspath(src)), os.path.basename(src)) if p.endswith(exts)]
+    return [p for p in header_files(os.path.dirname(os.path.abspath(src)), os.path.basename(src), root=source_inventory.ENGINE)
+            if p.endswith(exts)]
 
 
 def game_headers(name, found):

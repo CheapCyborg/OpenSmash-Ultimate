@@ -17,6 +17,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools' / 'dev'))
 import runtime_compile_check as check  # noqa: E402
+import source_inventory as inv  # noqa: E402
 
 TOOLS = str(ROOT / 'tools')
 BOOTTEST = ROOT / 'tools' / 'mac' / 'boottest'
@@ -84,72 +85,58 @@ class Steps(unittest.TestCase):
 
 
 def complete_link(tree, host, drop=()):
-    """A link list with an object of every source of the real runtime/ the host's program should have
+    """A link list with an object of every source of the real runtime the host's program should have
     (as the builds name them), less those in drop; with the made-up game's and a generated table's."""
     rt, objs = check.runtime_folder(tree, host), [os.path.join(tree, 'build', 'main', 'g0000.o')]
-    for rel in check.runtime_sources(check.RUNTIME):
+    for rel in inv.sources(check.RUNTIME, host):
         folder, _, name = rel.rpartition('/')
-        if rel in check.LEFT_OUT[host] or rel in drop or (folder and folder not in check.PLATFORMS[host]):
-            continue
-        objs.append(os.path.join(rt, folder if host == 'macos' else '', os.path.splitext(name)[0] + '.o'))
+        if rel not in drop:
+            objs.append(os.path.join(rt, *(folder.split('/') if host == 'macos' else ()), os.path.splitext(name)[0] + '.o'))
     return objs + [os.path.join(rt, 'hle_table.o')]
 
 
 class Sources(Folder):
-    """source_problems on a made-up runtime/ (and LEFT_OUT), linked() and link_list()."""
-    LEFT_OUT = {'windows': {'smoke.c': 'a test'}, 'linux': {'smoke.c': 'a test', 'gone.c': 'removed'},
-                'macos': {'smoke.c': 'a test', 'linux/window.c': 'Linux only'}}
+    """source_problems on a made-up runtime (and LEFT_OUT), linked() and link_list()."""
+    LEFT_OUT = {'windows': {'smoke.c': 'a test'}, 'linux': {'smoke.c': 'a test', 'gone.c': 'removed'}, 'macos': {'smoke.c': 'a test'}}
 
     def setUp(self):
         super().setUp()
         self.runtime = os.path.join(self.top, 'runtime')
-        for rel in ('host.c', 'smoke.c', 'new.c', 'host.h', '._host.c', 'linux/win32.c', 'linux/window.c', 'linux/eh.cpp',
-                    'macos/fiber.c', 'macos/fiber.S', 'macos/window.m', 'core/moved.c', 'linux/include/stray.c',
-                    'macos/include/windows.h'):
+        for rel in ('host.c', 'smoke.c', 'new.c', 'host.h', '._host.c', 'posix/win32.c', 'posix/eh.cpp', 'gfx/d3d11/linux/window.c',
+                    'macos/fiber.c', 'macos/fiber.S', 'macos/window.m', 'core/moved.c', 'posix/include/stray.c'):
             os.makedirs(os.path.dirname(os.path.join(self.runtime, rel)), exist_ok=True)
             Path(self.runtime, rel).write_text('')
-        patch = mock.patch.object(check, 'LEFT_OUT', self.LEFT_OUT)
+        patch = mock.patch.object(inv, 'LEFT_OUT', self.LEFT_OUT)
         patch.start()
         self.addCleanup(patch.stop)
 
     def problems(self, host, have):
         return check.source_problems(self.runtime, host, set(have))
 
-    MOVED = [f'runtime/{rel}: {check.MISPLACED}' for rel in ('core/moved.c', 'linux/include/stray.c')]
-
     def not_in(self, host, rel):
-        return (f'runtime/{rel}: not in the {host} program: add it to the build\'s runtime sources, or to LEFT_OUT in '
-                'tools/dev/runtime_compile_check.py with why')
+        return (f'{rel}: not in the {host} program, though tools/source_inventory.py says it is: the build lists its sources '
+                'some other way, or dropped it')
 
-    def test_the_sources_listed(self):
-        self.assertEqual(check.runtime_sources(self.runtime),
-                         ['host.c', 'new.c', 'smoke.c', 'core/moved.c', 'linux/eh.cpp', 'linux/win32.c', 'linux/window.c',
-                          'linux/include/stray.c', 'macos/fiber.S', 'macos/fiber.c', 'macos/window.m'])
+    def test_linux(self):
+        gone = 'gone.c: in LEFT_OUT for linux, but there is no such file: take it off tools/source_inventory.py'
+        have = [('', 'host'), ('', 'new'), ('', 'moved'), ('', 'win32'), ('', 'window'), ('', 'eh')]
+        self.assertEqual(self.problems('linux', have), [gone])
+        self.assertEqual(self.problems('linux', [h for h in have if h != ('', 'window')]), [self.not_in('linux', 'gfx/d3d11/linux/window.c'), gone])
 
-    def test_linux_has_its_folder_and_the_top(self):
-        have = [('', 'host'), ('', 'new'), ('', 'win32'), ('', 'window'), ('', 'eh')]
-        self.assertEqual(self.problems('linux', have),
-                         self.MOVED + ['runtime/gone.c: in LEFT_OUT for linux, but there is no such file: take it off LEFT_OUT'])
-        self.assertEqual(self.problems('linux', [h for h in have if h != ('', 'window')]),
-                         self.MOVED + [self.not_in('linux', 'linux/window.c'),
-                                       'runtime/gone.c: in LEFT_OUT for linux, but there is no such file: take it off LEFT_OUT'])
+    def test_a_source_that_must_not_be_there(self):
+        self.assertEqual(self.problems('windows', [('', 'host'), ('', 'new'), ('', 'moved'), ('', 'smoke'), ('', 'eh')]),
+                         [f'{rel}: in the windows program, though tools/source_inventory.py says it is not' for rel in ('smoke.c', 'posix/eh.cpp')])
 
-    def test_a_source_left_out_on_purpose_must_be_left_out(self):
-        self.assertEqual(self.problems('windows', [('', 'host'), ('', 'new'), ('', 'smoke')]),
-                         self.MOVED + ['runtime/smoke.c: in the windows program, though LEFT_OUT says it is left out (a test): '
-                                       'take it off LEFT_OUT'])
-
-    def test_windows_has_only_the_top(self):
-        self.assertEqual(self.problems('windows', [('', 'host')]), self.MOVED + [self.not_in('windows', 'new.c')])
+    def test_a_source_in_a_subfolder_is_missed(self):
+        self.assertEqual(self.problems('windows', [('', 'host'), ('', 'new')]), [self.not_in('windows', 'core/moved.c')])
 
     def test_macos_by_folder_and_with_two_sources_of_one_name(self):
-        have = [('', 'host'), ('', 'new'), ('linux', 'win32'), ('linux', 'eh'), ('macos', 'fiber_c'), ('macos', 'fiber_S'),
-                ('macos', 'window')]
-        self.assertEqual(self.problems('macos', have), self.MOVED)
-        # (runtime/linux's objects in a folder of their own: one of that name at the top is another source's)
-        moved = [h for h in have if h not in (('macos', 'fiber_S'), ('linux', 'win32'))] + [('', 'win32')]
-        self.assertEqual(self.problems('macos', moved),
-                         self.MOVED + [self.not_in('macos', 'linux/win32.c'), self.not_in('macos', 'macos/fiber.S')])
+        have = [('', 'host'), ('', 'new'), ('core', 'moved'), ('posix', 'win32'), ('posix', 'eh'), ('macos', 'fiber_c'),
+                ('macos', 'fiber_S'), ('macos', 'window')]
+        self.assertEqual(self.problems('macos', have), [])
+        # (each folder's objects in a folder of their own: one of that name at the top is another source's)
+        moved = [h for h in have if h not in (('macos', 'fiber_S'), ('posix', 'win32'))] + [('', 'win32')]
+        self.assertEqual(self.problems('macos', moved), [self.not_in('macos', 'macos/fiber.S'), self.not_in('macos', 'posix/win32.c')])
 
     def test_linked_are_the_runtime_folders_objects(self):
         rt = os.path.join(self.top, 'rt')
@@ -170,20 +157,6 @@ class Sources(Folder):
         os.makedirs(os.path.join(tree, 'build-mac'))
         Path(tree, 'build-mac', 'ssbu.filelist').write_text('/made up/obj/rt/host.o\n/made up/obj/main/g0000.o\n')   # (build_mac's)
         self.assertEqual(check.link_list(tree, 'macos'), ['/made up/obj/rt/host.o', '/made up/obj/main/g0000.o'])
-
-
-class LeftOut(unittest.TestCase):
-    """The real LEFT_OUT, against the real runtime/."""
-    def test_each_file_left_out_is_there_with_why(self):
-        sources = set(check.runtime_sources(check.RUNTIME))
-        for host, left_out in check.LEFT_OUT.items():
-            for rel, why in left_out.items():
-                self.assertIn(rel, sources, host)
-                self.assertIn(rel.rpartition('/')[0], ('',) + check.PLATFORMS[host], (host, rel))
-                self.assertTrue(why.strip(), (host, rel))
-
-    def test_no_source_is_where_no_build_looks(self):
-        self.assertEqual(check.misplaced(check.runtime_sources(check.RUNTIME)), [])
 
 
 class Run(Folder):
@@ -238,8 +211,7 @@ class Run(Folder):
             code, out = self.main(['--tree', self.tree], 'macos')
         self.assertEqual(code, 0, out)
         line = Path(summary).read_text()
-        self.assertRegex(line, r'^macos, arm64: the runtime compiled and linked into ssbu \(0\.0 MB\) in \d+ s, every source in it '
-                               r'but those left out on purpose: difftest\.c, .*linux/window\.c\n$')
+        self.assertRegex(line, r'^macos, arm64: the runtime compiled and linked into ssbu \(0\.0 MB\) in \d+ s, every source in it\n$')
         self.assertIn(line.strip(), out)
 
     def test_a_program_without_a_source_fails(self):
@@ -248,7 +220,7 @@ class Run(Folder):
             with self.subTest(host), mock.patch.dict(os.environ, {'GITHUB_STEP_SUMMARY': summary}):
                 code, out = self.main(['--tree', self.tree], host, link=lambda tree, h: complete_link(tree, h, drop=('host.c',)))
                 self.assertEqual(code, 1, out)
-                problem = f'FAILED ({host}): runtime/host.c: not in the {host} program'
+                problem = f'FAILED ({host}): host.c: not in the {host} program'
                 self.assertIn(problem, out)
                 self.assertIn(problem, Path(summary).read_text())
 

@@ -35,7 +35,7 @@ import threading
 import time
 from collections import Counter
 
-from toolchain import (CFLAGS, CLANG, DXVK_INCLUDE, DXVK_LIBS, HOST_LINUX, KIT, ISA, ISA_TOLD, ISA_WHY, LLVM, LLVM_AR, LLVM_NM, REPO,
+from toolchain import (CFLAGS, CLANG, DXVK_INCLUDE, DXVK_LIBS, HOST_LINUX, INTERFACE, KIT, ISA, ISA_TOLD, ISA_WHY, LLVM, LLVM_AR, LLVM_NM, REPO,
                        RUNTIME, SYSROOT, TARGET, TOOLCHAIN, VKD3D_BUILD, VKD3D_SRC, compile_command, default_port,
                        MARKS, moved_tree, read_port_stamp, run, same_path, wrapped, write_port_stamp)
 
@@ -46,6 +46,7 @@ import ladder  # noqa: E402
 import objcache  # noqa: E402
 import occ_build  # noqa: E402
 import progress  # noqa: E402
+import source_inventory  # noqa: E402
 
 
 def arg(name, default=None):
@@ -57,7 +58,7 @@ OUT = os.path.abspath(arg("--out", os.path.join(REPO, "build-linux")))
 JOBS = int(arg("--jobs", str(max(4, (os.cpu_count() or 8) - 2))))
 GEN = os.path.join(OUT, "gen")
 
-RUNTIME_INCLUDES = ["-I", os.path.join(RUNTIME, "linux", "include"), "-I", os.path.join(DXVK_INCLUDE, "windows"),
+RUNTIME_INCLUDES = ["-I", RUNTIME, "-I", os.path.join(RUNTIME, "linux", "include"), "-I", os.path.join(DXVK_INCLUDE, "windows"),
                     "-I", os.path.join(DXVK_INCLUDE, "directx"), "-I", os.path.join(SYSROOT, "usr", "include", "SDL2"),
                     "-I", os.path.join(VKD3D_SRC, "include"), "-I", GEN,
                     "-I", os.path.join(REPO, "third_party", "vulkan-headers", "include")]
@@ -186,16 +187,16 @@ def game_jobs():
     global TIMES
     # what the generated files include: recomp.h, one with hook slots hookable.h too, g_module.c
     # module.h (tools/recomp.py; objcache.game_headers)
-    headers = {h: objcache.digest_files(objcache.header_files(RUNTIME, *h)) for h in objcache.GAME_HEADERS}
+    headers = {h: objcache.digest_files(objcache.header_files(INTERFACE, *h)) for h in objcache.GAME_HEADERS}
     jobs, why = [], Counter()
     # (a folder an older version built, without a record: its objects that the date said were current are kept -
     # only if they were compiled with today's flags, for today's instruction set: isa.adopts, which no target is today)
-    adopt = (objcache.header_files(RUNTIME, "recomp.h", "module.h")
+    adopt = (objcache.header_files(INTERFACE, "recomp.h", "module.h")
              if isa.adopts(OUT, ISA, isa.CLANG[ISA], isa.LEGACY_CLANG) else None)
     TIMES, above = ladder.Times(OUT), ladder.optnone_setting()
     for name, src_dir, out_dir in modules():
         record = objcache.Record(out_dir, scan=(LANDING_SITES, objcache.HOOK_SLOTS), adopt_by_date=adopt,
-                                 adopt_found={objcache.HOOK_SLOTS: objcache.header_files(RUNTIME, "hookable.h")})
+                                 adopt_found={objcache.HOOK_SLOTS: objcache.header_files(INTERFACE, "hookable.h")})
         with open(os.path.join(src_dir, "manifest.tsv")) as f:
             rows = [line.split("\t") for line in f.read().splitlines() if line]
         for fname, insns, biggest in rows + [["g_module.c", "0", "0"]]:
@@ -246,22 +247,12 @@ def game_jobs():
 
 
 def hle_names():
-    names = set()
-    for n in os.listdir(RUNTIME):
-        if n.endswith(".c"):
-            with open(os.path.join(RUNTIME, n), encoding="utf-8") as f:
-                names |= set(re.findall(r"^HLE\((\w+)\)", f.read(), re.M))
-    return sorted(names)
+    return source_inventory.game_functions(RUNTIME)[0]
 
 
 def hle_wraps():
     """The guest functions the runtime wraps (HLE_WRAP(<address>), as tools/recomp.py finds them)."""
-    found = set()
-    for n in os.listdir(RUNTIME):
-        if n.endswith(".c"):
-            with open(os.path.join(RUNTIME, n), encoding="utf-8") as f:
-                found |= {int(a, 16) for a in re.findall(r"^HLE_WRAP\(([0-9a-fA-F]+)\)", f.read(), re.M)}
-    return sorted(found)
+    return source_inventory.game_functions(RUNTIME)[1]
 
 
 def write_if_changed(path, text):
@@ -298,12 +289,13 @@ def overlay_font():
     return True
 
 
+def engine_file(rel):
+    return os.path.join(RUNTIME, *rel.split("/"))
+
+
 def runtime_sources():
-    """The runtime's sources the program is built from (cpu_check.c and the generated ones aside)."""
-    sources = [os.path.join(RUNTIME, n) for n in sorted(os.listdir(RUNTIME))
-               if re.fullmatch(r"(host|kernel|gpu\w*|hle\w*|ipc\w*|net\w*|debug_watchdog|debug_perf_session)\.c", n)]
-    sources += [os.path.join(RUNTIME, "linux", n) for n in sorted(os.listdir(os.path.join(RUNTIME, "linux")))
-                if n.endswith((".c", ".cpp"))]
+    """The runtime's sources the program is built from (those with flags of their own and the generated ones aside)."""
+    sources = [engine_file(n) for n in source_inventory.sources(RUNTIME, "linux") if n not in source_inventory.OWN_FLAGS]
     # ssbu-recomp's block-texture decoder (gpu_d3d11.c's tex_decode_rgba8), as tools/recomp.py links it
     decode = os.path.join(os.path.dirname(RUNTIME), "ssbu-recomp", "runtime", "tex_decode.c")
     if os.path.isfile(decode):
@@ -317,8 +309,7 @@ def runtime_jobs(ahead=False):
     os.makedirs(GEN, exist_ok=True)
     rt_out = os.path.join(OUT, "rt")
     font = os.path.join(GEN, "overlay_font.h")
-    headers = objcache.digest_files([os.path.join(RUNTIME, n) for n in os.listdir(RUNTIME) if n.endswith(".h")]
-                                    + [os.path.join(RUNTIME, "linux", "include", n) for n in ("windows.h", "vk_compat.h", "read_guard.h")]
+    headers = objcache.digest_files([engine_file(n) for n in source_inventory.headers(RUNTIME, "linux") if n.endswith(".h")]
                                     + SPIRV_SHIM_HEADERS
                                     + ([font] if os.path.exists(font) else []))
     record, why = objcache.Record(rt_out), Counter()
@@ -331,7 +322,8 @@ def runtime_jobs(ahead=False):
     for src in sources:
         want((src, os.path.join(rt_out, os.path.basename(src).rsplit(".", 1)[0] + ".o"), "-O2", RUNTIME_INCLUDES + RUNTIME_DEFINES))
     # the processor check, for any x86-64 processor (it runs before the rest: runtime/cpu_check.c)
-    want((os.path.join(RUNTIME, "cpu_check.c"), os.path.join(rt_out, "cpu_check.o"), "-O2", ["baseline"]))
+    for n in source_inventory.OWN_FLAGS:
+        want((engine_file(n), os.path.join(rt_out, os.path.splitext(os.path.basename(n))[0] + ".o"), "-O2", ["baseline"]))
     names = hle_names()
     table = os.path.join(GEN, "hle_table.c")
     write_if_changed(table, '#include "host.h"\n\n' + "".join(f"GuestFn hle_{n};\n" for n in names)
@@ -366,7 +358,7 @@ def runtime_jobs(ahead=False):
     write_if_changed(nro_table, '#include "module.h"\n\n' + "".join(f"extern const RtModule rt_module_{n};\n" for n in nros)
                      + "const RtModule *const rt_nro_modules[] = {" + "".join(f"&rt_module_{n}, " for n in nros) + "0};\n"
                      + f"const u32 rt_nro_count = {len(nros)};\n")
-    want((nro_table, os.path.join(rt_out, "nro_table.o"), "-O1", ["-I", RUNTIME] + MARKS))
+    want((nro_table, os.path.join(rt_out, "nro_table.o"), "-O1", ["-I", INTERFACE] + MARKS))
     record.save()
     if objcache.summary(why):
         print(f"runtime: {objcache.summary(why)}")
@@ -595,7 +587,7 @@ def library_alone():
     objstore.unpack(PORT)
     use_tree()
     os.makedirs(GEN, exist_ok=True)
-    headers = objcache.digest_files([os.path.join(RUNTIME, n) for n in os.listdir(RUNTIME) if n.endswith(".h")])
+    headers = objcache.digest_files([engine_file(n) for n in source_inventory.headers(RUNTIME, "linux") if n.endswith(".h")])
     jobs = in_order(library_jobs(headers) + game_jobs())
     if not jobs and os.path.isfile(LIBRARY):
         print(f"{LIBRARY}: up to date")
