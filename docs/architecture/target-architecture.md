@@ -393,21 +393,30 @@ Duplication this removes: 4 source rules → 1; 4 scans for game functions → 1
 
 ### Lifecycle
 
-Today `main` (`host.c:2958`) starts things in an order known only to that function, and 73 places end the
-process. Proposed, from Recompia's paired init/shutdown and LAS's teardown:
+Built in phase C1. The program starts through the stages of one list, in its order, and ends through one function, in reverse:
 
 ```c
-/* engine/core/boot/stage.h */
-STAGE(platform, 10, plat_init, plat_shutdown);
-STAGE(settings, 20, settings_init, 0);
-STAGE(log,      30, log_init, log_shutdown);
-...
+/* engine/core/host.c */
+static const RtStage STAGES[] = {
+    /* name       start            stop           within, ms   after a failure too */
+    {"log",       0,               stop_log,      2000,        1},
+    {"kernel",    start_kernel,    stop_kernel,   2000,        0},
+    {"picture",   start_picture,   stop_picture,  95000,       0},
+    ...
 ```
 
-`STAGE` places a record in a linker section (the technique of `las/runtime/hle.h:28-44` and
-`totk/runtime/host.h:113`, with PE `.stg$a/$m/$z` and ELF `__start_/__stop_`). Boot sorts by number and calls
-`init`; shutdown calls in reverse. **One exit function**, `rt_exit(code, reason)`, runs the shutdown stages and
-is the only caller of the system's exit; exit codes are in `contracts/INTERFACE.md`.
+- **`rt_exit(code, reason)`** (`engine/core/exit.h`) stops the stages that were started, writes the reason to the log (`[exit] ...`) and ends the process.
+  The first thread to call it counts. The guest's threads run on meanwhile, so a stop only saves, says and gives back; the system takes the rest.
+- **Each stop has a time limit.** One that takes longer is left, said in the log, and the next one's turn comes. The launcher waits 2 s after it has
+  closed the window, 95 s once the log says that shaders are being saved, so the picture is stopped before what waits for a router.
+- **After a failure** (`rt_exit_failed`, by `rt_fatal`) only the log, the lobby and the router's port are seen to: what failed may hold any lock,
+  and a closed picture would count as Vulkan doing well.
+- **Exceptions**, each with its reason, are in `tools/repo/exits.txt`: crash handlers, the processor check before `main`, the system layer, a restart by
+  `exec`, tests that play a crash. `tools/repo/exits.py` checks that no other comes in; the tests run it.
+- **Exit codes** are in `exit.h` until `contracts/INTERFACE.md` exists (phase E). The launchers read them.
+
+**Not a linker section,** as was first planned here: one list in one file can be read from top to bottom. Phase D may change that, when a feature must be
+removable by deleting its folder. Settings and log become stages of their own in C3 and C4.
 
 ### Lifetimes
 
@@ -1107,6 +1116,16 @@ C5 needs C2: a match's end is an event. It is likely the largest part: `rollback
 - **Not clean yet:** 78 of the engine's 445 includes go the wrong way. They are in `tools/repo/include_breaks.txt`, in batches, with the phase
   that ends each.
 - **The game id changed once,** because the recompiler and the interface headers named the engine's folder; they no longer do.
+
+### Phase C1 as built
+
+- **Exists:** the stages, `rt_exit`, the check. 69 places ended the program or put another in its place, and 9 exit handlers ran at some ends; 22 are left, all listed.
+- **Changed for players:** closing the window, Quit, a restart and the game's own exit do the same now: shaders saved, the session's summary
+  written, the lobby told, the router's port given back. Out of memory in the online session is a stop with its reason (code 3), not a crash.
+- **Left as it was:** what runs before `main` (about ten constructors, one of which reads settings: C3), and the other programs in the same file
+  (`--warm-shaders`, `--write-dump`, `--drawing-card`, `--game-library`), which return from `main`.
+- **Not covered by a time limit:** Windows' own end of the process, which tells every library.
+- **The list of includes that go the wrong way did not get shorter:** `host.c` still reads the picture and the pads for code that phase F moves out.
 
 ### Decided by the owner (2026-12-30)
 

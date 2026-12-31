@@ -45,6 +45,9 @@ Everything generated is in `work/`, or in the folder `OSN_WORK` names. A second 
 - **An engine file includes another:** by its path from `engine/` (`#include "core/host.h"`), and only from a folder below its own.
   `python tools/repo/includes.py` checks it, and the tests run it. What already went the wrong way is in
   `tools/repo/include_breaks.txt`, in batches; that list may only get shorter.
+- **The engine should end the program:** `rt_exit(code, reason)` (`core/exit.h`), and nothing else. What must be saved or given back then is a stage's stop, in the list
+  in `engine/core/host.c`. `python tools/repo/exits.py` checks it, and the tests run it; `tools/repo/exits.txt` has the exceptions.
+- **Is it still the same fight?** `python tools/dev/fight_hash_diff.py` on two `SSBU_FIGHT_HASH` files. Not their checksums: a run can end a frame later.
 - **"the game library was made for other sources":** you changed what the game's code is made of: the recompiler, or `recomp.h`,
   `module.h`, `hookable.h`, `game_dll.h`, or added or removed a function the engine replaces. Run `dev game`; only what really changed
   is compiled. `SSBU_GAME_ID_CHECK=0` loads the old one at your own risk.

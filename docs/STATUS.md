@@ -10,13 +10,18 @@ Where the project stands. This file says what is true now; history is in git, fi
 
 ## Phase
 
-**Phases A (build), A2 (shaders) and B1 (engine source organisation) are finished; the owner accepted B1 on 2026-12-31. C1 (start and stop of the
-engine) is under way.** Phase C has five parts, in section 21 of the architecture; only C1 is approved. A2 has not been run on other cards yet. What B1 made and where it differs from the plan: "Phase B1 as built" in the architecture. In short:
+**Phases A (build), A2 (shaders), B1 (engine source organisation) and C1 (start and stop of the engine) are finished; C1 waits for the owner to
+accept it.** Phase C has five parts, in section 21 of the architecture; only C1 was approved. A2 has not been run on other cards yet.
+
+C1: the engine starts through one list of stages (`engine/core/host.c`) and ends through `rt_exit` (`engine/core/exit.h`). What it changed for players
+and what it left: "Phase C1 as built" in the architecture. **Upstream's v0.6.7 is merged** (2026-12-31); the owner wants to stay up to date with upstream.
+That changed the game id once, on purpose, from `1c0d182f780eefce` to `018875c665da6765`: four more wrapped functions and one line of the recompiler. A game
+library from before needs `dev game` once.
+
+B1, in short:
 
 - `runtime/` is `engine/`, one folder per subsystem. Moves only: nothing renamed, nothing split.
 - Every build takes its sources from `tools/source_inventory.py`, by folder. No source is named in a list.
-- The game id changed once, on purpose, to `1c0d182f780eefce`: the recompiler and the interface headers named the engine's folder. A game
-  library from before needs `dev game` once (1.4 minutes).
 - The app knows an install by `engine/` alone. One with `runtime/` is not taken any more.
 - `tools/repo/includes.py`, run by the tests, says which folder may include which. 78 includes already went the wrong way: they are in
   `tools/repo/include_breaks.txt`, in seven batches, and the list may only get shorter.
@@ -52,6 +57,15 @@ Phase B1, on the same PC, 2026-12-31 ([what it found](research/2026-12-31-phase-
 - 214 engine test files: none failed. The app's tests (`tests/desktop`, `tests/core`) pass. `dev app` opens on its test install.
 - Linux, in a container: `dev build` and the older build both make the engine, and it loads the made-up game library.
 
+The merge of v0.6.7 and phase C1, on the same PC, 2026-12-31:
+
+- The real game, each way out once: the window closed (also 0.6 s after the start), Quit, a restart: code 0 in 0.1 to 0.2 s, the reason in the log, a setting
+  changed just before is kept. No game library: code 4. The game's files missing: code 3. A crash: code 5 and its report.
+- The benchmark fight is the same, line for line, before the merge, after it and after C1.
+- Startup is the same as just before C1 (2.60 and 2.53 s, then 2.60 and 2.61 s, on Vulkan). So is the match, in six pairs of runs in turn; but another program used
+  a third to half of the graphics card, and both engines had up to 12 % late frames.
+- 293 engine test files pass, 35 skip themselves; the app's tests pass on the merge. Linux, in a container: both builds and the tests of what changed.
+
 A new person's start, on the same PC, 2026-12-31: a fresh clone and a plain Python 3.12.14 (no packages), with Visual Studio and the .NET SDK there:
 
 - `dev setup` 25 s on a fast line, `dev game --from` 1.8 min, `dev build` 16 s. `dev run`, `dev bench match` (no late frame) and `dev app` work.
@@ -60,6 +74,11 @@ A new person's start, on the same PC, 2026-12-31: a fresh clone and a plain Pyth
 
 ## Not verified
 
+- **`dev bench compare` against the accepted match:** late frames are over its limit, with the engine from before C1 too. To be run again on a quiet PC. The accepted
+  reports are from `be4b0a2d` and do not say their renderer.
+- **C1:** a real lobby told goodbye and a real router's port given back (only against a made-up lobby); a fatal error in the middle of a match; a save of shaders that takes
+  long; macOS (not compiled); the real game on Linux.
+- **What v0.6.7 brought for online play** (Max ping, mods compared, arenas with spectators): its tests pass, no match between two PCs was played.
 - **Shaders on AMD, Intel, a two-card laptop, Linux and the Steam Deck:** nothing of A2 was run there. It builds on Linux, its last changes too (2026-12-31). NVIDIA installs need one new preparation after it.
 - **B1 on macOS and on a real Linux PC.** macOS's source list is the same as before; nothing was compiled there. The real game was not run on Linux.
 - **macOS: never built with `dev`.** Only its commands were compared with the old build's.
@@ -80,7 +99,7 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
 - **Two engine builds exist** until phase B4: `dev`, and the older scripts that packaging, the installers and the updater call.
 - Slow tests: `tests/desktop` (13 minutes), `tests/core` and `test_rb_page_hash.py` (over 2 minutes each). To split in B3.
 - Shaders: what is still open is at the end of [`architecture/shaders.md`](architecture/shaders.md); mods are the largest part of it.
-- On Linux `test_kernel_waits.py` fails in a container (also before B1), and `linux/strict_c_check.py` finds `ranked_start` undeclared in `core/host.c` (also before B1).
+- On Linux `test_kernel_waits.py` fails in a container (also before B1).
 - `[power]` lines of the Linux log are in no list of what a pre-release may send (`OpenSmash.Core/BetaClean.cs`).
 - `tests/test_compact.py` fails now and then on a busy PC; not of A2.
 - Vulkan, not Direct3D 11, is the Windows default on AMD, NVIDIA and Intel cards; section 8 of the architecture says otherwise.
@@ -93,6 +112,5 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
 
 ## Next action
 
-C1: upstream's v0.6.7 is brought in first (the owner wants to stay up to date with upstream), then the stages, `rt_exit` and the check of exits.
-Then the owner chooses: C2 follows C1; B2 to B5 are independent of one another, but B4 needs B3. Still open from A2: runs on an AMD card, a two-card
-laptop and a Steam Deck.
+The owner accepts C1, then chooses: C2 (events) follows it, and C5 (lifetimes) needs C2; B2 to B5 are independent of one another, but B4 needs B3. Still open
+from A2: runs on an AMD card, a two-card laptop and a Steam Deck.

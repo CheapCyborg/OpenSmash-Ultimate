@@ -3153,7 +3153,8 @@ static int start_movies(void) {
 static int start_test_switches(void) {
     test_fight_start();
     competitive_start();
-    ranked_start();   /* (net_ranked.c) */
+    void ranked_start(void);   /* (net_ranked.c) */
+    ranked_start();
     return 0;
 }
 
