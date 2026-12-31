@@ -10,8 +10,8 @@ Where the project stands. This file says what is true now; history is in git, fi
 
 ## Phase
 
-**Phases A (build), A2 (shaders) and B1 (engine source organisation) are finished; B1 waits for the owner to accept it.** A2 has not been run on
-other cards yet. What B1 made and where it differs from the plan: "Phase B1 as built" in the architecture. In short:
+**Phases A (build), A2 (shaders) and B1 (engine source organisation) are finished; the owner accepted B1 on 2026-12-31. C1 (start and stop of the
+engine) is under way.** Phase C has five parts, in section 21 of the architecture; only C1 is approved. A2 has not been run on other cards yet. What B1 made and where it differs from the plan: "Phase B1 as built" in the architecture. In short:
 
 - `runtime/` is `engine/`, one folder per subsystem. Moves only: nothing renamed, nothing split.
 - Every build takes its sources from `tools/source_inventory.py`, by folder. No source is named in a list.
@@ -93,5 +93,6 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
 
 ## Next action
 
-The owner accepts B1, then chooses the next phase: C (engine core) follows B1 directly; B2 to B5 are independent of one another, but B4 needs
-B3. Still open from A2: runs on an AMD card, a two-card laptop and a Steam Deck.
+C1: upstream's v0.6.7 is brought in first (the owner wants to stay up to date with upstream), then the stages, `rt_exit` and the check of exits.
+Then the owner chooses: C2 follows C1; B2 to B5 are independent of one another, but B4 needs B3. Still open from A2: runs on an AMD card, a two-card
+laptop and a Steam Deck.

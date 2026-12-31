@@ -1063,6 +1063,21 @@ D and E can run side by side once C lands. F can start after B1 and continues in
 needs C and D. Recompiler changes that alter the game id (named sites, phase D) are batched so players'
 game code is rebuilt once.
 
+### Phase C in parts (2026-12-31)
+
+Phase C is five parts, each approved on its own:
+
+| Part | Work | Done when |
+|---|---|---|
+| **C1. Start and stop** | Start-up as named stages in a fixed order, shutdown in reverse; `rt_exit(code, reason)` | The engine ends only through `rt_exit`, but for a list of exceptions with reasons; a check run with the tests |
+| **C2. Events** | `engine/core/events.h`; the includes marked "events" | Features subscribe; core systems name none of them |
+| **C3. Settings** | One table, generated accessors, the 612 names moved | No `getenv` outside the allowed folders; the reference is generated |
+| **C4. Logs and diagnostics** | `log.h`, `diag/` | No raw print outside the allowed folders |
+| **C5. Lifetimes** | Section 8, "Lifetimes" | A match begins and ends 20 times in one process with no growth and the same checksums |
+
+C5 needs C2: a match's end is an event. It is likely the largest part: `rollback/` alone has about 600 variables that live until the program ends,
+`net/` and `game/` about 250 more, and one that is missed is a desync in the next match.
+
 ### Phase A as built
 
 - **Exists:** everything in its row, plus `.vscode/` tasks and launch, a CI workflow for three systems, a completed-save
