@@ -42,12 +42,21 @@ def environment(root):
 
 
 def sources(root):
-    """This checkout's files of FOLDERS, those not committed yet too."""
+    """This checkout's files of FOLDERS, those not committed yet too; an engine file that was moved or removed here goes there too."""
     names = subprocess.run(["git", "ls-files", "-z", "-co", "--exclude-standard", *FOLDERS], cwd=workspace.ROOT, capture_output=True, check=True)
+    have = set()
     for name in names.stdout.decode("utf-8").split("\0"):
         src = os.path.join(workspace.ROOT, name)
         if name and os.path.isfile(src):
             put(src, os.path.join(root, name))
+            have.add(os.path.normcase(os.path.join(root, os.path.normpath(name))))
+    shutil.rmtree(os.path.join(root, "runtime"), ignore_errors=True)   # (the engine's folder until phase B1)
+    for folder, _, files in os.walk(os.path.join(root, "engine"), topdown=False):
+        for name in files:
+            if os.path.normcase(os.path.join(folder, name)) not in have:
+                os.remove(os.path.join(folder, name))
+        if not os.listdir(folder):
+            os.rmdir(folder)
 
 
 def put(src, dst):
