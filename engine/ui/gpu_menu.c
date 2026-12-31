@@ -38,6 +38,7 @@
 #include "ui/ui_utf8.h"
 #include "mods/mod_switch.h"
 #include "net/net.h"
+#include "core/net_maxping.h"
 #include "input/pad.h"
 #include "input/padusb.h"
 #include "core/settings.h"
@@ -77,6 +78,11 @@ static void toast_for(const char *text, unsigned ms)
 }
 
 void menu_toast(const char *text) { toast_for(text, 4000); }
+const char *menu_text(const char *source)
+{
+    if (!ui_locale_initialized) ui_locale_load(display_ini_path());
+    return ui_text(source);
+}
 
 static char corner[240]; /* (menu_corner; toast_lock) */
 static volatile LONG corner_on, corner_lit, corner_w; /* (corner_w: its width as drawn last, in 1080p pixels) */
@@ -97,6 +103,20 @@ int menu_corner_hit(float x, float y)
     float top = 540 - y;
     return corner_on && x >= CORNER_X && x <= CORNER_X + corner_w && top >= CORNER_Y && top <= CORNER_Y + CORNER_H;
 }
+/* The arena's note (hle_rb_core.c online_arena_note): whether the people here can play and watch with rollback, over the player's card at the
+ * right, beside the Message button. Said again twice a second; gone 1.5 s after the last time (a match starts, the arena is left). kind: 0 red, 1 green, 2 grey. */
+static char arena_text[400]; /* (toast_lock) */
+static int arena_kind;
+static volatile ULONGLONG arena_until;
+void menu_arena_note(const char *text, int kind)
+{
+    AcquireSRWLockExclusive(&toast_lock);
+    snprintf(arena_text, sizeof arena_text, "%s", text ? text : "");
+    arena_kind = kind;
+    arena_until = text ? GetTickCount64() + 1500 : 0;
+    ReleaseSRWLockExclusive(&toast_lock);
+}
+static int arena_note_up(void) { return arena_until > GetTickCount64(); }
 void menu_toast_for(const char *text, unsigned ms) { toast_for(text, ms); }   /* (a longer message: hle_rb_core.c quit_watch) */
 
 int game_fight_on(void);      /* (hle_fight_test.c) */
@@ -299,7 +319,7 @@ enum {
     R_NET_STATUS, R_NET_COPY_CODE, R_NET_MODE, R_NET_CODE, R_NET_SERVER, R_NET_NAME, R_NET_DIRECT, R_NET_ROOMS_RELAY, R_NET_PROTOCOL,
     R_LOBBY, R_MATCH_FIND, R_MATCH_CANCEL, R_ROOMS,
     R_UI_LANGUAGE, R_LANGUAGE, R_VOLUME, R_UW_ONLINE, R_OPEN_LOGS, R_RESTART, R_QUIT, R_REMAP_BACK, R_MODS_STATE, R_MOD_CODE, R_MODS_OFF, R_LAN_ROOMS,
-    R_KEYS, R_KEYS_BACK, R_KEYS_RESET, R_RENDERER, R_ROOMS_PREV, R_ROOMS_NEXT, R_ROOMS_GAME_PAGE, R_RUNAHEAD, R_NET_ROLLBACK, R_NET_DELAY, R_NET_REGION,
+    R_KEYS, R_KEYS_BACK, R_KEYS_RESET, R_RENDERER, R_ROOMS_PREV, R_ROOMS_NEXT, R_ROOMS_GAME_PAGE, R_RUNAHEAD, R_NET_ROLLBACK, R_NET_DELAY, R_NET_REGION, R_NET_MAX_PING,
     R_FRAMERATE, R_MOTION, R_KB_MOVE,
     R_PADSEL_FIRST = 300, /* + the controller's place (PAD_SLOTS at most): opens its settings */
     R_REMAP_FIRST = 100,  /* + console button */
@@ -1203,7 +1223,7 @@ static void build(void)
         snprintf(r->value, sizeof r->value, "%s", ds.pacing == PACING_VRR ? "G-Sync / FreeSync" : ds.pacing == PACING_DISPLAY ? "Match monitor refresh"
                                                                                                                               : "Steady 60");
         note_env(r, "SSBU_PACING");
-#ifdef _WIN32   /* (the others draw 60 whatever is chosen: gpu_display.c display_refresh_mult) */
+#ifndef __APPLE__   /* (macOS draws 60 whatever is chosen: gpu_display.c display_refresh_mult) */
         r = add(R_FRAMERATE, K_CHOICE, W_NOW, "Frame rate",
                 "How many frames a second the game draws during offline fights: 60, 120 or 240. Its logic stays at 60, so it plays at "
                 "its normal speed (240 keeps Steve's NIL timing as at 60). Menus and online matches run at 60. The PC must keep up: a missed frame is a slowdown.");
@@ -1680,6 +1700,14 @@ static void build(void)
                     "Off: the game connects you straight to the other players when it can: less delay, but whoever plays with you can see your internet (IP) address. "
                     "On: everything goes through our servers and nobody sees it. Quickplay and Ranked always use our servers.");
             snprintf(r->value, sizeof r->value, "%s", on_off(net.rooms_relay));
+        }
+        if (net.mode == NET_PUBLIC || net.mode == NET_PRIVATE)
+        {   /* (net_maxping.h, config/online_max_ping.txt: the launchers' too) */
+            int most = net_max_ping_setting();
+            r = add(R_NET_MAX_PING, K_CHOICE, W_NOW, "Max ping in Quickplay",
+                    "Only opponents whose own ping is up to this. After 5 minutes it opens to everyone.");
+            if (most) snprintf(r->value, sizeof r->value, "%d ms", most);
+            else snprintf(r->value, sizeof r->value, "%s", ui_text("Off"));
         }
         r = add(R_NET_DELAY, K_CHOICE, W_NOW, "Input delay",
                 "Only for matches without rollback: with rollback on, the delay is always automatic. The frames the game's own netcode waits before your inputs count (Auto: its own choice). Fewer answer sooner but can stutter. Counts from the next match.");
@@ -2306,6 +2334,14 @@ static void change(const Row *row, int dir)
         net.rooms_relay = !net.rooms_relay;
         settings_line_write(config_path(CONFIG_ONLINE_ROOMS_RELAY), net.rooms_relay ? "on" : "off");
         break;
+    case R_NET_MAX_PING: /* Off, 25 .. 200, round */
+    {
+        int most = max_ping_next(net_max_ping_setting(), dir);
+        char v[8];
+        snprintf(v, sizeof v, "%d", most);
+        settings_line_write(config_path(CONFIG_ONLINE_MAX_PING), most ? v : "off");
+        break;
+    }
     case R_NET_DELAY: /* Auto, 0 .. 25, round */
     {
         int d = online_delay_setting() + dir;
@@ -3495,7 +3531,7 @@ static int news_tab_up(void)
     const News *n = news_now();
     return !open_ && !news_open_ && !osk_state && n && n->n > 0 && news_on_main_menu();
 }
-int menu_tab_visible(void) { return news_tab_up() || corner_on; }
+int menu_tab_visible(void) { return news_tab_up() || corner_on || arena_note_up(); }
 
 /* At each present, before the menu's own keys: opens the window when asked (not over the menu or the game's text box),
  * and while it is open takes the keys and the pads' presses. Returns 1 while it is open (the menu then gets nothing). */
@@ -4150,6 +4186,41 @@ static void draw_toast(float w, float h, float s)
     float x = (w - tw) / 2, y = h - th - 40 * s;
     box(x, y, tw, th, s);
     ovl_text(x + 24 * s, y + 14 * s, size, OVL_RGBA(240, 240, 240, 255), lines);
+}
+
+static void draw_arena_note(float w, float h, float s)
+{
+    static const unsigned COLOUR[] = {OVL_RGBA(255, 84, 84, 255), OVL_RGBA(120, 226, 130, 255), OVL_RGBA(190, 194, 206, 255)};
+    char t[400];
+    int kind;
+    if (!arena_note_up())
+        return;
+    AcquireSRWLockExclusive(&toast_lock);
+    snprintf(t, sizeof t, "%s", arena_text);
+    kind = arena_kind < 0 || arena_kind > 2 ? 2 : arena_kind;
+    ReleaseSRWLockExclusive(&toast_lock);
+    /* From the arena's Message button to the right end of the player's card, over the card (the arena's own places, of a 1920x1080
+     * picture in the middle of the window); every line as large as fits that width, more lines upwards. */
+    char *line[12];
+    float size[12], bw = 442 * s, pad = 12 * s, bh = 16 * s;
+    int n = 0;
+    for (char *at = t, *nl; at && n < 12; at = nl ? nl + 1 : NULL)
+    {
+        nl = strchr(at, '\n');
+        if (nl) *nl = 0;
+        float most = (n ? 25 : 36) * s, lw = text_w(at, most);
+        line[n] = at;
+        size[n] = lw > bw - 2 * pad ? most * (bw - 2 * pad) / lw : most;
+        bh += size[n++] + 4 * s;
+    }
+    float x = w / 2 + (1423 - 960) * s, y = h / 2 + (910 - 540) * s - bh;
+    ovl_rect(x, y, bw, bh, OVL_RGBA(8, 8, 12, 205));
+    y += 10 * s;
+    for (int i = 0; i < n; i++)
+    {
+        ovl_text(x + (bw - text_w(line[i], size[i])) / 2, y, size[i], i ? OVL_RGBA(240, 240, 245, 255) : COLOUR[kind], line[i]);
+        y += size[i] + 4 * s;
+    }
 }
 
 /* menu_corner's button: from the character select's title to the right, as wide as its text. */
@@ -4940,6 +5011,7 @@ void menu_draw(float w, float h)
         else if (news_tab_up() && k > 0)
             news_tab_draw(w, h, s, -(1 - k) * (48 * 1.35f * s + 4 * s));
         draw_corner(w, s);
+        draw_arena_note(w, h, s);
         draw_toast(w, h, s);
         return;
     }

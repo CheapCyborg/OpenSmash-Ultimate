@@ -16,21 +16,24 @@ public static class OldInstaller
     public static bool Outdated(string text) => !TakesUpdateOnly(text) || !Regex.IsMatch(text, @"function\s+Expand-ZipShort\b", RegexOptions.IgnoreCase) || Revision(text) < MinRevision;
 
     /// <summary>fetch: the installer of the commit that the update goes to. It is looked at before it takes the old one's place.
-    /// Not to be had: the old one stays where it can still do an update, else this throws.</summary>
+    /// Not to be had: the old one stays where it can still do an update, else this throws. One that is gone (an antivirus; PowerShell's
+    /// "exit -196608" was all that was said) is fetched too: the update then gets the other files that are missing.</summary>
     public static async Task Refresh(Project project, Func<Task<byte[]>> fetch)
     {
         string script = project.Installer;
-        if (!File.Exists(script) || Directory.Exists(project.PathIn(".git")) || File.Exists(project.PathIn(".git"))) return;
-        string text = await File.ReadAllTextAsync(script);
-        if (!Outdated(text)) return;
+        if (Directory.Exists(project.PathIn(".git")) || File.Exists(project.PathIn(".git"))) return;
+        bool gone = !File.Exists(script);
+        string text = gone ? "" : await File.ReadAllTextAsync(script);
+        if (!gone && !Outdated(text)) return;
         try
         {
             byte[] body = await fetch();
             string now = Encoding.UTF8.GetString(body);
             if (!TakesUpdateOnly(now) || !now.Contains("$RepoName = 'OpenSmash-Ultimate'")) throw new InvalidOperationException("The installer GitHub sent is not the one expected; nothing was changed.");
+            Directory.CreateDirectory(Path.GetDirectoryName(script)!);
             await File.WriteAllBytesAsync(script + ".new", body);
             File.Move(script + ".new", script, true);
-            Updater.Log(project.Root, "update: the older installer (revision " + Revision(text) + ") was replaced first");
+            Updater.Log(project.Root, gone ? "update: the installer was missing and was downloaded again" : "update: the older installer (revision " + Revision(text) + ") was replaced first");
         }
         catch (Exception error) when (TakesUpdateOnly(text)) { Updater.Log(project.Root, "update: the old installer kept (" + error.Message + ")"); }
     }
@@ -72,8 +75,17 @@ public static class OldInstaller
     public static Command? SourcesFirst(Project project, string commit, bool setup = false)
     {
         string script = project.PathIn("tools", "linux", "install_linux.py");
-        if (project.Platform != DesktopPlatform.Linux || !File.Exists(script) || Directory.Exists(project.PathIn(".git")) || File.Exists(project.PathIn(".git"))
-            || Updater.InstalledCommit(project.Root) is not { } have || have == commit || TakesCommit(File.ReadAllText(script)) && !(setup && BeforeKit(project))) return null;
+        if (project.Platform != DesktopPlatform.Linux || !File.Exists(script) || TakesCommit(File.ReadAllText(script)) && !(setup && BeforeKit(project))) return null;
+        return Straight(project, commit);
+    }
+
+    /// <summary>(Linux, macOS) the files of commit downloaded and put in place by the folder's own update code, without a question to GitHub's
+    /// API first (Layout/linux/sources.sh); null where there is nothing to do: Windows' installer asks none that it needs.</summary>
+    public static Command? Straight(Project project, string commit)
+    {
+        if (project.Platform == DesktopPlatform.Windows || !File.Exists(project.PathIn("tools", "linux", "install_linux.py"))
+            || Directory.Exists(project.PathIn(".git")) || File.Exists(project.PathIn(".git"))
+            || Updater.InstalledCommit(project.Root) is not { } have || have == commit) return null;
         using var text = new StreamReader(typeof(OldInstaller).Assembly.GetManifestResourceStream("layout.linux.sources.sh")!);
         return new("/bin/bash", ["-c", text.ReadToEnd(), "opensmash", commit], project.Root);
     }

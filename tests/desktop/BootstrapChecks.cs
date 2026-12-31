@@ -130,7 +130,7 @@ static class BootstrapChecks
             using var bytes=new MemoryStream();
             using(var zip=new ZipArchive(bytes,ZipArchiveMode.Create,true))
             {
-                string[] files=incomplete?["readme.txt"]:["engine/fixture.txt","tools/os_mods.py","tools/recomp.py","tools/install_opensmash.ps1","tools/linux/install.sh","tools/mac/install.sh"];
+                string[] files=incomplete?["readme.txt"]:["engine/fixture.txt","tools/os_mods.py","tools/recomp.py","tools/install_opensmash.ps1","tools/linux/install.sh","tools/mac/install.sh","tests/desktop/NativeWindowChecks.cs","ssbu-recomp/tests/plat_selftest.c"];
                 foreach(string file in files)
                 {
                     var entry=zip.CreateEntry(prefix+file);using var writer=new StreamWriter(entry.Open());
@@ -154,6 +154,7 @@ static class BootstrapChecks
             check(result.ProjectFolder==Path.Combine(parent,"OpenSmash")&&Project.IsProject(result.ProjectFolder),"bootstrap accepts "+(prefix==""?"release":"GitHub")+" archive layout into the selected OpenSmash folder");
             check(File.ReadAllText(result.Launcher!)=="synthetic launcher"&&progress.Any(p=>p.Phase=="extract"),"bootstrap copies the launcher and reports real download/extract progress");
             check(File.Exists(Path.Combine(result.ProjectFolder,"tools","linux","install.sh"))&&File.Exists(Path.Combine(result.ProjectFolder,"tools","mac","install.sh")),"downloaded source uses internal setup scripts");
+            check(!Directory.Exists(Path.Combine(result.ProjectFolder,"tests"))&&File.Exists(Path.Combine(result.ProjectFolder,"ssbu-recomp","tests","plat_selftest.c")),"the project's own tests stay in the archive, and only they");
             check(!Directory.GetDirectories(parent,".OpenSmash-download-*").Any(),"successful bootstrap cleans only its staging folder");
             var again=await new ProjectBootstrap(http).Install(parent,Source(zip),deployment,_=>{},CancellationToken.None);
             check(again.Existing&&handler.Requests==1,"existing projects are reused without another download");

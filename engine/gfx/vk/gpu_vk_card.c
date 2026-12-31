@@ -65,9 +65,23 @@ static int by_hand(const char *name) {   /* (-1: not set) */
     return e && *e ? atoi(e) != 0 : -1;
 }
 
-int vk_card_exact_f16(uint32_t vendor) {
+int vk_card_exact_f16(PFN_vkGetInstanceProcAddr gipa, VkInstance instance, VkPhysicalDevice card) {
     int hand = by_hand("SSBU_EXACT_F16");
-    return hand >= 0 ? hand : vendor == 0x1002;
+    if (hand >= 0) return hand;
+    PFN_vkGetPhysicalDeviceProperties properties = (PFN_vkGetPhysicalDeviceProperties)gipa(instance, "vkGetPhysicalDeviceProperties");
+    VkPhysicalDeviceProperties p = {0};
+    if (properties) properties(card, &p);
+    if (p.vendorID != 0x1002) return 0;
+#ifdef __linux__
+    PFN_vkGetPhysicalDeviceProperties2 more = (PFN_vkGetPhysicalDeviceProperties2)gipa(instance, "vkGetPhysicalDeviceProperties2");
+    if (more && p.apiVersion >= VK_API_VERSION_1_2) {   /* (Mesa's RADV gives no NaN there: the card's own instruction, faster) */
+        VkPhysicalDeviceDriverProperties driver = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
+        VkPhysicalDeviceProperties2 p2 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &driver};
+        more(card, &p2);
+        return driver.driverID != VK_DRIVER_ID_MESA_RADV;
+    }
+#endif
+    return 1;
 }
 
 /* A Maxwell attribute format (its word's size, type and swap bits) as Vulkan's; UNDEFINED: Vulkan has none. */
@@ -180,7 +194,7 @@ int vk_drawing_card_main(void) {
     /* (the name is a driver's text: letters a JSON string cannot have as they are become blanks) */
     for (char *c = p.deviceName; *c; c++) if (*c == '"' || *c == '\\' || (unsigned char)*c < ' ') *c = ' ';
     printf("{\"vendor\": \"%04x\", \"device\": \"%04x\", \"driver\": \"%#x\", \"exact_f16\": %d, \"vertex_input\": %d, \"cards\": %u, \"name\": \"%s\"}\n",
-           p.vendorID, p.deviceID, p.driverVersion, vk_card_exact_f16(p.vendorID), vk_card_fetches_vertices(gipa, instance, card), n, p.deviceName);
+           p.vendorID, p.deviceID, p.driverVersion, vk_card_exact_f16(gipa, instance, card), vk_card_fetches_vertices(gipa, instance, card), n, p.deviceName);
     fflush(stdout);
     return 0;   /* (the instance goes with the process: a driver that is slow to let go of it holds nobody up) */
 }

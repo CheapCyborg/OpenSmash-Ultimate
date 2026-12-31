@@ -10,8 +10,10 @@
 //  - A folder just unpacked that cannot be moved at once ("Access to the path ... is denied": an antivirus scanning the
 //    new files), and an install folder Windows does not let the launcher write to (Program Files).
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
+using System.Linq;
 using System.Threading;
 
 namespace OpenSmash.Core
@@ -27,6 +29,22 @@ namespace OpenSmash.Core
             "Windows' Smart App Control blocked a file of OpenSmash. It has no exception for one program, so OpenSmash cannot run while it is on: " +
             "open Windows Security > App & browser control > Smart App Control settings, choose Off, then start OpenSmash again " +
             "(Windows cannot turn it back on without a reset, so decide knowingly). An antivirus with its own \"application control\" can do the same: allow the OpenSmash folder there.";
+
+        /// <summary>the same with the file it was, where a log names it (tools/patient.py says it so)</summary>
+        public const string FileAdvice =
+            "Windows' application control blocked {0}. Smart App Control has no exception for one program, so OpenSmash cannot run while it is on. " +
+            "To turn it off: Windows Security > App & browser control > Smart App Control settings > Off (Windows cannot turn it back on without a reset). On a company's or a school's PC, ask its administrator.";
+
+        static readonly System.Text.RegularExpressions.Regex Named = new(@"application control blocked (?<f>[^\r\n]+?) \(WinError ");
+
+        /// <summary>the file these lines name, the last one; else Antivirus.SomeFile</summary>
+        public static string File(System.Collections.Generic.IEnumerable<string> lines)
+        {
+            string file = Antivirus.SomeFile;
+            foreach (string line in lines)
+                if (line != null && Named.Match(line) is { Success: true } m) file = m.Groups["f"].Value;
+            return file;
+        }
 
         /// <summary>the policy state in the registry: 0 off, 1 on, 2 evaluation; null when not on Windows or not readable</summary>
         public static int? State()
@@ -67,6 +85,42 @@ namespace OpenSmash.Core
                 || text.Contains("Win32Exception (4551)", StringComparison.OrdinalIgnoreCase)
                 || text.Contains("error 4551", StringComparison.OrdinalIgnoreCase)
                 || text.Contains("C0E90002", StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    /// <summary>(0.6.5) an antivirus that holds a file of OpenSmash for a virus or unwanted software: Windows' errors 225 and 226. The player is
+    /// told which file and where to give it back; nothing here tries again by itself, works around it or changes a setting of it.</summary>
+    public static class Antivirus
+    {
+        public const string Advice = "An antivirus blocked {0}. If you trust OpenSmash, open Windows Security > Virus & threat protection > Protection history (or your antivirus's own list), restore the file, then try again.";
+        /// <summary>in place of a file that nothing names</summary>
+        public const string SomeFile = "a file of OpenSmash";
+
+        static readonly System.Text.RegularExpressions.Regex Named = new(@"An antivirus blocked (?<f>[^\r\n]+?) \(");
+        static readonly System.Text.RegularExpressions.Regex Words = new(@"WinError 22[56]\b|Win32Exception \(22[56]\)|0?x?800700E[12]\b|\ban antivirus blocked ", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+        public static bool Mentions(string text) => !string.IsNullOrEmpty(text) && Words.IsMatch(text);
+
+        /// <summary>an exception (or one inside it) is Windows' 225 or 226</summary>
+        public static bool Blocked(Exception e)
+        {
+            for (var x = e; x != null; x = x.InnerException)
+                if (x is Win32Exception { NativeErrorCode: 225 or 226 } || unchecked((uint)x.HResult) is 0x800700E1 or 0x800700E2 || Mentions(x.Message)) return true;
+            return false;
+        }
+
+        /// <summary>the file these lines name (tools/patient.py says it so), the last one; the release's own program when only that could not be
+        /// put in place; else SomeFile</summary>
+        public static string File(System.Collections.Generic.IEnumerable<string> lines)
+        {
+            string file = null;
+            foreach (string line in lines)
+            {
+                if (line == null || !Mentions(line)) continue;
+                if (Named.Match(line) is { Success: true } m && m.Groups["f"].Value != SomeFile) file = m.Groups["f"].Value;
+                else if (line.Contains("prebuilt runtime", StringComparison.OrdinalIgnoreCase)) file ??= @"build\ssbu.exe";
+            }
+            return file ?? SomeFile;
         }
     }
 
@@ -140,16 +194,20 @@ namespace OpenSmash.Core
             string probeDir = full;
             while (!string.IsNullOrEmpty(probeDir) && !Directory.Exists(probeDir)) probeDir = Path.GetDirectoryName(probeDir);
             if (string.IsNullOrEmpty(probeDir)) return "The drive of " + full + " cannot be found.";
-            string probe = Path.Combine(probeDir, ".opensmash-write-test-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+            // (0.6.7) A folder that is not there yet is tried by making a folder, as the setup does: Windows lets a player make
+            // folders in C:\ but no files, so C:\OpenSmash was refused although it would have worked.
+            string name = ".opensmash-write-test-" + Guid.NewGuid().ToString("N").Substring(0, 8), madeDir = null, probe = Path.Combine(probeDir, name);
             try
             {
+                if (!Directory.Exists(full)) { Directory.CreateDirectory(probe); madeDir = probe; probe = Path.Combine(probe, "file"); }
                 File.WriteAllText(probe, "x");
                 File.Delete(probe);
+                if (madeDir != null) Directory.Delete(madeDir);
                 return null;
             }
             catch (Exception e) when (e is UnauthorizedAccessException || e is IOException)
             {
-                try { if (File.Exists(probe)) File.Delete(probe); } catch { }
+                try { if (File.Exists(probe)) File.Delete(probe); if (madeDir != null && Directory.Exists(madeDir)) Directory.Delete(madeDir); } catch { }
                 return "Windows does not let OpenSmash write to " + full + " (" + e.Message + ")" +
                        (Protected(full) ? ": folders like Program Files are only for installed programs." : ".") +
                        " Choose a folder of your own instead, for example " + Suggested() + ".";
@@ -170,11 +228,38 @@ namespace OpenSmash.Core
             return false;
         }
 
+        /// <summary>(not Documents: OneDrive keeps that folder on many PCs, and would upload the game)</summary>
         public static string Suggested()
         {
-            string docs = "";
-            try { docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments); } catch { }
-            return string.IsNullOrEmpty(docs) ? @"C:\Games\OpenSmash" : Path.Combine(docs, "OpenSmash");
+            string home = "";
+            try { home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile); } catch { }
+            return string.IsNullOrEmpty(home) ? @"C:\Games\OpenSmash" : Path.Combine(home, "Games", "OpenSmash");
+        }
+
+        /// <summary>where the OpenSmash folder can go when Windows refuses the chosen place: the first of these that takes files
+        /// and has needGb free (else the first that takes files): the same drive, the player's Games folder, C:\, the folder for a
+        /// player's own programs. null: none of them. free: a drive's room in bytes, null when it cannot be told.</summary>
+        public static string OtherPlace(string refused, double needGb, Func<string, long?> free, IEnumerable<string> places = null)
+        {
+            string first = null;
+            if (places == null)
+            {
+                string Of(Environment.SpecialFolder f) { try { return Environment.GetFolderPath(f); } catch { return ""; } }
+                string home = Of(Environment.SpecialFolder.UserProfile), local = Of(Environment.SpecialFolder.LocalApplicationData), root = "";
+                try { root = Path.GetPathRoot(Path.GetFullPath(refused)); } catch { }
+                places = new[] { root, home.Length > 0 ? Path.Combine(home, "Games") : "", @"C:\", local.Length > 0 ? Path.Combine(local, "Programs") : "" };
+            }
+            foreach (string at in places)
+            {
+                if (string.IsNullOrEmpty(at)) continue;
+                string to = Path.Combine(at, "OpenSmash");
+                try { if (File.Exists(to) || Directory.Exists(to) && Directory.EnumerateFileSystemEntries(to).Any()) continue; }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { continue; }
+                if (CannotWrite(to) != null) continue;
+                if (first == null) first = at;
+                if (free(at) is long room && room / 1e9 >= needGb) return at;
+            }
+            return first;
         }
     }
 }

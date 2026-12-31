@@ -17,13 +17,23 @@ public sealed partial class MainWindow
     // (tests: a stand-in, by the variables of OpenSmash.Core Releases.cs)
     static string GitHubBase(string variable,string real,string under="")=>(Environment.GetEnvironmentVariable(variable) is {Length:>0} other?other.TrimEnd('/'):real)+under+"/OpenSmash-Ultimate/OpenSmash-Ultimate";
     static string UpdateApi=>GitHubBase("OPENSMASH_GITHUB_API","https://api.github.com","/repos");
+    // (one lost request ended an update, q2368: one more try after a moment where no answer came at all or GitHub's own server failed;
+    // not at a no of GitHub's - 404, or 403 and 429, where the release's own file is asked)
     async Task<string> GitHubText(string path,string accept="application/vnd.github+json")
+    {
+        try{return await GitHubOnce(path,accept);}
+        catch(Exception error) when(error is IOException||error is HttpRequestException&&Internet.Passing(error)&&!Internet.NoWay(error)){await Task.Delay(1500);}   // (no connection at all is said at once)
+        return await GitHubOnce(path,accept);
+    }
+    async Task<string> GitHubOnce(string path,string accept)
     {
         using var request=new HttpRequestMessage(HttpMethod.Get,UpdateApi+path);
         request.Headers.UserAgent.ParseAdd("OpenSmash-Launcher/1.0");request.Headers.Accept.ParseAdd(accept);
         using var response=await Http.SendAsync(request);response.EnsureSuccessStatusCode();
         return await response.Content.ReadAsStringAsync();
     }
+    /// <summary>(Windows) tools/install_opensmash.ps1 of a commit</summary>
+    static Task<byte[]> InstallerOf(string commit)=>Http.GetByteArrayAsync(GitHubBase("OPENSMASH_GITHUB_RAW","https://raw.githubusercontent.com")+"/"+commit+"/tools/install_opensmash.ps1");
     async Task<JsonDocument> GitHub(string path)
     {
         var answer=JsonDocument.Parse(await GitHubText(path));
@@ -34,17 +44,24 @@ public sealed partial class MainWindow
     static string Commit(string text)=>Regex.IsMatch(text,@"^[0-9a-fA-F]{40}$")?text:"";
     /// <summary>what the player reads of a step that stopped: the cause in plain words where it is known, else the step's last line that
     /// names an error. The rest of its output, a download's every percent and a program's trace, is in the log (and in the report)</summary>
-    internal static string StepSays(string message)
+    internal static string StepSays(string message,Exception? error=null)
     {
+        if(error is UpdateStepStopped{FromOutside:true} ended)return OpenSmash.Launcher.UiLocale.Text("Another program ended the build, perhaps an antivirus. Try again.")
+            +(ended.At.Length>0?"\n\n"+OpenSmash.Launcher.UiLocale.Format("It stopped here: {0}",ended.At.Length>160?ended.At[..160]:ended.At):"");
+        if(error is UpdateStepStopped{Cause.Length:>0} stopped)message+="\n"+stopped.Cause;   // (the last line is the setup's own closing words, which say "the message above")
         string[] lines=message.Replace("\r","").Split('\n',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries);
         if(lines.Length>0&&lines[0].EndsWith("(exit -1).",StringComparison.Ordinal))return OpenSmash.Launcher.UiLocale.Text("Another program ended the build, perhaps an antivirus. Try again.");
+        if(OpenSmash.Core.Antivirus.Mentions(message))return OpenSmash.Launcher.UiLocale.Format(OpenSmash.Core.Antivirus.Advice,OpenSmash.Launcher.UiLocale.Text(OpenSmash.Core.Antivirus.File(lines)));
+        if(OpenSmash.Core.SmartAppControl.Mentions(message))return OpenSmash.Launcher.UiLocale.Format(OpenSmash.Core.SmartAppControl.FileAdvice,OpenSmash.Launcher.UiLocale.Text(OpenSmash.Core.SmartAppControl.File(lines)));
         if(lines.Length<3)return message;
         if(ClassicSurface.DriveFull(message))return PlainLine(message);
         string said=LastError(lines);if(said.Length==0)return lines[0]+"\n"+string.Join("\n",lines[^2..]);
         string plain=PlainLine(said);
         return plain!=said?plain:lines[0]+"\n"+said;
     }
-    internal static string LastError(string[] lines)=>lines.Skip(1).LastOrDefault(l=>Regex.IsMatch(l,@"\b(\w*error|failed|fatal|cannot|could not|denied|in use)\b",RegexOptions.IgnoreCase))??"";
+    // (not what Linux' loader says of Steam's overlay, "ERROR: ld.so: object ... from LD_PRELOAD cannot be preloaded ...: ignored.", once
+    // for every program an update starts: it changes nothing, and hid what had stopped the update)
+    internal static string LastError(string[] lines)=>lines.Skip(1).LastOrDefault(l=>!l.Contains("ld.so: object")&&Regex.IsMatch(l,@"\b(\w*error|failed|fatal|cannot|could not|denied|in use)\b",RegexOptions.IgnoreCase))??"";
     /// <summary>what the player reads of a check that failed; the log has the rest</summary>
     internal static string UpdateSays(Exception error)=>(error is InvalidOperationException?error.InnerException:error) switch
     {
@@ -54,6 +71,15 @@ public sealed partial class MainWindow
         HttpRequestException or JsonException or KeyNotFoundException or InvalidOperationException=>"GitHub did not answer. Try again in a few minutes.",
         var other=>other.Message,
     };
+    /// <summary>GitHub's API has answered this address too many times in this hour</summary>
+    static bool AtItsLimit(HttpRequestException error)=>error.StatusCode is System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.TooManyRequests;
+    /// <summary>the release of a tag by its own file, without the API; null where it cannot be had, or names another version than its tag</summary>
+    static async Task<Release?> ReleaseNamed(string updateRef)
+    {
+        string tag=Uri.UnescapeDataString(updateRef);using var limit=new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        try{return await Releases.ByTagAsync(tag,limit.Token) is {} release&&tag.TrimStart('v','V')==release.Version?.ToString()?release:null;}
+        catch(Exception error) when(error is HttpRequestException or OperationCanceledException or IOException or JsonException or FormatException){return null;}
+    }
     /// <param name="quiet">asked again by itself (MainWindow.Connection.cs): only an answer is shown, and no update begins with it</param>
     async Task CheckUpdates(bool atBoot=false,bool quiet=false)
     {
@@ -71,7 +97,11 @@ public sealed partial class MainWindow
             local=await LocalSourceCommit();
             if(!Regex.IsMatch(local,@"^[0-9a-fA-F]{40}$"))throw new InvalidOperationException("This copy does not name its source commit. Updates cannot be checked.");
             string updateRef=await UpdateRef();
-            head=(await GitHubText("/commits/"+updateRef,"application/vnd.github.sha")).Trim();   // (the name alone: the commit with its files is a hundred times that)
+            // (0.6.5: 403, too many questions from one address in an hour, and the new launcher left the game's files at the version before. A
+            // release's own file names its commit too, and comes from the downloads' address, which has no such limit)
+            Release? named=null;bool byRelease=!updateRef.Equals("main",StringComparison.OrdinalIgnoreCase);
+            try{head=(await GitHubText("/commits/"+updateRef,"application/vnd.github.sha")).Trim();}   // (the name alone: the commit with its files is a hundred times that)
+            catch(HttpRequestException limit) when(byRelease&&AtItsLimit(limit)){named=await ReleaseNamed(updateRef);if(named==null)throw;head=named.Commit;}
             if(!Regex.IsMatch(head,@"^[0-9a-fA-F]{40}$"))throw new JsonException("no commit: "+head[..Math.Min(80,head.Length)]);
             var p=RequireProject();
             bool gitCheckout=Directory.Exists(p.PathIn(".git"))||File.Exists(p.PathIn(".git"));
@@ -98,9 +128,20 @@ public sealed partial class MainWindow
             }
             else
             {
-                using var comparison=await GitHub("/compare/"+local+"..."+head+"?per_page=1&page=2");   // (which is newer, and by how much. The changed files, megabytes, come with the first page only)
-                string line=comparison.RootElement.GetProperty("status").Text();
-                behind=comparison.RootElement.TryGetProperty("ahead_by",out var count)&&count.ValueKind==JsonValueKind.Number&&count.TryGetInt32(out int many)?many:0;
+                string line;
+                try
+                {
+                    if(named!=null)throw new HttpRequestException(null,null,System.Net.HttpStatusCode.TooManyRequests);   // (not asked once more)
+                    using var comparison=await GitHub("/compare/"+local+"..."+head+"?per_page=1&page=2");   // (which is newer, and by how much. The changed files, megabytes, come with the first page only)
+                    line=comparison.RootElement.GetProperty("status").Text();
+                    behind=comparison.RootElement.TryGetProperty("ahead_by",out var count)&&count.ValueKind==JsonValueKind.Number&&count.TryGetInt32(out int many)?many:0;
+                }
+                catch(HttpRequestException limit) when(byRelease&&!gitCheckout&&AtItsLimit(limit))
+                {
+                    named??=await ReleaseNamed(updateRef);if(named==null||!named.Commit.Equals(head,StringComparison.OrdinalIgnoreCase))throw;
+                    line=UnixLauncher.OlderThanFolder(p.Root,named.Version)?"behind":"ahead";behind=1;   // (by the versions, as it cannot be asked)
+                    if(!_checkQuiet)Updater.Log(p.Root,"update check: GitHub's API is at its limit; "+Uri.UnescapeDataString(updateRef)+" by its own file: "+head);
+                }
                 (status,message,behind)=UpdateDecision(updateRef,line,behind,gitCheckout,(UpdateChannel(p)!="testing"||Updater.IsPreRelease(Updater.Current))&&NewerThanTag(updateRef));   // (testing goes by the commit, a pre-release's launcher never back: Updater.NewerThanRelease)
             }
         }
@@ -280,10 +321,16 @@ public sealed partial class MainWindow
                 // sources go to that commit whether this copy is behind or ahead of it
                 if(_releaseCommit!=null)command=command with {Environment=new Dictionary<string,string>{["OPENSMASH_UPDATE_COMMIT"]=_releaseCommit}};
                 if(p.Platform==DesktopPlatform.Windows)
-                    await OldInstaller.Refresh(p,()=>Http.GetByteArrayAsync(GitHubBase("OPENSMASH_GITHUB_RAW","https://raw.githubusercontent.com")+"/"+(_releaseCommit??"main")+"/tools/install_opensmash.ps1"));
+                    await OldInstaller.Refresh(p,()=>InstallerOf(_releaseCommit??"main"));
                 if(_releaseCommit!=null&&OldInstaller.SourcesFirst(p,_releaseCommit) is {} first)await RunUpdateStep(first,"sources_first.log");   // (Linux)
                 await RunUpdateStep(command,"source_update.log");
                 string after=await LocalSourceCommit();
+                // (0.6.5: that step asks GitHub's API before it downloads, and at the API's limit it leaves the files as they were)
+                if(_releaseCommit!=null&&after.Equals(before,StringComparison.OrdinalIgnoreCase)&&OldInstaller.Straight(p,_releaseCommit) is {} straight)
+                {
+                    await RunUpdateStep(straight,"sources_first.log");await RunUpdateStep(command,"source_update.log");
+                    after=await LocalSourceCommit();
+                }
                 // (Linux, macOS: a step that GitHub refuses says so in its log, ends well and leaves the files as they were. "OpenSmash updated" came after it)
                 if(_releaseCommit!=null&&after.Equals(before,StringComparison.OrdinalIgnoreCase)&&!after.Equals(_releaseCommit,StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("GitHub did not answer. Try again in a few minutes.");
                 if(!before.Equals(after,StringComparison.OrdinalIgnoreCase))UpdateState.Mark(UpdateState.GameMarker(p),after);
@@ -307,7 +354,7 @@ public sealed partial class MainWindow
         if(failure.Length>0)
         {
             string line=failureError!=null&&failureError is not OperationCanceledException?ReportUpdateStop(p,failureError,stage):"";   // (v0.5.5: MainWindow.SetupReports.cs)
-            failure=StepSays(failure);
+            failure=StepSays(failure,failureError);
             Surface.SetUpdateResult("error","Update did not finish: "+failure);
             Surface.Alert("Update did not finish",failure+"\n\n"+OpenSmash.Launcher.UiLocale.Text("Nothing that finished is lost. Update again to go on. Until then this version may be too old to play online.")+(line.Length>0?"\n\n"+line:""));
             return;

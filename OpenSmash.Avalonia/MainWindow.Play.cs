@@ -30,6 +30,7 @@ public sealed partial class MainWindow
         bool go = false;
         try
         {
+            await EndFreeing();   // (its test start is a game too: MainWindow.UpdateBuild.cs)
             if (await Task.Run(() => CompleteSave.GameRunning(p.Root)))
             { Surface.Alert("The game is already open", "Close it first, then press Play again."); return; }
             if (_ownModsBack is { IsCompleted: false } back) await back;   // (pressed right after a game with a preset: MainWindow.Presets.cs)
@@ -95,6 +96,7 @@ public sealed partial class MainWindow
         {
             string why = FetchError(error.Message);
             if (SmartAppControl.Blocked(error)) why = SmartAppControl.Advice;
+            if (Antivirus.Blocked(error)) why = OpenSmash.Launcher.UiLocale.Format(Antivirus.Advice, "ssbu.exe");
             if (!_closed) Surface.ShowGameFailure(new("The game didn't start", why, ""), () => Surface.OpenOrSay(p.PathIn("build")), again: Surface.PrivatePlay == null);
             ShowAfterGame();
         }

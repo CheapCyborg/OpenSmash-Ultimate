@@ -105,9 +105,25 @@ def standard(tree):
     return [("(standard) " + n, os.path.join(folder, n)) for n in names]
 
 
+@functools.lru_cache(maxsize=None)
+def _imports(path, _size, _written):
+    from nso import Module
+    return bool(Module(path).imports)
+
+
+def homebrew(path):
+    """Whether an .nro is a program of its own for the console (hekate's toolbox and the like, left in a mod's folder) and not a
+    plugin: it asks the game and the system for nothing, so it can do nothing in the game. One that cannot be read is not said so."""
+    try:
+        st = os.stat(path)
+        return not _imports(path, st.st_size, st.st_mtime_ns)
+    except Exception:
+        return False
+
+
 def turned_on(tree):
     """[(mod name, plugin file)]: the standard plugins, then the turned-on mods' in their order. A
-    mod's own copy of a standard plugin (or of one the runtime provides) is left out."""
+    mod's own copy of a standard plugin (or of one the runtime provides) is left out, and so is a homebrew program."""
     import mods
     t = mods.Tree(tree)
     state = t.load()
@@ -117,7 +133,8 @@ def turned_on(tree):
         for rel in mods.plugins(os.path.join(t.mods, name)):
             if os.path.basename(rel).lower() in NATIVE | have:
                 continue
-            out.append((name, os.path.join(t.mods, name, rel)))
+            if not homebrew(os.path.join(t.mods, name, rel)):
+                out.append((name, os.path.join(t.mods, name, rel)))
     return out
 
 
@@ -315,6 +332,8 @@ def c_stale(table):
     if not os.path.exists(table):
         return True
     import modcache
+    if modcache.cut_table(os.path.dirname(table)):
+        return True
     if not modcache.by_meaning():
         return os.path.getmtime(table) < made_by
     mark = os.path.join(os.path.dirname(table), "generator.txt")
@@ -1798,11 +1817,13 @@ def build(tree, jobs, log=print, again=True):
                 raise SystemExit(f"tools/mac/gen_mac.py build {mod} failed")
         log(f"linking the game once ({reason})")
         warn_old_compiler(log)   # (a standard plugin, ARCropolis, is compiled here)
-        for cmd in link_commands(tree, jobs):
-            log(" ".join(cmd))
-            rc = run_logged(cmd, log, later=PROBE)
-            if rc:
-                return rc
+        import build_lock
+        with build_lock.hold(tree, log):
+            for cmd in link_commands(tree, jobs):
+                log(" ".join(cmd))
+                rc = run_logged(cmd, log, later=PROBE)
+                if rc:
+                    return rc
     else:
         log("the mod plugins are translated; the game itself was left as it is")
     try:
@@ -1831,7 +1852,9 @@ NOT_BUILT = ("tools/modmanager/", "tools/weblauncher/", "tools/app_window.py", "
              # (run on their own, beside the game or before and after its build: nothing of them is in the program)
              "tools/hdr_queue.py", "tools/hdr_pin.json", "tools/https.py", "tools/online_files.py", "tools/discord_fetch.py",
              "tools/data_location.py", "tools/complete_save_masks.py", "tools/fighter_mod.py", "tools/fighter_skin.py",
-             "tools/css_layout.py", "tools/shader_prewarm_list.py", "tools/shaderaot.c", "tools/trim.py")
+             "tools/css_layout.py", "tools/shader_prewarm_list.py", "tools/shaderaot.c", "tools/trim.py",
+             "tools/patient.py", "tools/again.py", "tools/build_lock.py", "tools/free_copy.py", "tools/mod_code.py",
+             "tools/release_version.txt")   # (0.6.5: read by the launchers and installers alone; every release changes it)
 # (0.6.2) Another system's build files are not part of this one's program: 0.6.1 changed tools/linux/ only (and runtime
 # sources under #ifdef __linux__), and every Windows game was rebuilt for it. The engine's shared files stay: they build everywhere.
 OTHER_SYSTEMS = {"windows": ("tools/linux/", "tools/mac/",
@@ -1839,6 +1862,24 @@ OTHER_SYSTEMS = {"windows": ("tools/linux/", "tools/mac/",
                  "macos": ("tools/linux/",),
                  "linux": ("tools/mac/",)}
 OTHER_SYSTEMS = {s: (*own, *("engine/" + d for d in source_inventory.other_systems_folders(source_inventory.ENGINE, s))) for s, own in OTHER_SYSTEMS.items()}
+# Tools that do decide what the program is, and whose bytes named here (SHA-256, lines ending in \n) decide it as the release before did:
+# an update to them is no reason to build the game again. Empty until there is a release before (upstream's are its own; tests/test_same_program.py).
+SAME_PROGRAM = {}
+
+
+def _same_program(root=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))):
+    same = []
+    for rel, digest in SAME_PROGRAM.items():
+        try:
+            with open(os.path.join(root, *rel.split("/")), "rb") as f:
+                if hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest() == digest:
+                    same.append(rel)
+        except OSError:
+            pass
+    return tuple(same)
+
+
+NOT_BUILT += _same_program()
 _EVERYWHERE = NOT_BUILT
 NOT_BUILT += OTHER_SYSTEMS["windows" if os.name == "nt" else "macos" if sys.platform == "darwin" else "linux"]
 # (SSBU_UPDATE_GATE, on unless 0) Nor these: the commit the sources are at, which the installer's updater writes last,

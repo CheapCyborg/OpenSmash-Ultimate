@@ -2,6 +2,7 @@
 while another program reads the new files is tried again, and named for what it is when it stays refused. No downloads."""
 import hashlib
 import os
+import subprocess
 import sys
 import tempfile
 import time
@@ -76,6 +77,93 @@ class Patient(Base):
         self.assertFalse(old.exists())
         patient.rmtree(old, self.log)   # (not there: nothing to do)
 
+    @WINDOWS
+    def test_a_file_marked_read_only_is_deleted(self):
+        """(0.6.5, two PCs: "access denied" at one header of deps/msvc for as long as it was tried)"""
+        old = self.folder('msvc')
+        os.chmod(old / 'bin' / 'clang-cl.exe', 0o444)
+        with self.assertRaises(PermissionError):
+            os.remove(old / 'bin' / 'clang-cl.exe')
+        patient.rmtree(old, self.log)
+        self.assertFalse(old.exists())
+        self.assertEqual(self.said, [])   # (no waiting)
+
+    @WINDOWS
+    def test_a_file_of_the_build_held_for_a_moment(self):
+        old = self.dir / 'main' / 'g0236.c'   # (0.6.4: a build ended there, WinError 32)
+        old.parent.mkdir()
+        old.write_text('x')
+        left = self.held(old, let_go=True)
+        patient.remove(old, self.log)
+        self.assertEqual(left, [])
+        self.assertFalse(old.exists())
+
+    @WINDOWS
+    def test_the_program_that_has_it_is_named(self):
+        old = self.dir / 'g0236.c'
+        old.write_text('x')
+        other = subprocess.Popen([sys.executable, '-c', 'import sys; f = open(sys.argv[1]); print(1, flush=True); sys.stdin.read()', str(old)],
+                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        other.stdout.readline()
+        try:
+            self.assertEqual(len(patient.holders(old)), 1)
+            with mock.patch.object(patient, 'WAIT', 1), self.assertRaisesRegex(
+                    patient.Refused, r'Windows refused deleting .*g0236\.c for \d s \(.*WinError 32.*It is open in: \S.*Close that'):
+                patient.remove(old, self.log)
+        finally:
+            other.communicate()
+        self.assertEqual(patient.holders(old), [])
+        patient.remove(old, self.log)
+
+    @WINDOWS
+    def test_only_a_held_file_is_waited_for(self):
+        for number, waited in ((112, False), (39, False), (3, False), (5, True), (32, True), (33, True), (1224, True)):
+            error, slept = OSError(22, 'no', 'g', number), []
+            clock = types.SimpleNamespace(monotonic=lambda: sum(slept), sleep=slept.append)
+            with mock.patch.object(patient, 'time', clock), self.assertRaises(OSError) as e:
+                patient.again(mock.Mock(side_effect=error), 'x', self.log)
+            self.assertEqual((bool(slept), isinstance(e.exception, patient.Refused)), (waited, waited), number)
+            if waited:   # (longer and longer, and never past the limit)
+                self.assertEqual(slept[:6], [0.25, 0.5, 1, 2, 4, 4])
+                self.assertLess(sum(slept), patient.WAIT + 0.2)
+
+    def test_an_antivirus_is_named_with_its_file(self):
+        """Windows' errors 225 and 226 (0.6.4, a Dutch PC): the file, and where to give it back; nothing is waited for or tried again."""
+        root = str(Path(patient.__file__).resolve().parent.parent)
+        calls = (lambda: subprocess.run([os.path.join(root, 'build', 'ssbu.exe'), 'x'], capture_output=True),
+                 lambda: subprocess.run([os.path.join(root, 'build', 'ssbu.exe')], stdin=subprocess.DEVNULL))
+        for call in calls if os.name == 'nt' else ():   # (Windows' own way to start a program, and its error)
+            virus = OSError(22, 'De bewerking is niet voltooid')
+            virus.winerror = 225
+            with mock.patch('subprocess._winapi.CreateProcess', side_effect=virus):
+                try:   # (assertRaises clears the frames that name the program)
+                    said = call()
+                except OSError as e:
+                    said = patient.blocked(e)
+            self.assertIn('An antivirus blocked ' + os.path.join('build', 'ssbu.exe') + ' (Windows error 225', said)
+        gone = OSError(22, 'x', os.path.join(root, 'build', 'ssbu.exe.new'))
+        gone.winerror = 226
+        self.assertIn(os.path.join('build', 'ssbu.exe') + ' (Windows error 226', patient.blocked(gone))
+        self.assertIsNone(patient.blocked(PermissionError(13, 'x')))
+        calls = []
+
+        def refused():
+            calls.append(1)
+            raise gone
+        with self.assertRaises(OSError):
+            patient.again(refused, 'x', self.log)
+        self.assertEqual((len(calls), self.said), (1, []))
+
+    def test_windows_own_block_is_named_with_its_file(self):
+        """Error 4551 (0.6.5, a Spanish PC): the compiler's test program was not let run, and only Python's own trace said so."""
+        root = str(Path(patient.__file__).resolve().parent.parent)
+        policy = OSError(22, 'Una directiva de Control de aplicaciones bloqueó este archivo', os.path.join(root, 'build', 'checks', 'check.exe'))
+        policy.winerror = 4551
+        said = patient.blocked(policy)
+        self.assertIn("Windows' application control blocked " + os.path.join('build', 'checks', 'check.exe') + ' (WinError 4551)', said)
+        self.assertIn('Smart App Control', said)
+        self.assertNotIn('antivirus', said)
+
     def test_other_failures_are_told_at_once(self):
         began = time.monotonic()
         with self.assertRaises(FileNotFoundError):
@@ -129,6 +217,29 @@ class Compiler(Base):
             msvc_deps.put_in_place(str(new), str(old))
         self.assertEqual(left, [])
         self.assertEqual((old / 'bin' / 'clang-cl.exe').read_bytes(), b'llvm.partial')
+
+    @WINDOWS
+    def test_a_folder_that_cannot_be_deleted_gets_the_new_files(self):
+        """One header held for good: the same in both, it stays and the rest is new; another one, it is said and no record is left."""
+        for same in (True, False):
+            with self.subTest(same=same):
+                new, old = self.folder(f'msvc{same}.partial'), self.folder(f'msvc{same}')
+                for d, text in ((new, b'one'), (old, b'one' if same else b'two')):
+                    (d / 'ndis').mkdir()
+                    (d / 'ndis' / 'hashtypes.h').write_bytes(text)
+                    (d / msvc_deps.RECORD).write_bytes(d.name.encode())
+                files = self.held(old / 'ndis' / 'hashtypes.h')
+                with mock.patch.object(msvc_deps, 'log', self.log), mock.patch.object(patient, 'WAIT', 1):
+                    if same:
+                        msvc_deps.put_in_place(str(new), str(old))
+                        self.assertFalse(new.exists())
+                    else:
+                        self.assertRaises(patient.Refused, msvc_deps.put_in_place, str(new), str(old))
+                files[0].close()
+                self.assertEqual((old / msvc_deps.RECORD).is_file(), same)
+                if same:
+                    self.assertEqual((old / msvc_deps.RECORD).read_bytes(), new.name.encode())
+                    self.assertEqual((old / 'bin' / 'clang-cl.exe').read_bytes(), new.name.encode())
 
 
 if __name__ == '__main__':

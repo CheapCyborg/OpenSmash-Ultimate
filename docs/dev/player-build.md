@@ -72,7 +72,7 @@ The program and the data must both be 13.0.5's.
 
 ## Audio and video codecs
 
-The game's music is Opus, and its movies are VP9. Their decoders, libopus and libvpx's VP9 decoder, come with OpenSmash as source in `third_party/` and are compiled into the game by the build (`tools/codec_libs.py`, a few seconds the first time): nothing to install. [`third_party/README.md`](../../third_party/README.md) says which upstream versions and files they are. A few movies are H.264 instead (Sephiroth's Final Smash): on Windows, Windows' own H.264 decoder (Media Foundation) plays them, so nothing is added to the build; on Linux and macOS they stay black for now.
+The game's music is Opus, and its movies are VP9. Their decoders, libopus and libvpx's VP9 decoder, come with OpenSmash as source in `third_party/` and are compiled into the game by the build (`tools/codec_libs.py`, a few seconds the first time): nothing to install. [`third_party/README.md`](../../third_party/README.md) says which upstream versions and files they are. A few movies are H.264 instead (Sephiroth's Final Smash): on Windows, Windows' own H.264 decoder (Media Foundation) plays them, so nothing is added to the build; on Linux, FFmpeg's libavcodec plays them, if its headers are there when the game is built ([Linux](../player/linux.md)); on macOS they stay black for now.
 
 To link your own builds of them instead, set these before the build command, in the same PowerShell window:
 
