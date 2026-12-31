@@ -83,10 +83,20 @@ def bench_build(runs, config, _a, say):
 STAGES = (("library_s", "[boot] game library"), ("game_code_s", "[boot] nnMain entered"), ("first_frame_s", "[start] first frame shown"))
 
 
-def bench_startup(runs, config, _a, say):
+def drawn_by(renderer, log):
+    """What the log says, once it is sure that the renderer asked for is the one that drew."""
+    with open(log, encoding="utf-8", errors="replace") as f:
+        said = f.read()
+    if renderer == "vulkan" and "Direct3D 11 ready" in said:
+        raise Failed(f"Vulkan was asked for and Direct3D 11 drew: {log}")
+    return said
+
+
+def bench_startup(runs, config, a, say):
+    # (the renderer by its name: with auto, a game stopped this early counts as one Vulkan failed in, and after two auto takes Direct3D 11)
     results = []
     for n in range(runs + 1):
-        process, log = play.start(config, "bench", hidden=True, log=os.path.join(FOLDER, "startup.log"))
+        process, log = play.start(config, "bench", hidden=True, log=os.path.join(FOLDER, "startup.log"), extra={"SSBU_RENDERER": a.renderer})
         r, t0 = {}, time.perf_counter()
         try:
             for name, words in STAGES:
@@ -96,6 +106,7 @@ def bench_startup(runs, config, _a, say):
                 r[name] = time.perf_counter() - t0
         finally:
             play.stop(process)
+        drawn_by(a.renderer, log)
         if n:   # (the first one reads a gigabyte from the disk: not counted)
             results.append(r)
         say(f"  {'run ' + str(n) if n else 'first, not counted'}: " + ", ".join(f"{k} {v:.2f}" for k, v in r.items()))
@@ -136,10 +147,7 @@ def bench_match(runs, config, a, say):
             pass
         finally:
             play.stop(process)
-        with open(log, encoding="utf-8", errors="replace") as f:
-            said = f.read()
-        if a.renderer == "vulkan" and "Direct3D 11 ready" in said:
-            raise Failed(f"Vulkan was asked for and Direct3D 11 drew: {log}")
+        said = drawn_by(a.renderer, log)
         with open(frames, encoding="ascii") as f:
             times = [float(x) for x in f.read().split()][-count:]
         s = read(session)

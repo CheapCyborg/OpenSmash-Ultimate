@@ -3,6 +3,7 @@
 `environment()` is how the rest of the build learns where they are: the compiler modules (tools/cc.py, tools/linux/toolchain.py)
 read those variables, so nothing else has to know the workspace. What is not fetched falls back to what those modules find
 on the system, and `status` says so: a build with another compiler is a build with another compiler."""
+import contextlib
 import glob
 import hashlib
 import json
@@ -13,6 +14,7 @@ import stat
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 import tomllib
 import urllib.request
@@ -137,15 +139,7 @@ def unpack(p, archive, into):
     elif archive.endswith(".dmg"):
         unpack_dmg(p, archive, into)
     else:
-        if archive.endswith(".zst"):   # (LLVM's has a 1 GB window, which only this reader takes)
-            import msvc_deps
-            try:
-                opened = tarfile.open(fileobj=msvc_deps.zstd_reader(archive), mode="r|")
-            except ImportError:
-                raise Failed(f"{p.name}: this Python cannot read .zst archives: use Python 3.14, or pip install zstandard")
-        else:
-            opened = tarfile.open(archive)
-        with opened as t:
+        with zst(p, archive) if archive.endswith(".zst") else tarfile.open(archive) as t:
             for m in t:
                 name = wanted(p, m.name)
                 if not name or not (m.isfile() or m.issym() or m.islnk()):
@@ -153,6 +147,31 @@ def unpack(p, archive, into):
                 if m.islnk():
                     m.linkname = wanted(p, m.linkname) or m.linkname
                 t.extract(m.replace(name=name, deep=False), into, filter="tar")
+
+
+@contextlib.contextmanager
+def zst(p, archive):
+    """A .tar.zst opened. The project's own Python reads it (LLVM's has a 1 GB window, which only tools/msvc_deps.py's reader
+    takes): the one that runs `dev` may be older than 3.14 and without the zstandard package, and may not be the one the
+    environment was made with, so its packages cannot simply be imported here."""
+    code = "import shutil, sys; sys.path.insert(0, sys.argv[1]); import msvc_deps; shutil.copyfileobj(msvc_deps.zstd_reader(sys.argv[2]), sys.stdout.buffer, 1 << 20)"
+    with tempfile.TemporaryFile() as errors:
+        reader = subprocess.Popen([python(), "-c", code, os.path.join(workspace.ROOT, "tools"), archive], stdout=subprocess.PIPE, stderr=errors)
+        try:
+            with tarfile.open(fileobj=reader.stdout, mode="r|") as t:
+                yield t
+            while reader.stdout.read(1 << 20):   # (what comes after the archive's end, so that the reader ends by itself)
+                pass
+            ended = reader.wait()
+        except tarfile.ReadError:   # (cut short: the reader says why)
+            ended = reader.wait() or 1
+        finally:
+            reader.stdout.close()
+            reader.kill()
+            reader.wait()
+        if ended:
+            errors.seek(0)
+            raise Failed(f"{p.name}: {archive} could not be read:\n{errors.read().decode(errors='replace')[-800:]}")
 
 
 def unpack_dmg(p, archive, into):
@@ -314,15 +333,15 @@ def compiler_there():
 def setup(groups=None, everything=False, accept_microsoft=False, say=print):
     """`dev setup`: what this system lacks, fetched."""
     fetched = 0
+    if not python_there():   # (first: it unpacks the compiler, zst())
+        make_python(say)
+        fetched += 1
     for p in parts(groups=groups):
         if p.name == "dotnet" and not everything and dotnet():
             if not p.there():
                 say(f"dotnet: the system's ({dotnet()})")
             continue
         fetched += fetch(p, say)
-    if not python_there():
-        make_python(say)
-        fetched += 1
     if workspace.SYSTEM == "windows" and (not groups or "engine" in groups) and not visual_studio() and not winsysroot():
         # Microsoft's C runtime and Windows SDK: their licence is the developer's to accept, never this tool's
         os.environ["OSN_MSVC_DIR"] = workspace.toolchain("msvc")

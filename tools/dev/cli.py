@@ -225,7 +225,7 @@ def parser():
     c.add_argument("--release", action="store_true")
     c.add_argument("--seconds", type=float, default=10, help="match: of play")
     c.add_argument("--fighters", default="mario,fox", help="match: who")
-    c.add_argument("--renderer", choices=("vulkan", "d3d11"), default="vulkan", help="match: which one draws")
+    c.add_argument("--renderer", choices=("vulkan", "d3d11"), default="vulkan", help="startup, match: which one draws")
     c.add_argument("--show", action="store_true", help="match: in a window")
     c.add_argument("reports", nargs="*", help="compare: two reports, or one against the accepted")
     c = command("clean", clean, "remove generated files")

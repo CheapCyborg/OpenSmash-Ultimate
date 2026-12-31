@@ -52,12 +52,18 @@ Phase B1, on the same PC, 2026-12-31 ([what it found](research/2026-12-31-phase-
 - 214 engine test files: none failed. The app's tests (`tests/desktop`, `tests/core`) pass. `dev app` opens on its test install.
 - Linux, in a container: `dev build` and the older build both make the engine, and it loads the made-up game library.
 
+A new person's start, on the same PC, 2026-12-31: a fresh clone and a plain Python 3.12.14 (no packages), with Visual Studio and the .NET SDK there:
+
+- `dev setup` 25 s on a fast line, `dev game --from` 1.8 min, `dev build` 16 s. `dev run`, `dev bench match` (no late frame) and `dev app` work.
+- Before, `dev setup` needed Python 3.14 or the `zstandard` package. Now the project's own Python opens the compiler's archive.
+- `dev bench startup` names its renderer. Its short runs used to count as Vulkan failing, which sent later `dev run`s to Direct3D 11.
+
 ## Not verified
 
 - **Shaders on AMD, Intel, a two-card laptop, Linux and the Steam Deck:** nothing of A2 was run there. It builds on Linux, its last changes too (2026-12-31). NVIDIA installs need one new preparation after it.
 - **B1 on macOS and on a real Linux PC.** macOS's source list is the same as before; nothing was compiled there. The real game was not run on Linux.
 - **macOS: never built with `dev`.** Only its commands were compared with the old build's.
-- `.github/workflows/foundation.yml` has never run; its steps were run by hand on Windows and Linux.
+- `.github/workflows/foundation.yml` on macOS: GitHub gave the job no machine yet.
 - F5 debugging, `dev setup --accept-microsoft-licence`, and fetching the .NET SDK.
 
 ## Decisions

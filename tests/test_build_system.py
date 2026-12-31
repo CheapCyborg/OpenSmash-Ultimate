@@ -2,6 +2,7 @@
 import io
 import json
 import os
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -78,6 +79,44 @@ class Toolchain(Case):
             t.addfile(info, io.BytesIO(b"1"))
         toolchain.unpack(self.part(strip="top/"), archive, os.path.join(folder, "out"))
         self.assertTrue(os.path.isfile(os.path.join(folder, "out", "bin", "tool")))
+
+    def zst(self, folder, size=1):
+        """top/bin/tool in a .tar.zst, made by the project's Python as its reader is."""
+        plain, archive = os.path.join(folder, "a.tar"), os.path.join(folder, "a.tar.zst")
+        with tarfile.open(plain, "w") as t:
+            info = tarfile.TarInfo("top/bin/tool")
+            info.size = size
+            t.addfile(info, io.BytesIO(os.urandom(size)))
+        code = ("import sys\ndata = open(sys.argv[1], 'rb').read()\ntry:\n    from compression.zstd import compress\nexcept ImportError:\n"
+                "    from zstandard import compress\nopen(sys.argv[2], 'wb').write(compress(data))")
+        subprocess.run([toolchain.python(), "-c", code, plain, archive], check=True)
+        return archive
+
+    @unittest.skipUnless(toolchain.python_there(), "the project's own Python: dev setup")
+    def test_the_projects_python_reads_what_the_starting_one_cannot(self):
+        """Python 3.12 without the zstandard package stopped a new PC's `dev setup` at the compiler's archive."""
+        folder = self.folder()
+        with mock.patch("msvc_deps.zstd_reader", side_effect=ImportError("No module named 'zstandard'")):
+            toolchain.unpack(self.part(strip="top/"), self.zst(folder), os.path.join(folder, "out"))
+        self.assertTrue(os.path.isfile(os.path.join(folder, "out", "bin", "tool")))
+
+    @unittest.skipUnless(toolchain.python_there(), "the project's own Python: dev setup")
+    def test_an_archive_cut_short_is_said(self):
+        folder = self.folder()
+        archive = self.zst(folder, 1 << 20)
+        with open(archive, "r+b") as f:
+            f.truncate(1 << 19)
+        with self.assertRaises(toolchain.Failed):
+            toolchain.unpack(self.part(strip="top/"), archive, os.path.join(folder, "out"))
+
+    def test_the_python_packages_come_before_the_tools(self):
+        """One of them opens the compiler's archive."""
+        order = []
+        with mock.patch.object(toolchain, "python_there", lambda: False), mock.patch.object(toolchain, "make_python", lambda _say: order.append("python")), \
+                mock.patch.object(toolchain, "fetch", lambda p, _say: order.append(p.name) or True), mock.patch.object(toolchain, "visual_studio", lambda: True):
+            toolchain.setup(["engine"], say=lambda _m: None)
+        self.assertEqual(order[0], "python")
+        self.assertIn("llvm", order)
 
     def test_another_file_than_the_pinned_one_is_not_kept(self):
         folder = self.folder()
