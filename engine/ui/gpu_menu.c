@@ -36,7 +36,7 @@
 #include "core/language.h"
 #include "ui/ui_locale.h"
 #include "ui/ui_utf8.h"
-#include "mod_switch.h"
+#include "mods/mod_switch.h"
 #include "net/net.h"
 #include "input/pad.h"
 #include "input/padusb.h"

@@ -1,5 +1,5 @@
 """The character test bench: runs installed characters through boot -> match -> 20 s of play in
-muted test copies of the game (SSBU_BENCH, engine/hle_bench.c), one at a time, and writes a
+muted test copies of the game (SSBU_BENCH, engine/game/hle_bench.c), one at a time, and writes a
 pass/fail table.
 
   bench.py run <fighter>[:<costume>] [<opponent>[:<costume>]] [--tag T]   one run

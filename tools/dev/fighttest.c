@@ -1,4 +1,4 @@
-/* Offline checks of the fight test switches' logic (engine/fight_test.h, docs/TESTING-RUNS.md)
+/* Offline checks of the fight test switches' logic (engine/game/fight_test/fight_test.h, docs/TESTING-RUNS.md)
  * on made-up numbers and structures: the refresh report, the sequence's steps across a fight's
  * start and end, the hash line's length, the debug match's parsing, list and writes, and
  * SSBU_DEBUG_END's count. Plain C,
@@ -14,7 +14,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "../../engine/fight_test.h"
+#include "../../engine/game/fight_test/fight_test.h"
 
 static int failures, checks;
 #define CHECK(cond, ...) do { checks++; if (!(cond)) { failures++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)

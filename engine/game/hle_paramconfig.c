@@ -11,8 +11,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "fight_test.h"
-#include "hle_paramconfig.h"
+#include "game/fight_test/fight_test.h"
+#include "game/hle_paramconfig.h"
 #include "core/host.h"
 
 #define MAIN_BASE 0x7100000000ull

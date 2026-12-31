@@ -1,4 +1,4 @@
-"""Elite Smash is off (engine/hle_online_elite.c): the game's three "may this player / fighter play Elite Smash" checks
+"""Elite Smash is off (engine/game/hle_online_elite.c): the game's three "may this player / fighter play Elite Smash" checks
 answer no whatever the game server sends; SSBU_ELITE_SMASH=game gives the game's own checks back. Read from the sources,
 as tests/test_online_ban_off.py does: the checks are wraps of the game's functions, which only a build with the game
 runs."""
@@ -30,7 +30,7 @@ class EliteSmashOff(unittest.TestCase):
             self.assertEqual(wraps.get(address), signature, hex(address))
 
     def test_each_says_no_unless_game(self):
-        text = src('hle_online_elite.c')
+        text = src('game/hle_online_elite.c')
         for address in WRAPS:
             w = body(text, 'HLE_WRAP(%x) {' % address)
             self.assertIn('if (elite_game()) { f_%x_orig(c); return; }' % address, w)
@@ -39,7 +39,7 @@ class EliteSmashOff(unittest.TestCase):
     def test_what_names_it(self):
         # the Records' two rows, the milestone of a console's save and a replay's label: off too, "game" gives them back
         import recomp
-        wraps, text = recomp.hle_wraps(), src('hle_online_elite.c')
+        wraps, text = recomp.hle_wraps(), src('game/hle_online_elite.c')
         self.assertEqual(wraps.get(0x7102309fc0), (16, 'f5346fbd00dc9edf'))
         self.assertEqual(wraps.get(0x71032793f0), (16, 'f94ade3d00249a65'))
         rows = body(text, 'HLE_WRAP(7102309fc0) {')
@@ -52,7 +52,7 @@ class EliteSmashOff(unittest.TestCase):
         self.assertLess(host.index('    load(dir);'), host.index('    elite_names_off();'))
 
     def test_off_unless_game(self):
-        game = body(src('hle_online_elite.c'), 'static int elite_game(void) {')
+        game = body(src('game/hle_online_elite.c'), 'static int elite_game(void) {')
         self.assertIn('getenv("SSBU_ELITE_SMASH")', game)
         self.assertIn('game = e && !strcmp(e, "game");', game, 'off by default: only "game" gives the game\'s own checks')
 

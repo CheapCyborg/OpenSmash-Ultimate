@@ -1,4 +1,4 @@
-"""The CSK Collection's costume redirect (engine/hle_skyline.c redirect_in): a player's fighter
+"""The CSK Collection's costume redirect (engine/mods/hle_skyline.c redirect_in): a player's fighter
 record is redirected only by the character it names itself, never by another character's
 ui_chara hash found elsewhere in the record. No game files needed: the function is compiled
 from the runtime's source with a synthetic record."""
@@ -17,7 +17,7 @@ POPPLE = 0xFA91015E3       # hash40("ui_chara_popple"): a .prcxml echo on Mario'
 
 
 def function_source(name):
-    source = (ROOT / "engine/hle_skyline.c").read_text(encoding="utf-8")
+    source = (ROOT / "engine/mods/hle_skyline.c").read_text(encoding="utf-8")
     begin = source.index(f"static Redirect *{name}(")
     end = source.index("\n}\n", begin) + 3
     return source[begin:end]

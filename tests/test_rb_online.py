@@ -144,7 +144,7 @@ class OnlineMatch(unittest.TestCase):
     def test_over_asked_after_the_other_games_end(self):
         # (the step moved to state 5/6 by the other game's end while rollback still plays here: left out to this
         # fight's end, then "over" asked as at state 4 - not the game's own "cut short, code 1". SSBU_RB_OVER_LATE=0)
-        step = src('hle_online_delay.c')
+        step = src('game/hle_online_delay.c')
         self.assertEqual(step.count('getenv("SSBU_RB_OVER_LATE")'), 2)
         self.assertIn('(st == 5 || st == 6) && !asked && !late_moved', step)
         self.assertIn('(ld8(self + 0x62) == 4 || (late_moved && self == late_self && late_held++ < LATE_HOLD))', step)
@@ -154,7 +154,7 @@ class OnlineMatch(unittest.TestCase):
     def test_over_asked_when_moved_just_after_the_fight(self):
         # (the other game's end moved the step to 5/6 after this fight was over but before the step's next call: no end
         # asked, never seen moved during the fight - the same "over" and penalty_settle, under SSBU_RB_OVER_LATE)
-        step = src('hle_online_delay.c')
+        step = src('game/hle_online_delay.c')
         self.assertIn('int moved_at_end = !late_moved && asked == 0;', step)
         a = step.index('int moved_at_end')
         branch = step[step.rindex('} else if (played && rb_online_match_now() <= 0) {', 0, a):step.index('played = 0; late_moved = 0;', a)]
@@ -166,7 +166,7 @@ class OnlineMatch(unittest.TestCase):
     def test_arena_end_as_the_scene_asks_it(self):
         # (a Battle Arena's match decided by rollback's fight: the scene's own end, main+0x16ce7c0(step, 1), over the
         # "over" written before; Quickplay, rooms and a match somebody left keep theirs. SSBU_RB_ARENA_END=0)
-        step, core = src('hle_online_delay.c'), src('rollback/hle_rb_core.c')
+        step, core = src('game/hle_online_delay.c'), src('rollback/hle_rb_core.c')
         f = step[step.index('static void arena_scene_end('):step.index('static int rb_sd_end_let(')]
         self.assertIn('getenv("SSBU_RB_ARENA_END")', f)
         order = [f.index(x) for x in ('if (ld8(0x71052C51B0ull) != 20) return;', '!rb_online_arena_decided()', 'st8(self + 0x63, 0);',

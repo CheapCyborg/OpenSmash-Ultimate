@@ -1,4 +1,4 @@
-/* Discord's sign-in and Rich Presence (engine/net_discord.c): the parts that need no SDK and no game - the token file
+/* Discord's sign-in and Rich Presence (engine/game/discord/net_discord.c): the parts that need no SDK and no game - the token file
  * the game and the launchers share, the presence's text, the join secret, the fighters' names, the signed requests to
  * the lobby's GSP pages (tools/nex/board.py) and reading their answers (net_discord_core.c). Plain C on every OS;
  * tests/test_discord.py checks it through tools/dev/discordtest.c. */

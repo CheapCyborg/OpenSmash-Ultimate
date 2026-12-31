@@ -1,5 +1,5 @@
 """Sign-in with Discord for the web launcher, the same as OpenSmash.exe's (OpenSmash.Launcher/DiscordAccount.cs) and the
-game's (engine/net_discord.c): config/discord_token.txt holds the token all three share (key=value lines; delete it
+game's (engine/game/discord/net_discord.c): config/discord_token.txt holds the token all three share (key=value lines; delete it
 to sign out).
 
 OAuth2 with PKCE: the Discord application is a Public Client, so no secret is involved; its id is discord.txt beside
@@ -74,7 +74,7 @@ NAMES = [
     "Incineroar", "Mii Brawler", "Mii Swordfighter", "Mii Gunner", "Piranha Plant", "Joker", "Hero", "Banjo & Kazooie", "Terry", "Byleth",
     "Min Min", "Steve", "Sephiroth", "Pyra & Mythra", "Kazuya", "Sora"]
 # (by the GSP records' fighter number - DataStore 82's u8, the game's save_no in ui_chara_db, not the fighter kind:
-# 29 is Mr. Game & Watch, issue #389; the same list as engine/net_discord_core.c and OpenSmash.Launcher/DiscordAccount.cs)
+# 29 is Mr. Game & Watch, issue #389; the same list as engine/game/discord/net_discord_core.c and OpenSmash.Launcher/DiscordAccount.cs)
 
 
 class SignInError(Exception):

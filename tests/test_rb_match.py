@@ -25,7 +25,7 @@ class Match(unittest.TestCase):
         core = read('engine', 'rollback/hle_rb_core.c')
         self.assertIn('perf_fight_left(rbm_word(online_up.why), online_up.players, online_up.n);', core)
         for field in ('rb_left', 'rb_players', 'rb_seen'):
-            self.assertIn(f'\\"{field}\\"', read('engine', 'debug_perf_session.c'))
+            self.assertIn(f'\\"{field}\\"', read('engine', 'diag/debug_perf_session.c'))
 
     def test_on_from_the_factory(self):
         """Rollback online: on with no setting on Windows, macOS and Linux (there with a kernel that watches the memory),

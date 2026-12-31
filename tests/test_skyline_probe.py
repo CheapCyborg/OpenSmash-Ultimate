@@ -224,7 +224,7 @@ class ProbeTests(unittest.TestCase):
                      "needs Windows clang-cl")
 class DeviceIdTests(unittest.TestCase):
     def test_application_error_uses_the_sdk_message_offsets(self):
-        text = (ROOT / "engine/hle_skyline.c").read_text(encoding="utf-8")
+        text = (ROOT / "engine/mods/hle_skyline.c").read_text(encoding="utf-8")
         start = text.index("static void show_application_error(Cpu *c) {")
         function = text[start:text.index("\n}", start) + 2]
         source = r"""
@@ -264,7 +264,7 @@ int main(void) {
     def test_actual_shim_writes_one_stable_uuid_and_returns_success(self):
         # Compile the actual function, not a Python reimplementation, with a synthetic
         # guest mapping so using the raw guest pointer would fail this test.
-        text = (ROOT / "engine/hle_skyline.c").read_text(encoding="utf-8")
+        text = (ROOT / "engine/mods/hle_skyline.c").read_text(encoding="utf-8")
         start = text.index("static void pseudo_device_id(Cpu *c) {")
         end = text.index("\n}", start) + 2
         function = text[start:end]

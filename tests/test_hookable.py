@@ -585,7 +585,7 @@ int main(void) {
             exe = Path(tmp) / 'nested'
             path.write_text(source)
             r = subprocess.run([CLANG, '-std=c11', '-I', str(ROOT / 'engine'), str(path),
-                                str(ROOT / 'engine' / 'hle_hooks.c'), '-o', str(exe)], capture_output=True, text=True, timeout=30)
+                                str(ROOT / 'engine' / 'mods/hle_hooks.c'), '-o', str(exe)], capture_output=True, text=True, timeout=30)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             r = subprocess.run([str(exe)], capture_output=True, text=True, timeout=30)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -720,7 +720,7 @@ class MacRunTests(unittest.TestCase):
             harness.write_text(HARNESS, encoding='utf-8')
             exe = Path(tmp) / 'run'
             r = subprocess.run([CLANG, *MAC_CFLAGS, '-O2', '-I', str(ROOT / 'engine'), str(Path(tmp) / 'main' / 'g0000.c'),
-                                str(Path(tmp) / 'sdk' / 'g0000.c'), str(ROOT / 'engine' / 'hle_hooks.c'), str(harness),
+                                str(Path(tmp) / 'sdk' / 'g0000.c'), str(ROOT / 'engine' / 'mods/hle_hooks.c'), str(harness),
                                 '-o', str(exe)], capture_output=True, text=True, timeout=300)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             r = subprocess.run([str(exe)], capture_output=True, text=True, timeout=120)

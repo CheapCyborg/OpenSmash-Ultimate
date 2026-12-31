@@ -16,9 +16,9 @@
 #include "input/pad.h"
 #include "core/settings.h"
 #include "core/config_folder.h"
-#include "mod_material.h"
-#include "mod_asset.h"
-#include "mod_refresh.h"
+#include "mods/mod_material.h"
+#include "mods/mod_asset.h"
+#include "mods/mod_refresh.h"
 
 #include <stdio.h>
 #include <stdlib.h>

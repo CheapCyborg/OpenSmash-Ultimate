@@ -37,7 +37,7 @@
 status prints one JSON object. The others print "LOG ..." lines and a final "RESULT" line.
 
 Every mod's switch is mods/mods.json's "enabled" (tools/mods.py's), which the game's settings menu
-(engine/hle_mod_switch.c, through "switch") changes too. ARCropolis' code patches (the costume-slot
+(engine/mods/hle_mod_switch.c, through "switch") changes too. ARCropolis' code patches (the costume-slot
 fixes tools/recomp.py builds into the game both ways) have theirs there as well, "code_patches";
 absent, they are on while a mod runs (dump/skyline/mods.txt lists one), so the game with no mod runs
 its own code. status lists them as a mod named ":code_patches", for the launcher's switch.
@@ -57,7 +57,7 @@ import skyline  # noqa: E402
 import std_plugins  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
-CODE = ":code_patches"                      # (engine/mod_switch.h MOD_SWITCH_CODE)
+CODE = ":code_patches"                      # (engine/mods/mod_switch.h MOD_SWITCH_CODE)
 CODE_TITLE = "ARCropolis code patches"
 CODE_ABOUT = ("The game-code fixes ARCropolis makes for costume slots a mod adds (c08 and up). Off: the game's own "
               "code. Counts when the game starts; players online need the same.")
@@ -91,7 +91,7 @@ def code_patches_shown(tree, state=None):
 
 
 def apply_pending(tree):
-    """Ask the game for an apply when it next starts (engine/hle_mod_switch.c mods_start)."""
+    """Ask the game for an apply when it next starts (engine/mods/hle_mod_switch.c mods_start)."""
     os.makedirs(tree.work, exist_ok=True)
     with open(os.path.join(tree.work, "apply_pending"), "w", encoding="utf-8") as f:
         f.write("the settings menu changed the mods\n")

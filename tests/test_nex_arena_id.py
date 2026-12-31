@@ -65,7 +65,7 @@ class ArenaIdSearch(unittest.TestCase):
         cls.exe = os.path.join(cls.dir, 'arena56.exe')
         runtime = str(ROOT / 'engine')
         r = subprocess.run([cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', runtime, src,
-                            os.path.join(runtime, 'net/nex/net_nex_core.c'), os.path.join(runtime, 'net_nex_ranked.c'),
+                            os.path.join(runtime, 'net/nex/net_nex_core.c'), os.path.join(runtime, 'game/competitive/net_nex_ranked.c'),
                             '/Fe' + cls.exe, '/Fo' + cls.dir + os.sep, '/link', *cc.LINK_OPTIONS],
                            capture_output=True, text=True, cwd=cls.dir)
         if r.returncode:

@@ -1,4 +1,4 @@
-"""The plugins' inline hooks (engine/hle_skyline.c add_inline_hook): HewDraw Remix with its plugins asks for
+"""The plugins' inline hooks (engine/mods/hle_skyline.c add_inline_hook): HewDraw Remix with its plugins asks for
 about 600, and every one is kept (with 512 places the last ~85 were left out without a word, Smashline's hook
 in lua2cpp_common among them, and its first replaced script in a fight stopped the game). When the table is
 full, the hook left out is named in the log. No game files needed: the function is compiled from the runtime's
@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def source_between(head, end):
-    source = (ROOT / "engine/hle_skyline.c").read_text(encoding="utf-8")
+    source = (ROOT / "engine/mods/hle_skyline.c").read_text(encoding="utf-8")
     begin = source.index(head)
     return source[begin:source.index(end, begin) + len(end)]
 

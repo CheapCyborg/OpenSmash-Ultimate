@@ -1,6 +1,6 @@
 """tools/dev/runtime_compile_check.py without compiling anything: the made-up game's tree it lays out
 (tools/mac/boottest's modules), the build's commands on each system, the runtime sources a program
-must have (by its link's list, against LEFT_OUT, and none in a folder no build looks in), and how a
+must have (by its link's list), and how a
 run ends (a failed step, a build without its program or without a source, the line for the job's
 page). The real build runs in CI (.github/workflows/runtime-compile.yml) on Windows, Linux and macOS."""
 from pathlib import Path
@@ -96,19 +96,15 @@ def complete_link(tree, host, drop=()):
 
 
 class Sources(Folder):
-    """source_problems on a made-up runtime (and LEFT_OUT), linked() and link_list()."""
-    LEFT_OUT = {'windows': {'smoke.c': 'a test'}, 'linux': {'smoke.c': 'a test', 'gone.c': 'removed'}, 'macos': {'smoke.c': 'a test'}}
+    """source_problems on a made-up runtime, linked() and link_list()."""
 
     def setUp(self):
         super().setUp()
         self.runtime = os.path.join(self.top, 'engine')
-        for rel in ('host.c', 'smoke.c', 'new.c', 'host.h', '._host.c', 'posix/win32.c', 'posix/eh.cpp', 'gfx/d3d11/linux/window.c',
+        for rel in ('host.c', 'new.c', 'host.h', '._host.c', 'posix/win32.c', 'posix/eh.cpp', 'gfx/d3d11/linux/window.c',
                     'macos/fiber.c', 'macos/fiber.S', 'macos/window.m', 'core/moved.c', 'posix/include/stray.c'):
             os.makedirs(os.path.dirname(os.path.join(self.runtime, rel)), exist_ok=True)
             Path(self.runtime, rel).write_text('')
-        patch = mock.patch.object(inv, 'LEFT_OUT', self.LEFT_OUT)
-        patch.start()
-        self.addCleanup(patch.stop)
 
     def problems(self, host, have):
         return check.source_problems(self.runtime, host, set(have))
@@ -118,14 +114,13 @@ class Sources(Folder):
                 'some other way, or dropped it')
 
     def test_linux(self):
-        gone = 'gone.c: in LEFT_OUT for linux, but there is no such file: take it off tools/source_inventory.py'
         have = [('', 'host'), ('', 'new'), ('', 'moved'), ('', 'win32'), ('', 'window'), ('', 'eh')]
-        self.assertEqual(self.problems('linux', have), [gone])
-        self.assertEqual(self.problems('linux', [h for h in have if h != ('', 'window')]), [self.not_in('linux', 'gfx/d3d11/linux/window.c'), gone])
+        self.assertEqual(self.problems('linux', have), [])
+        self.assertEqual(self.problems('linux', [h for h in have if h != ('', 'window')]), [self.not_in('linux', 'gfx/d3d11/linux/window.c')])
 
     def test_a_source_that_must_not_be_there(self):
-        self.assertEqual(self.problems('windows', [('', 'host'), ('', 'new'), ('', 'moved'), ('', 'smoke'), ('', 'eh')]),
-                         [f'{rel}: in the windows program, though tools/source_inventory.py says it is not' for rel in ('smoke.c', 'posix/eh.cpp')])
+        self.assertEqual(self.problems('windows', [('', 'host'), ('', 'new'), ('', 'moved'), ('', 'eh')]),
+                         ['posix/eh.cpp: in the windows program, though tools/source_inventory.py says it is not'])
 
     def test_a_source_in_a_subfolder_is_missed(self):
         self.assertEqual(self.problems('windows', [('', 'host'), ('', 'new')]), [self.not_in('windows', 'core/moved.c')])

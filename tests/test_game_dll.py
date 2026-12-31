@@ -135,7 +135,7 @@ class RealRuntime(unittest.TestCase):
         the C could call: one added there is one the library calls through a slot of its own (and RT_GAME_ABI changes
         with it)."""
         header = (RUNTIME / 'include/engine/recomp.h').read_text()
-        own = {'rt_unwind_jumpto': 'cpu/hle_unwind.c', 'rt_inline_hook': 'hle_skyline.c'}   # (where each is defined)
+        own = {'rt_unwind_jumpto': 'cpu/hle_unwind.c', 'rt_inline_hook': 'mods/hle_skyline.c'}   # (where each is defined)
         for name, head, _args in game_dll.CORE:
             for h in head if isinstance(head, tuple) else (head,):
                 if name in own:

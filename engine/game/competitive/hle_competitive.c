@@ -27,7 +27,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "competitive_rule.h"
+#include "game/competitive/competitive_rule.h"
 #include "core/frame_hooks.h"
 #include "core/game_addr.h"
 #include "rollback/hle_rb_net.h"

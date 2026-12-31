@@ -19,7 +19,7 @@
 
 #include "core/host.h"
 #include "core/language.h"     /* (the save's text language) */
-#include "mod_refresh.h"
+#include "mods/mod_refresh.h"
 
 #ifndef _WIN32   /* (the save journal's few calls Windows has no stand-in for in engine/platform/posix) */
 #include <fcntl.h>

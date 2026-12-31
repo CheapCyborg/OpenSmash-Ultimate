@@ -145,8 +145,8 @@ def runtime_keys(rel, host):
 
 def source_problems(runtime, host, have):
     """What is wrong with the program's runtime sources, in words ([]: nothing). have: linked's, of its
-    link list. A source tools/source_inventory.py gives this system that the program has no object of, one it
-    does not give it that the program has, and one LEFT_OUT lists that is gone."""
+    link list. A source tools/source_inventory.py gives this system that the program has no object of, and one it
+    does not give it that the program has."""
     every, mine = runtime_sources(runtime), source_inventory.sources(runtime, host)
     keys = {rel: runtime_keys(rel, host) for rel in every}
     wanted = set().union(*(keys[rel] for rel in mine)) if mine else set()
@@ -157,8 +157,6 @@ def source_problems(runtime, host, have):
                             "its sources some other way, or dropped it")
         elif rel not in mine and (keys[rel] - wanted) & have:   # (one name in two folders: the other's object)
             problems.append(f"{rel}: in the {host} program, though tools/source_inventory.py says it is not")
-    problems += [f"{rel}: in LEFT_OUT for {host}, but there is no such file: take it off tools/source_inventory.py"
-                 for rel in sorted(set(source_inventory.LEFT_OUT[host]) - set(every))]
     return problems
 
 

@@ -180,7 +180,7 @@ namespace OpenSmash.Core
         }
         static string Word(JsonElement j, string k, string form) => j.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String && Regex.IsMatch(v.GetString(), form) && !v.GetString().EndsWith('\n') ? v.GetString() : null;
 
-        /// <summary>the pipelines a fight's draws needed and were not ready (engine/debug_perf_session.c pipes_print): hashes and numbers alone.
+        /// <summary>the pipelines a fight's draws needed and were not ready (engine/diag/debug_perf_session.c pipes_print): hashes and numbers alone.
         /// The server refuses the whole list for one entry with another key or form, so only entries of the form are taken, each sum once.</summary>
         const int MissingBytes = 7000;
         static List<Dictionary<string, object>> MissingPipelines(JsonElement array)
@@ -249,7 +249,7 @@ namespace OpenSmash.Core
                 }
                 if (File.Exists(fights) && File.GetLastWriteTimeUtc(fights) > startedUtc)
                     items.AddRange(File.ReadLines(fights).Take(100).Select(FightData).Where(d => d != null).Select(d => new Item("fight", session, With(d, pc))));
-                // (the fight a crash cut off: the game's last look at it, at most 5 s old - engine/debug_perf_session.c. A game that ended
+                // (the fight a crash cut off: the game's last look at it, at most 5 s old - engine/diag/debug_perf_session.c. A game that ended
                 // by itself has written that fight's own line, and none is taken from here.)
                 if (File.Exists(now) && File.GetLastWriteTimeUtc(now) > startedUtc && (data == null || data["crashed"] is true) && FightData(File.ReadAllText(now)) is { } cut)
                 {

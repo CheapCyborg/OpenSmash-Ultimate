@@ -12,7 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "../../engine/rollback/hle_rb_net.h"
-#include "../../engine/competitive_rule.h"
+#include "../../engine/game/competitive/competitive_rule.h"
 #ifdef _WIN32
 static void rb_setenv(const char *k, const char *v) { char t[128]; snprintf(t, sizeof t, "%s=%s", k, v); _putenv(t); }
 #else

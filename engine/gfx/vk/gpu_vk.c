@@ -68,12 +68,12 @@
 #include "gfx/win32/gpu_watch.h"
 #include "gfx/win32/gpu_window.h"
 #include "core/cpu_count.h"
-#include "debug_profile.h"
+#include "diag/debug_profile.h"
 #include "ui/gpu_menu.h"
 #include "gfx/win32/gpu_overlay.h"
 #include "net/net.h"
 #include "input/pad.h"
-#include "perf_fight.h"
+#include "game/fight_test/perf_fight.h"
 
 #define VK_NO_PROTOTYPES
 #ifdef _WIN32

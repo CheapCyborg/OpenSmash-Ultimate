@@ -38,7 +38,7 @@
 #include <string.h>
 #include <time.h>
 
-#include "net_discord.h"
+#include "game/discord/net_discord.h"
 
 #ifdef _WIN32
 #include <windows.h>

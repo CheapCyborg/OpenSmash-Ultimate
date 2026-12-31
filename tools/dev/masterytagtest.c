@@ -1,10 +1,10 @@
-/* Offline checks of the Online results' tag with mastery points (engine/net_mastery_tag.c): the points a match
+/* Offline checks of the Online results' tag with mastery points (engine/game/mastery/net_mastery_tag.c): the points a match
  * should earn by the lobbies' formula and which tag shows them. tests/test_mastery_tag.py builds and runs it; exit code
  * 0 when every check passes. */
 #include <stdio.h>
 #include <string.h>
 
-#include "../../engine/mastery_tag.h"
+#include "../../engine/game/mastery/mastery_tag.h"
 
 static int failures, checks;
 #define CHECK(cond, ...) do { checks++; if (!(cond)) { failures++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)

@@ -1,5 +1,5 @@
 """A plugin's function hook on Windows (tools/skyline.py stale_hooks, copied_hooks): patched in when
-the game starts (engine/hle_detour.c), so no rebuild, unless clang copied the function into a
+the game starts (engine/mods/hle_detour.c), so no rebuild, unless clang copied the function into a
 caller in its file, which the patch does not reach. On a made-up module compiled with clang-cl."""
 from pathlib import Path
 import json

@@ -1,4 +1,4 @@
-"""engine/plugin_version.h (hle_skyline.c, host.c crash_blame; SSBU_PLUGIN_VERSION_WARN): a plugin one of whose
+"""engine/mods/plugin_version.h (hle_skyline.c, host.c crash_blame; SSBU_PLUGIN_VERSION_WARN): a plugin one of whose
 function hooks was at a 13.0.4 address is known as built for 13.0.4, said once, and named so in crash reports.
 Made-up plugin names, no game files."""
 from pathlib import Path
@@ -18,7 +18,7 @@ else:
     HAVE = False
 
 SOURCE = r'''#include <stdio.h>
-#include "plugin_version.h"
+#include "mods/plugin_version.h"
 #define CHECK(x) do { if (!(x)) { printf("failed: %s (line %d)\n", #x, __LINE__); return 1; } } while (0)
 static PluginVersions t;
 int main(void) {
@@ -51,7 +51,7 @@ class PluginVersion(unittest.TestCase):
             self.assertEqual((r.returncode, r.stdout.strip()), (0, 'ok'), r.stdout)
 
     def test_wiring(self):
-        sky = (ROOT / 'engine' / 'hle_skyline.c').read_text(encoding='utf-8')
+        sky = (ROOT / 'engine' / 'mods/hle_skyline.c').read_text(encoding='utf-8')
         host = (ROOT / 'engine' / 'core/host.c').read_text(encoding='utf-8')
         self.assertIn('getenv("SSBU_PLUGIN_VERSION_WARN")', sky)
         self.assertIn("on = !(e && *e == '0')", sky)

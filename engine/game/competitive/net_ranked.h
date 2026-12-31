@@ -1,6 +1,6 @@
 /* A ranked match's result to the referee, and its verdict (net_ranked.c). Proof of concept: a referee on this PC only. */
 #pragma once
-#include "net_results.h"
+#include "game/competitive/net_results.h"
 
 #define RANKED_CHECK_EVERY 300   /* logic frames between two fight hashes in the report */
 #define RANKED_CHECKS 128        /* (at most: 7 minutes are 84) */

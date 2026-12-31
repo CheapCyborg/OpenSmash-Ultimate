@@ -31,7 +31,7 @@
  *      engine/platform/macos/platform.c engine/diag/macos/profile.c"
  *   mkdir -p build-mac/shimtest
  *   clang $F -Dmain=rt_host_main -c engine/core/host.c -o build-mac/shimtest/host.o
- *   clang $F -DSHIMTEST_HOST tools/mac/shimtest.c build-mac/shimtest/host.o engine/kernel/kernel.c engine/hle_hooks.c \
+ *   clang $F -DSHIMTEST_HOST tools/mac/shimtest.c build-mac/shimtest/host.o engine/kernel/kernel.c engine/mods/hle_hooks.c \
  *       engine/net/posix/upnp.c $S -o build-mac/shimtest/shimtest
  *   nm -n --defined-only build-mac/shimtest/shimtest > build-mac/shimtest/ssbu.syms   (the profiler's names)
  *   (cd build-mac/shimtest && ./shimtest)
@@ -61,7 +61,7 @@
 #include <windows.h>
 
 #include "recomp.h"
-#include "debug_profile.h"
+#include "diag/debug_profile.h"
 
 extern char **environ;
 
@@ -1292,7 +1292,7 @@ static void test_profiler(void) {
 /* ---- the loader and kernel, on a made-up game (-DSHIMTEST_HOST) -------------------------- */
 #ifdef SHIMTEST_HOST
 #include "core/host.h"
-#include "fight_test.h"   /* (SSBU_FIXED_SEED's entropy) */
+#include "game/fight_test/fight_test.h"   /* (SSBU_FIXED_SEED's entropy) */
 
 int rt_host_main(int argc, char **argv);   /* (engine/core/host.c's main, renamed) */
 u64 rt_guest_copy(const void *data, size_t size);

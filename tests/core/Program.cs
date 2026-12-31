@@ -1334,7 +1334,7 @@ static class Program
             Check(h.Mod == "Made-up Moveset (1.0)" && h.Text.Contains("made for game version 13.0.4"), "crash blame: the suggestion says the plugin's game version: " + h.Text);
             Check(!CrashBlame.HintFor(broot, own).Text.Contains("13.0.4"), "crash blame: no version said when the line has none");
             Check(CrashBlame.HintOn(null) && CrashBlame.HintOn("1") && !CrashBlame.HintOn("0") && !CrashBlame.HintOn("Off"), "crash blame: OPENSMASH_CRASH_MOD_HINT");
-            // (a known crash with a plugin loaded, engine/crash_blame.h known_crash: The CSK Collection's, a standard
+            // (a known crash with a plugin loaded, engine/diag/crash_blame.h known_crash: The CSK Collection's, a standard
             // plugin - the mod offered is the one that adds characters through it, csk.json)
             string known = "\n*** host exception 0xc0000005 during nnMain: reading address 0x20 - with plugin the_csk_collection (a known crash with it loaded: main+0x35c2890)\n";
             string knownCopy = known.Replace("plugin the_csk_collection (", "plugin the_csk_collection_ (");

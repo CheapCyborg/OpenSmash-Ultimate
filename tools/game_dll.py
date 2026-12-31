@@ -29,7 +29,7 @@ TABLES, FUNCS = "game_tables.c", "game_funcs.c"
 # The runtime functions the generated C calls besides the HLE(...) and HLE_WRAP(...) ones, as
 # engine/include/engine/recomp.h declares them (tools/lift.py writes the calls; rt_unwind_jumpto is the native
 # form of libunwind's jumpto, tools/recomp.py; rt_inline_hook runs a Skyline plugin's inline hook,
-# engine/hle_skyline.c - those two the generated C declares itself): (name, head of the library's
+# engine/mods/hle_skyline.c - those two the generated C declares itself): (name, head of the library's
 # function, its arguments). rt_eh_filter's first parameter is the host exception's, which differs on Windows.
 # Not rt_hook_add (hookable.h): the library's own lists its hook slots, for the program to add.
 CORE = (

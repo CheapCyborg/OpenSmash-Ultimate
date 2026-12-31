@@ -1,4 +1,4 @@
-"""engine/debug_watchdog.c's watchdog_disarm (called by gpu_backend.c gfx_closing: the settings menu's Quit, the window's
+"""engine/diag/debug_watchdog.c's watchdog_disarm (called by gpu_backend.c gfx_closing: the settings menu's Quit, the window's
 close): a close that saves the caches for seconds is not a freeze - no report after it; a close of a game already
 frozen (no frame for over 2 s) keeps the watchdog on; SSBU_WATCHDOG_QUIT=0 keeps it on, as before. debug_watchdog.c is
 compiled alone with the renderer's and kernel's parts it asks made up; SSBU_FREEZE_CONFIRM=0 (a report after 5 s)."""
@@ -56,7 +56,7 @@ class WatchdogQuit(unittest.TestCase):
             src, exe = os.path.join(tmp, 'wdquit.c'), os.path.join(tmp, 'wdquit.exe')
             Path(src).write_text(SOURCE)
             r = subprocess.run([cc.CLANG, '/nologo', '-D_CRT_SECURE_NO_WARNINGS', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src,
-                                str(ROOT / 'engine' / 'debug_watchdog.c'), '/Fe' + exe, '/Fo' + tmp + os.sep, '/link',
+                                str(ROOT / 'engine' / 'diag/debug_watchdog.c'), '/Fe' + exe, '/Fo' + tmp + os.sep, '/link',
                                 *cc.LINK_OPTIONS], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 

@@ -1,4 +1,4 @@
-"""engine/crash_address.h: a crash at an address no loaded module holds (host.c crash_report, SSBU_CRASH_UNLOADED).
+"""engine/diag/crash_address.h: a crash at an address no loaded module holds (host.c crash_report, SSBU_CRASH_UNLOADED).
 A made-up DLL is loaded, a function's address in it taken, the DLL unloaded: crash_unknown_address must say what the
 memory there is now and name the DLL among the unloaded modules, marked as the one the pc and a stack word are in;
 with only an address touched, no whole list, just the unloaded module that held it."""
@@ -26,7 +26,7 @@ SOURCE = r'''#include <stdio.h>
 static char text[16384];
 static int used;
 #define CRASH_OUT(...) (used += snprintf(text + used, sizeof text - used, __VA_ARGS__))
-#include "crash_address.h"
+#include "diag/crash_address.h"
 #define CHECK(x) do { if (!(x)) { printf("failed: %s (line %d)\n%s\n", #x, __LINE__, text); return 1; } } while (0)
 int main(int argc, char **argv) {
     HMODULE m = LoadLibraryA(argv[1]);

@@ -6,7 +6,7 @@ using System.Text;
 namespace OpenSmash.Launcher
 {
     // The launcher's own Rich Presence ("In the launcher") through Discord's Social SDK, the same library and application
-    // as the game's (engine/net_discord.c): build\discord_partner_sdk.dll and build\discord.txt, from the release
+    // as the game's (engine/game/discord/net_discord.c): build\discord_partner_sdk.dll and build\discord.txt, from the release
     // discord-1 (tools/discord_fetch.py). Without them, with SSBU_DISCORD=0, or when anything in the SDK is missing,
     // Start returns null and nothing else happens. Shown through the Discord app while it runs; it goes before the game
     // starts, so the game's own presence takes over. Every call is made on the UI thread (Tick runs the SDK's callbacks).
@@ -22,7 +22,7 @@ namespace OpenSmash.Launcher
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate void ResultCb(IntPtr result, IntPtr ud);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate void UpdateFn(IntPtr client, IntPtr activity, ResultCb cb, IntPtr free, IntPtr ud);
 
-        const int ActivityPlaying = 0, PlatformDesktop = 1;   // (cdiscord.h, as engine/net_discord.c)
+        const int ActivityPlaying = 0, PlatformDesktop = 1;   // (cdiscord.h, as engine/game/discord/net_discord.c)
 
         readonly IntPtr lib, client;
         readonly VoidFn runCallbacks;

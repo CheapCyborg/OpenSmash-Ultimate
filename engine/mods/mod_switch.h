@@ -1,4 +1,4 @@
-/* The mods' switches, as the settings menu and the game's start see them (engine/hle_mod_switch.c):
+/* The mods' switches, as the settings menu and the game's start see them (engine/mods/hle_mod_switch.c):
  * one setting for every mod, the mod manager's own mods/mods.json ("mods": {"<folder>": {"enabled":
  * true|false, "title": ...}}, "order": [...]), which tools/mods.py, tools/os_mods.py, the Mods app
  * and the launcher read and write too; plus its "code_patches" (true|false; absent: on while a mod

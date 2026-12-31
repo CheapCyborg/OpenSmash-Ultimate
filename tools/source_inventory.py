@@ -8,8 +8,7 @@ The rule is by place, not by name. Every source under the engine's folder (ENGIN
 part of every system's program, except:
   - a source in a platform folder (one FOLDER_TARGETS names, anywhere in its path) is only in the
     programs of the systems every such folder in its path is for;
-  - a source in a folder named include is a stand-in header's, never compiled;
-  - a source in LEFT_OUT, for the reason written there.
+  - a source in a folder named include is a stand-in header's, never compiled.
 So a source moved into a subfolder stays in the build, and a new one is in it without being named
 anywhere. An object keeps its source's path in the engine's folder, so two sources of one name in two
 folders have two objects.
@@ -40,12 +39,6 @@ FOLDER_TARGETS = {"windows": ("windows",), "linux": ("linux",), "macos": ("macos
                   "metal": ("macos",)}
 HEADER_ONLY_FOLDER = "include"
 
-# What each system's program is built without on purpose, and why.
-LEFT_OUT = {
-    "windows": {},
-    "linux": {"debug_profile.c": "Windows' profiler: diag/linux/profile.c is Linux's"},
-    "macos": {"debug_profile.c": "Windows' profiler: diag/macos/profile.c is macOS's"},
-}
 # Sources in these folders are compiled for the plain processor (each build has the flags): the processor
 # check runs before the processor is known to have the instruction set the rest is compiled for.
 OWN_FLAGS_FOLDER = "x86_64"
@@ -99,9 +92,8 @@ def sources(runtime, target):
     """The sources target's program is built from, as paths in its folder, in order."""
     if target not in TARGETS:
         raise ValueError(f"{target}: not one of {', '.join(TARGETS)}")
-    left_out = LEFT_OUT[target]
     return [rel for rel in files(runtime, SOURCES)
-            if rel not in left_out and HEADER_ONLY_FOLDER not in rel.split("/")[:-1] and target in targets_of(rel)]
+            if HEADER_ONLY_FOLDER not in rel.split("/")[:-1] and target in targets_of(rel)]
 
 
 def shared_sources(runtime):

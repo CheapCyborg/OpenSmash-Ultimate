@@ -26,15 +26,15 @@ class TheRealTree(unittest.TestCase):
                       ("tools", "mac", "build_mac.py"), ("tools", "build", "engine.py")):
             self.assertIn("source_inventory.sources(", text(*parts), parts)
 
-    def test_every_source_is_in_a_program_or_left_out_with_a_reason(self):
-        every = inv.files(ENGINE, inv.SOURCES)
+    def test_every_source_is_in_a_program(self):
         built = {t: inv.sources(ENGINE, t) for t in inv.TARGETS}
-        for rel in every:
-            for target in inv.targets_of(rel):
-                self.assertTrue(rel in built[target] or inv.LEFT_OUT[target].get(rel), (rel, target))
-        for target, left_out in inv.LEFT_OUT.items():
-            self.assertLessEqual(set(left_out), set(every), target)   # (none listed that is gone)
+        for rel in inv.files(ENGINE, inv.SOURCES):
+            self.assertTrue(inv.targets_of(rel), rel)   # (two platform folders in its path that no system has both of)
+            self.assertTrue(any(rel in rels for rels in built.values()), rel)
         self.assertEqual([rel for rel in built["windows"] if inv.own_flags(rel)], ["cpu/x86_64/cpu_check.c"])
+
+    def test_nothing_is_loose_at_the_top(self):
+        self.assertEqual([n for n in os.listdir(ENGINE) if os.path.isfile(os.path.join(ENGINE, n))], [])
 
     def test_no_two_objects_of_one_name(self):
         # (tools/recomp.py's and build_linux.py's objects are all in one folder, until phase B4 removes them)

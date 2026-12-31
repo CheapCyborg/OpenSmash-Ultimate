@@ -3,7 +3,7 @@
  * (hle_mastery_tag.c: the panel's number function wrapped, the player's points asked of the lobbies). */
 #pragma once
 #include <stdint.h>
-#include "net_results.h"
+#include "game/competitive/net_results.h"
 
 /* The points this match should earn this game's player, as the lobbies count them (OpenSmash's mastery spec, section 2):
  * only a match of 2 players, Quickplay (mode 14) or Battle Arena (20), 60 s or more; 50 for playing it, 50 more for the

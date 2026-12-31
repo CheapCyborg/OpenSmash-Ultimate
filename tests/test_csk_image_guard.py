@@ -1,4 +1,4 @@
-"""The CSK Collection's picture loads with an old loader (engine/hle_skyline.c image_load): a call to
+"""The CSK Collection's picture loads with an old loader (engine/mods/hle_skyline.c image_load): a call to
 main+0x323c4e0 from the plugin's code that repeats the last call's loader and arguments (what its hook
 kept, maybe from a screen that is gone) is left out, the original not called; the game's calls, and the
 plugin's calls with a loader of their own, reach it with their registers unchanged. A copy of the plugin
@@ -21,7 +21,7 @@ FROM_COPY = COPY_LO + 0x10F1A4                # the same place in the copy
 
 
 def function_source(name, head=None):
-    source = (ROOT / "engine/hle_skyline.c").read_text(encoding="utf-8")
+    source = (ROOT / "engine/mods/hle_skyline.c").read_text(encoding="utf-8")
     begin = source.index(head or f"static void {name}(Cpu *c)")
     end = source.index("\n}\n", begin) + 3
     return source[begin:end]

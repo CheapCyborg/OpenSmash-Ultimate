@@ -25,7 +25,7 @@
  * it off. */
 #include <string.h>
 #include "core/host.h"
-#include "net_results.h"   /* (MatchMastery: rb_mastery_take) */
+#include "game/competitive/net_results.h"   /* (MatchMastery: rb_mastery_take) */
 int rb_on, rb_log;
 int rb_lite_skip(Cpu *c, int group) { (void)c; (void)group; return 0; }
 int rb_vi_catchup(void) { return 0; }
@@ -84,10 +84,10 @@ int rb_fight_counts(long long *frame, long long *rollbacks) { *frame = 0; *rollb
 #include "cpu/fp_mode.h"
 #include "kernel/kernel_watch.h"   /* (kernel_rb_switch) */
 #include "rollback/runahead.h"
-#include "perf_fight.h"   /* (a pre-release's fight by fight: debug_perf_session.c) */
+#include "game/fight_test/perf_fight.h"   /* (a pre-release's fight by fight: debug_perf_session.c) */
 #include "net/net_backend.h"
-#include "net_results.h"   /* (the lobby's count of matches played: online_report_match) */
-#include "mastery_tag.h"   /* (the results' tag shows mastery points: hle_mastery_tag.c) */
+#include "game/competitive/net_results.h"   /* (the lobby's count of matches played: online_report_match) */
+#include "game/mastery/mastery_tag.h"   /* (the results' tag shows mastery points: hle_mastery_tag.c) */
 #include "rollback/hle_rb_autodelay.h"   /* (0.6.0: the Auto input delay rule, SSBU Arena's v5) */
 
 void kernel_rb_census(const void *self, u32 *alive, u32 *waiting, u32 *sleeping, u64 *busy, u32 max, u32 *nbusy);
@@ -1563,7 +1563,7 @@ static double net_w_ms[3], net_w_max[3]; static long long net_w_n[3];
 static void net_work(int k, double t0) { double ms = now_ms() - t0; net_w_ms[k] += ms; if (ms > net_w_max[k]) net_w_max[k] = ms; net_w_n[k]++; }
 int rbl_open(int local, int my_port, const char *host, int peer_port);
 #include "rollback/hle_rb_link.h"   /* (R7: the link through the netplay relay, SSBU_RB_NET=relay) */
-#include "net_ranked.h"
+#include "game/competitive/net_ranked.h"
 #include "rollback/hle_rb_match.h"   /* (an Online match's players and the other one's address: online_setup_try) */
 /* (R7) SSBU_RB_NET=relay,auto: this game's number comes from the room's order (rbl_relay_number), once every player is
  * in it; until then net_local is -1 and the handshake waits (net_hello) */

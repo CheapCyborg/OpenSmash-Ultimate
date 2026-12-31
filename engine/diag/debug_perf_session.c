@@ -18,7 +18,7 @@
 #include <psapi.h>
 #endif
 
-#include "perf_fight.h"
+#include "game/fight_test/perf_fight.h"
 
 #define FT_STEP 0.25           /* ms a bucket of the fine histogram (percentiles) */
 #define FT_BUCKETS 800         /* to 200 ms; the last also takes what is longer */

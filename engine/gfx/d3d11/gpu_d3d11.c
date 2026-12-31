@@ -10,7 +10,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 
-#include "debug_profile.h"
+#include "diag/debug_profile.h"
 #include "gfx/common/display.h"
 #include "core/find_files.h"
 #include "gfx/common/gpu_aspect.h"

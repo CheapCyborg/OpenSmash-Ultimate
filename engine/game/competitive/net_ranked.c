@@ -14,7 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "net_ranked.h"
+#include "game/competitive/net_ranked.h"
 
 int ranked_referee_port(const char *where) {
     static const char *const HERE[] = {"127.0.0.1:", "localhost:"};
@@ -31,7 +31,7 @@ int ranked_referee_port(const char *where) {
 #include <windows.h>
 #include <winhttp.h>
 #pragma comment(lib, "winhttp.lib")
-#include "net_discord_core.h"
+#include "game/discord/net_discord_core.h"
 
 int account_nsa_hex(char out[17]);                       /* hle_env.c */
 void menu_toast_for(const char *text, unsigned ms);      /* gpu_menu.c */

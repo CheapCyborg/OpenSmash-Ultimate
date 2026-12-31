@@ -1,5 +1,5 @@
 """Linux: a crash report ends with the processor's registers, the guest's, and the memory the guest's stack pointer and x19 to
-x28 point to (engine/crash_guest.h); a pointer that leads nowhere is said, not followed."""
+x28 point to (engine/diag/crash_guest.h); a pointer that leads nowhere is said, not followed."""
 from pathlib import Path
 import platform
 import re
@@ -17,7 +17,7 @@ SRC = r'''
 #include <stdio.h>
 #include <string.h>
 #define GUEST_OUT printf
-#include "crash_guest.h"
+#include "diag/crash_guest.h"
 #include <sys/mman.h>
 int main(void) {
     static unsigned long long list[4] = {0x1111, 0xc60b9f1f400, 0x3333, 4}, stack[16];

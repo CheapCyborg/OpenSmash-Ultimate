@@ -99,12 +99,12 @@ class DocumentedTests(unittest.TestCase):
     """Each switch is read where the documentation says, and documented (CONTRIBUTING: one line
     where the switches are listed)."""
     SWITCHES = {'SSBU_SPEED': 'gfx/common/gpu_display.c', 'SSBU_SEQ': 'input/hle_hid.c', 'SSBU_SEQ_LOG': 'input/hle_hid.c',
-                'SSBU_SEQ_KEYBOARD': 'input/hle_hid.c', 'SSBU_SKIP_MOVIES': 'hle_movie_skip.c',
-                'SSBU_FIGHT_HASH': 'hle_fight_test.c', 'SSBU_DETERMINISTIC': 'hle_fight_test.c', 'SSBU_DET_OFF': 'hle_fight_test.c',
-                'SSBU_FIXED_SEED': 'hle_fight_test.c', 'SSBU_DEBUG_MATCH': 'hle_fight_test.c',
-                'SSBU_DEBUG_MATCH_LIST': 'hle_fight_test.c', 'SSBU_DEBUG_END': 'hle_fight_test.c', 'SSBU_DEBUG_FINAL': 'hle_fight_test.c',
-                'SSBU_FIGHT_SCENE': 'hle_fight_test.c',
-                'SSBU_SHADER_BACKGROUND': 'hle_fight_test.c', 'SSBU_CSS_HINT': 'hle_fight_test.c', 'SSBU_CSS_LOG': 'hle_fight_test.c'}
+                'SSBU_SEQ_KEYBOARD': 'input/hle_hid.c', 'SSBU_SKIP_MOVIES': 'game/movie/hle_movie_skip.c',
+                'SSBU_FIGHT_HASH': 'game/fight_test/hle_fight_test.c', 'SSBU_DETERMINISTIC': 'game/fight_test/hle_fight_test.c', 'SSBU_DET_OFF': 'game/fight_test/hle_fight_test.c',
+                'SSBU_FIXED_SEED': 'game/fight_test/hle_fight_test.c', 'SSBU_DEBUG_MATCH': 'game/fight_test/hle_fight_test.c',
+                'SSBU_DEBUG_MATCH_LIST': 'game/fight_test/hle_fight_test.c', 'SSBU_DEBUG_END': 'game/fight_test/hle_fight_test.c', 'SSBU_DEBUG_FINAL': 'game/fight_test/hle_fight_test.c',
+                'SSBU_FIGHT_SCENE': 'game/fight_test/hle_fight_test.c',
+                'SSBU_SHADER_BACKGROUND': 'game/fight_test/hle_fight_test.c', 'SSBU_CSS_HINT': 'game/fight_test/hle_fight_test.c', 'SSBU_CSS_LOG': 'game/fight_test/hle_fight_test.c'}
 
     def test_switches(self):
         doc, technical = DOC.read_text(encoding='utf-8'), (ROOT / 'docs' / 'TECHNICAL.md').read_text(encoding='utf-8')
@@ -115,7 +115,7 @@ class DocumentedTests(unittest.TestCase):
                 self.assertIn('`%s`' % name, technical)
 
     def test_every_fight_switch_is_listed(self):
-        text = (ROOT / 'engine' / 'hle_fight_test.c').read_text(encoding='utf-8')
+        text = (ROOT / 'engine' / 'game/fight_test/hle_fight_test.c').read_text(encoding='utf-8')
         read = set(re.findall(r'getenv\("(SSBU_\w+)"\)', text))
         self.assertEqual(read - set(self.SWITCHES), set())
         self.assertEqual(len(read), 12)

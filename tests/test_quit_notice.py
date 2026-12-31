@@ -337,7 +337,7 @@ class QuitNoticeWiring(unittest.TestCase):
         self.assertIn('record_before_steps(c);', rb)
         self.assertTrue(rb.rstrip().endswith('watchdog_note(NULL);'))
         self.assertIn('watchdog_note("rollback: record_before -> online_setup', core)
-        wd = read('engine/debug_watchdog.c')
+        wd = read('engine/diag/debug_watchdog.c')
         self.assertIn('void watchdog_note(const char *what) {', wd)
         self.assertIn("The game's thread, as the runtime names it:", wd)
 

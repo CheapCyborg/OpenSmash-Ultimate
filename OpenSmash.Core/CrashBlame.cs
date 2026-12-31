@@ -6,7 +6,7 @@
 // guest frames count. dump\skyline\plugins.json (tools/skyline.py's record) says which mod each plugin module came from.
 // Field reports of 0.5.1-0.5.3 (26-27/11) had a mod's plugin there in about one crash in five (a moveset's plugin, a
 // mod menu); before, the player only saw that the game stopped.
-// A known crash (engine/crash_blame.h known_crash, SSBU_CRASH_BLAME_KNOWN): the line ends " - with plugin <module> (a
+// A known crash (engine/diag/crash_blame.h known_crash, SSBU_CRASH_BLAME_KNOWN): the line ends " - with plugin <module> (a
 // known crash with it loaded: main+0x...)" when the faulting frames are all the game's but field reports show the crash
 // only with that plugin loaded: The CSK Collection's null read as a match loads or right after one, about 45% of 0.5.4's
 // crash reports. The CSK Collection is a standard plugin (tools/std_plugins.py), not a mod of its own: the mod offered is
@@ -155,7 +155,7 @@ namespace OpenSmash.Core
             return HintFor(root, head);
         }
 
-        /// <summary>(0.5.5) the report's first line says the plugin named was built for game 13.0.4 (engine/hle_skyline.c,
+        /// <summary>(0.5.5) the report's first line says the plugin named was built for game 13.0.4 (engine/mods/hle_skyline.c,
         /// SSBU_PLUGIN_VERSION_WARN): one of its hooks was at a 13.0.4 address</summary>
         public static bool OldGame(string report)
         {

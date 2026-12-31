@@ -23,8 +23,8 @@
 #include <string.h>
 #include <time.h>
 
-#include "net_results.h"
-#include "net_discord_core.h"
+#include "game/competitive/net_results.h"
+#include "game/discord/net_discord_core.h"
 
 static uint64_t mix64(uint64_t z) {
     z += 0x9e3779b97f4a7c15ull;

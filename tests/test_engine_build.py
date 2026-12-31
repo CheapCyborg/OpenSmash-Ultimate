@@ -37,7 +37,7 @@ class EngineBuild(unittest.TestCase):
         self.assertGreater(len(before), 100)
 
     def test_a_header_compiles_its_users_and_nothing_else(self):
-        header = os.path.join(engine.RUNTIME, "net_ranked.h")
+        header = os.path.join(engine.RUNTIME, "game/competitive/net_ranked.h")
         before, st = self.files(), os.stat(header)
         try:
             time.sleep(0.02)
@@ -52,7 +52,7 @@ class EngineBuild(unittest.TestCase):
             for name in names:
                 if name.endswith(".c"):
                     with open(os.path.join(folder, name), encoding="utf-8") as f:
-                        if '#include "net_ranked.h"' in f.read():
+                        if '#include "game/competitive/net_ranked.h"' in f.read():
                             users.add(name[:-2])
         self.assertTrue(users)
         self.assertEqual(again, users)

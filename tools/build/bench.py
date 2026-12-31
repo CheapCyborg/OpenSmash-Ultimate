@@ -52,7 +52,7 @@ def about(config):
 
 def bench_build(runs, config, _a, say):
     out = workspace.path("bench-engine")
-    source, header = (os.path.join(engine.RUNTIME, n) for n in ("hle_bench.c", "core/host.h"))
+    source, header = (os.path.join(engine.RUNTIME, n) for n in ("game/hle_bench.c", "core/host.h"))
     results = []
 
     def timed():

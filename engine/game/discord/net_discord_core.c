@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "net_discord_core.h"
+#include "game/discord/net_discord_core.h"
 
 #ifdef _WIN32
 #include <windows.h>

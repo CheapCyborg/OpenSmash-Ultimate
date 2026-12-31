@@ -22,8 +22,8 @@
 #include <string.h>
 
 #include "core/host.h"
-#include "mastery_tag.h"
-#include "net_discord.h"
+#include "game/mastery/mastery_tag.h"
+#include "game/discord/net_discord.h"
 
 #define TAG_BEFORE_RET 0x7101d5add4ull   /* (the page's "before" call's return address) */
 #define TAG_AFTER_RET  0x7101d5ae14ull   /* (its "after" one) */

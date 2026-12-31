@@ -1,11 +1,11 @@
-/* Offline checks of engine/mod_switch.h (mods/mods.json read as the settings menu's Mods page reads
- * it: each mod's switch, in "order", titles, the code patches' setting and rule) and engine/mod_diff.h
+/* Offline checks of engine/mods/mod_switch.h (mods/mods.json read as the settings menu's Mods page reads
+ * it: each mod's switch, in "order", titles, the code patches' setting and rule) and engine/mods/mod_diff.h
  * (what differs between two games' mod sets, in words). Built and run by tests/test_mod_switch.py (any
  * C compiler: no runtime). Prints "<n> checks, 0 failed" and exits 0 when every check passes. */
 #include <stdio.h>
 #include <string.h>
-#include "../../engine/mod_switch.h"
-#include "../../engine/mod_diff.h"
+#include "../../engine/mods/mod_switch.h"
+#include "../../engine/mods/mod_diff.h"
 
 static int checks, failed;
 #define CHECK(cond, ...) do { checks++; if (!(cond)) { failed++; printf("FAIL line %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)

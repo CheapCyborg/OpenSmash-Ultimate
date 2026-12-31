@@ -19,13 +19,13 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 
-#include "fight_test.h"
+#include "game/fight_test/fight_test.h"
 #include "core/frame_hooks.h"
 #include "core/game_addr.h"
 #include "core/host.h"
 #include "input/input_seq.h"
 #include "input/pad.h"
-#include "perf_fight.h"
+#include "game/fight_test/perf_fight.h"
 
 #define FD(s) "_ZN3app8lua_bind" s "EPNS_26BattleObjectModuleAccessorE"
 #define FIGHTER_MANAGER "_ZN3lib9SingletonIN3app14FighterManagerEE9instance_E"

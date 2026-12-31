@@ -102,7 +102,7 @@ typedef int SOCKET;
 
 #include "core/config_folder.h"
 #include "core/host.h"
-#include "mod_diff.h"
+#include "mods/mod_diff.h"
 #include "net/net.h"
 #include "net/room_code.h"
 #include "core/settings.h"

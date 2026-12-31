@@ -1922,7 +1922,7 @@ def link(dirs, exe, rt_dir=None, steps=None):
                      + f"const u32 rt_nro_count = {len(nros)};\n")
     want(nro_table, nro_table[:-2] + ".obj", "/O1")
     # The fighter kinds main's code has room for (tools/fighter_kinds.py room: its build folder's plugin_patches.txt,
-    # the patches it was lifted with), for the fighter registry (engine/hle_fighter_registry.c rt_main_kind_room)
+    # the patches it was lifted with), for the fighter registry (engine/game/fighters/hle_fighter_registry.c rt_main_kind_room)
     kind_room = os.path.join(rt_dir, "kind_room.c")
     write_if_changed(kind_room, f"const int rt_main_kind_room = {main_kind_room(dirs):#x};\n")
     want(kind_room, kind_room[:-2] + ".obj", "/O1", rt_flags)

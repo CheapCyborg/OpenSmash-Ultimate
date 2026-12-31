@@ -14,7 +14,7 @@ using System.Threading.Tasks;
 
 namespace OpenSmash.Launcher
 {
-    // Sign-in with Discord, shared with the game (engine/net_discord.c) and the web launcher through
+    // Sign-in with Discord, shared with the game (engine/game/discord/net_discord.c) and the web launcher through
     // config\discord_token.txt (key=value lines; delete it to sign out). OAuth2 with PKCE: the Discord application is a
     // Public Client, so no secret is involved; its id is build\discord.txt (a release puts it there:
     // tools/discord_fetch.py), and without it there is no sign-in. The browser comes back to http://127.0.0.1/callback,
@@ -486,7 +486,7 @@ namespace OpenSmash.Launcher
             "Incineroar", "Mii Brawler", "Mii Swordfighter", "Mii Gunner", "Piranha Plant", "Joker", "Hero", "Banjo & Kazooie", "Terry", "Byleth",
             "Min Min", "Steve", "Sephiroth", "Pyra & Mythra", "Kazuya", "Sora" };
         // (by the GSP records' fighter number - DataStore 82's u8, the game's save_no in ui_chara_db, not the fighter
-        // kind: 29 is Mr. Game & Watch, issue #389; the same list as engine/net_discord_core.c)
+        // kind: 29 is Mr. Game & Watch, issue #389; the same list as engine/game/discord/net_discord_core.c)
 
         public static string FighterName(int kind) =>
             kind >= 0 && kind < Names.Length && Names[kind] != null ? Names[kind]! : $"Fighter {kind}";

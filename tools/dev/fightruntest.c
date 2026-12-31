@@ -1,11 +1,11 @@
-/* engine/hle_fight_test.c on a made-up game (docs/TESTING-RUNS.md): its wraps and hooks called
+/* engine/game/fight_test/hle_fight_test.c on a made-up game (docs/TESTING-RUNS.md): its wraps and hooks called
  * as the game would call them (the frame line's and the frame end's through engine/core/hle_each_frame.c,
  * the frame hooks' wraps), with the runtime's calls stubbed here and made-up guest memory
  * mapped at the game addresses it reads (game_addr.h), as the runtime maps the game. The getters
  * answer from made-up fighters. macOS and Linux (the runtime's POSIX headers); not Windows.
  *
  *   clang -pthread -I engine/platform/macos/include -I engine/platform/posix/include -I runtime tools/dev/fightruntest.c \
- *         engine/hle_fight_test.c engine/core/hle_each_frame.c -o fightruntest && ./fightruntest unset
+ *         engine/game/fight_test/hle_fight_test.c engine/core/hle_each_frame.c -o fightruntest && ./fightruntest unset
  *
  * One scenario a run, its switches set by the caller (tests/test_fight_test.py): unset, hash,
  * stdout, det, off, match, list, seed, race, end. Prints "<n> checks, 0 failed" (and the numbers the test works
@@ -20,10 +20,10 @@
 
 #include "core/host.h"
 #include "core/game_addr.h"
-#include "fight_test.h"
+#include "game/fight_test/fight_test.h"
 #include "input/input_seq.h"
 #include "input/pad.h"
-#include "perf_fight.h"
+#include "game/fight_test/perf_fight.h"
 
 static int failures, checks;
 #define CHECK(cond, ...) do { checks++; if (!(cond)) { failures++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)

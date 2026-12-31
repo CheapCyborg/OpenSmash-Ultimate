@@ -315,7 +315,7 @@ static void print_frames(void **frames, int n, int from_pc) {
     }
 }
 
-#include "crash_blame.h"   /* (plugin_module: SSBU_CRASH_BLAME, below) */
+#include "diag/crash_blame.h"   /* (plugin_module: SSBU_CRASH_BLAME, below) */
 u64 rt_module_named(const char *name, u64 *image_size, u64 *text_size);
 static const char *loaded_copy(const char *plugin) {   /* (known_crash: the plugin, or a copy of it - plugin_, plugin__ ...) */
     static char name[80];
@@ -1243,7 +1243,7 @@ void kernel_thread_states(void (*line)(const char *text));     /* (kernel.c) */
 int profile_dump_threads(void (*line)(const char *text));      /* (debug_profile.c) */
 
 #define CRASH_OUT out
-#include "crash_address.h"   /* (crash_unknown_address: an address no loaded module holds, under "host pc") */
+#include "diag/crash_address.h"   /* (crash_unknown_address: an address no loaded module holds, under "host pc") */
 static int unknown_address_on(void) {   /* SSBU_CRASH_UNLOADED=0: not, as before */
     const char *v = getenv("SSBU_CRASH_UNLOADED");
     return !(v && v[0] == '0');
@@ -1715,9 +1715,9 @@ void rt_backtrace_thread(HANDLE thread, int max_frames) {
 
 #ifdef __linux__
 #include "platform/posix/include/read_guard.h"
-#include "crash_torn.h"
+#include "diag/crash_torn.h"
 #define GUEST_OUT out
-#include "crash_guest.h"
+#include "diag/crash_guest.h"
 extern __thread Cpu *rt_thread_cpu;   /* kernel.c */
 Cpu *rt_fiber_cpu(void);              /* hle_fiber.c */
 void (*rt_crash_state_hook)(char *b, size_t n, const void *kthread);   /* hle_rb_state.c, once there is a savestate: how the rollback stood */
@@ -2528,7 +2528,7 @@ int rt_is_function(u64 addr) {
 
 /* Skyline's A64HookFunction. Indirect calls go through the dispatch table. Direct calls the
  * recompiler baked in land on the function's first bytes, so those bytes are patched to jump
- * to the hook (engine/hle_detour.c) and the replaced bytes stay callable as the original.
+ * to the hook (engine/mods/hle_detour.c) and the replaced bytes stay callable as the original.
  * A function the build already gave a hook slot (tools/hooks.txt `hookable`) is swapped in
  * that slot instead. Returns the address that still reaches the function as it was, 0 if
  * `target` is not a function entry. */

@@ -3,7 +3,7 @@
 
     python tools/dev/ranked_referee.py [--port 39499] [--state FILE]
 
-Both games of a ranked match post what they saw (engine/net_ranked.c, POST /ranked/result); once both have, or WAIT seconds
+Both games of a ranked match post what they saw (engine/game/competitive/net_ranked.c, POST /ranked/result); once both have, or WAIT seconds
 after the first, the match is judged and each game told its verdict:
   recorded   both agree: rated
   forfeit    a player left: the other wins, whether the leaver's game reported or not
@@ -22,7 +22,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-RULE = "8a598e3f"   # engine/competitive_rule.h CR_OFFICIAL_HASH
+RULE = "8a598e3f"   # engine/game/competitive/competitive_rule.h CR_OFFICIAL_HASH
 STAGES = {"battle_field", "battle_field_s", "end", "poke_stadium2", "animal_village", "animal_city"}
 START, K, WAIT = 1500, 32.0, 20.0
 MAX_BODY = 16384

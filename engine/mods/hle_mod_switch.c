@@ -21,7 +21,7 @@ extern char **environ;
 #endif
 
 #include "core/host.h"
-#include "mod_switch.h"
+#include "mods/mod_switch.h"
 
 static char root[1024];          /* the port's folder (no slash at its end) */
 static int code_patches = -1;    /* rt_code_patches_on's, from mods_start */

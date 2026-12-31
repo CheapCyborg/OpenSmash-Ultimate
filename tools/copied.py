@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Which of the game's functions clang copied into their callers, still known once the generated C is gone.
 
-A plugin's function hook is patched into the function's start when the game starts (engine/hle_detour.c). Where clang
+A plugin's function hook is patched into the function's start when the game starts (engine/mods/hle_detour.c). Where clang
 copied that function into a caller of the same file, the patch does not reach the copy, so the module has to be written
 again with the function behind its dispatcher (tools/skyline.py copied_hooks). skyline.py finds that out by compiling
 the file again with -Rpass=inline, for which it needs the C - and "Save disk space" removes the C once it is compiled

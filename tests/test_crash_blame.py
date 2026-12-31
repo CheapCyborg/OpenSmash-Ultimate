@@ -1,4 +1,4 @@
-"""engine/crash_blame.h: which guest modules a crash report's first line may name as a plugin (host.c crash_blame,
+"""engine/diag/crash_blame.h: which guest modules a crash report's first line may name as a plugin (host.c crash_blame,
 SSBU_CRASH_BLAME): any but the game's own (main, sdk, subsdk<n>, rtld, lua2cpp_<name>), and never an address; and the
 known crashes (known_crash, SSBU_CRASH_BLAME_KNOWN): the CSK Collection's null read in the game's code, named only with
 the plugin (or a copy of it) loaded, a read below 0x1000, and its frames among the innermost five."""
@@ -19,7 +19,7 @@ else:
     HAVE = False
 
 SOURCE = r'''#include <stdio.h>
-#include "crash_blame.h"
+#include "diag/crash_blame.h"
 #define CHECK(x) do { if (!(x)) { printf("failed: %s (line %d)\n", #x, __LINE__); return 1; } } while (0)
 #define P(s) plugin_module(s, strlen(s))
 static const char *csk_on(const char *p) { return !strcmp(p, "the_csk_collection") ? "the_csk_collection_" : NULL; }

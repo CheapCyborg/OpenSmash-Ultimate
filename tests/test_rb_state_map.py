@@ -48,7 +48,7 @@ class StateMap(unittest.TestCase):
         self.assertIn('sm_protect(c->base + ((u64)k << 12), (u64)(e - k) << 12, PAGE_READWRITE);', state)
 
     def test_system_writers(self):
-        fs, net, reg, core = src('sdk/hle_fs.c'), src('net/lobby/hle_net.c'), src('hle_fighter_registry.c'), src('rollback/hle_rb_core.c')
+        fs, net, reg, core = src('sdk/hle_fs.c'), src('net/lobby/hle_net.c'), src('game/fighters/hle_fighter_registry.c'), src('rollback/hle_rb_core.c')
         self.assertIn('rb_guest_writing(buf, size);', fs, 'file reads open their pages')
         self.assertIn('rb_guest_writing(G2V(buf), len);', net, 'socket receives too')
         self.assertIn('if (rb_page_cold(p)) return 1;', reg, 'a cold page is writable for the fighter registry')

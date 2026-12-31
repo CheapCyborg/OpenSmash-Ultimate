@@ -281,7 +281,7 @@ def compile_each(jobs_list, jobs=16, started=None, finished=None, log=print, com
 
 
 def link_map(out):
-    """The linker's option for the program's map (build/ssbu.map, 0.8 GB: only engine/debug_profile.c's profiler
+    """The linker's option for the program's map (build/ssbu.map, 0.8 GB: only engine/diag/windows/debug_profile.c's profiler
     reads it, for names). SSBU_LINK_MAP=0: none written, and one left by an earlier link removed (it would name
     another program's addresses)."""
     path = out[:-4] + ".map"

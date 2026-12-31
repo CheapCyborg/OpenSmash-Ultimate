@@ -1,7 +1,7 @@
 """The fight test switches (docs/TESTING-RUNS.md): SSBU_FIGHT_HASH, SSBU_DETERMINISTIC, SSBU_FIXED_SEED,
-SSBU_DEBUG_MATCH(_LIST) and SSBU_DEBUG_END. Their logic (engine/fight_test.h) through
+SSBU_DEBUG_MATCH(_LIST) and SSBU_DEBUG_END. Their logic (engine/game/fight_test/fight_test.h) through
 tools/dev/fighttest.c, with the numbers it prints worked out here on our own: the hash line and its
-FNV-1a, the generators' fixed state, Hash40, XXH64 and the seed's streams. Then engine/hle_fight_test.c
+FNV-1a, the generators' fixed state, Hash40, XXH64 and the seed's streams. Then engine/game/fight_test/hle_fight_test.c
 itself through tools/dev/fightruntest.c: its wraps and frame hooks (with engine/core/hle_each_frame.c's
 wraps) called as the game would, on made-up guest memory mapped at the game addresses, one scenario a
 run with its switches set. Made-up numbers throughout."""
@@ -220,7 +220,7 @@ class LogicTests(unittest.TestCase):
         self.assertEqual(len(self.lines('fill')), 3)
 
 
-# ---- tools/dev/fightruntest.c: engine/hle_fight_test.c on a made-up game --------------------
+# ---- tools/dev/fightruntest.c: engine/game/fight_test/hle_fight_test.c on a made-up game --------------------
 NAME = 'FIGHTER_INSTANCE_WORK_ID_INT_ENTRY_ID'
 MATCH = 'p1=mario,p2=link,p2=cpu,p3=kirby,stage=fd,form=omega,hazards=off,items=on,cpu=9,stock=2'
 
@@ -249,7 +249,7 @@ class RuntimeTests(unittest.TestCase):
         cls.exe = os.path.join(cls.dir, 'fightruntest')
         rt = ROOT / 'engine'
         r = subprocess.run([POSIX_CLANG, '-O1', '-Wall', '-Werror', '-pthread', '-I', str(rt / 'platform/macos/include'), '-I', str(rt / 'platform/posix/include'),
-                            '-I', str(rt), str(ROOT / 'tools' / 'dev' / 'fightruntest.c'), str(rt / 'hle_fight_test.c'), str(rt / 'core/hle_each_frame.c'),
+                            '-I', str(rt), str(ROOT / 'tools' / 'dev' / 'fightruntest.c'), str(rt / 'game/fight_test/hle_fight_test.c'), str(rt / 'core/hle_each_frame.c'),
                             '-o', cls.exe],
                            capture_output=True, text=True)
         if r.returncode:
@@ -365,7 +365,7 @@ class WrapTests(unittest.TestCase):
         the record builder are the frame hooks' (engine/core/hle_each_frame.c, test_frame_hooks: rollback
         netplay needs the record builder too), which the switches register on; the rest are this
         file's own."""
-        text = (ROOT / 'engine' / 'hle_fight_test.c').read_text(encoding='utf-8')
+        text = (ROOT / 'engine' / 'game/fight_test/hle_fight_test.c').read_text(encoding='utf-8')
         self.assertEqual(re.findall(r'^HLE_WRAP\((\w+)\)', text, re.M), [])
         self.assertEqual(re.findall(r'^HLE_WRAP_EXPORT\((\w+)\)', text, re.M),
                          ['_ZN2nn2os13GetSystemTickEv', 'nnosGetSystemTick', '_ZN2nn2os19GenerateRandomBytesEPvm'])

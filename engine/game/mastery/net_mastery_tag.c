@@ -3,8 +3,8 @@
  * until the launcher, the site and Rich Presence have the lobby's. */
 #include <string.h>
 
-#include "mastery_tag.h"
-#include "net_discord_core.h"   /* (discord_fighter_of_key: a fighter's other parts count as it) */
+#include "game/mastery/mastery_tag.h"
+#include "game/discord/net_discord_core.h"   /* (discord_fighter_of_key: a fighter's other parts count as it) */
 
 #define MT_BASE 50
 #define MT_WIN 50

@@ -179,7 +179,7 @@ class LauncherDefaultsTests(unittest.TestCase):
         self.assertIn(f'OFFICIAL_LOBBY = "{public}"', read(ROOT / 'tools' / 'weblauncher' / 'discord_account.py'))
         self.assertIn(f"$PublicLobby = '{public}'", read(ROOT / 'tools' / 'launcher.ps1'))
         self.assertIn('static const char *public_lobby(void) { return net_region_lobby(); }', read(RUNTIME / 'net/net_relay.c'))
-        for name in ('ui/gpu_menu.c', 'net_discord.c', 'net/net_relay.c'):   # (no other lobby name is a default in the game)
+        for name in ('ui/gpu_menu.c', 'game/discord/net_discord.c', 'net/net_relay.c'):   # (no other lobby name is a default in the game)
             self.assertNotRegex(read(RUNTIME / name), r'#define \w+ L?"[^"]*(duckdns|recomps\.wtf)')
         # (v0.5.0) the Avalonia launcher takes the official lobby from OpenSmash.Core.OfficialLobby too, no host of its own
         for name in ('CommunityFeed.cs', 'DiscordAccount.cs'):
@@ -294,7 +294,7 @@ class LauncherDefaultsTests(unittest.TestCase):
         self.assertEqual(len(re.findall(r'"[^"]+"', labels)), len(self.choices['language']))
         # the online input delay: online_delay.txt, auto or 0 to DELAY_MAX
         self.assertIn('online_delay.txt', read(RUNTIME / 'core/config_folder.h'))
-        delay_c = read(RUNTIME / 'hle_online_delay.c')
+        delay_c = read(RUNTIME / 'game/hle_online_delay.c')
         top = int(re.search(r'#define DELAY_MAX (\d+)', delay_c).group(1))
         self.assertEqual(int(re.search(r'OnlineDelayMax = (\d+);', text).group(1)), top)
         self.assertIn(f'if (d > {top})', self.menu_c)

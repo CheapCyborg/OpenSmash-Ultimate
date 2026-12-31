@@ -10,7 +10,7 @@
  * watched-file ownership are required before calling the guest setter.
  */
 #include "core/host.h"
-#include "mod_material.h"
+#include "mods/mod_material.h"
 #include <stdio.h>
 #include <stdlib.h>
 

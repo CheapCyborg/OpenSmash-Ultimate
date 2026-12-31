@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """New characters on the select screen: the entries Skyline plugins add through the CSK
 Collection's API (add_chara_db_entry_info, add_chara_layout_db_entry_info), which the runtime writes
-to dump/skyline/csk.json as the plugins load (engine/hle_skyline.c), put into the game's
+to dump/skyline/csk.json as the plugins load (engine/mods/hle_skyline.c), put into the game's
 ui_chara_db.prc and ui_layout_db.prc (tools/mods.py does it when it applies the mods).
 
 Usage:

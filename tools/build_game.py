@@ -2314,7 +2314,7 @@ def mac_disk_space(tree=None, log=None):
 
 
 def online_files(log):
-    """Discord's files (engine/net_discord.c: sign-in and Rich Presence; off Windows the id alone, for the web launcher's
+    """Discord's files (engine/game/discord/net_discord.c: sign-in and Rich Presence; off Windows the id alone, for the web launcher's
     sign-in), beside the program: tools/online_files.py, which the updates and the launchers' Play run too. Never fatal."""
     import online_files as of
     of.ensure(os.path.dirname(EXE), log=log)

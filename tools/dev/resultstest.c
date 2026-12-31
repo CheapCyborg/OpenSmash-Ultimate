@@ -1,4 +1,4 @@
-/* Offline checks of a match's report for a lobby's count of matches played (engine/net_results.c: its id and the
+/* Offline checks of a match's report for a lobby's count of matches played (engine/game/competitive/net_results.c: its id and the
  * data tools/nex/matches.py parses, with the "mastery" object of OpenSmash mastery points). tests/test_net_results.py
  * builds and runs it; exit code 0 when every check passes. "resultstest.exe off" (run with SSBU_MASTERY_REPORT=0): the
  * switch reads off. (Before OpenSmash 0.5.0, as pathtest.c, it also checked Epic Online Services' path choice, net_path.c, and
@@ -6,8 +6,8 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "../../engine/net_discord_core.h"
-#include "../../engine/net_results.h"
+#include "../../engine/game/discord/net_discord_core.h"
+#include "../../engine/game/competitive/net_results.h"
 
 /* (what net_results.c reaches outside itself; never called here) */
 int account_nsa_hex(char out[17]) { out[0] = 0; return 0; }

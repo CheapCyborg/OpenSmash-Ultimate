@@ -24,8 +24,8 @@
 #include <string.h>
 
 #include "core/host.h"
-#include "net_discord.h"
-#include "net_results.h"
+#include "game/discord/net_discord.h"
+#include "game/competitive/net_results.h"
 
 #define PANEL_ROW1_CURSOR 0x7101a19c48ull
 #define PANEL_ROW1_BUILD  0x7101a29264ull

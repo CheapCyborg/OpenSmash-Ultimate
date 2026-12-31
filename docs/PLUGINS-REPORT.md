@@ -48,7 +48,7 @@ broke it (one column of tiles, or `abort` from main+0x19f1550, a lookup in that 
 community fix is a mod (CSS 91+ Layout Fix, GameBanana 468582). OpenSmash now makes its own (2026-11-04): past 4 new
 characters, `mods.py apply` makes the screen's layout and table again for 91 + their number of tiles
 ([`tools/css_layout.py`](../tools/css_layout.py): more tile panes, up to 13 rows, tile sizes smaller than the game's
-smallest), and [`engine/hle_select_screen.c`](../engine/hle_select_screen.c) hides the unused tiles past 91 that
+smallest), and [`engine/game/hle_select_screen.c`](../engine/game/hle_select_screen.c) hides the unused tiles past 91 that
 the game's code leaves shown. Checked with 143 fighters (16 x 9) and with 147 (17 x 9), a tile past 91 picked.
 
 Also: a 13.0.4 plugin's function hook that misses a function start moves by its region's shift when that lands on one
@@ -204,7 +204,7 @@ Each: boot, menus, match load, 20 s of play against a level-9 CPU. Group 1 (Shad
 
 ## 1. The character bench (new)
 
-`SSBU_BENCH=<fighter>[:<costume>],<opponent>[:<costume>]` (engine/hle_bench.c) starts a match with
+`SSBU_BENCH=<fighter>[:<costume>],<opponent>[:<costume>]` (engine/game/hle_bench.c) starts a match with
 that fighter and costume for player 1 against a level-9 CPU, whatever the select screen picks, plays
 it for `SSBU_BENCH_SECONDS` (20) and exits with one line in the log:
 
@@ -316,14 +316,14 @@ New machinery (tools + runtime, all platform-neutral C/Python):
 ## 5. Windows
 
 All new C is plain C11 + the Win32 calls the runtime already uses (`CreateThread`, `Sleep`, `ExitProcess`):
-`engine/hle_bench.c` is picked up by the Windows build's `hle*.c` pattern; the plugins' flag passing uses
+`engine/game/hle_bench.c` is picked up by the Windows build's `hle*.c` pattern; the plugins' flag passing uses
 the CPU context (no thread-locals, no `recomp.h` change, so no game rebuild). **Not built on Windows here.**
 `tools/dev/bench.py` is macOS-only (it uses `open -n`); the runtime side works anywhere. Your friend's
 `plugin-build.txt` hasn't arrived, so the Windows plugin build failure is still unknown.
 
 ## 6. If you install this into your game
 
-Code: `engine/hle_bench.c` (new), `hle_hid.c`, `hle_skyline.c`, `host.c`; `tools/lift.py`, `recomp.py`,
+Code: `engine/game/hle_bench.c` (new), `hle_hid.c`, `hle_skyline.c`, `host.c`; `tools/lift.py`, `recomp.py`,
 `plugin_eh.py`, `skyline.py`, `mods.py`, `csk.py`; new `tools/std_plugins.py`, `tools/dev/bench.py`.
 What changes for you:
 - the plugins you have get rebuilt with the fixes (Blaziken stops crashing; Shadow Mewtwo/Dark Meta Knight

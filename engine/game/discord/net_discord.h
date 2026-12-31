@@ -2,7 +2,7 @@
  * Off without discord_partner_sdk.dll and discord.txt beside the program, with SSBU_DISCORD=0, or in headless test runs. */
 #pragma once
 #include <stdint.h>
-#include "net_discord_core.h"
+#include "game/discord/net_discord_core.h"
 
 void discord_start(void);        /* (once, at the start) */
 int discord_on(void);            /* the SDK runs */

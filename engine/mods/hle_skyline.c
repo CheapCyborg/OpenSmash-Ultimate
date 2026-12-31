@@ -19,7 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "hle_paramconfig.h"
+#include "game/hle_paramconfig.h"
 #include "core/host.h"
 
 u64 rt_wrap_symbol(const char *name, GuestFn *fn);   /* (host.c) */
@@ -101,9 +101,9 @@ u64 rt_moved_in_13_0_5(u64 at) {
 }
 
 /* ---- (0.5.5) plugins built for game 13.0.4: said, and named so in crash reports (plugin_version.h) ---- */
-#include "crash_blame.h"
-#include "arc_settings.h"
-#include "plugin_version.h"
+#include "diag/crash_blame.h"
+#include "mods/arc_settings.h"
+#include "mods/plugin_version.h"
 static PluginVersions plugin_versions;
 static SRWLOCK plugin_versions_lock = SRWLOCK_INIT;
 static int plugin_version_warn(void) {

@@ -17,7 +17,7 @@
 
 #include "core/host.h"
 #include "net/net.h"
-#include "net_discord.h"
+#include "game/discord/net_discord.h"
 #include "net/online.h"
 #include "input/input_seq.h"
 

@@ -1,5 +1,5 @@
 """Linux: a crash whose report crashes too (the walk of a ruined stack, engine/core/host.c's on_fault) still leaves the first
-fault's signal, place, address, stack words and what lies where, in the log and in the report file (engine/crash_torn.h).
+fault's signal, place, address, stack words and what lies where, in the log and in the report file (engine/diag/crash_torn.h).
 The planted fault is the game's own (SSBU_CRASH_TEST=<seconds>,stack), the handler here goes host.c's way: the walk first."""
 from pathlib import Path
 import platform
@@ -19,7 +19,7 @@ SRC = r'''
 #include <signal.h>
 #include <stdlib.h>
 #include <ucontext.h>
-#include "crash_torn.h"
+#include "diag/crash_torn.h"
 static int report;
 static TornFault first;
 static volatile int inside, torn;

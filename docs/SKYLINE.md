@@ -82,7 +82,7 @@ The dependency plugins themselves (latest releases):
 | Plugin | Imports | How it works on the console |
 | --- | --- | --- |
 | Smashline 2 v2.0.0 (was 1.6.8) | Skyline 5 (incl. `A64InlineHook`), main 11, lua2cpp_common 12, SDK 59 | hooks the game's agent factories (main+0x64c310 ...), lua2cpp_common's coroutine call and status lines with **inline** hooks at single instructions |
-| lib_paramconfig 6.5 | Skyline 3, ARCropolis 2, main 20 | on console: hooks param getters; reads `config_param.toml`. Here: the `.nro` is not run (its main hangs); `tools/paramconfig.py` + `engine/hle_paramconfig.c` apply each enabled mod's toml natively. Movesets that link paramconfig into their own `plugin.nro` still work. |
+| lib_paramconfig 6.5 | Skyline 3, ARCropolis 2, main 20 | on console: hooks param getters; reads `config_param.toml`. Here: the `.nro` is not run (its main hangs); `tools/paramconfig.py` + `engine/game/hle_paramconfig.c` apply each enabled mod's toml natively. Movesets that link paramconfig into their own `plugin.nro` still work. |
 | CSK Collection 6.0.1 | Skyline 5 (incl. `A64InlineHook`), ARCropolis 6 (`arcrop_register_callback`: rewrites files as the game loads them) | patches `ui_chara_db` and friends at load time |
 
 Smashline 2.0 changed `smashline_clone_weapon`, `smashline_update_weapon_count` and
@@ -112,7 +112,7 @@ article's); a 1.6 `update_weapon_count` reaches clones the 1.6 plugins made, not
      (`tools/regcache.py`) is off for modules without an unwind table.
 2. **Load it** as Skyline does: when the game mounts its RomFS (`nn::fs::MountRom`), every module
    named in `dump/skyline/plugins.txt` is loaded (`rt_load_nro_named`) and its `main` export run
-   (`engine/hle_skyline.c`).
+   (`engine/mods/hle_skyline.c`).
 3. **Skyline's API** natively (`hle_skyline.c`):
    - `A64HookFunction(target, replace, &original)`: the recompiled game reaches a function either
      directly (a C call compiled in) or through the dispatch table (`rt_lookup`: virtual calls,

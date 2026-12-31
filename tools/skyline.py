@@ -49,7 +49,7 @@ import marks  # noqa: E402
 import progress  # noqa: E402  (a neighbour: after HERE is on sys.path, for python -P)
 import source_inventory  # noqa: E402
 
-# Game functions engine/hle_skyline.c hooks itself that the game also calls directly (the CSK
+# Game functions engine/mods/hle_skyline.c hooks itself that the game also calls directly (the CSK
 # Collection's select-screen redirect: the fighter set-up and the portrait paths)
 NATIVE_HOOKS = ("main 66dcf0", "main 3238a70", "main 64b730", "main 6079d0",
                 # get_param_int / int64 / float (lib_paramconfig; native toml path in hle_paramconfig.c)
@@ -57,7 +57,7 @@ NATIVE_HOOKS = ("main 66dcf0", "main 3238a70", "main 64b730", "main 6079d0",
     f"main {o:x} inline" for o in (0x33b6bd8, 0x33ad528, 0x33af3e8, 0x33ae488, 0x33ac5f0, 0x17e0a0c, 0x33ad42c, 0x33af2ec,
                                    0x33ae38c, 0x33ac504, 0x17e094c, 0x33b6de0, 0x33b6fa0, 0x33b72c4, 0x33ad43c, 0x33af2fc,
                                    0x33ae39c, 0x33ac514))
-# (provided natively by engine/hle_skyline.c, or linked into the plugins that use them)
+# (provided natively by engine/mods/hle_skyline.c, or linked into the plugins that use them)
 NATIVE = {"libsmashline_plugin.nro", "libsmashline_hook.nro", "libparam_config.nro", "libarcropolis.nro",
           "libnro_hook.nro", "libthe_csk_collection.nro", "libskyline.nro"}
 
@@ -870,7 +870,7 @@ def stale_hooks(tree):
     """The game modules whose generated C lacks an inline hook or a code patch the runtime listed,
     or (Windows) has a function hook the compiler copied into a caller (copied_hooks). Any other
     function hook (A64HookFunction) is patched into that function when the game starts
-    (engine/hle_detour.c), so it is not a reason to rebuild the program. The answer is cached:
+    (engine/mods/hle_detour.c), so it is not a reason to rebuild the program. The answer is cached:
     reading every generated file is what made the mods page wait."""
     return _hooks_state(tree)["mods"]
 
@@ -1310,7 +1310,7 @@ def probe(tree, log=print):
 def probe_quick(tree):
     """(SSBU_SKYLINE_PROBE_QUICK, on unless 0) Whether the test boot may end early: no turned-on mod brings a plugin of
     its own (the standard plugins alone - a new install, or mods without plugins). The runtime waited 60 s after the
-    plugins' mains for ARCropolis to chainload the mods' plugins (engine/hle_skyline.c probe_timer); with
+    plugins' mains for ARCropolis to chainload the mods' plugins (engine/mods/hle_skyline.c probe_timer); with
     SSBU_SKYLINE_PROBE_EARLY it ends 1 s after the mods-mounted callbacks are done instead (~8 s into the boot), with
     the same entries, file outputs and ARCropolis caches. The two test boots of a first install were ~130 of its
     plugin check's ~150 s. A runtime without SSBU_SKYLINE_PROBE_EARLY waits the 60 s as before."""
@@ -1420,7 +1420,7 @@ _BAR = re.compile(r"^\[[#-]+\]\s+(\d+)%\s+(.*?)\s*(?:\(\s*(.*?)\s*\))?\s*$")
 # A plugin build relinking the game (main's hooks, the plugins, the link), before its own bar has a time left.
 # (one guess for every PC: 3-4 min on a fast one; the build's own bar replaces it as soon as it has a time left)
 RELINK = 180.0
-# A test boot (probe): engine/hle_skyline.c's probe_timer ends it a fixed 60 s after the plugins have loaded (the
+# A test boot (probe): engine/mods/hle_skyline.c's probe_timer ends it a fixed 60 s after the plugins have loaded (the
 # real ARCropolis), and getting there took about 5 s (i5-12600K). The game says nothing meanwhile: the bar goes by this.
 PROBE = 65.0
 PROBE_QUICK = 15.0   # (no mod plugin to chainload: probe_quick; about 9 s on a Ryzen 5 3600)

@@ -1,6 +1,6 @@
 """#686: a match the game's own netcode played ends with the Online melee scene's own end of the step (main+0x16ce7c0
 with code 1, "kind 2: cut short, code 1" in the log), never with "over" in a clean match - kind 1 comes from the
-penalty evaluator alone. engine/hle_online_delay.c counts that end as over (the lobby's count of matches played and
+penalty evaluator alone. engine/game/hle_online_delay.c counts that end as over (the lobby's count of matches played and
 mastery points) under its conditions, SSBU_NET_GAME_OVER=0 restoring 0.5.8. Read from the sources, as
 tests/test_online_ban_off.py does: the step is a wrap of the game's function, which only a build with the game runs."""
 from pathlib import Path
@@ -22,7 +22,7 @@ def body(text, head):
 
 class MatchEndGameNetcode(unittest.TestCase):
     def test_counted_only_under_its_conditions(self):
-        b = body(src('hle_online_delay.c'), 'static void gn_match_end(u64 self, u8 state) {')
+        b = body(src('game/hle_online_delay.c'), 'static void gn_match_end(u64 self, u8 state) {')
         self.assertIn('if (!gn_over_on()) return;', b)
         self.assertIn('code != 1', b)                            # (the scene's end only: the network checks ask code 2)
         self.assertIn('gn_rb_played || rb_online_match_now() > 0', b)   # (rollback's matches keep their own end)
@@ -32,7 +32,7 @@ class MatchEndGameNetcode(unittest.TestCase):
         self.assertIn('online_match_over();', b)
 
     def test_switch_and_call_site(self):
-        d = src('hle_online_delay.c')
+        d = src('game/hle_online_delay.c')
         self.assertIn('getenv("SSBU_NET_GAME_OVER")', d)
         self.assertIn('if (end == 2) gn_match_end(self, state);', d)
         self.assertIn('gn_rb_played = 1; gn_match = 0;', d)      # (the step left out for rollback: its match)

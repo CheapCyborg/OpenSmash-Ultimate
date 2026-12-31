@@ -16,7 +16,7 @@
 #include <psapi.h>
 #include <tlhelp32.h>
 
-#include "debug_profile.h"
+#include "diag/debug_profile.h"
 
 typedef unsigned long long U64;
 typedef unsigned U32;
