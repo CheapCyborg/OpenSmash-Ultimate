@@ -668,6 +668,10 @@ plugin interface exposes**, so the interface is exercised daily (mkw's own featu
 `boot.c:417-424`). Rollback makes this delicate: a plugin that changes the fight must be identical on both PCs,
 so plugins declare `affects_simulation`, and online play requires matching sets.
 
+**A goal of the owner's since 2026-12-31:** very good support for both kinds, Switch mods and native ones. [The proposal](../research/2026-12-31-mod-support.md) would
+change tier 3: a native mod that changes the fight is ARM64 code recompiled on the player's PC, as the Switch's plugins are, and no DLL, because rollback does not save
+a DLL's variables. Not decided yet.
+
 ---
 
 ## 11. Configuration architecture
@@ -1076,7 +1080,7 @@ settings and the interface must exist before the app can drop its copies.
 | **G. Product** | Setup as steps with events; packaging; signed manifest updates; install/data folder model; conversion of old installs (0018); identity and naming; four CI workflows | A fresh PC goes from installer to menu with no script; an update replaces the program folder and keeps the data folder; a v0.6.7 install is carried over by Update, from our launcher and from RecompLauncher, and stopped at each step loses nothing |
 | **H. One renderer** | Vulkan made the default on Windows, native on Linux; measured against Direct3D 11; Direct3D 11, DXVK and vkd3d removed | Every criterion of section 8's table; `gfx/d3d11/` gone |
 | **I. The game on its own** | Session, identity, competitive, profile and news services in the engine; signing in stays in the app; screens in the game for queue, results, rating and leaderboards | After one sign-in in the app, the game queues, plays and queues again for longer than a ticket's life with no app running |
-| **Later, separately decided** | The native plugin interface; our own servers | — |
+| **Later, separately decided** | Mod support as a goal of its own: Switch mods that just work, and native mods with a kit for their authors ([proposal](../research/2026-12-31-mod-support.md)); our own servers | — |
 
 A, A2, B1 and C are strictly ordered. B2 to B5 follow B1 and are independent of one another, except that B4 needs B3's tests.
 D and E can run side by side once C lands. F can start after B1 and continues in the background. H depends only on B1. I

@@ -11,8 +11,8 @@ Where the project stands. This file says what is true now; history is in git, fi
 ## Phase
 
 **Phases A (build), A2 (shaders), B1 (engine source organisation) and C1 (start and stop of the engine) are finished. The owner played C1 and accepted
-it on 2026-12-31. C2 (events) is built and checked, not yet accepted.** Phase C has five parts, in section 21 of the architecture; C3 to C5 are not
-approved. A2 has not been run on other cards yet.
+it on 2026-12-31. C2 (events) is built and checked; no online match was played on it yet. C3 (settings) is approved and begun.** Phase C has five parts, in section 21 of the
+architecture; C4 and C5 are not approved. A2 has not been run on other cards yet.
 
 C2: core systems say what happened (`engine/core/events.h`), and the features under `engine/game/` listen, each in its own file. No file outside `game/`
 names a feature any more; `tools/repo/events.py`, run by the tests, keeps it so, and run by hand lists who listens to what. What was left and why: "Phase C2
@@ -128,10 +128,12 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
 
 ## To decide
 
+- Mod support as a long-term goal: the order of work and what a native mod is ([proposal](research/2026-12-31-mod-support.md)). Its first step, measuring which popular mods
+  work today, needs no phase to be finished.
 - Before a first release: must two players' game libraries come from the same compiler version (ADR 0012)?
 
 ## Next action
 
-The owner accepts C2 or not; an online match between two PCs is the best way to try it. Then the owner chooses the next phase: C3 (settings), C4 (logs) or
-C5 (lifetimes, which C2 opened); B2 to B5 are independent of one another, but B4 needs B3. Still open
+C3 (settings). Beside it, an online match between two PCs with C2, away from the official servers. Then the owner chooses: C4 (logs) or C5 (lifetimes, which C2
+opened); B2 to B5 are independent of one another, but B4 needs B3. Still open
 from A2: runs on an AMD card, a two-card laptop and a Steam Deck.
