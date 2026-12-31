@@ -10,13 +10,16 @@ Where the project stands. This file says what is true now; history is in git, fi
 
 ## Phase
 
-**Phase A, the build foundation, and phase A2, shaders, are finished; A2 has not been run on other cards yet.** The owner accepted it on 2026-12-30:
-[`architecture/shaders.md`](architecture/shaders.md), measured in [`research/2026-12-30-phase-a2-shader-measurements.md`](research/2026-12-30-phase-a2-shader-measurements.md).
-**Phase B1, engine source organisation, is being done (the owner's go-ahead and answers: 2026-12-31).** Every build takes its
-sources from `tools/source_inventory.py`. That changed the game id once, on purpose, to `1c0d182f780eefce`: the recompiler no longer names the
-engine's folder, so moving files does not change the id again. The game's generated code is byte for byte what it was.
-The benchmark baselines (build, startup, match) were taken again at `be4b0a2d`, after A2; the old ones were from before it.
-A reference fight-hash log of the benchmark match (deterministic, two runs, identical) is in `work/reports/b1/`.
+**Phases A (build), A2 (shaders) and B1 (engine source organisation) are finished; B1 waits for the owner to accept it.** A2 has not been run on
+other cards yet. What B1 made and where it differs from the plan: "Phase B1 as built" in the architecture. In short:
+
+- `runtime/` is `engine/`, one folder per subsystem. Moves only: nothing renamed, nothing split.
+- Every build takes its sources from `tools/source_inventory.py`, by folder. No source is named in a list.
+- The game id changed once, on purpose, to `1c0d182f780eefce`: the recompiler and the interface headers named the engine's folder. A game
+  library from before needs `dev game` once (1.4 minutes).
+- The app knows an install by `engine/` alone. One with `runtime/` is not taken any more.
+- `tools/repo/includes.py`, run by the tests, says which folder may include which. 78 includes already went the wrong way: they are in
+  `tools/repo/include_breaks.txt`, in seven batches, and the list may only get shorter.
 
 ## Verified
 
@@ -38,9 +41,17 @@ Phase A2, on the same PC (RTX 4090), one run each:
   Opened again, it prepares nothing.
 - A driver that keeps nothing, or another open game, does not make the game prepare again and again. A game that starts itself again finds what it prepared.
 
+Phase B1, on the same PC, 2026-12-31 ([what it found](research/2026-12-31-phase-b1-moves.md)):
+
+- The benchmark match has the same fight hash as before the first move. The game's generated C is byte for byte the same.
+- `dev bench compare` against `be4b0a2d`: build, startup and match within the thresholds; no late frame.
+- 214 engine test files: none failed. The app's tests (`tests/desktop`, `tests/core`) pass. `dev app` opens on its test install.
+- Linux, in a container: `dev build` and the older build both make the engine, and it loads the made-up game library.
+
 ## Not verified
 
-- **Shaders on AMD, Intel, a two-card laptop, Linux and the Steam Deck:** nothing of A2 was run there. It builds on Linux, but its last changes (`ready_lost`, `driver_keeps`) were not built there. NVIDIA installs need one new preparation after it.
+- **Shaders on AMD, Intel, a two-card laptop, Linux and the Steam Deck:** nothing of A2 was run there. It builds on Linux, its last changes too (2026-12-31). NVIDIA installs need one new preparation after it.
+- **B1 on macOS and on a real Linux PC.** macOS's source list is the same as before; nothing was compiled there. The real game was not run on Linux.
 - **macOS: never built with `dev`.** Only its commands were compared with the old build's.
 - `.github/workflows/foundation.yml` has never run; its steps were run by hand on Windows and Linux.
 - F5 debugging, `dev setup --accept-microsoft-licence`, and fetching the .NET SDK.
@@ -59,6 +70,8 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
 - **Two engine builds exist** until phase B4: `dev`, and the older scripts that packaging, the installers and the updater call.
 - Slow tests: `tests/desktop` (13 minutes), `tests/core` and `test_rb_page_hash.py` (over 2 minutes each). To split in B3.
 - Shaders: what is still open is at the end of [`architecture/shaders.md`](architecture/shaders.md); mods are the largest part of it.
+- On Linux `test_kernel_waits.py` fails in a container (also before B1), and `linux/strict_c_check.py` finds `ranked_start` undeclared in `core/host.c` (also before B1).
+- `[power]` lines of the Linux log are in no list of what a pre-release may send (`OpenSmash.Core/BetaClean.cs`).
 - `tests/test_compact.py` fails now and then on a busy PC; not of A2.
 - Vulkan, not Direct3D 11, is the Windows default on AMD, NVIDIA and Intel cards; section 8 of the architecture says otherwise.
 - The ranked proof of concept is still in the engine, off unless `SSBU_COMPETITIVE=1`. It is not being worked on. Its open
@@ -70,6 +83,5 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
 
 ## Next action
 
-B1's moves: `engine/` becomes `engine/`, then its folders, then the check of which folder may include which. The owner's answers: the app
-knows an install by `engine/` alone, no fallback to `engine/`; the folders stay simple; today's wrong includes go on a list, in batches, that may
-only get shorter; Windows and Linux first, macOS kept in mind. Still open from A2: runs on an AMD card, a two-card laptop and a Steam Deck.
+The owner accepts B1, then chooses the next phase: C (engine core) follows B1 directly; B2 to B5 are independent of one another, but B4 needs
+B3. Still open from A2: runs on an AMD card, a two-card laptop and a Steam Deck.
