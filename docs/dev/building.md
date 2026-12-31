@@ -27,10 +27,11 @@ No game files? `dev game --made-up` makes a stand-in game library that the build
 |---|---|
 | Build the engine | `dev build` (`--release`: without debug information) |
 | Build the desktop app | `dev build app` |
+| Try it as a player does (Windows): the app, the shaders' preparation, Play | `dev app` |
 | Run, with a save of its own per profile | `dev run --profile two`; `-- <arguments>` go to the game |
 | Test | `dev test`, or `dev test tests/test_rb_net.py`; `--strict` makes a skip a failure |
 | Measure | `dev bench build`, `startup` or `match`, then `dev bench compare`; `accept` makes the last reports the baseline |
-| Remove generated files | `dev clean engine`, `game`, `runs`, `tools` or `made-up` |
+| Remove generated files | `dev clean engine`, `game`, `runs`, `tools`, `made-up` or `install` |
 | Debug (Windows, VS Code) | F5: builds, then starts the engine under the debugger |
 
 Everything generated is in `work/`, or in the folder `OSN_WORK` names. A second checkout needs its own.
@@ -49,6 +50,11 @@ Everything generated is in `work/`, or in the folder `OSN_WORK` names. A second 
 
 Its own save and settings (`work/run/<profile>/`), Discord off, and no server but this PC: a setting that names another one is refused.
 A new profile starts from a completed save, so that it begins in the game and not in its unlock screens.
+
+`dev app` opens the desktop app on `work/install`, a test install with a save, settings and shaders of its own, brought up to date with the
+checkout each time. Online play is off, and the official lobby, sign-in, updates, reports and downloads lead nowhere; SSBU Arena is not
+looked for. Pages opened in the browser or under Browse mods do load. Close any other OpenSmash launcher first: only one opens at a time.
+`dev clean install` takes it away, and the next `dev app` prepares the shaders from nothing. In PowerShell it is `.\dev app`.
 
 ## Not there yet
 

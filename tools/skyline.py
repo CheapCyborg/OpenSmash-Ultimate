@@ -1694,6 +1694,8 @@ def game_link_reason(tree, mods=True):
     a reason: the game loads that at start. On macOS and Linux it is compiled into the program.
     mods=False (Play without mods): only what the game and the community plugins need, not the mods'
     plugins or the hook points and code patches the plugins asked for (the lists don't say whose)."""
+    if os.environ.get("OPENSMASH_BUILT_BY_DEV") == "1":   # (`dev app`, tools/build/app.py: `dev build` links it, nothing here does)
+        return None
     exe = program(tree)
     if not exe:
         return "the game isn't built"

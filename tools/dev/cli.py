@@ -6,6 +6,7 @@
     dev game --from <dump>    the recompiled game, once, from your own game files
     dev build [app|all]       the engine, in seconds; or the desktop app
     dev run                   the game, on data of its own
+    dev app                   the desktop app and the game, in a test install of their own
     dev test [paths]          the tests this PC can run
     dev bench <what>          measure, keep the numbers, compare them
     dev clean <what>          take generated files away
@@ -142,6 +143,20 @@ def run(a):
     return code
 
 
+def app(a):
+    from build import app as desktop, engine
+    config = "release" if a.release else "dev"
+    if not a.no_build:
+        code = build_app(a)
+        if code:
+            return code
+        done = engine.build(config, say=say, quiet=True)
+        if done["note"]:
+            say(done["note"])
+            return 1
+    return desktop.run(config, a.release, say, a.seconds)
+
+
 def test(a):
     from build import testing
     return testing.run(a.paths, a.strict, a.jobs, a.limit, a.report, say)
@@ -156,7 +171,7 @@ def clean(a):
     """Only folders of work/, by name."""
     from build import workspace
     for what in a.what:
-        folder = workspace.path({"engine": "engine", "game": "game", "runs": "run", "tools": "toolchain", "made-up": "made-up"}[what])
+        folder = workspace.path({"engine": "engine", "game": "game", "runs": "run", "tools": "toolchain", "made-up": "made-up", "install": "install"}[what])
         if what == "game" and not a.yes:
             say("the game takes the longest to make again: dev clean game --yes")
             return 1
@@ -194,6 +209,10 @@ def parser():
     c.add_argument("--seconds", type=float, help="stop it after that long")
     c.add_argument("--no-build", action="store_true")
     c.add_argument("args", nargs=argparse.REMAINDER, help="-- and then the program's own arguments")
+    c = command("app", app, "build both and open the desktop app, in a test install of its own (Windows)")
+    c.add_argument("--release", action="store_true")
+    c.add_argument("--seconds", type=float, help="close it after that long")
+    c.add_argument("--no-build", action="store_true")
     c = command("test", test, "run the tests")
     c.add_argument("paths", nargs="*", help="files or folders of tests/ (default: all)")
     c.add_argument("--strict", action="store_true", help="a skipped file fails the run (CI)")
@@ -210,7 +229,7 @@ def parser():
     c.add_argument("--show", action="store_true", help="match: in a window")
     c.add_argument("reports", nargs="*", help="compare: two reports, or one against the accepted")
     c = command("clean", clean, "remove generated files")
-    c.add_argument("what", nargs="+", choices=("engine", "game", "runs", "tools", "made-up"))
+    c.add_argument("what", nargs="+", choices=("engine", "game", "runs", "tools", "made-up", "install"))
     c.add_argument("--yes", action="store_true")
     return p
 

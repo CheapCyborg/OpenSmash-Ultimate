@@ -30,6 +30,8 @@ Phase A2, on the same PC (RTX 4090), one run each:
 - Preparation from nothing 146 s for 84,613 pipelines (163 s for 31,041 before); with nothing to do 4 s (66 s).
 - No draw left out in menus and matches, also with 300 pipelines held back (553 before). Same fight hash as the old engine.
 - A driver's cache that was emptied is noticed at the start and made again before the menus. What was prepared beside an open game is found again.
+- In the desktop app (`dev app`, a test install of its own): preparation from nothing 152 s, then Play starts the game with nothing to compile.
+  Opened again, it prepares nothing.
 - A driver that keeps nothing, or another open game, does not make the game prepare again and again. A game that starts itself again finds what it prepared.
 
 ## Not verified
@@ -64,5 +66,5 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
 
 ## Next action
 
-The owner tries A2 in the launcher and in a match. Runs on an AMD card on Windows, a two-card laptop and a Steam Deck. Then, on the owner's word, phase B1:
+The owner tries A2 in the launcher and in a match (`dev app`). Runs on an AMD card on Windows, a two-card laptop and a Steam Deck. Then, on the owner's word, phase B1:
 `runtime/` into `engine/`'s folders, moves only.

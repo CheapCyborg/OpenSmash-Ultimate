@@ -12,7 +12,7 @@ from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
-from build import bench, engine, game, identity, ninja, play, testing, toolchain, workspace  # noqa: E402
+from build import app, bench, engine, game, identity, ninja, play, testing, toolchain, workspace  # noqa: E402
 
 
 class Case(unittest.TestCase):
@@ -198,6 +198,24 @@ class Play(Case):
             self.assertTrue(play.local(here), here)
         for there in ("127.0.0.1.example.org", "example.org", "10.0.0.2:1", "https://example.org/127.0.0.1"):
             self.assertFalse(play.local(there), there)
+
+
+class App(Case):
+    """`dev app`: a test install that reaches neither the official servers nor a player's install."""
+    def test_nothing_goes_out(self):
+        with mock.patch.dict(os.environ, {"SSBU_NET_RELAY": "play.example.org:1", "OPENSMASH_UPDATE": "force", "OSN_GAME_DIR": "x", "SSBU_CLANG": "c"}):
+            env = app.environment(app.install())
+        for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "OPENSMASH_SUPABASE_URL", "SSBU_OFFICIAL_LOBBY"):
+            self.assertTrue(play.local(env[name]), name)
+        self.assertEqual((env["OPENSMASH_UPDATE"], env["OPENSMASH_SETUP_REPORTS"], env["OPENSMASH_BETA_DATA"], env["SSBU_DISCORD"]), ("off", "0", "0", "0"))
+        self.assertEqual(env["SSBU_CLANG"], "c")
+        self.assertNotIn("SSBU_NET_RELAY", env)
+        self.assertNotIn("OSN_GAME_DIR", env)
+
+    def test_all_it_writes_is_in_the_workspace(self):
+        env = app.environment(app.install())
+        for p in (app.install(), env["OPENSMASH_SETTINGS_DIR"], env["OPENSMASH_ARENA_INSTALL_PATH_FILE"]):
+            self.assertTrue(p.startswith(workspace.WORK + os.sep), p)
 
 
 class StartedAgain(Case):
