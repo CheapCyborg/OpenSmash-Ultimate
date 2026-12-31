@@ -1,4 +1,4 @@
-"""Battle Arenas' "Enter Arena ID" (method 56 of matchmaking, engine/net_nex_match.c's ar_56, #602): the game sends
+"""Battle Arenas' "Enter Arena ID" (method 56 of matchmaking, engine/net/nex/net_nex_match.c's ar_56, #602): the game sends
 the ID inside a Structure (version 0, its length, the String, 8 more bytes), and a bare String is still read. A small
 C program includes net_nex_match.c, so it calls ar_56 itself against a store holding one arena. Skipped where there
 is no clang-cl (tools/cc.py)."""
@@ -18,7 +18,7 @@ HAVE_CLANG = os.name == 'nt' and (os.path.exists(cc.CLANG) or shutil.which(cc.CL
 
 HARNESS = r'''
 #define _CRT_SECURE_NO_WARNINGS
-#include "net_nex_match.c"
+#include "net/nex/net_nex_match.c"
 #include <stdio.h>
 static NexSession arena;
 static int count(void *ctx) { (void)ctx; return 1; }
@@ -65,7 +65,7 @@ class ArenaIdSearch(unittest.TestCase):
         cls.exe = os.path.join(cls.dir, 'arena56.exe')
         runtime = str(ROOT / 'engine')
         r = subprocess.run([cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', runtime, src,
-                            os.path.join(runtime, 'net_nex_core.c'), os.path.join(runtime, 'net_nex_ranked.c'),
+                            os.path.join(runtime, 'net/nex/net_nex_core.c'), os.path.join(runtime, 'net_nex_ranked.c'),
                             '/Fe' + cls.exe, '/Fo' + cls.dir + os.sep, '/link', *cc.LINK_OPTIONS],
                            capture_output=True, text=True, cwd=cls.dir)
         if r.returncode:

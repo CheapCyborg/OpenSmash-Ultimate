@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <time.h>
 
-#include "net_nex_int.h"
+#include "net/nex/net_nex_int.h"
 
 #define N_PARTICIPANT_JOINED 3001
 #define N_PARTICIPANT_LEFT 3002

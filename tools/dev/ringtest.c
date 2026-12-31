@@ -1,4 +1,4 @@
-/* Offline checks of the rollback ring (engine/hle_rollback_ring.c) and of the write watch the
+/* Offline checks of the rollback ring (engine/rollback/hle_rollback_ring.c) and of the write watch the
  * kernel shares between it and the renderer (engine/kernel/kernel.c, kernel_watch.h), on made-up memory
  * mapped through the kernel's system calls, with no game.
  *
@@ -31,7 +31,7 @@
  * Prints "<n> checks, 0 failed" and exits 0 when every check passes (tests/test_rollback_ring.py). */
 #include <stdarg.h>
 #include "../../engine/kernel/kernel.c"
-#include "../../engine/hle_rollback_ring.c"
+#include "../../engine/rollback/hle_rollback_ring.c"
 #include "../../engine/core/clock.h"
 #ifndef _WIN32
 #include <signal.h>

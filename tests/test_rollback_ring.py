@@ -1,4 +1,4 @@
-"""The rollback ring (engine/hle_rollback_ring.c) and the write watch the kernel shares between it and
+"""The rollback ring (engine/rollback/hle_rollback_ring.c) and the write watch the kernel shares between it and
 the renderer (engine/kernel/kernel.c, kernel_watch.h), through tools/dev/ringtest.c, on made-up memory with
 no game: with SSBU_ROLLBACK_RING=4, frames saved with only the pages that changed, the newest and older
 ones put back byte for byte, the ring's end passed and its oldest and newest put back, the renderer and

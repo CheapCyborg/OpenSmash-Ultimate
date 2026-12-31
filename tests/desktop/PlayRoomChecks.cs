@@ -16,7 +16,7 @@ static class PlayRoomChecks
     const BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic;
     static void Check(bool ok, string what) { if (!ok) throw new Exception("FAIL " + what); Console.WriteLine("PASS " + what); }
 
-    // (engine/room_code.h: the address and the port as ten digits of five bits)
+    // (engine/net/room_code.h: the address and the port as ten digits of five bits)
     static string Code(int port)
     {
         ulong v = 127UL << 40 | 1UL << 16 | (uint)port; string code = "";

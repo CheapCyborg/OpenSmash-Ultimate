@@ -1,9 +1,9 @@
 /* Netplay: the game's own Local Wireless mode, on a virtual LAN carried through a relay.
  *
  * Each player's game gets an address in 10.13.0.0/16 from the relay; local wireless
- * (engine/hle_net.c emulates nn::ldn) and the game's sockets live in that network, and their
+ * (engine/net/lobby/hle_net.c emulates nn::ldn) and the game's sockets live in that network, and their
  * datagrams - broadcasts included - travel to the other players through the relay
- * (engine/net_relay.c), or straight to them once the online lobby has introduced the players
+ * (engine/net/net_relay.c), or straight to them once the online lobby has introduced the players
  * of a room to each other and their games have punched through their routers. Clients only
  * send to the relay (and those players), so no player needs port forwarding. The relay is
  * either the online lobby (tools/ssbu_relay.py on a server: it lists every player's Local
@@ -29,7 +29,7 @@
  * With neither set the game stays offline, as before. */
 #pragma once
 #include "include/engine/recomp.h"
-#include "net_backend.h"
+#include "net/net_backend.h"
 
 #define NET_SUBNET      0x0A0D0000u   /* 10.13.0.0 */
 #define NET_MASK        0xFFFF0000u
@@ -159,7 +159,7 @@ double net_link_heard_ms(void);
 int ldn_in_network(u32 ip);
 int ldn_active(void);   /* (hle_net.c) this game is in Local Wireless: its room list, or a room */
 
-/* ---- rollback netplay's messages (SSBU_RB_NET=relay, engine/hle_rb_relay.c) -----------------
+/* ---- rollback netplay's messages (SSBU_RB_NET=relay, engine/rollback/hle_rb_relay.c) -----------------
  * The rollback link's messages travel as datagrams between the virtual port NET_RB_PORT of two
  * players: straight to a player of this player's Local Wireless room while a direct path works,
  * else through the relay that has them both (a private room's relay, or the lobby, which carries

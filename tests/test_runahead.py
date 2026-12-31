@@ -1,4 +1,4 @@
-"""Run-ahead (engine/runahead.h, engine/hle_rb_core.c "Run-ahead"; docs/TECHNICAL.md): its schedule on a toy game
+"""Run-ahead (engine/rollback/runahead.h, engine/rollback/hle_rb_core.c "Run-ahead"; docs/TECHNICAL.md): its schedule on a toy game
 through tools/dev/ratest.c, with no game - the real logic frames the same as without run-ahead, each picture the
 one without run-ahead n frames on (always with n = 1), a press drawn in its own frame shown instead of the next,
 the pause, a refused save or load. Then what ties it into the runtime, read from the sources: the switch
@@ -54,7 +54,7 @@ class ToyGame(unittest.TestCase):
 
 class Wiring(unittest.TestCase):
     def test_switch(self):
-        core, kernel, disp, menu = src('hle_rb_core.c'), src('kernel/kernel.c'), src('gfx/common/gpu_display.c'), src('ui/gpu_menu.c')
+        core, kernel, disp, menu = src('rollback/hle_rb_core.c'), src('kernel/kernel.c'), src('gfx/common/gpu_display.c'), src('ui/gpu_menu.c')
         self.assertIn('getenv("SSBU_RUNAHEAD")', kernel, 'SSBU_RUNAHEAD switches the savestates on')
         self.assertIn('kernel_rb_wanted', kernel)
         self.assertIn('kernel_rb_wanted = 1', core, "display.ini's runahead switches them on before the first module")
@@ -64,7 +64,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('#if 0   /* (run-ahead off for everyone, issue #250', menu, "no menu row")
 
     def test_only_in_local_fights(self):
-        core = src('hle_rb_core.c')
+        core = src('rollback/hle_rb_core.c')
         self.assertIn("return net_mode || ring_from >= 0 || ver_at >= 0 || bench_from >= 0 || auto_at >= 0;", core,
                       'never with the net mode or the savestate tests')
         self.assertIn('if (S.in_fight && (!S.idle || ra_engaged) && runahead_point(c, frame)) return;', core,
@@ -75,7 +75,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('ra_fight_over();', core)
 
     def test_frames(self):
-        core, hid, fight = src('hle_rb_core.c'), src('input/hle_hid.c'), src('hle_fight_test.c')
+        core, hid, fight = src('rollback/hle_rb_core.c'), src('input/hle_hid.c'), src('hle_fight_test.c')
         self.assertIn('if (!tape_on || ra_engaged) return;', core, 'every pad read live in run-ahead')
         self.assertIn('InterlockedExchange(&rb_fast, hide ? 1 : 0);', core, 'hidden frames as a catch-up\'s (their GPU draws left out: test_rb_state_map.py)')
         self.assertIn('if (rb_ra_predicting()) {', hid, 'a predicted frame does not move SSBU_SEQ on')

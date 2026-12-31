@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The lobby ticket for the game: written to a file only this user can read (SSBU_ONLINE_TICKET_FILE: engine/net_relay.c
+// The lobby ticket for the game: written to a file only this user can read (SSBU_ONLINE_TICKET_FILE: engine/net/net_relay.c
 // reads it again at most every 5 s), and renewed at half its life while the game runs (SSBU Arena 0.2.37's online pass).
 using System;
 using System.IO;

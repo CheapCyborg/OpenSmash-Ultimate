@@ -1,14 +1,14 @@
 /* The settings menu (engine/ui/gpu_menu.c) with no game around it, for tests/test_lobby_menu.py: its
  * Lobby page (the room browser and matchmaking) and Online > Netplay version, over the game's own
- * netplay client (engine/net_relay.c) and settings files (engine/sdk/hle_settings.c), as the game runs
+ * netplay client (engine/net/net_relay.c) and settings files (engine/sdk/hle_settings.c), as the game runs
  * them. The menu's keys are pressed and its rows read line by line; the client joins the lobby the
  * environment names (SSBU_NET_RELAY, SSBU_NET_HOST, SSBU_NET_PROTOCOL, ...: net.h), or, with
  * --online, the one in online_server.txt. The settings files are read and written in the folder it
  * runs in. Made-up data only: the build id it says is LOBBYMENUTEST_BUILD's (none without it).
  *
- *   Windows: clang-cl /O1 <cc.CFLAGS> tools/dev/lobbymenutest.c engine/net_relay.c engine/sdk/hle_settings.c
+ *   Windows: clang-cl /O1 <cc.CFLAGS> tools/dev/lobbymenutest.c engine/net/net_relay.c engine/sdk/hle_settings.c
  *   Linux:   clang -O1 -I <stubs> -I engine/platform/macos/include -I engine/platform/posix/include -I runtime tools/dev/lobbymenutest.c
- *            engine/net_relay.c engine/sdk/hle_settings.c engine/platform/posix/win32.c -lpthread
+ *            engine/net/net_relay.c engine/sdk/hle_settings.c engine/platform/posix/win32.c -lpthread
  *   macOS:   the same with engine/platform/macos/memory.c and engine/platform/macos/platform.c in place of -lpthread
  *   (<stubs>: a folder with a d3d11.h that names the three types gpu_overlay.h needs; the test writes it)
  *
@@ -66,7 +66,7 @@
 static char build_text[41];
 const char *rt_data_dir = ".";
 const RtModule rt_module_main = {.build_id = build_text};
-#include "../../engine/net_backend.h"
+#include "../../engine/net/net_backend.h"
 static const char *const FILES[CONFIG_FILES] = {"display.ini", "controllers.ini", "launcher.ini", "online_server.txt",
                                                 "online_name.txt", "online_direct.txt", "online_rooms_relay.txt", "online_protocol.txt",
                                                 "online_rollback.txt", "online_delay.txt"};

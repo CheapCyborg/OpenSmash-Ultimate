@@ -136,7 +136,7 @@ class Settings(unittest.TestCase):
         self.assertEqual(s["name"], "Luigi")
 
     def test_always_use_the_relay(self):
-        """online_rooms_relay.txt, the game's file (engine/net_relay.c): kept whatever lobby is chosen after it."""
+        """online_rooms_relay.txt, the game's file (engine/net/net_relay.c): kept whatever lobby is chosen after it."""
         path = os.path.join(self.root, "online_rooms_relay.txt")
         self.assertEqual(launcher.read_settings(self.root)["rooms_relay"], "on")   # (not asked yet)
         self.assertEqual(launcher.write_settings(self.root, {"lobby": "public", "rooms_relay": "on"})["rooms_relay"], "on")

@@ -53,7 +53,7 @@ SHARED_UI = os.path.join(TOOLS, "modmanager", "ui")   # (gamepad.js, icon.svg: s
 HOST = "linux" if sys.platform.startswith("linux") else "macos" if sys.platform == "darwin" else "windows"
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
          ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon"}
-PUBLIC_LOBBY = "eu.lobby.opensmashultimate.com:39421"   # (the official lobby's DNS name: engine/net.h's NET_OFFICIAL_LOBBY)
+PUBLIC_LOBBY = "eu.lobby.opensmashultimate.com:39421"   # (the official lobby's DNS name: engine/net/net.h's NET_OFFICIAL_LOBBY)
 OLDER_LOBBIES = ("opensmash-lobby.duckdns.org", "smash.recomps.wtf")   # (the public lobbies before it, replaced by it: they mean it)
 
 
@@ -280,7 +280,7 @@ def read_settings(root):
     if not s["server"] and saved["server"] and not means_public_lobby(saved["server"]):   # (issue #389)
         s["server"] = saved["server"]
     s["direct"] = "off" if first_line(config_file(root, "online_direct.txt")).lower().startswith("off") else "on"
-    s["rooms_relay"] = "off" if first_line(config_file(root, "online_rooms_relay.txt")).lower().startswith("off") else "on"   # (on until the player chose: engine/net_relay.c)
+    s["rooms_relay"] = "off" if first_line(config_file(root, "online_rooms_relay.txt")).lower().startswith("off") else "on"   # (on until the player chose: engine/net/net_relay.c)
     s["name"] = first_line(config_file(root, "online_name.txt"))
     # the official lobby's region: Europe, North America East or South America ("auto" shows as the region it plays on); region_shown: an
     # override's server

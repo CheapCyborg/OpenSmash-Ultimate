@@ -34,7 +34,7 @@
 #include "core/frame_hooks.h"
 #include "core/host.h"
 #include "kernel/kernel_watch.h"
-#include "rollback_ring.h"
+#include "rollback/rollback_ring.h"
 
 #define RING_PAGE 0x1000ull
 #define RING_CHUNK 512u                                                   /* pages a chunk of the table: 2 MB */

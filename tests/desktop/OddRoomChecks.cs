@@ -121,7 +121,7 @@ static class OddRoomChecks
             p.Outside("online_server.txt", hand + "\n"); p.Open(); Check(p.S.ValidateSettingsForPlay() && Line() == line && !p.S.HasPrompt, "a server written by hand plays: " + hand, Line()); if (p.S.HasPrompt) { p.S.Activate("modal:yes"); p.Frame(); }
         }
         foreach (var (at, mode) in new[] { ("off", "offline"), ("lan", "lan") })
-        {   // (Host and Join win over the Online mode, and leave it as it is: engine/net_relay.c private_target)
+        {   // (Host and Join win over the Online mode, and leave it as it is: engine/net/net_relay.c private_target)
             p.S.ChangeSetting("lobby", mode); p.S.PrivatePlay = PrivatePlay.Environment(true, ""); Check(p.S.ValidateSettingsForPlay() && Line() == at && !p.S.HasPrompt, "a room with Online mode " + mode + ": nothing in the way, the mode kept", Line()); p.S.PrivatePlay = null;
         }
         // (a region that is no longer there, and one measured by nothing)
@@ -193,7 +193,7 @@ static class OddRoomChecks
         File.WriteAllText(Path.Combine(root, "data.arc"), ""); File.WriteAllText(Path.Combine(root, "dump", "modules", "romfs.cfg"), Path.Combine(root, "data.arc") + "\n0\n");
         File.WriteAllText(p.GameExecutable, "stand-in"); File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), StartChecks.Mods);
         File.WriteAllText(Path.Combine(root, "status.json"), "{\"mods\":[],\"needs_build\":\"\",\"needs_refresh\":\"\",\"needs_build_vanilla\":\"\"}");
-        // (the game: says what it was started with, and writes its room's address a moment later, as engine/net_relay.c does)
+        // (the game: says what it was started with, and writes its room's address a moment later, as engine/net/net_relay.c does)
         File.WriteAllText(Path.Combine(root, "tools", "linux", "play.sh"), """
         cd "$(dirname "$0")/../.."
         echo "${SSBU_PRIVATE_PLAY:-none}" >> asked

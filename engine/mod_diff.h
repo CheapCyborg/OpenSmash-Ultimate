@@ -1,4 +1,4 @@
-/* What differs between two games online, in words (engine/net_relay.c): the room browser's "why
+/* What differs between two games online, in words (engine/net/net_relay.c): the room browser's "why
  * not" and its room details, and a relay's refusal (REJECT's detail). The mods are mod sets' entries
  * (net_relay.c mod_set_make: a name and a hash each; the hash tells two copies apart); ARCropolis'
  * code patches are one entry of their own when they are on (MOD_CODE_PATCHES), said as such.

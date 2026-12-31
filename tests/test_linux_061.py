@@ -30,7 +30,7 @@ class LinuxRollback(unittest.TestCase):
         self.assertLess(switch.index("kernel_rb_auto_allowed()"), switch.index("kernel_rb_wanted || kernel_rb_online"))
 
     def test_log(self):
-        c = read("engine", "hle_rb_core.c")
+        c = read("engine", "rollback/hle_rb_core.c")
         self.assertIn('"[rb] rollback netplay off: the game\'s own netcode (%s)\\n"', c)
         self.assertNotIn("off on Linux for now", c)
 
@@ -41,7 +41,7 @@ class LinuxRollback(unittest.TestCase):
         reg = reg[:reg.index("\n}\n")]
         self.assertEqual(reg.count("ww_lost = 1;"), 2, "no room for it, or the kernel refused it")
         self.assertIn("int rt_ww_whole(void) { return !ww_lost; }", w)
-        c = read("engine", "hle_rb_core.c")
+        c = read("engine", "rollback/hle_rb_core.c")
         here = c[c.index("static void online_here(void) {"):]
         self.assertIn("|| !rt_ww_whole()) return;", here[:here.index("\n}\n")])
         setup = c[c.index("static int online_setup_try(u64 st) {"):]
@@ -54,13 +54,13 @@ class LinuxRollback(unittest.TestCase):
         self.assertIn("int kernel_rb_auto_allowed(void) { return 1; }", read("tools", "dev", "lobbymenutest.c"))
 
     def test_kernel_in_the_desync_report(self):
-        core = read("engine", "hle_rb_core.c")
+        core = read("engine", "rollback/hle_rb_core.c")
         dump = core[core.index("static void net_desync_dump(void) {"):]
         self.assertIn("uname(&un)", dump[:dump.index("\n}\n")])
 
     def test_mac_folder_first(self):
         """macOS: `open` starts the app in /, and the settings files are looked for once: the folder is set before the first is read."""
-        core = read("engine", "hle_rb_core.c")
+        core = read("engine", "rollback/hle_rb_core.c")
         init = core[core.index("static void rb_init(void) {"):]
         self.assertLess(init.index("mac_folder();"), init.index("display_runahead() > 0"))
         self.assertLess(init.index("mac_folder();"), init.index("net_rollback_default()"))
@@ -71,7 +71,7 @@ class LinuxRollback(unittest.TestCase):
 
 class NewerCompilers(unittest.TestCase):
     def test_types(self):
-        self.assertIn("static LONG64 ph_n[4];", read("engine", "hle_rb_state.c"), "InterlockedAdd64's own type")
+        self.assertIn("static LONG64 ph_n[4];", read("engine", "rollback/hle_rb_state.c"), "InterlockedAdd64's own type")
 
     def test_lenient_runtime_only(self):
         b = read("tools", "linux", "build_linux.py")

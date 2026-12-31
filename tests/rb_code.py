@@ -1,4 +1,4 @@
-"""Builds a program out of pieces of the rollback's C (engine/hle_rb_state.c, engine/hle_rb_core.c) taken from the source, for the tests
+"""Builds a program out of pieces of the rollback's C (engine/rollback/hle_rb_state.c, engine/rollback/hle_rb_core.c) taken from the source, for the tests
 that run them on made-up memory: clang-cl on Windows; elsewhere clang with the platform layer the game has there (engine/platform/posix/win32.c, with
 engine/platform/macos/'s memory and platform parts on macOS), as tests/test_kernel_map_memory.py builds maptest.c."""
 from pathlib import Path

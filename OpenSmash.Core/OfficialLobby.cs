@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // OpenSmash's official lobby, by its DNS name: the one place the launcher takes it from (the public lobby, the players
 // online, the leaderboard, the shown name). Never an address in numbers: the server behind the name can move.
-// The game's copy is engine/net.h's NET_OFFICIAL_LOBBY (tests/test_launcher_defaults.py compares them).
+// The game's copy is engine/net/net.h's NET_OFFICIAL_LOBBY (tests/test_launcher_defaults.py compares them).
 // One port: UDP for play, TCP for the lobby's read-only pages (/status.json, /leaderboard.json, /gsp/...). Those pages
 // are plain HTTP: the lobby itself serves no TLS, and they carry no account data (counts, opaque ids, chosen names).
-// Which lobby, as the game reads it (engine/net_region.c net_region_lobby): SSBU_OFFICIAL_LOBBY, else the install's
+// Which lobby, as the game reads it (engine/net/lobby/net_region.c net_region_lobby): SSBU_OFFICIAL_LOBBY, else the install's
 // config/official_lobby.txt (Updater.WriteLobby writes the release's "lobby") - an override: that server and no
 // regions; else the server region's (ServerRegion.cs: the one chosen, or with Auto the one that answers soonest);
 // Default (Europe's) is the first region's, where Auto has nothing measured yet.
@@ -67,7 +67,7 @@ namespace OpenSmash.Core
             return null;
         }
 
-        /// <summary>online_server.txt's first word means the official lobby (engine/net_relay.c means_public_lobby)</summary>
+        /// <summary>online_server.txt's first word means the official lobby (engine/net/net_relay.c means_public_lobby)</summary>
         public static bool Means(string host, string root = null)
         {
             if (string.IsNullOrEmpty(host)) return false;

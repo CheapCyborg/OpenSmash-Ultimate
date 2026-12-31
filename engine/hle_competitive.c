@@ -30,7 +30,7 @@
 #include "competitive_rule.h"
 #include "core/frame_hooks.h"
 #include "core/game_addr.h"
-#include "hle_rb_net.h"
+#include "rollback/hle_rb_net.h"
 #include "core/host.h"
 
 enum { COMP_ORDER = 300 };   /* (after rollback, netplay and the fight test: it only writes rule bytes) */

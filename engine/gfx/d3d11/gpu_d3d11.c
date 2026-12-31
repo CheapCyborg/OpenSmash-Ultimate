@@ -19,7 +19,7 @@
 #include "gfx/common/gpu_nvcache.h"
 #include "gfx/win32/gpu_overlay.h"
 #include "gfx/common/gpu_renderer.h"
-#include "net.h"
+#include "net/net.h"
 #include "input/pad.h"
 #include "gfx/common/gpu_shader.h"
 #include "gfx/common/gpu_shader_cache.h"

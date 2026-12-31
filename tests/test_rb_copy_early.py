@@ -1,4 +1,4 @@
-"""engine/hle_rb_state.c, the copy threads at work while the pages are still being listed (SSBU_RB_COPY_EARLY): the code itself, taken from
+"""engine/rollback/hle_rb_state.c, the copy threads at work while the pages are still being listed (SSBU_RB_COPY_EARLY): the code itself, taken from
 the source, with its threads, on made-up pages (no game files). Some thousand lists of random length, with compares, plain copies and copies
 with an undo entry (a whole page's, or some of its 256-byte blocks), the listing thread stopping now and then: every page ends as the list says, every comparison's answer is right, each job is
 done exactly once, and no copy thread goes to the list or is still at it after jobs_run (one woken late may count itself at the closed

@@ -1,4 +1,4 @@
-"""SSBU_RB_EARLY_SEND (engine/hle_rb_core.c net_early_send): this game's pad goes out at its frame's first read, not a
+"""SSBU_RB_EARLY_SEND (engine/rollback/hle_rb_core.c net_early_send): this game's pad goes out at its frame's first read, not a
 frame later at the next safe point. Read from the sources: the switch, where the pad is fixed and sent, and that the
 value queued is the one the safe point would have queued (both games hold the same pads: no desync can come of it)."""
 from pathlib import Path
@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def core():
-    return (ROOT / 'engine' / 'hle_rb_core.c').read_text(encoding='utf-8')
+    return (ROOT / 'engine' / 'rollback/hle_rb_core.c').read_text(encoding='utf-8')
 
 
 class EarlySend(unittest.TestCase):

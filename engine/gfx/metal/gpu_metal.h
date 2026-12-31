@@ -12,7 +12,7 @@
 #include "gfx/common/gpu_shader.h"
 #include "gfx/common/gpu_shader_cache.h"
 #include "gfx/common/gpu_texture.h"
-#include "net.h"
+#include "net/net.h"
 #include "input/pad.h"
 #undef BOOL
 #undef interface

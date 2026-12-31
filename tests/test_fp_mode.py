@@ -84,7 +84,7 @@ class FpMode(unittest.TestCase):
         self.assertRegex(kernel, r'    system_call\(c, n\);[\s\S]{0,600}?fp_look\(c->thread, "the end of system call", n\);\s+}')  # (what a driver left goes before the game computes)
         self.assertEqual((ROOT / 'engine' / 'cpu/hle_fiber.c').read_text(encoding='utf-8').count('fp_look('), 3)  # (its declaration, a fiber's start, one going on)
         self.assertRegex(kernel, r'fp_look\(t, "its start[^\n]*\n(?:    (?:else )?if \(t->entry == TEST_[^\n]*\n)*    (?:else )?rt_call\(t->cpu, t->entry\);')
-        self.assertIn('fp_look(c->thread, "logic frame", key);', (ROOT / 'engine' / 'hle_rb_core.c').read_text(encoding='utf-8'))
+        self.assertIn('fp_look(c->thread, "logic frame", key);', (ROOT / 'engine' / 'rollback/hle_rb_core.c').read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

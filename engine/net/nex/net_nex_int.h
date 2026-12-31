@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "net_nex.h"
+#include "net/nex/net_nex.h"
 
 #define NEX_SUCCESS 0x00010001u
 #define NEX_CORE_NOT_IMPLEMENTED 0x80010002u

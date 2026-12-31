@@ -1,5 +1,5 @@
 """Why a host refused this player (the launcher's Join): every reason reaches the message on screen. engine/ui/gpu_menu.c's
-private_play_notices and what it asks of engine/net_relay.c, taken from the sources and built alone with clang."""
+private_play_notices and what it asks of engine/net/net_relay.c, taken from the sources and built alone with clang."""
 from pathlib import Path
 import os
 import re
@@ -85,7 +85,7 @@ def function(rel, head):
 @unittest.skipUnless(HAVE_CLANG, 'needs clang-cl on Windows (deps\\llvm, or Visual Studio\'s C++ Clang tools), or clang')
 class JoinRefused(unittest.TestCase):
     def test_every_reason_is_said(self):
-        parts = [function('engine/net_relay.c', h) for h in ('static void reject_say(', 'static int reject_words(', 'int net_join_state(', 'int net_too_old(')]
+        parts = [function('engine/net/net_relay.c', h) for h in ('static void reject_say(', 'static int reject_words(', 'int net_join_state(', 'int net_too_old(')]
         parts += [function('engine/ui/gpu_menu.c', h) for h in ('static void toast_for(', 'int menu_too_old(void)', 'static void private_play_notices(void)')]
         with tempfile.TemporaryDirectory(prefix='joinrefused ') as tmp:
             src = os.path.join(tmp, 'joinrefused.c')

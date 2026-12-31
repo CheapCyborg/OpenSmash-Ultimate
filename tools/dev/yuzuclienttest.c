@@ -1,9 +1,9 @@
 /* Test-only driver for the real client and guest HLE. No game data, no server. */
 #include "core/host.h"
-#include "net.h"
+#include "net/net.h"
 #include "core/settings.h"
 #include "core/config_folder.h"
-#include "online.h"
+#include "net/online.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

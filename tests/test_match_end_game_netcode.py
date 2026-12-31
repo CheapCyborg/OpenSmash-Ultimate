@@ -38,7 +38,7 @@ class MatchEndGameNetcode(unittest.TestCase):
         self.assertIn('gn_rb_played = 1; gn_match = 0;', d)      # (the step left out for rollback: its match)
 
     def test_fight_read_for_mastery(self):
-        core = src('hle_rb_core.c')
+        core = src('rollback/hle_rb_core.c')
         self.assertIn('if (!S.in_fight) ms_gn_frame();', core)
         self.assertIn('int rb_gn_fight_over(void) { return -1; }', core)   # (the stub of builds without rollback)
         self.assertIn('if (net_mode == 2 && !ms_gn_ending)', core)          # (rollback's lost players not read for it)

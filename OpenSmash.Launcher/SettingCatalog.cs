@@ -117,7 +117,7 @@ namespace OpenSmash.Launcher
                     Help = "For example 192.168.1.20:39420." },
             new() { Key = "direct", Tab = "Online", Section = "Connection", Label = "Direct connections", GameLabel = "Direct connections",
                     Values = OnOff, Labels = OnOffLabels },
-            // (0.6.4, the official servers: online_rooms_relay.txt, the in-game menu's row of the same name; engine/net_relay.c)
+            // (0.6.4, the official servers: online_rooms_relay.txt, the in-game menu's row of the same name; engine/net/net_relay.c)
             new() { Key = "rooms_relay", Tab = "Online", Section = "Connection", Label = "Always use the relay", GameLabel = "Always use the relay",
                     Values = OnOff, Labels = OnOffLabels,
                     Help = "Off: less delay, but other players can see your IP address." },

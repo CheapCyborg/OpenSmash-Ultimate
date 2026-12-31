@@ -40,11 +40,11 @@ typedef int SOCKET;
 #include <string.h>
 
 #include "core/host.h"
-#include "net.h"
-#include "net_backend.h"
-#include "net_nex.h"
-#include "online.h"
-#include "room_code.h"
+#include "net/net.h"
+#include "net/net_backend.h"
+#include "net/nex/net_nex.h"
+#include "net/online.h"
+#include "net/room_code.h"
 
 #define DEFAULT_HOST "10.13.0.1"
 #define DEFAULT_PORT 60000

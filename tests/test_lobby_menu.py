@@ -8,7 +8,7 @@ line by line), against fake lobbies that answer by hand and the real one (the lo
 version 2's "needs netplay version 3"), what its keys do and send, which version the game asks for,
 and that the other pages keep their rows. Made-up data only, loopback only; waits are for conditions.
 
-Built as tests/test_net_client_v3.py builds netv3test.c, with engine/net_relay.c and
+Built as tests/test_net_client_v3.py builds netv3test.c, with engine/net/net_relay.c and
 engine/sdk/hle_settings.c beside it; off Windows with a stand-in d3d11.h (gpu_overlay.h names three of
 its types). Skipped where that test is."""
 from pathlib import Path
@@ -41,9 +41,9 @@ NO_ANSWER = 'no answer from the lobby (A: ask again)'
 
 
 def build(folder, yuzu=False):
-    src = ['tools/dev/lobbymenutest.c', 'engine/net_relay.c', 'engine/net_region.c', 'engine/sdk/hle_settings.c']
+    src = ['tools/dev/lobbymenutest.c', 'engine/net/net_relay.c', 'engine/net/lobby/net_region.c', 'engine/sdk/hle_settings.c']
     if yuzu:
-        src += ['engine/net_yuzu.c', 'engine/net_yuzu_wire.c']
+        src += ['engine/net/lobby/net_yuzu.c', 'engine/net/lobby/net_yuzu_wire.c']
     if os.name == 'nt':   # (as tests/test_net_client_v3.py builds netv3test.c)
         exe = os.path.join(folder, 'lobbymenutest.exe')
         cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, *src, '/Fe' + exe, '/Fo' + folder + os.sep, '/link', *cc.LINK_OPTIONS]
@@ -1292,7 +1292,7 @@ class Version(MenuTest):
 
 
 class Region(MenuTest):
-    """Online > Server region (config/server_region.txt, engine/net_region.c): Auto with its pick and the pick's ping,
+    """Online > Server region (config/server_region.txt, engine/net/lobby/net_region.c): Auto with its pick and the pick's ping,
     or a region; shown with the official lobby only; an install's own official server instead. Nothing is sent to a
     lobby: the answer times are SSBU_REGION_TEST_PINGS's."""
     def online(self, server='auto', files=None, **more):

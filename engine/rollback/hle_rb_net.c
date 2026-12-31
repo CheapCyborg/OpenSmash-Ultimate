@@ -3,8 +3,8 @@
  * an older lap is never taken for the current frame. */
 #include <string.h>
 #include <stdlib.h>
-#include "hle_rb_net.h"
-#include "hle_rb_autodelay.h"   /* (0.6.0: rbn_auto_v5_delay) */
+#include "rollback/hle_rb_net.h"
+#include "rollback/hle_rb_autodelay.h"   /* (0.6.0: rbn_auto_v5_delay) */
 #include "competitive_rule.h"
 
 #define MASK (RBN_RING - 1)

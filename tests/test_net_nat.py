@@ -1,4 +1,4 @@
-"""Direct paths through routers that change ports (engine/net_relay.c, "direct connections"; the lobby's
+"""Direct paths through routers that change ports (engine/net/net_relay.c, "direct connections"; the lobby's
 side in the lobby server): two games' netplay clients (tools/dev/netv3test.c) in one room of the real
 lobby on 127.0.0.1, each behind a router simulated in the client (SSBU_NET_TEST_NAT):
   1 cone, port-restricted   2 symmetric, random ports   3 symmetric, ports in turn   4 cone, address-restricted

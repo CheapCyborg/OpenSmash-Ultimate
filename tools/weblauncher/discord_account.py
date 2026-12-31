@@ -33,7 +33,7 @@ API = "https://discord.com/api"
 REDIRECTS = (("http://127.0.0.1/callback", 80), ("http://127.0.0.1:53134/callback", 53134))
 import server_region   # noqa: E402  (beside this file: the official lobbies, one a region, and which one is played on)
 
-# The official lobby, by its DNS name (engine/net.h's NET_OFFICIAL_LOBBY; never an address in numbers): the first
+# The official lobby, by its DNS name (engine/net/net.h's NET_OFFICIAL_LOBBY; never an address in numbers): the first
 # region's, where nothing says another (server_region.py). Its read-only pages are plain HTTP on the same port: the
 # lobby serves no TLS, and they are public.
 OFFICIAL_LOBBY = "eu.lobby.opensmashultimate.com:39421"
@@ -41,7 +41,7 @@ OLDER_LOBBIES = ("opensmash-lobby.duckdns.org", "smash.recomps.wtf")   # (replac
 
 
 def official_lobby(root=None):
-    """As the game reads it (engine/net_region.c): SSBU_OFFICIAL_LOBBY, else config/official_lobby.txt (an override:
+    """As the game reads it (engine/net/lobby/net_region.c): SSBU_OFFICIAL_LOBBY, else config/official_lobby.txt (an override:
     that server, no regions), else the server region's lobby (the one chosen, or Auto's pick)."""
     return server_region.official_lobby(root)
 

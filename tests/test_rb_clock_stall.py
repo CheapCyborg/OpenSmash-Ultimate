@@ -97,8 +97,8 @@ class ClockMovieReal(unittest.TestCase):
         self.assertIn('if (!fight || !rb_clock_fixed) rb_movie_hi = 0;', f)
 
 
-M = (ROOT / 'engine' / 'hle_rb_movie.c').read_text(encoding='utf-8')
-MH = (ROOT / 'engine' / 'hle_rb_movie.h').read_text(encoding='utf-8')
+M = (ROOT / 'engine' / 'rollback/hle_rb_movie.c').read_text(encoding='utf-8')
+MH = (ROOT / 'engine' / 'rollback/hle_rb_movie.h').read_text(encoding='utf-8')
 
 
 class MovieFrames(unittest.TestCase):
@@ -158,7 +158,7 @@ static u64 GetTickCount64(void) { return 0; }
 static void Sleep(int ms) { (void)ms; }
 '''
 READY_MAIN = r'''
-#include "hle_rb_movie.c"
+#include "rollback/hle_rb_movie.c"
 volatile int rb_clock_fixed;
 int kernel_rb_switch(void) { return 1; }
 int kernel_rb_movie_now(void) { return 0; }
@@ -197,7 +197,7 @@ class MovieHooksMissing(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
             for name, text in (('core/host.h', READY_HOST), ('core/frame_hooks.h', READY_HOOKS), ('windows.h', READY_WINDOWS), ('main.c', READY_MAIN),
-                               ('hle_rb_movie.c', M), ('hle_rb_movie.h', MH)):
+                               ('rollback/hle_rb_movie.c', M), ('rollback/hle_rb_movie.h', MH)):
                 (d / name).parent.mkdir(parents=True, exist_ok=True)
                 (d / name).write_text(text, encoding='utf-8')
             exe = d / ('t.exe' if os.name == 'nt' else 't')
@@ -226,14 +226,14 @@ class MovieHooksMissing(unittest.TestCase):
 
     def test_part_of_a_state(self):
         """kept with each save and put back by each load, whole: a value beside the struct would be left out"""
-        s = (ROOT / 'engine' / 'hle_rb_state.c').read_text(encoding='utf-8')
+        s = (ROOT / 'engine' / 'rollback/hle_rb_state.c').read_text(encoding='utf-8')
         self.assertEqual((s.count('rb_movie_save(&s->movie);'), s.count('rb_movie_load(&s->movie);')), (1, 1))
         self.assertLess(s.index('kernel_rb_load(s->kernel);'), s.index('rb_movie_load(&s->movie);'))
         self.assertIn('static RbMovie movie = {-1, -1, 0};', M)
         self.assertNotIn('volatile long long', M)
 
     def test_asked_at_the_set_up(self):
-        core = (ROOT / 'engine' / 'hle_rb_core.c').read_text(encoding='utf-8')
+        core = (ROOT / 'engine' / 'rollback/hle_rb_core.c').read_text(encoding='utf-8')
         s = core[core.index('static int online_setup_try(u64 st) {'):]
         s = s[:s.index('\n}\n')]
         ready = s.index('if (!rb_movie_ready()) {')

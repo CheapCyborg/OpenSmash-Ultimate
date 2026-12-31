@@ -1,4 +1,4 @@
-"""Cheaper savestates (engine/hle_rb_state.c "the fight's state map", docs/TECHNICAL.md): what ties them into the
+"""Cheaper savestates (engine/rollback/hle_rb_state.c "the fight's state map", docs/TECHNICAL.md): what ties them into the
 runtime, read from the sources. Proven on the game headless (fight hash logs and run-ahead traces against a run
 without run-ahead, SSBU_RB_CHECKLOAD): see the PR and plan/JOURNAL.md; these checks keep the pieces in place.
 
@@ -20,7 +20,7 @@ def src(name):
 
 class StateMap(unittest.TestCase):
     def test_switch_and_fight(self):
-        state, core = src('hle_rb_state.c'), src('hle_rb_core.c')
+        state, core = src('rollback/hle_rb_state.c'), src('rollback/hle_rb_core.c')
         self.assertIn('getenv("SSBU_RB_SM")', state, 'SSBU_RB_SM=0 turns it off')
         self.assertIn('rb_state_map_fight(1);', core, 'on at a fight\'s start')
         self.assertIn('rb_state_map_fight(0);', core, 'off at its end')
@@ -29,7 +29,7 @@ class StateMap(unittest.TestCase):
         self.assertIn('void rb_state_map_fight(int on) {', state)
 
     def test_protection(self):
-        state = src('hle_rb_state.c')
+        state = src('rollback/hle_rb_state.c')
         self.assertIn('AddVectoredExceptionHandler(1, sm_fault)', state, 'first in the chain, before the crash reporter')
         self.assertIn('r->ExceptionInformation[0] != 1', state, 'writes only')
         self.assertIn('PAGE_READONLY, &old)', state, 'cold pages read-only')
@@ -48,7 +48,7 @@ class StateMap(unittest.TestCase):
         self.assertIn('sm_protect(c->base + ((u64)k << 12), (u64)(e - k) << 12, PAGE_READWRITE);', state)
 
     def test_system_writers(self):
-        fs, net, reg, core = src('sdk/hle_fs.c'), src('hle_net.c'), src('hle_fighter_registry.c'), src('hle_rb_core.c')
+        fs, net, reg, core = src('sdk/hle_fs.c'), src('net/lobby/hle_net.c'), src('hle_fighter_registry.c'), src('rollback/hle_rb_core.c')
         self.assertIn('rb_guest_writing(buf, size);', fs, 'file reads open their pages')
         self.assertIn('rb_guest_writing(G2V(buf), len);', net, 'socket receives too')
         self.assertIn('if (rb_page_cold(p)) return 1;', reg, 'a cold page is writable for the fighter registry')
@@ -56,7 +56,7 @@ class StateMap(unittest.TestCase):
         self.assertIn('int rb_page_cold(const void *p) { (void)p; return 0; }', core)
 
     def test_asking(self):
-        state, watch = src('hle_rb_state.c'), src('gfx/win32/gpu_watch.c')
+        state, watch = src('rollback/hle_rb_state.c'), src('gfx/win32/gpu_watch.c')
         self.assertIn('sm_ask(to_shadow, &clock, &calls);', state, 'the hot pages only')
         self.assertIn('u64 bits = sm_hot[(b >> 6) + w] & ~sm_steady[(b >> 6) + w];', state, 'steady pages never asked about')
         self.assertIn('jobs[njobs - 1].same = &sm_same[b + k];', state, 'steady pages compared, then copied')
@@ -70,7 +70,7 @@ class Cooling(unittest.TestCase):
     """A hot page left unwritten for SSBU_RB_SM_COOL saves (30) goes cold again: the hot set is what a fight writes
     lately, not everything it ever wrote (a mario-donkey fight: ~15,500 hot pages a save, ~1,500 written)."""
     def test_cooling(self):
-        state = src('hle_rb_state.c')
+        state = src('rollback/hle_rb_state.c')
         self.assertIn('getenv("SSBU_RB_SM_COOL")', state)
         self.assertIn('else sm_streaks(clock); }', state, "after the copies, with the save's clock")
         # never the GPU's pages (its thread is not held) nor the left-out ones (the shadow does not follow them)
@@ -82,10 +82,10 @@ class Cooling(unittest.TestCase):
 
 
 class Owners(unittest.TestCase):
-    """The state map by owner (engine/hle_rb_map.c): jemalloc's entry points hooked, the census, the sites left out
+    """The state map by owner (engine/rollback/hle_rb_map.c): jemalloc's entry points hooked, the census, the sites left out
     and their live blocks kept with each state."""
     def test_hooks_and_list(self):
-        m, fs = src('hle_rb_map.c'), src('sdk/hle_fs.c')
+        m, fs = src('rollback/hle_rb_map.c'), src('sdk/hle_fs.c')
         for a in ('0x710392e1f0', '0x710392e290', '0x710392e330', '0x710392eb40'):
             self.assertIn(a, m, 'a jemalloc entry point (13.0.5)')
         self.assertIn('rb_map_install();', fs, 'hooked once the RomFS is mounted')
@@ -101,7 +101,7 @@ class Owners(unittest.TestCase):
         self.assertIn('u64 lo = (b->p + 0xFFF) & ~0xFFFull, hi = (b->p + b->size) & ~0xFFFull;', m)
 
     def test_with_the_state(self):
-        state = src('hle_rb_state.c')
+        state = src('rollback/hle_rb_state.c')
         self.assertIn('s->map = rb_map_save(ring_count ? slot_at(ring_count - 1)->map : NULL);', state, 'each state keeps the left-out blocks')
         self.assertIn('rb_map_load(s->map);', state, 'a load puts them back')
         self.assertIn('rb_map_free(s->map);', state)
@@ -110,7 +110,7 @@ class Owners(unittest.TestCase):
         self.assertIn('if (out_) { left_out_diff++; continue; }', state, 'the replay check counts them apart')
 
     def test_young_blocks_stay_in(self):
-        m = src('hle_rb_map.c')
+        m = src('rollback/hle_rb_map.c')
         # a block is left out only once every kept state was saved after it was made
         self.assertIn('if (!b->p || b->born >= map_oldest) continue;   /* (young) */', m)
         self.assertIn('old = oldest ? ((const MapSave *)oldest)->stamp : stamp;', m)
@@ -122,7 +122,7 @@ class Owners(unittest.TestCase):
         self.assertIn('fp >= c->sp && fp - c->sp < 0x10000', m, 'only just above the live stack pointer')
 
     def test_third_site_and_census(self):
-        m, state = src('hle_rb_map.c'), src('hle_rb_state.c')
+        m, state = src('rollback/hle_rb_map.c'), src('rollback/hle_rb_state.c')
         self.assertIn('{0x71037612a8ull, 0x710007e574ull},', m, "rt_big3's third allocation function, both callers seen in 13.0.5")
         self.assertIn('{0x71037612a8ull, 0x7100081980ull},', m)
         # the census: pages wholly inside one block, and the written count in compare mode (SSBU_RB_SM_CMP, the default)
@@ -133,7 +133,7 @@ class Owners(unittest.TestCase):
 
 class RunAhead(unittest.TestCase):
     def test_hidden_frames_draw_nothing(self):
-        gpu, queue, core = src('gfx/common/gpu.c'), src('gfx/common/gpu_queue.c'), src('hle_rb_core.c')
+        gpu, queue, core = src('gfx/common/gpu.c'), src('gfx/common/gpu_queue.c'), src('rollback/hle_rb_core.c')
         self.assertIn('if (!gpu_job_hidden) gfx_draw(e->regs, e->cb, e->indexed);', gpu)
         self.assertIn('if (!gpu_job_hidden) gfx_clear(e->regs, arg);', gpu)
         self.assertIn('j->hide = gpu_hide_fast == 2 ? rb_fast > 1 : j->fast && gpu_hide_fast;', queue, 'decided when the frame submits')
@@ -142,7 +142,7 @@ class RunAhead(unittest.TestCase):
         self.assertIn('gpu_hide_fast = 0;', core, 'off when the fight ends')
 
     def test_save_on_own_fibers(self):
-        state, core = src('hle_rb_state.c'), src('hle_rb_core.c')
+        state, core = src('rollback/hle_rb_state.c'), src('rollback/hle_rb_core.c')
         self.assertIn('if ((rb_save_home_only || save_home) && away_from_home(c->thread)) {', state)
         self.assertIn('getenv("SSBU_RB_SAVE_HOME")', state, 'net rollback saves wait for the jobs too (off: =0)')
         self.assertIn('getenv("SSBU_RB_SAVE_RETRY_MS")', state)
@@ -150,7 +150,7 @@ class RunAhead(unittest.TestCase):
                       '        rb_save_home_only = 0;\n        rb_save_gate = NULL;', core, 'run-ahead\'s saves only')
 
     def test_runahead_save_waits_for_the_task_jobs(self):
-        state, core = src('hle_rb_state.c'), src('hle_rb_core.c')
+        state, core = src('rollback/hle_rb_state.c'), src('rollback/hle_rb_core.c')
         self.assertIn('rb_save_gate', state, 'checked again with every thread held')
         self.assertIn('getenv("SSBU_RA_JOBS")', core)
         self.assertIn('ra_jobs_mine != ra_jobs_gen + 1', core, 'a batch noted before the last load counts as none')

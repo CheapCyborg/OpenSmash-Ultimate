@@ -4,7 +4,7 @@
 HewDraw Remix replaces the main menu's online layer (hdr's ui/script/menu/main/main_menu_layer_online.lua): its Smash
 goes to Battle Arenas only (SEQUENCE_ONLINE_MELEE_ROOM), and the game's own Smash panel (Quickplay, Battle Arenas,
 background matchmaking) is gone from its layout. On the console Quickplay would match HDR players with the game's own.
-OpenSmash's lobbies part players by their mods (engine/net_relay.c net_part_key: HDR mode's mod set is HDR's
+OpenSmash's lobbies part players by their mods (engine/net/net_relay.c net_part_key: HDR mode's mod set is HDR's
 folders), so HDR players meet HDR players of the same HDR only - and Battle Arenas do not work online in OpenSmash
 yet (the Local Play menus' arenas do): Smash starts Quickplay (SEQUENCE_ONLINE_MELEE_ANYONE), its help line the
 game's own Quickplay one.

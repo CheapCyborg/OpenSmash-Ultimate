@@ -14,7 +14,7 @@ HEAD = r'''
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
-#include "hle_rb_net.h"
+#include "rollback/hle_rb_net.h"
 typedef uint8_t u8; typedef uint32_t u32; typedef uint64_t u64;
 static int net_resync_pending;
 '''
@@ -48,13 +48,13 @@ int main(void) { int bad = 0; for (int k = 0; k < 4; k++) bad += run(k & 1, k >>
 @unittest.skipUnless(HAVE_CLANG, 'needs clang')
 class ResyncCount(unittest.TestCase):
     def run_with(self, change=lambda s: s):
-        core = (ROOT / 'engine' / 'hle_rb_core.c').read_text(encoding='utf-8')
+        core = (ROOT / 'engine' / 'rollback/hle_rb_core.c').read_text(encoding='utf-8')
         part = core[core.index('#define AP_KEEP 512'):core.index('static void ap_theirs(')]
         changed = change(part)
         with tempfile.TemporaryDirectory(prefix='resynccount ') as d:
             src = Path(d) / 'resynccount.c'
-            src.write_text(HEAD.replace('"hle_rb_net.h"', '"%s"' % (ROOT / 'engine' / 'hle_rb_net.h').as_posix()) + changed + MAIN, encoding='utf-8')
-            r = subprocess.run([build(d, 'resynccount', [src, 'engine/hle_rb_net.c'])], capture_output=True, text=True, timeout=60)
+            src.write_text(HEAD.replace('"rollback/hle_rb_net.h"', '"%s"' % (ROOT / 'engine' / 'rollback/hle_rb_net.h').as_posix()) + changed + MAIN, encoding='utf-8')
+            r = subprocess.run([build(d, 'resynccount', [src, 'engine/rollback/hle_rb_net.c'])], capture_output=True, text=True, timeout=60)
         return changed != part, r
 
     def test_a_wrong_guess_in_the_same_step(self):

@@ -25,7 +25,7 @@ namespace OpenSmash.Launcher
             ("display.ini", "", "renderer", "auto"),   // (Windows: Vulkan first on AMD, NVIDIA and Intel cards, else Direct3D 11)
             ("display.ini", "", "hide_cursor", "1"),
             ("display.ini", "", "overlay", "1"),
-            ("display.ini", "", "net_ping", "1"),   // (engine/net_ping.h: the ping in online rollback fights)
+            ("display.ini", "", "net_ping", "1"),   // (engine/net/net_ping.h: the ping in online rollback fights)
             ("display.ini", "", "aspect", "16:9"),   // (gpu_display.c cfg.aspect: the picture's shape; the in-game menu's Aspect ratio)
             ("display.ini", "", "volume", "100"),
             ("controllers.ini", "general", "keyboard_player", "1"),
@@ -33,7 +33,7 @@ namespace OpenSmash.Launcher
             ("online_server.txt", "", "", "off"),      // (no file: offline; the download comes with "auto")
             ("online_direct.txt", "", "", "on"),
             ("online_name.txt", "", "", ""),
-            ("server_region.txt", "", "", "auto"),     // (engine/net_region.c: the official lobby that answers soonest)
+            ("server_region.txt", "", "", "auto"),     // (engine/net/lobby/net_region.c: the official lobby that answers soonest)
         };
 
         // Settings the game's own menu (Esc) has and its default display.ini leaves out: a missing key is the menu's
@@ -103,7 +103,7 @@ namespace OpenSmash.Launcher
             return Math.Min(n, OnlineDelayMax).ToString();
         }
 
-        // The server regions as the list shows them (OpenSmash.Core.ServerRegion: engine/net.h's NET_REGION_TABLE).
+        // The server regions as the list shows them (OpenSmash.Core.ServerRegion: engine/net/net.h's NET_REGION_TABLE).
         public static readonly string[] RegionLabels = OpenSmash.Core.ServerRegion.All.Select(r => r.Id switch { "eu" => "Europe", "na-east" => "North America East", "sa" => "South America", _ => r.Label }).ToArray();
 
         // The region row's value: an install's own official server when it names one; null: the list's own label (the row
@@ -125,8 +125,8 @@ namespace OpenSmash.Launcher
             throw new KeyNotFoundException(file);
         }
 
-        // The official lobby's DNS name (OpenSmash.Core.OfficialLobby, engine/net.h's NET_OFFICIAL_LOBBY). The older public
-        // lobbies are replaced by it: their lines mean it (OfficialLobby.Means, as engine/net_relay.c reads them).
+        // The official lobby's DNS name (OpenSmash.Core.OfficialLobby, engine/net/net.h's NET_OFFICIAL_LOBBY). The older public
+        // lobbies are replaced by it: their lines mean it (OfficialLobby.Means, as engine/net/net_relay.c reads them).
         public const string PublicLobby = OpenSmash.Core.OfficialLobby.Default;
 
         // online_server.txt's line read as the game's settings menu reads it (engine/ui/gpu_menu.c net_load):
@@ -176,7 +176,7 @@ namespace OpenSmash.Launcher
                 "host" => code == "" ? "host" : "host " + code,
                 "private" => PublicLobby + " " + (code == "" ? "friends" : code),
                 "custom" => (server == "" ? "127.0.0.1:39420" : server) + (code == "" ? "" : " " + code),
-                _ => "auto",   // (the official lobby, the server region's: engine/net_relay.c, net_region.c)
+                _ => "auto",   // (the official lobby, the server region's: engine/net/net_relay.c, net_region.c)
             };
         }
 

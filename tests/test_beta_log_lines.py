@@ -10,7 +10,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RUNTIME = os.path.join(ROOT, "engine")
 # the files that handle other players' names, room codes or addresses: (file, open tags allowed there)
 CLOSED_FILES = {"net_relay.c": (), "hle_net.c": (), "hle_online.c": (), "net_yuzu.c": (), "net_discord.c": (), "net_results.c": ()}
-NEX_FILES = ("net_nex_core.c", "net_nex_match.c")
+NEX_FILES = ("net/nex/net_nex_core.c", "net/nex/net_nex_match.c")
 PRINT = re.compile(r'(?:fprintf\s*\(\s*stderr\s*,|(?<![a-z_])printf\s*\(|\bLOG\w*\s*\()\s*"(?:\\n)?\[([^\]"%\\]{1,24})\]')
 
 

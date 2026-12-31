@@ -171,7 +171,7 @@ namespace OpenSmash.Core
                 var o = Pick(j, FightNumbers, new[] { "online", "rollback" }, new[] { "mode", "stage", "end", "match" });
                 if (j.TryGetProperty("fighters", out var f) && f.ValueKind == JsonValueKind.Array)
                     o["fighters"] = f.EnumerateArray().Take(8).Where(x => x.ValueKind == JsonValueKind.String && Regex.IsMatch(x.GetString(), "^[a-z0-9_]{1,24}$")).Select(x => x.GetString()).ToArray();
-                if (Word(j, "rb_left", "^[a-z_]{1,40}$") is { } left) o["rb_left"] = left;   // (why an online fight was not rollback's: engine/hle_rb_match.h rbm_word)
+                if (Word(j, "rb_left", "^[a-z_]{1,40}$") is { } left) o["rb_left"] = left;   // (why an online fight was not rollback's: engine/rollback/hle_rb_match.h rbm_word)
                 if (Word(j, "pipelines_list", "^[0-9a-f]{1,32}$") is { } list) o["pipelines_list"] = list;
                 if (j.TryGetProperty("pipelines_missing", out var m) && m.ValueKind == JsonValueKind.Array && MissingPipelines(m) is { Count: > 0 } missing) o["pipelines_missing"] = missing;
                 return o;

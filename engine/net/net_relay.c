@@ -103,8 +103,8 @@ typedef int SOCKET;
 #include "core/config_folder.h"
 #include "core/host.h"
 #include "mod_diff.h"
-#include "net.h"
-#include "room_code.h"
+#include "net/net.h"
+#include "net/room_code.h"
 #include "core/settings.h"
 #include "core/sim_version.h"
 
@@ -1962,7 +1962,7 @@ static void map_start(void) {   /* (client thread: joined a lobby, local_port kn
 /* Version 3's JOIN ends with this game's mod set: count u8 (32 at most), count x (hash u32, name
  * length u8 (31 at most), name). The lobby parts players by the hashes (in any order) and shows the
  * names. A mod's hash must come out the same on every OS, or players of one mod on Windows, Linux
- * and macOS never meet: ssbu-recomp's rule (its engine/net_relay.c tree_hash: over each file of the
+ * and macOS never meet: ssbu-recomp's rule (its engine/net/net_relay.c tree_hash: over each file of the
  * mod, FNV-1a 64 of its path in lower case with '/' and then of its size, summed and folded to 32
  * bits), over the files that are the same on every OS only - never a mod's native code (a .dll, .so
  * or .dylib), which is built for each, nor a mod's notes for the mod manager (info.toml, its preview
@@ -2253,7 +2253,7 @@ void net_lobby_list(u32 seq) {
 }
 
 /* ---- version 3: the room browser and matchmaking (net.h) --------------------------------
- * ssbu-recomp's (its engine/net_relay.c: rooms_ask, rooms_info, rooms_end, net_rooms_get,
+ * ssbu-recomp's (its engine/net/net_relay.c: rooms_ask, rooms_info, rooms_end, net_rooms_get,
  * room_why and mods_read; mm_find, mm_send, mm_tick, mm_state and net_match_*), in version 3's
  * header and layouts (a room's simulation version after its build), with WELCOME's flags in place
  * of its guesses, and no popups: a menu page will show what they say. The lobby says which rooms

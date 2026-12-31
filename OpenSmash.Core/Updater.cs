@@ -388,7 +388,7 @@ namespace OpenSmash.Core
             }
         }
 
-        /// <summary>the release's official lobby for the game (engine/net_relay.c reads config/official_lobby.txt)</summary>
+        /// <summary>the release's official lobby for the game (engine/net/net_relay.c reads config/official_lobby.txt)</summary>
         public static void WriteLobby(Release r, string root)
         {
             if (r?.Lobby == null || r.Lobby.Any(c => char.IsWhiteSpace(c) || char.IsControl(c)) || r.Lobby.Length > 200) return;

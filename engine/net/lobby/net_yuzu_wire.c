@@ -1,5 +1,5 @@
 /* See yuzu_wire.h. Protocol-compatible codecs with bounded allocation-free reads. */
-#include "yuzu_wire.h"
+#include "net/yuzu_wire.h"
 #include <string.h>
 YWire yw_buffer(void *data, size_t size) { YWire w = {(uint8_t *)data, size, 0, 1}; return w; }
 void yw_put(YWire *w, uint64_t value, unsigned n) {

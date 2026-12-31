@@ -27,7 +27,7 @@
 #endif
 #else
 /* (Linux: POSIX sockets, and the runtime's UPnP port mapping - engine/net/posix/upnp.c - in place of
- * Windows' UPnP NAT COM API; as engine/net_relay.c does) */
+ * Windows' UPnP NAT COM API; as engine/net/net_relay.c does) */
 #include <sys/select.h>
 #include <fcntl.h>
 #include <arpa/inet.h>
@@ -45,7 +45,7 @@ typedef int SOCKET;
 #include <stdlib.h>
 #include <string.h>
 #include <windows.h>
-#include "hle_rb_link.h"
+#include "rollback/hle_rb_link.h"
 
 static SOCKET sock = INVALID_SOCKET;
 const RblOps *rbl_relay;   /* (R7) the link through the netplay relay while it is the open one (hle_rb_link.h) */
@@ -103,7 +103,7 @@ static void show(const struct sockaddr_in *a, char *s, size_t n) {
 }
 
 /* ---- M6: the waiting game asks its router to send its port here (UPnP) ---------------------------
- * The router's UPnP, as OpenSmash's netplay relay opens its port (engine/net_relay.c): on a thread
+ * The router's UPnP, as OpenSmash's netplay relay opens its port (engine/net/net_relay.c): on a thread
  * of its own (finding the router takes seconds), the mapping UDP <port> -> this PC, and the router's
  * outside address, which is what the other player types. Said in the log and in rollback_address.txt.
  * Windows' UPnP NAT COM API; on Linux, engine/net/posix/upnp.c's SSDP and SOAP.

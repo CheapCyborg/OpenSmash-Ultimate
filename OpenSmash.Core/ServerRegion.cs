@@ -2,7 +2,7 @@
 // The server region: OpenSmash's official lobbies, one a region, and which of them this install plays on.
 // The same setup and the same accounts on each (one lobby ticket works on all), but rooms and matchmaking are a
 // lobby's own: players on another region are not listed.
-// The game's copy of the table and of the rules is engine/net.h's NET_REGION_TABLE and engine/net_region.c
+// The game's copy of the table and of the rules is engine/net/net.h's NET_REGION_TABLE and engine/net/lobby/net_region.c
 // (tests/test_launcher_defaults.py compares the tables); the files are the same ones:
 //   config/server_region.txt        "auto" (the default: the region whose lobby answers soonest) or a region's id
 //   config/server_region_auto.txt   Auto's last pick, "<id> <ms> <unix time>": the game starts on it without waiting

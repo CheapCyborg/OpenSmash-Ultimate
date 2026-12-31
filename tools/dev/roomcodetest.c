@@ -1,9 +1,9 @@
-/* Offline checks of engine/room_code.h: a private room's code made from an address and read back,
+/* Offline checks of engine/net/room_code.h: a private room's code made from an address and read back,
  * the forms a person may type, and what is not a code. Built and run by tests/test_room_code.py
  * (any C compiler: no runtime). Prints "<n> checks, 0 failed" and exits 0 when every check passes. */
 #include <stdio.h>
 #include <string.h>
-#include "../../engine/room_code.h"
+#include "../../engine/net/room_code.h"
 
 static int checks, failed;
 #define CHECK(cond, ...) do { checks++; if (!(cond)) { failed++; printf("FAIL: "); printf(__VA_ARGS__); printf("\n"); } } while (0)

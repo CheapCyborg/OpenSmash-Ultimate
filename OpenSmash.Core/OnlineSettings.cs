@@ -7,7 +7,7 @@
 //   the relay" instead of "Direct connections", which is hidden there and written "off": off, rooms and arenas
 //   connect the players straight to each other where it goes; on, everything through our servers (online_rooms_relay.txt,
 //   on until the player was asked (RoomsAsked: the launcher's message before the first online start, for SSBU Arena too),
-//   engine/net_relay.c; Quickplay and Ranked always do). It is the player's choice: no change of mode resets it; the official lobby has no lobby code and no server of one's
+//   engine/net/net_relay.c; Quickplay and Ranked always do). It is the player's choice: no change of mode resets it; the official lobby has no lobby code and no server of one's
 //   own: both are hidden AND reset (in the page and in launcher.ini's remembered copy), so no stale code or address can be
 //   sent; the private lobby has no server of one's own (reset too);
 // - leaving the official servers for a server of one's own or the LAN shows those rows again: the code and the server
@@ -32,8 +32,8 @@ namespace OpenSmash.Core
     public static class OnlineSettings
     {
         public const string Official = "auto";
-        public const string DirectDefault = "on";   // (online_direct.txt's default, engine/net_relay.c)
-        public const string RoomsRelayFile = "online_rooms_relay.txt", RoomsRelayDefault = "on";   // (engine/net_relay.c: only "off" is direct)
+        public const string DirectDefault = "on";   // (online_direct.txt's default, engine/net/net_relay.c)
+        public const string RoomsRelayFile = "online_rooms_relay.txt", RoomsRelayDefault = "on";   // (engine/net/net_relay.c: only "off" is direct)
         public const string YuzuRoom = "yuzu";       // (the launchers' Yuzu room choice: never in online_server.txt)
         public const string RoomModeKey = "online_mode";   // (launcher.ini [opensmash]: "yuzu" while Yuzu room is chosen)
 
@@ -55,7 +55,7 @@ namespace OpenSmash.Core
         public static bool OfficialServer(string lobby) => lobby == Official || lobby == "private";
 
         /// <summary>a server of one's own as the game takes it: host:port, or a friend's room code (XXXXX-XXXXX,
-        /// engine/room_code.h)</summary>
+        /// engine/net/room_code.h)</summary>
         public static bool ValidServer(string host) => IsRoomCode(host) || Regex.IsMatch((host ?? "").Trim(), @"^[^\s:]+:\d{1,5}$");
 
         public static bool IsRoomCode(string text) => Regex.IsMatch((text ?? "").Trim(), @"^[0-7OILoil][0-9A-TV-Za-tv-z]{4}-?[0-9A-TV-Za-tv-z]{5}$");

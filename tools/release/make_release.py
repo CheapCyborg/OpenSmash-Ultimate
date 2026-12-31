@@ -11,7 +11,7 @@ the game, and the audit checks that every file of a release holds none of it eit
                                         [--lobby HOST:PORT] [--min-client-level N]
                                                                     (--lobby: an override, every install of the release
                                                                     plays on that one server; without it the players'
-                                                                    server region decides, engine/net_region.c)
+                                                                    server region decides, engine/net/lobby/net_region.c)
                                                                     DIST/opensmash-release.json and DIST/SHA256SUMS from the
                                                                     files in DIST (OpenSmash.exe, the Linux and macOS
                                                                     launchers OpenSmash-<os>-<arch>.tar.gz,
@@ -21,7 +21,7 @@ the game, and the audit checks that every file of a release holds none of it eit
                                                                     opensmash-source.zip: its "source", needed)
 
 The manifest is what the launcher reads (OpenSmash.Core/Releases.cs): the release's version and commit, every file
-with its SHA-256, the official lobby and the lowest online level it lets in (engine/net.h NET_CLIENT_LEVEL).
+with its SHA-256, the official lobby and the lowest online level it lets in (engine/net/net.h NET_CLIENT_LEVEL).
 Standard library only."""
 import argparse
 import hashlib

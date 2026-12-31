@@ -16,7 +16,7 @@
 #include "core/host.h"
 #include "core/config_folder.h"
 #include "core/settings.h"
-#include "net_backend.h"
+#include "net/net_backend.h"
 #include "net_results.h"   /* (the lobby's count of matches played) */
 
 #define DELAY_MAX 25

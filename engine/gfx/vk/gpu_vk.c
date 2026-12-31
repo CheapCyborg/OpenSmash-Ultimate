@@ -71,7 +71,7 @@
 #include "debug_profile.h"
 #include "ui/gpu_menu.h"
 #include "gfx/win32/gpu_overlay.h"
-#include "net.h"
+#include "net/net.h"
 #include "input/pad.h"
 #include "perf_fight.h"
 

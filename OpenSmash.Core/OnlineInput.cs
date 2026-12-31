@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// What a player types into Settings' Online rows, as the game can use it (engine/net_relay.c resolve_relay, configure_from_files):
+// What a player types into Settings' Online rows, as the game can use it (engine/net/net_relay.c resolve_relay, configure_from_files):
 // a server is host:port or a room code, a lobby code is one word, and of a name or a code the game keeps 32 bytes.
 using System;
 using System.Globalization;

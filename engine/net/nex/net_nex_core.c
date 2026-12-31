@@ -7,7 +7,7 @@
 #include <stdarg.h>
 #include <time.h>
 
-#include "net_nex_int.h"
+#include "net/nex/net_nex_int.h"
 
 #ifdef _WIN32
 #include <stdlib.h>

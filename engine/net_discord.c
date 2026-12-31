@@ -46,7 +46,7 @@
 #pragma comment(lib, "winhttp.lib")
 
 #include "ui/gpu_menu.h"
-#include "net.h"
+#include "net/net.h"
 
 int account_nsa_hex(char out[17]);   /* (hle_env.c) */
 

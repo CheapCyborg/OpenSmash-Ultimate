@@ -1,4 +1,4 @@
-"""The server region (tools/weblauncher/server_region.py, the web launcher's copy of engine/net_region.c and
+"""The server region (tools/weblauncher/server_region.py, the web launcher's copy of engine/net/lobby/net_region.c and
 OpenSmash.Core/ServerRegion.cs): the table, the saved choice, Auto's pick from made-up answer times, the pick kept
 for the game, overrides, and the question itself against a lobby on this machine. Nothing is sent to a real lobby."""
 import os
@@ -82,7 +82,7 @@ class Region(unittest.TestCase):
         self.assertEqual(sr.measure(self.root, asker=times({"eu": [95, 90, 99], "na-east": [21, 25, 23]})), ("na-east", 23))
         self.assertEqual(sorted(asked), ["eu", "na-east", "sa"])
         with open(os.path.join(self.root, "config", "server_region_auto.txt")) as f:
-            self.assertRegex(f.read(), r"^na-east 23 \d+\n$")   # (kept for the game: engine/net_region.c starts from it)
+            self.assertRegex(f.read(), r"^na-east 23 \d+\n$")   # (kept for the game: engine/net/lobby/net_region.c starts from it)
         self.assertEqual((sr.current(self.root), sr.official_lobby(self.root), sr.shown(self.root)), ("na-east", NA, "Auto (NA East, 23 ms)"))
         self.assertEqual(sr.official_lobbies(self.root), [NA, EU, SA])
         self.assertEqual(sr.measure(self.root, asker=times({"eu": [55], "na-east": [60]})), ("na-east", 60))     # (stays)
@@ -175,7 +175,7 @@ class Question(unittest.TestCase):
         self.assertEqual(len(got), sr.SAMPLES)
         self.assertTrue(all(0 <= ms < 200 for ms in got), got)
         self.assertEqual(len(seen), sr.SAMPLES)
-        join = seen[0]   # (a JOIN of version 2 as engine/net_relay.c's: nothing of the player in it, no ticket)
+        join = seen[0]   # (a JOIN of version 2 as engine/net/net_relay.c's: nothing of the player in it, no ticket)
         self.assertEqual((join[:4], len(join), join[12:17], join[44:48], join[76:]), (b"SN\x02\x01", 4 + 8 + 32 + 32 + 40, b"smash", b"ping", bytes(40)))
 
     def test_welcome_is_left(self):

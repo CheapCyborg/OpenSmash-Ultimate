@@ -30,9 +30,9 @@ typedef int hle_rb_relay_unused;   /* (rollback netplay is written for Windows: 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "net.h"
-#include "hle_rb_link.h"
-#include "hle_rb_net.h"   /* (a HELLO names its sender's message version) */
+#include "net/net.h"
+#include "rollback/hle_rb_link.h"
+#include "rollback/hle_rb_net.h"   /* (a HELLO names its sender's message version) */
 
 #define LP 8
 #define QN 1024

@@ -1,4 +1,4 @@
-"""A private room's code (engine/room_code.h, net_relay.c), through tools/dev/roomcodetest.c: codes
+"""A private room's code (engine/net/room_code.h, net_relay.c), through tools/dev/roomcodetest.c: codes
 made from addresses and read back, the forms a person may type, and what is not a code. No game
 files; built with clang-cl on Windows, clang elsewhere, and skipped where there is neither."""
 from pathlib import Path

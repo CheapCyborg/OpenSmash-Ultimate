@@ -23,7 +23,7 @@
 #   OPENSMASH_SUPABASE_URL, OPENSMASH_SUPABASE_KEY   the accounts service and its publishable (client) key
 #   OPENSMASH_SIGNIN_PAGE, OPENSMASH_ACCOUNT_PAGE    optional: a site sign-in page, the account page
 #   OPENSMASH_LOBBY                                  the official lobby, HOST:PORT
-#   OPENSMASH_MIN_CLIENT_LEVEL                       the lowest online level the lobby lets in (engine/net.h)
+#   OPENSMASH_MIN_CLIENT_LEVEL                       the lowest online level the lobby lets in (engine/net/net.h)
 #   OPENSMASH_RELEASE_ICONS                          optional: 0 = no fighter icons in the release (default: they are)
 name: Release
 

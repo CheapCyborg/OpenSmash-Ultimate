@@ -163,7 +163,7 @@ class OnlineModesTests(unittest.TestCase):
     def test_rollback_agrees(self):
         """hle_applet.c's own hook has hle_rb_core.c's addresses and numbers; and a relay room's match, known as a networked one
         only by rollback, switches them off before its wait for the other game."""
-        rb = (ROOT / 'engine' / 'hle_rb_core.c').read_text(encoding='utf-8')
+        rb = (ROOT / 'engine' / 'rollback/hle_rb_core.c').read_text(encoding='utf-8')
         applet = (ROOT / 'engine' / 'sdk/hle_applet.c').read_text(encoding='utf-8')
         for ours, theirs in (('MODES_MELEE_INFO', 'MELEE_INFO'), ('MODES_SET_UP_CALLER', 'MATCH_SETUP_CALLER')):
             at = [re.search(r'#define ' + n + r' (\w+)', t).group(1) for n, t in ((ours, applet), (theirs, rb))]

@@ -1,6 +1,6 @@
-/* The game's Online mode (engine/hle_online.c): NEX's stream sockets.
+/* The game's Online mode (engine/net/lobby/hle_online.c): NEX's stream sockets.
  *
- * The virtual LAN of engine/net.h carries datagrams. NEX connects to its game server with TCP; a
+ * The virtual LAN of engine/net/net.h carries datagrams. NEX connects to its game server with TCP; a
  * stream socket the game connects to the online server (10.13.0.1) is carried by a real TCP
  * connection to the lobby. hle_net.c hands every stream socket's calls here (errors are the
  * guest's errno values: 0 or a positive E...). */

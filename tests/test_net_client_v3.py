@@ -1,4 +1,4 @@
-"""The game's netplay client (engine/net_relay.c) in protocol SN versions 2 and 3, through
+"""The game's netplay client (engine/net/net_relay.c) in protocol SN versions 2 and 3, through
 tools/dev/netv3test.c (the client with no game around it, driven line by line), against the real
 lobby (the lobby server, on 127.0.0.1 with free ports: tests/netproto.py), the lobby as it was before version 3, a
 private room's relay in another netv3test, and a fake lobby that checks every byte: without
@@ -48,8 +48,8 @@ else:
 
 SIM = int(re.search(r'#define SIM_VERSION (\d+)u', (ROOT / 'engine' / 'core/sim_version.h').read_text()).group(1))
 V2_TAIL = b'WS' + struct.pack('>I', SIM) + b'\0'   # (a JOIN of version 2's end: this game's simulation version, a mod set of none)
-CLIENT_LEVEL = int(re.search(r'(?m)^#define NET_CLIENT_LEVEL (\d+)', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'engine', 'net.h')).read()).group(1))
-CV = b'CV' + struct.pack('>H', CLIENT_LEVEL)   # (every JOIN's last block: the online level, engine/net.h NET_CLIENT_LEVEL; lobbies before it ignore it)
+CLIENT_LEVEL = int(re.search(r'(?m)^#define NET_CLIENT_LEVEL (\d+)', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'engine', 'net/net.h')).read()).group(1))
+CV = b'CV' + struct.pack('>H', CLIENT_LEVEL)   # (every JOIN's last block: the online level, engine/net/net.h NET_CLIENT_LEVEL; lobbies before it ignore it)
 LDN = R.LDN_PORT
 GAME = 12345
 BCAST = R.BROADCASTS[0]

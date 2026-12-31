@@ -45,7 +45,7 @@ class FiberStackTests(unittest.TestCase):
             self.assertEqual((r.returncode, r.stdout.strip()), (0, 'ok'), r.stdout + r.stderr[-3000:])
 
     def test_asked_for_at_every_safe_point_outside_a_fight(self):
-        core = (ROOT / 'engine' / 'hle_rb_core.c').read_text(encoding='utf-8')
+        core = (ROOT / 'engine' / 'rollback/hle_rb_core.c').read_text(encoding='utf-8')
         at = core.index('static void safe_point(Cpu *c, uintptr_t sp) {')
         outside = core[at:core.index('\n        return;\n', at)]   # (the part of a safe point with no fight on)
         self.assertIn('fiber_rb_sweep(64);', outside)
@@ -53,7 +53,7 @@ class FiberStackTests(unittest.TestCase):
         self.assertEqual(core.count('fiber_rb_sweep(64);'), 1, 'never in a fight')
 
     def test_in_a_fight_never_in_a_rollback(self):
-        core = (ROOT / 'engine' / 'hle_rb_core.c').read_text(encoding='utf-8')
+        core = (ROOT / 'engine' / 'rollback/hle_rb_core.c').read_text(encoding='utf-8')
         step = core[core.index('static void net_step(Cpu *c, u64 frame) {'):]
         call = step.index('fiber_rb_sweep_fight(caught_up || rbn_peek_mismatch());')
         self.assertLess(step.index('\n    if (rb_fast > 0) return;\n    if (net_mode == 2) {'), call, 'not while frames run again')

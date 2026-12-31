@@ -18,8 +18,8 @@
 #include "gfx/win32/gpu_overlay.h"
 #include "ui/gpu_menu.h"
 #include "gfx/common/display.h"
-#include "net.h"
-#include "net_ping.h"
+#include "net/net.h"
+#include "net/net_ping.h"
 
 #include "ui/ui_font.h"
 

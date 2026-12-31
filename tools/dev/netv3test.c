@@ -1,4 +1,4 @@
-/* A game's netplay client (engine/net_relay.c) with no game around it, for tests/test_net_client_v3.py:
+/* A game's netplay client (engine/net/net_relay.c) with no game around it, for tests/test_net_client_v3.py:
  * it joins the lobby or relay the environment names, as the game does (SSBU_NET_RELAY, SSBU_NET_HOST,
  * SSBU_NET_ROOM, SSBU_NET_NAME, SSBU_NET_PROTOCOL, ...: net.h), then does what each line of its input
  * says and answers it on its output. Made-up data only: the build id it says is NETV3TEST_BUILD's
@@ -29,8 +29,8 @@
  *                         the room this game joins (or hosts)
  *   quit                  ends (net_relay.c's exit handler sends LEAVE)
  * Anything else: "error". */
-#include "../../engine/net_relay.c"
-#include "../../engine/net_region.c"   /* (the server region: net_relay.c asks it for the official lobby) */
+#include "../../engine/net/net_relay.c"
+#include "../../engine/net/lobby/net_region.c"   /* (the server region: net_relay.c asks it for the official lobby) */
 
 #ifdef _WIN32
 #pragma comment(lib, "ws2_32.lib")

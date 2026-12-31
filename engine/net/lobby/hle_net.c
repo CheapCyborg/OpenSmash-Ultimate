@@ -1,7 +1,7 @@
 /* The game's network, natively: nn::nifm (is there a network, which address is mine),
  * nn::ldn (local wireless: networks hosted, found and joined over the virtual LAN - what the
  * game's Local Wireless rooms run on) and nn::socket, the BSD socket API, here a small UDP
- * stack on the virtual LAN of engine/net.h.
+ * stack on the virtual LAN of engine/net/net.h.
  *
  * Without netplay configured the network is unavailable, as on a console that is offline.
  *
@@ -16,9 +16,9 @@
 #include <string.h>
 
 #include "core/host.h"
-#include "net.h"
+#include "net/net.h"
 #include "net_discord.h"
-#include "online.h"
+#include "net/online.h"
 #include "input/input_seq.h"
 
 #define R_UNAVAILABLE RESULT(124, 300)
@@ -837,7 +837,7 @@ static VSock *sock_of(i32 fd) {
     return &socks[fd - FD_BASE];
 }
 
-/* Stream sockets are the Online mode's (engine/hle_online.c: NEX's TCP to the game server).
+/* Stream sockets are the Online mode's (engine/net/lobby/hle_online.c: NEX's TCP to the game server).
  * (It wakes poll() and blocking calls through net_wake: the lock first, so a waiter is either
  * still looking - and sees the change - or already asleep.) */
 static int is_stream(i32 fd) {

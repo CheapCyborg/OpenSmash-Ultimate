@@ -7,7 +7,7 @@
 #include "core/host.h"
 #include "gfx/common/gpu_backend.h"
 #include "core/frame_hooks.h"
-#include "net.h"
+#include "net/net.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

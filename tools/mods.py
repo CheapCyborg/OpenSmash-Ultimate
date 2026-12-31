@@ -2494,7 +2494,7 @@ def hdr_mode(state):
 
 
 def online_mods(tree, state, on):
-    """The mods the game plays with, for applied.json (the online mod set, engine/net_relay.c): HDR's in HDR mode."""
+    """The mods the game plays with, for applied.json (the online mod set, engine/net/net_relay.c): HDR's in HDR mode."""
     return list(hdr_seen(tree)) if hdr_mode(state) else on
 
 

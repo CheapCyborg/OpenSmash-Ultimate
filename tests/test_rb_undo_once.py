@@ -1,4 +1,4 @@
-"""engine/hle_rb_state.c, a load of a state some saves back (SSBU_RB_UNDO_ONCE): each page written once with the oldest record's
+"""engine/rollback/hle_rb_state.c, a load of a state some saves back (SSBU_RB_UNDO_ONCE): each page written once with the oldest record's
 bytes, only where they differ, against the records put back one after another. The code itself, taken from the source and run on
 made-up memory (no game files), many random sets of records of 1 to 6 states.
 

@@ -18,8 +18,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "../../engine/net_nex.h"
-#include "../../engine/net_nex_int.h"
+#include "../../engine/net/nex/net_nex.h"
+#include "../../engine/net/nex/net_nex_int.h"
 
 static uint8_t seed[64];
 static size_t seed_n;

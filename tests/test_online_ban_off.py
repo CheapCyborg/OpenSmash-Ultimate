@@ -69,7 +69,7 @@ class OnlineBanOff(unittest.TestCase):
         self.assertIn('rt_call(c, PENALTY_ADD);', test)
         self.assertIn('f_7101705be0_orig(c);', test)
         self.assertIn('rt_call(c, 0x7101705be0ull);', test)
-        core = src('hle_rb_core.c')
+        core = src('rollback/hle_rb_core.c')
         self.assertIn('if (net_mode == 2 && !S.in_fight) { void online_penalty_test(Cpu *c); online_penalty_test(c); }', core)
 
 

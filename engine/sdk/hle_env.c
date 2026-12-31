@@ -11,7 +11,7 @@
 #include <time.h>
 
 #include "core/host.h"
-#include "net.h"
+#include "net/net.h"
 #include "gfx/common/display.h"      /* (display_ini_path) */
 #include "fight_test.h"   /* (FIXED_TIME) */
 #include "core/language.h"
@@ -300,7 +300,7 @@ HLE(_ZN2nn7account17GetLastOpenedUserEPNS0_3UidE) { st64(c->x[0], USER[0]); st64
 HLE(_ZN2nn7account9CloseUserERKNS0_10UserHandleE) { (void)c; }
 HLE(_ZN2nn7account34IsUserRegistrationRequestPermittedEPb) { st8(c->x[0], 0); c->x[0] = 0; }
 HLE(_ZN2nn7account16LoadProfileImageEPmPvmRKNS0_3UidE) { st64(c->x[0], 0); c->x[0] = R_UNAVAILABLE; }
-/* The network service account, for the game's Online mode (engine/hle_online.c): with netplay
+/* The network service account, for the game's Online mode (engine/net/lobby/hle_online.c): with netplay
  * configured the user has one, named by the netplay id, and its id token - which only the NEX
  * server of tools/nex reads - carries that id and the player's name. Offline there is none. */
 static u64 nsa_id(void) { u64 id = USER[0] ^ USER[1]; return id ? id : 1; }

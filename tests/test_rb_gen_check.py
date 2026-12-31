@@ -1,6 +1,6 @@
-"""The two random generators the games tell each other of for the log alone (engine/hle_rb_core.c, between its GEN_CHECK
+"""The two random generators the games tell each other of for the log alone (engine/rollback/hle_rb_core.c, between its GEN_CHECK
 markers): the global one and script generator 1, which no hash the games compare holds. The code between the markers is built
-alone with clang against the real messages (engine/hle_rb_net.c), and plays this game against a made up other one: alike,
+alone with clang against the real messages (engine/rollback/hle_rb_net.c), and plays this game against a made up other one: alike,
 nothing is said but the count; one draw more there, the first frame apart is told once, for that generator only; and in no
 case is a DESYNC counted. No game."""
 import os
@@ -20,7 +20,7 @@ SOURCE = r'''
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "hle_rb_net.h"
+#include "rollback/hle_rb_net.h"
 typedef unsigned char u8; typedef uint32_t u32; typedef uint64_t u64;
 #define GLOBAL_GEN 0x71052391c0ull
 #define SCRIPT 0x5000ull
@@ -67,7 +67,7 @@ int main(int argc, char **argv) {
 
 
 def block():
-    core = (ROOT / 'engine' / 'hle_rb_core.c').read_text(encoding='utf-8')
+    core = (ROOT / 'engine' / 'rollback/hle_rb_core.c').read_text(encoding='utf-8')
     a = core.index('/* GEN_CHECK begin */')
     return core[a:core.index('/* GEN_CHECK end */', a)]
 
@@ -77,7 +77,7 @@ class GenCheck(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory(prefix='rbgencheck ')
-        src, net = os.path.join(cls.tmp.name, 'gencheck.c'), str(ROOT / 'engine' / 'hle_rb_net.c')
+        src, net = os.path.join(cls.tmp.name, 'gencheck.c'), str(ROOT / 'engine' / 'rollback/hle_rb_net.c')
         Path(src).write_text(SOURCE.replace('@@GEN_CHECK@@', block()), encoding='utf-8')
         cls.exe = os.path.join(cls.tmp.name, 'gencheck.exe' if os.name == 'nt' else 'gencheck')
         if os.name == 'nt':
@@ -125,7 +125,7 @@ class GenCheck(unittest.TestCase):
 class GenWiring(unittest.TestCase):
     def test_not_in_the_hash(self):
         """What is compared for a DESYNC still leaves generator 1 out: it is told, not judged."""
-        core = (ROOT / 'engine' / 'hle_rb_core.c').read_text(encoding='utf-8')
+        core = (ROOT / 'engine' / 'rollback/hle_rb_core.c').read_text(encoding='utf-8')
         self.assertIn('for (int q = 0; q < 9 && rb; q++) if (q != 1) {', core)
         self.assertNotRegex(block(), r'net_desyncs\s*(\+\+|\+=|=)|resync')
 

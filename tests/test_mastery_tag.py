@@ -65,7 +65,7 @@ class TagWrap(unittest.TestCase):
         self.assertIn("on = !(e && *e == '0');", on, 'on by default, 0 the game\'s own numbers')
 
     def test_match_hooks(self):
-        core = src('hle_rb_core.c')
+        core = src('rollback/hle_rb_core.c')
         self.assertIn('if (online_match) mastery_tag_match_start();', core)
         self.assertIn('mastery_tag_match_over(&m);', body(core, 'static void online_report_match(void) {'))
         self.assertIn('mastery_tag_match_over(&m);', src('hle_online_delay.c'))

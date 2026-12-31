@@ -1,4 +1,4 @@
-"""The ping overlay (engine/net_ping.h; drawn by engine/gfx/win32/gpu_overlay.c, measured by engine/hle_rb_core.c): the ping
+"""The ping overlay (engine/net/net_ping.h; drawn by engine/gfx/win32/gpu_overlay.c, measured by engine/rollback/hle_rb_core.c): the ping
 shown is the median of the last 5 windows of round trips (each window's least), "--" once nothing has come for 3 s;
 the colours, bars and text; where a 2-player fight's item goes; the switch (SSBU_NET_PING, display.ini net_ping) and
 the launchers' row for it. The header is built alone with clang (clang-cl on Windows); the rest is read as text."""
@@ -22,7 +22,7 @@ else:
 
 SOURCE = r'''#include <stdio.h>
 #include <string.h>
-#include "net_ping.h"
+#include "net/net_ping.h"
 #define CHECK(x) do { if (!(x)) { printf("failed: %s (line %d)\n", #x, __LINE__); return 1; } } while (0)
 int main(void) {
     NetPingHist h; char t[16];
@@ -128,21 +128,21 @@ class NetPingWiring(unittest.TestCase):
 
     def test_one_place_in_a_match(self):
         """From a rollback match's set-up to some seconds after its end the room's list stays away; the icon has room for 3 digits."""
-        ovl, core = read('engine/gfx/win32/gpu_overlay.c'), read('engine/hle_rb_core.c')
+        ovl, core = read('engine/gfx/win32/gpu_overlay.c'), read('engine/rollback/hle_rb_core.c')
         self.assertLess(ovl.index('if (ping_match(t) && ping_steady()) return 0;'), ovl.index('return badge_n > 0 && !game_fight_on();'))
-        self.assertIn('#define NET_PING_DIGITS 3 ', read('engine/net_ping.h'))
+        self.assertIn('#define NET_PING_DIGITS 3 ', read('engine/net/net_ping.h'))
         self.assertIn('net_ping_width(h, ping_steady() ? NET_PING_DIGITS : fp.tlen[i], fp.dlen)', ovl)
         self.assertIn('int rb_net_match_on(void) { return 0; }', core)   # (no rollback: none)
         self.assertRegex(core, r'net_armed = c->x\[30\] == MATCH_SETUP_CALLER; net_armed_at = S\.fights;')
 
     def test_measured_and_shown_only(self):
         """The rollback side feeds the overlay and its view, and the HELLO says how the delay was chosen."""
-        core = read('engine/hle_rb_core.c')
+        core = read('engine/rollback/hle_rb_core.c')
         self.assertEqual(core.count('net_ping_sample(&ping_hist[p], now_ms(), rtt);'), 2)
         self.assertIn('int rb_net_ping_view(NetPingView *v) { memset(v, 0, sizeof *v); return 0; }', core)   # (no rollback: none)
         self.assertIn('h.delay_how = net_delay_how;', core)
         self.assertIn('net_delay_how = h.delay_how;', core)
-        net = read('engine/hle_rb_net.c')
+        net = read('engine/rollback/hle_rb_net.c')
         self.assertIn('b[7] = (uint8_t)(h->delay_how == 1 || h->delay_how == 2 ? h->delay_how : 0);', net)
 
     def test_launchers(self):

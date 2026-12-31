@@ -12,7 +12,7 @@
  * The gatherings (matchmake sessions) and the players this server does not hold a connection of live behind NexStore,
  * so that phase 2 part B can keep them in EOS Lobbies; nex_store_local() keeps them in this process.
  *
- * Nothing here locks: the caller serializes every call on one NexServer (engine/hle_online.c holds a lock). The
+ * Nothing here locks: the caller serializes every call on one NexServer (engine/net/lobby/hle_online.c holds a lock). The
  * store's and the io's callbacks must not call back into the server (part B queues what it learns and hands it over
  * with nex_server_remote_call outside them). */
 #pragma once

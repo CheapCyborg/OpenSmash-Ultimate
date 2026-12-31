@@ -1,4 +1,4 @@
-"""Who plays an Online match, and with whom (engine/hle_rb_match.h; tools/dev/rbmatchtest.c, no game): the match's own table
+"""Who plays an Online match, and with whom (engine/rollback/hle_rb_match.h; tools/dev/rbmatchtest.c, no game): the match's own table
 says how many, the addresses only who. A one-on-one within 30 s of another match counted that one's players too and was left
 to the game's own netcode (0.6.4-rc.5, rows 4817 and 5072 of the testers' data)."""
 import shutil
@@ -22,7 +22,7 @@ class Match(unittest.TestCase):
 
     def test_the_reason_reaches_the_data(self):
         read = lambda *p: ROOT.joinpath(*p).read_text(encoding='utf-8')
-        core = read('engine', 'hle_rb_core.c')
+        core = read('engine', 'rollback/hle_rb_core.c')
         self.assertIn('perf_fight_left(rbm_word(online_up.why), online_up.players, online_up.n);', core)
         for field in ('rb_left', 'rb_players', 'rb_seen'):
             self.assertIn(f'\\"{field}\\"', read('engine', 'debug_perf_session.c'))

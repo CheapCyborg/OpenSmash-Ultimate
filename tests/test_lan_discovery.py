@@ -1,4 +1,4 @@
-"""LAN discovery (engine/net_relay.c "LAN discovery"): a game hosting a private room announces it
+"""LAN discovery (engine/net/net_relay.c "LAN discovery"): a game hosting a private room announces it
 on the local network, and a game whose relay is "lan" (SSBU_NET_RELAY=lan, online_server.txt "lan")
 finds it and joins it with no address or room code, through tools/dev/netv3test.c (the game's netplay
 client with no game around it) as tests/test_net_client_v3.py drives it. The host's relay listens on

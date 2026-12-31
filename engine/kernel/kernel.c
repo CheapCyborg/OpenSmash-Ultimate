@@ -23,7 +23,7 @@
 #include "kernel/kernel_watch.h"   /* (the write watch shared with the rollback ring) */
 #include "fight_test.h"   /* (SSBU_FIXED_SEED) */
 #include "core/sleep.h"   /* (svcSleepThread) */
-#include "rb_dcdefer.h"   /* (SSBU_RB_DCDEFER's page bits) */
+#include "rollback/rb_dcdefer.h"   /* (SSBU_RB_DCDEFER's page bits) */
 
 #ifdef __linux__
 #include <sys/resource.h>   /* (RLIMIT_NICE: see "priorities and cores") */

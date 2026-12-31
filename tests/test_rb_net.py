@@ -1,4 +1,4 @@
-"""Rollback netplay's netcode and link (engine/hle_rb_net.c, engine/hle_rb_link.c; SSBU_RB, docs/TECHNICAL.md)
+"""Rollback netplay's netcode and link (engine/rollback/hle_rb_net.c, engine/rollback/hle_rb_link.c; SSBU_RB, docs/TECHNICAL.md)
 through tools/dev/rbnettest.c and tools/dev/rblinktest.c, with no game. rbnettest: two to four made-up
 peers run a toy fight over a link that drops, delays and reorders messages, each rolling back on its
 wrong guesses; it passes when every peer's confirmed states agree frame by frame and equal a run with
@@ -10,8 +10,8 @@ a game following the other to another port, strangers dropped, the host with sev
 Built with clang-cl on Windows (as tests/test_kernel_waits.py builds waittest.c), rbnettest with clang
 elsewhere; skipped without one. Both from Piaka11's WindowSmash PR #103 (GPL-3.0).
 The wire format itself is pinned against the exact bytes in WireFormatTests (tools/dev/rbwiretest.c).
-R7, the link through the netplay relay (engine/hle_rb_relay.c, SSBU_RB_NET=relay) through
-tools/dev/rbrelaytest.c (Windows): two of them, each the game's netplay client (engine/net_relay.c)
+R7, the link through the netplay relay (engine/rollback/hle_rb_relay.c, SSBU_RB_NET=relay) through
+tools/dev/rbrelaytest.c (Windows): two of them, each the game's netplay client (engine/net/net_relay.c)
 with the rollback link on it, trade real HELLO and PADS messages on loopback - in a private room
 (one hosting its relay), in the lobby (the lobby server: tests/netproto.py) in one Local Wireless room, straight once
 punched and through the lobby with direct packets blocked (SSBU_NET_TEST_BLOCK), and in the lobby
@@ -57,7 +57,7 @@ class NetcodeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.dir = tempfile.mkdtemp(prefix='rbnettest ')
-        cls.exe = build(cls.dir, 'rbnettest', ['tools/dev/rbnettest.c', 'engine/hle_rb_net.c'])
+        cls.exe = build(cls.dir, 'rbnettest', ['tools/dev/rbnettest.c', 'engine/rollback/hle_rb_net.c'])
 
     @classmethod
     def tearDownClass(cls):
@@ -106,7 +106,7 @@ class NetcodeTests(unittest.TestCase):
 GONE_BEFORE_FIRST_PAD = r"""
 #include <stdio.h>
 #include <string.h>
-#include "hle_rb_net.h"
+#include "rollback/hle_rb_net.h"
 /* A player gone before its first pad (its game never started the fight): the cutoff is 0. It was taken
  * as 1, and frame 1's pad, which never comes, was waited for without end (a freeze report: the joiner at logic
  * frame 7, "player 1 is gone ... after logic frame 1" over and over). Prints what the game may do then. */
@@ -147,10 +147,10 @@ class GoneBeforeFirstPadTests(unittest.TestCase):
             if os.name == 'nt':
                 exe = os.path.join(folder, 'gone.exe')
                 cmd = [cc.CLANG, '/nologo', '/O2', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', str(ROOT / 'engine'), src,
-                       str(ROOT / 'engine/hle_rb_net.c'), '/Fe' + exe, '/Fo' + folder + os.sep, '/link', *cc.LINK_OPTIONS]
+                       str(ROOT / 'engine/rollback/hle_rb_net.c'), '/Fe' + exe, '/Fo' + folder + os.sep, '/link', *cc.LINK_OPTIONS]
             else:
                 exe = os.path.join(folder, 'gone')
-                cmd = ['clang', '-O2', '-w', '-I', str(ROOT / 'engine'), src, str(ROOT / 'engine/hle_rb_net.c'), '-o', exe]
+                cmd = ['clang', '-O2', '-w', '-I', str(ROOT / 'engine'), src, str(ROOT / 'engine/rollback/hle_rb_net.c'), '-o', exe]
             r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             out = subprocess.run([exe], capture_output=True, text=True, timeout=60).stdout.splitlines()
@@ -171,7 +171,7 @@ class WireFormatTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.dir = tempfile.mkdtemp(prefix='rbwiretest ')
-        cls.exe = build(cls.dir, 'rbwiretest', ['tools/dev/rbwiretest.c', 'engine/hle_rb_net.c'])
+        cls.exe = build(cls.dir, 'rbwiretest', ['tools/dev/rbwiretest.c', 'engine/rollback/hle_rb_net.c'])
 
     @classmethod
     def tearDownClass(cls):
@@ -187,7 +187,7 @@ class WireFormatTests(unittest.TestCase):
 class LinkTests(unittest.TestCase):
     def test_loopback(self):
         with tempfile.TemporaryDirectory(prefix='rblinktest ') as folder:
-            exe = build(folder, 'rblinktest', ['tools/dev/rblinktest.c', 'engine/hle_rb_link.c'],
+            exe = build(folder, 'rblinktest', ['tools/dev/rblinktest.c', 'engine/rollback/hle_rb_link.c'],
                         ['ws2_32.lib', 'ole32.lib', 'oleaut32.lib'])
             env = {**os.environ, 'SSBU_RB_BIND': '127.0.0.1'}
             env.pop('SSBU_RB_UPNP', None)   # (the router left alone)
@@ -203,7 +203,7 @@ class RelayLinkTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.dir = tempfile.mkdtemp(prefix='rbrelaytest ')
-        srcs = [str(ROOT / s) for s in ('tools/dev/rbrelaytest.c', 'engine/hle_rb_relay.c', 'engine/hle_rb_link.c', 'engine/hle_rb_net.c')]
+        srcs = [str(ROOT / s) for s in ('tools/dev/rbrelaytest.c', 'engine/rollback/hle_rb_relay.c', 'engine/rollback/hle_rb_link.c', 'engine/rollback/hle_rb_net.c')]
         cls.exe = os.path.join(cls.dir, 'rbrelaytest.exe')
         cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, *srcs, '/Fe' + cls.exe, '/Fo' + cls.dir + os.sep, '/link', *cc.LINK_OPTIONS]
         r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)

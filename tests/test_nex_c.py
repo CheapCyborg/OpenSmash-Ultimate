@@ -37,7 +37,7 @@ HAVE_CLANG = os.name == 'nt' and (os.path.exists(cc.CLANG) or shutil.which(cc.CL
 SEED = b'opensmash-nex-c'
 DATETIME = (2026 << 26) | (11 << 22) | (11 << 17) | (12 << 12) | (34 << 6) | 56
 ROUND_BASE = 0x6900000000000
-SOURCES = ['tools/dev/nextest.c', 'engine/net_nex_core.c', 'engine/net_nex_match.c', 'engine/net_nex_ranked.c']
+SOURCES = ['tools/dev/nextest.c', 'engine/net/nex/net_nex_core.c', 'engine/net/nex/net_nex_match.c', 'engine/net_nex_ranked.c']
 EXE = None
 
 
@@ -56,7 +56,7 @@ def build():
 
 
 def pid_of(key):
-    """engine/net_nex_core.c's nex_pid_of."""
+    """engine/net/nex/net_nex_core.c's nex_pid_of."""
     h = 0xcbf29ce484222325
     for b in key.encode():
         h = ((h ^ b) * 0x100000001b3) & 0xFFFFFFFFFFFFFFFF
@@ -501,7 +501,7 @@ class Wiring(unittest.TestCase):
         return (ROOT / 'engine' / name).read_text(encoding='utf-8')
 
     def test_streams_and_datagrams(self):
-        online, net = self.src('hle_online.c'), self.src('hle_net.c')
+        online, net = self.src('net/lobby/hle_online.c'), self.src('net/lobby/hle_net.c')
         self.assertNotIn('net_eos', online, 'no Epic Online Services (0.5.0): the server is in the game with SSBU_NEX_LOCAL alone')
         self.assertIn('const char *v = getenv("SSBU_NEX_LOCAL");', online)
         self.assertIn('int ok = ns && nex_stream_bytes(ns, vip, vport, dport, (const u8 *)p, left);', online,
@@ -512,7 +512,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('!online_nex_datagram(me, sport, dst, dport, data, (u32)len)', net)
 
     def test_rollback_rewind_kept(self):
-        online = self.src('hle_online.c')
+        online = self.src('net/lobby/hle_online.c')
         self.assertIn('if (rb_keep) { hist_put(&st->hist, st->taken, st->buf, n); st->taken += n; }', online)
         self.assertIn('if (st->shist && (u8)*p == st->shist[st->resend % HIST]) { p++; left--; st->resend++;', online)
         self.assertIn('if (st->local) { p = data; left = len; }', online,

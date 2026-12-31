@@ -1962,7 +1962,7 @@ def link(dirs, exe, rt_dir=None, steps=None):
                 failures.extend(cc.compile_each(group, workers, compiled=lambda job, _level: record.compiled(job[1], keys[job[1]]),
                                                 flags=None if flags is None else list(flags), steps=steps))
     def say_clang():
-        # which clang made the library's objects, for a desync's report (engine/hle_rb_core.c game_code_made): every player's
+        # which clang made the library's objects, for a desync's report (engine/rollback/hle_rb_core.c game_code_made): every player's
         # PC compiles the game with its own, and until now only the objects' keys knew which
         try:
             with open(os.path.join(os.path.dirname(os.path.abspath(game_lib)), "clang.txt"), "w", encoding="utf-8", newline="\n") as f:

@@ -39,7 +39,7 @@
 #include "core/host.h"
 #include "core/cpu_count.h"
 #include "gfx/common/gpu.h"
-#include "hle_rb_movie.h"
+#include "rollback/hle_rb_movie.h"
 
 extern int rb_log;   /* (hle_rb_core.c) */
 
@@ -1203,7 +1203,7 @@ static u64 sm_page_hash(const u8 *p) {   /* (xxh3's accumulate and scramble over
 typedef struct CopyJob { u8 *d1; const u8 *s1; u8 *d2; const u8 *s2; u32 slot; u8 *same; int cmp_only; u32 hx; u8 hdir; u64 hpage; u8 put; u32 mk; u16 part; } CopyJob;   /* part: the blocks at d1 (a save: s1's, one after another), or with put at s1, of which mk are written; 0: whole pages */
 /* same: compared first (the state map's steady pages): 1 written there if d2 already was s2 */
 #ifdef SSBU_STORE_MARKS
-#include "hle_rb_marks.h"
+#include "rollback/hle_rb_marks.h"
 #else
 enum { mk_on = 0 };
 #endif
@@ -2742,7 +2742,7 @@ static void mem_changes_clear(void) {
 
 static u64 undo_entries(int age);
 /* What a load puts back besides guest memory and the threads' stacks. With store marks a copy thread can do it beside the memory
- * (SSBU_RB_LOAD_HOST; 0: after it, as before). The idea is AlephZeroChill's, from osu-dragoon (engine/hle_rb_state.c HostLoad, GPL-3.0).
+ * (SSBU_RB_LOAD_HOST; 0: after it, as before). The idea is AlephZeroChill's, from osu-dragoon (engine/rollback/hle_rb_state.c HostLoad, GPL-3.0).
  * Only when no page came or went since the state (what gives pages back asks the kernel's map of now) and when the GPU's queue is done:
  * its thread signals the kernel's events, and what it signals for the frame before must not reach the state put back. */
 typedef struct HostLoad { const struct Slot *s; const u64 *live; u32 nlive, skipped; double t[3]; } HostLoad;   /* t: the kernel, files and map, fibers (ms) */
@@ -2750,7 +2750,7 @@ static void host_load(HostLoad *h);
 static HostLoad *ld_host_of;
 static int ld_host;   /* (this load's) 1: a copy thread may do it; 2: one does */
 #ifdef SSBU_STORE_MARKS
-#include "hle_rb_walk.h"
+#include "rollback/hle_rb_walk.h"
 #endif
 /* Brings memory and the shadow together: to_shadow (a save) copies memory into the shadow, else (a
  * load) the shadow into memory. The write watches then start again from here. */
@@ -4085,7 +4085,7 @@ static void gdef_settle(void) {
     }
 }
 #ifdef SSBU_STORE_MARKS
-#include "hle_rb_look.h"
+#include "rollback/hle_rb_look.h"
 #endif
 /* ---- THE COPY GIVEN BACK ONCE AN ONLINE MATCH IS OVER ---- (SSBU_RB_SHADOW_DROP, on unless 0: as before)
  * The states go at the match's end (rb_ring_drop), but the copy of memory they were built on stayed, for the next match to

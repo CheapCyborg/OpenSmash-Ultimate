@@ -3,7 +3,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <math.h>
 
-#include "net_nex_int.h"
+#include "net/nex/net_nex_int.h"
 
 #define K 32.0
 #define DEFAULT_RATING 1500

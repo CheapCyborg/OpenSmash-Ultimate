@@ -26,7 +26,7 @@
  * stayed after the load that took its frame back: start_at was -1 on that PC alone, and there the movie never ended by the rule. */
 #include "core/host.h"
 #include "core/frame_hooks.h"
-#include "hle_rb_movie.h"
+#include "rollback/hle_rb_movie.h"
 #include <stdio.h>
 #include <stdlib.h>
 

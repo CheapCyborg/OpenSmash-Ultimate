@@ -1,4 +1,4 @@
-"""The opponent-quit notice (engine/core/quit_notice.h's rules and hle_rb_core.c's QUIT_NOTICE_062 / QUIT_NOTICE_063 blocks; engine/hle_rb_core.c quit_watch): after a 1-on-1 rollback
+"""The opponent-quit notice (engine/core/quit_notice.h's rules and hle_rb_core.c's QUIT_NOTICE_062 / QUIT_NOTICE_063 blocks; engine/rollback/hle_rb_core.c quit_watch): after a 1-on-1 rollback
 fight that ended normally, the other game silent for a few seconds, its silence begun at or soon after the end, gets a
 message; a game gone before the end, or still heard after the window, gets none. SSBU_QUIT_NOTICE=0 arms nothing. The
 header is built alone with clang (clang-cl on Windows), with the 0.6.2 rules taken from hle_rb_core.c (kept out of the
@@ -184,14 +184,14 @@ def read(rel):
 
 def block_062():
     """hle_rb_core.c's 0.6.2 rules (armed_for, LATE_GN, room_end_drop), between its QUIT_NOTICE_062 markers."""
-    core = read('engine/hle_rb_core.c')
+    core = read('engine/rollback/hle_rb_core.c')
     a = core.index('/* QUIT_NOTICE_062 begin')
     return core[a:core.index('/* QUIT_NOTICE_062 end */', a)]
 
 
 def block_063():
     """hle_rb_core.c's 0.6.3 rule (qp_end: SSBU_RB_QP_END_DROP), between its QUIT_NOTICE_063 markers."""
-    core = read('engine/hle_rb_core.c')
+    core = read('engine/rollback/hle_rb_core.c')
     a = core.index('/* QUIT_NOTICE_063 begin')
     return core[a:core.index('/* QUIT_NOTICE_063 end */', a)]
 
@@ -221,7 +221,7 @@ class QuitNoticeWiring(unittest.TestCase):
 
     def test_062_rules_after_the_header(self):
         """(0.6.2) The 0.6.2 rules sit in hle_rb_core.c right after the header (none of them in it: no runtime header changed)."""
-        core = read('engine/hle_rb_core.c')
+        core = read('engine/rollback/hle_rb_core.c')
         self.assertLess(core.index('#include "core/quit_notice.h"'), core.index('/* QUIT_NOTICE_062 begin'))
         b = block_062()
         for name in ('static int quit_notice_armed_for(', '#define QUIT_NOTICE_LATE_GN_MS', 'static int quit_notice_room_end_drop('):
@@ -230,7 +230,7 @@ class QuitNoticeWiring(unittest.TestCase):
 
     def test_error_hook_narrow(self):
         """SSBU_QUIT_NOERR: the error queue hook drops only calls from the fight netcode's end, after the notice; else the original."""
-        core = read('engine/hle_rb_core.c')
+        core = read('engine/rollback/hle_rb_core.c')
         hook = core[core.index('static void quit_errq_hook(Cpu *c) {'):]
         hook = hook[:hook.index('\n}\n')]
         self.assertIn('(lr >= QUIT_FIGHT_END_LO && lr < QUIT_FIGHT_END_HI) || lr == QUIT_STATION_GONE_1', hook)
@@ -241,7 +241,7 @@ class QuitNoticeWiring(unittest.TestCase):
 
     def test_held_error_back_on_the_game_thread(self):
         """The hold: a held error goes back to the game's queue from the frame end (the game's thread), on a copy of its context."""
-        core = read('engine/hle_rb_core.c')
+        core = read('engine/rollback/hle_rb_core.c')
         fe = core[core.index('static void frame_end_after(Cpu *c, const u64 args[8], void *ctx) {'):]
         fe = fe[:fe.index('\n}\n')]
         self.assertIn('quit_held_tick(c);', fe)
@@ -255,18 +255,18 @@ class QuitNoticeWiring(unittest.TestCase):
         self.assertIn('#define QUIT_ERRQ 0x710167ebf0ull', core)
         inst = core[core.index('static void quit_errq_install(void) {'):]
         self.assertLess(inst.index('getenv("SSBU_QUIT_NOERR")'), inst.index('rt_hook_function(QUIT_ERRQ'))
-        self.assertIn('double net_link_heard_ms(void);', read('engine/net.h'))
+        self.assertIn('double net_link_heard_ms(void);', read('engine/net/net.h'))
 
     def test_switch_first(self):
         """SSBU_QUIT_NOTICE=0: the arm returns before any watch (only the test switch comes before it)."""
-        core = read('engine/hle_rb_core.c')
+        core = read('engine/rollback/hle_rb_core.c')
         body = core[core.index('static void quit_watch_arm(void) {'):]
         body = body[:body.index('\n}\n')]
         self.assertLess(body.index('getenv("SSBU_QUIT_NOTICE")'), body.index('CreateThread(NULL, 0, quit_watch,'))
         self.assertIn("if (e && *e == '0') return;", body)
 
     def test_armed_at_the_fight_end_and_ended_with_the_results(self):
-        core = read('engine/hle_rb_core.c')
+        core = read('engine/rollback/hle_rb_core.c')
         restore = core[core.index('static void online_restore(void) {'):]
         self.assertTrue(restore.split('\n')[2].strip() == 'quit_watch_arm();', restore[:200])
         forget = core[core.index('static void online_forget(const char *why) {'):]
@@ -276,7 +276,7 @@ class QuitNoticeWiring(unittest.TestCase):
     def test_rooms_not_watched(self):
         """(0.6.2) No watch in a Battle Arena or a Local Wireless room (both games fall silent after every normal end); a
         Battle Arena 1-on-1's end noted for its session-end error; SSBU_QUIT_NOTICE_ROOMS=1 as before."""
-        core = read('engine/hle_rb_core.c')
+        core = read('engine/rollback/hle_rb_core.c')
         body = core[core.index('static void quit_watch_arm(void) {'):]
         body = body[:body.index('\n}\n')]
         self.assertIn('quit_notice_armed_for(online_hdr[0], online_lw)', body)
@@ -302,7 +302,7 @@ class QuitNoticeWiring(unittest.TestCase):
         """(0.6.3) SSBU_RB_QP_END_DROP: applied on the held error at the frame end, after 0.6.2's rule, default on (0 = off);
         armed only by the rollback end (quit_watch_arm), never by the game's own netcode's; the other game's LEFT noted
         with its frame; the rule kept out of quit_notice.h."""
-        core = read('engine/hle_rb_core.c')
+        core = read('engine/rollback/hle_rb_core.c')
         self.assertLess(core.index('/* QUIT_NOTICE_062 end */'), core.index('/* QUIT_NOTICE_063 begin'))
         self.assertIn('static int quit_notice_qp_end(', block_063())
         self.assertNotIn('quit_notice_qp_end', read('engine/core/quit_notice.h'))
@@ -331,7 +331,7 @@ class QuitNoticeWiring(unittest.TestCase):
 
     def test_record_hook_named_for_the_watchdog(self):
         """(0.6.2) The match set-up's record hook names each wait for a freeze report (watchdog_note)."""
-        core = read('engine/hle_rb_core.c')
+        core = read('engine/rollback/hle_rb_core.c')
         rb = core[core.index('static void record_before(Cpu *c, const u64 args[8], void *ctx) {'):]
         rb = rb[:rb.index('\n}\n')]
         self.assertIn('record_before_steps(c);', rb)
@@ -342,10 +342,10 @@ class QuitNoticeWiring(unittest.TestCase):
         self.assertIn("The game's thread, as the runtime names it:", wd)
 
     def test_heard_from_every_arrival(self):
-        net = read('engine/hle_net.c')
+        net = read('engine/net/lobby/hle_net.c')
         deliver = net[net.index('void vsock_deliver(u32 src_ip'):]
         self.assertEqual(deliver.split('\n')[1].strip(), 'heard_note(src_ip);')
-        self.assertIn('double net_heard_ago(u32 ip);', read('engine/net.h'))
+        self.assertIn('double net_heard_ago(u32 ip);', read('engine/net/net.h'))
         self.assertIn('void menu_toast_for(const char *text, unsigned ms)', read('engine/ui/gpu_menu.c'))
 
 

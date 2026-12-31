@@ -164,7 +164,7 @@ class LauncherDefaultsTests(unittest.TestCase):
         self.assertIn('("online_rooms_relay.txt", "", "", "on")', read(LAUNCHER / 'SettingDefaults.cs'))   # (MenuTable)
         self.assertEqual(self.table[('online_name.txt', '')], '')
         # the official lobby: one DNS name (never an address in numbers), the same in the game and in every launcher
-        net_h = read(RUNTIME / 'net.h')
+        net_h = read(RUNTIME / 'net/net.h')
         host = re.search(r'#define NET_OFFICIAL_LOBBY_HOST "([^"]+)"', net_h).group(1)
         port = re.search(r'#define NET_OFFICIAL_LOBBY_PORT (\d+)', net_h).group(1)
         self.assertIn(f'#define NET_OFFICIAL_LOBBY NET_OFFICIAL_LOBBY_HOST ":{port}"', net_h)
@@ -178,8 +178,8 @@ class LauncherDefaultsTests(unittest.TestCase):
         self.assertIn(f'PUBLIC_LOBBY = "{public}"', read(ROOT / 'tools' / 'weblauncher' / 'launcher.py'))
         self.assertIn(f'OFFICIAL_LOBBY = "{public}"', read(ROOT / 'tools' / 'weblauncher' / 'discord_account.py'))
         self.assertIn(f"$PublicLobby = '{public}'", read(ROOT / 'tools' / 'launcher.ps1'))
-        self.assertIn('static const char *public_lobby(void) { return net_region_lobby(); }', read(RUNTIME / 'net_relay.c'))
-        for name in ('ui/gpu_menu.c', 'net_discord.c', 'net_relay.c'):   # (no other lobby name is a default in the game)
+        self.assertIn('static const char *public_lobby(void) { return net_region_lobby(); }', read(RUNTIME / 'net/net_relay.c'))
+        for name in ('ui/gpu_menu.c', 'net_discord.c', 'net/net_relay.c'):   # (no other lobby name is a default in the game)
             self.assertNotRegex(read(RUNTIME / name), r'#define \w+ L?"[^"]*(duckdns|recomps\.wtf)')
         # (v0.5.0) the Avalonia launcher takes the official lobby from OpenSmash.Core.OfficialLobby too, no host of its own
         for name in ('CommunityFeed.cs', 'DiscordAccount.cs'):
@@ -190,7 +190,7 @@ class LauncherDefaultsTests(unittest.TestCase):
     def test_server_regions(self):
         """The official lobbies, one a region: the same table (id, name shown, lobby) in the game and in every launcher,
         the same files and the same rule for Auto; the first region is the official lobby's default name."""
-        net_h = read(RUNTIME / 'net.h')
+        net_h = read(RUNTIME / 'net/net.h')
         public = (re.search(r'#define NET_OFFICIAL_LOBBY_HOST "([^"]+)"', net_h).group(1) + ':' +
                   re.search(r'#define NET_OFFICIAL_LOBBY_PORT (\d+)', net_h).group(1))
         block = net_h[net_h.index('#define NET_REGION_TABLE'):net_h.index('#define NET_REGION_COUNT')]
@@ -224,7 +224,7 @@ class LauncherDefaultsTests(unittest.TestCase):
         self.assertIn(f'KeepMarginMs = {keep};', core)
         self.assertEqual(server_region.KEEP_MARGIN_MS, keep)
         self.assertEqual(self.table[('server_region.txt', '')], 'auto')
-        self.assertIn('return net_region_index(word);   /* ("auto", nothing, a word that is no region: auto) */', read(RUNTIME / 'net_region.c'))
+        self.assertIn('return net_region_index(word);   /* ("auto", nothing, a word that is no region: auto) */', read(RUNTIME / 'net/lobby/net_region.c'))
         choices = read(LAUNCHER / 'SettingDefaults.cs')
         # (the launchers' list: the regions themselves, Europe and North America East; "auto" stays the game's default in the file,
         # shown as the region it plays on - OpenSmash.Core/OnlineSettings.cs RegionShown)
@@ -235,7 +235,7 @@ class LauncherDefaultsTests(unittest.TestCase):
         self.assertIn(told, read(LAUNCHER / 'SettingCatalog.cs'))   # (both launchers' help lines)
         self.assertIn(told, read(ROOT / 'tools' / 'weblauncher' / 'ui' / 'index.html'))
         self.assertIn(told, ps1)
-        for name in ('net_region.c', 'net.h'):   # (no address in numbers)
+        for name in ('net/lobby/net_region.c', 'net/net.h'):   # (no address in numbers)
             self.assertNotRegex(read(RUNTIME / name), r'"\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}')
 
     def test_lobby_choices(self):

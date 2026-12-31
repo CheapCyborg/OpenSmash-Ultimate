@@ -62,7 +62,7 @@ class GuestReportTests(unittest.TestCase):
         handler = host[host.index('static void on_fault(int sig'):]
         end = handler[:handler.index('_exit(5)')]
         self.assertLess(end.index('print_frames('), end.index('guest_report('))   # (last: a fault in it loses nothing)
-        state = (ROOT / 'engine' / 'hle_rb_state.c').read_text(encoding='utf-8')
+        state = (ROOT / 'engine' / 'rollback/hle_rb_state.c').read_text(encoding='utf-8')
         self.assertIn('rt_crash_state_hook = crash_state;', state)
 
 

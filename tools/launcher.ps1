@@ -38,8 +38,8 @@ param([switch]$Auto, [switch]$DryRun, [switch]$NoWindow, [string]$Root)
 if (-not $Root) { $Root = Split-Path -Parent $PSScriptRoot }
 $Root = (Resolve-Path -LiteralPath $Root).Path   # (.NET's file calls want it whole)
 
-$PublicLobby = 'eu.lobby.opensmashultimate.com:39421'   # (the official lobby's DNS name: engine/net.h's NET_OFFICIAL_LOBBY)
-# The official lobbies, one a region (engine/net.h's NET_REGION_TABLE): id, the name shown, the lobby. Which one the
+$PublicLobby = 'eu.lobby.opensmashultimate.com:39421'   # (the official lobby's DNS name: engine/net/net.h's NET_OFFICIAL_LOBBY)
+# The official lobbies, one a region (engine/net/net.h's NET_REGION_TABLE): id, the name shown, the lobby. Which one the
 # game plays on is config\server_region.txt's to say ("auto", the default: the closest; or an id), set in the game's
 # own settings menu (Esc > Online > Server region) or in OpenSmash.exe. Players on another region are not listed.
 $ServerRegions = @(

@@ -52,7 +52,7 @@ void rb_shadow_note(u64 at, u64 size) { (void)at; (void)size; }
 int rb_net_fixed_clock(void) { return 0; }
 int rb_online_match_now(void) { return 0; }   /* (hle_online_delay.c) */
 int rb_net_fight_now(void) { return 0; }      /* (ipc_vi.c: low_latency's hold) */
-#include "net_ping.h"
+#include "net/net_ping.h"
 int rb_net_ping_view(NetPingView *v) { memset(v, 0, sizeof *v); return 0; }   /* (gpu_overlay.c: no online rollback fight here) */
 int rb_net_match_on(void) { return 0; }       /* (gpu_overlay.c: no rollback match here) */
 int rb_sd_hold_now(void) { return 0; }        /* (hle_online_delay.c) */
@@ -83,12 +83,12 @@ int rb_fight_counts(long long *frame, long long *rollbacks) { *frame = 0; *rollb
 #include "core/frame_hooks.h"
 #include "cpu/fp_mode.h"
 #include "kernel/kernel_watch.h"   /* (kernel_rb_switch) */
-#include "runahead.h"
+#include "rollback/runahead.h"
 #include "perf_fight.h"   /* (a pre-release's fight by fight: debug_perf_session.c) */
-#include "net_backend.h"
+#include "net/net_backend.h"
 #include "net_results.h"   /* (the lobby's count of matches played: online_report_match) */
 #include "mastery_tag.h"   /* (the results' tag shows mastery points: hle_mastery_tag.c) */
-#include "hle_rb_autodelay.h"   /* (0.6.0: the Auto input delay rule, SSBU Arena's v5) */
+#include "rollback/hle_rb_autodelay.h"   /* (0.6.0: the Auto input delay rule, SSBU Arena's v5) */
 
 void kernel_rb_census(const void *self, u32 *alive, u32 *waiting, u32 *sleeping, u64 *busy, u32 max, u32 *nbusy);
 void fiber_rb_census(u32 *live, u32 *running);
@@ -1034,7 +1034,7 @@ static void ring_test(Cpu *c, u64 frame) {
  * stands once its pads are final, goes to build\rb_loop_<lag max>.txt: two runs (one with lag, one
  * with -1) compared frame by frame say whether rolling back gave the same fight. Both players must
  * be humans at character select (port 2 too: any controller), not CPUs; hands off. */
-#include "hle_rb_net.h"
+#include "rollback/hle_rb_net.h"
 /* (v0.9) a player gone from this fight: its game said its fight was over (LEFT), or nothing came from it for
  * NET_GONE_MS while this game waited. Its pads past net_gone_after are none, and nobody waits for them. */
 #define NET_GONE_MS 8000.0
@@ -1053,7 +1053,7 @@ static int net_mode = -1, net_delay = 2, net_lag_lo = 1, net_lag_hi = 6, net_los
 /* (the ping overlay, net_ping.h: SSBU_NET_PING) each player's round trips as the overlay shows them, from the HELLOs and
  * the PADS acks below (this game's thread); how the input delay was chosen (NET_DELAY_*: the host's own, the others'
  * from its HELLO). Read by the render thread (rb_net_ping_view); nothing of the fight reads them. */
-#include "net_ping.h"
+#include "net/net_ping.h"
 static NetPingHist ping_hist[RBN_PLAYERS];
 static volatile int net_delay_how;
 static u32 net_key0;            /* the logic frame the fight started at */
@@ -1562,9 +1562,9 @@ static long long net_bytes_s, net_msgs_s, net_bytes_max_s;   /* (the PADS messag
 static double net_w_ms[3], net_w_max[3]; static long long net_w_n[3];
 static void net_work(int k, double t0) { double ms = now_ms() - t0; net_w_ms[k] += ms; if (ms > net_w_max[k]) net_w_max[k] = ms; net_w_n[k]++; }
 int rbl_open(int local, int my_port, const char *host, int peer_port);
-#include "hle_rb_link.h"   /* (R7: the link through the netplay relay, SSBU_RB_NET=relay) */
+#include "rollback/hle_rb_link.h"   /* (R7: the link through the netplay relay, SSBU_RB_NET=relay) */
 #include "net_ranked.h"
-#include "hle_rb_match.h"   /* (an Online match's players and the other one's address: online_setup_try) */
+#include "rollback/hle_rb_match.h"   /* (an Online match's players and the other one's address: online_setup_try) */
 /* (R7) SSBU_RB_NET=relay,auto: this game's number comes from the room's order (rbl_relay_number), once every player is
  * in it; until then net_local is -1 and the handshake waits (net_hello) */
 static int net_pending;

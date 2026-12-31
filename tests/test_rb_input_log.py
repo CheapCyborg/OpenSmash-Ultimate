@@ -1,4 +1,4 @@
-"""The split log (engine/hle_rb_core.c, between its INPUT_LOG markers): what each fighter did and remembers of its inputs, for a DESYNC's
+"""The split log (engine/rollback/hle_rb_core.c, between its INPUT_LOG markers): what each fighter did and remembers of its inputs, for a DESYNC's
 report, and whether this game's own runs of a frame agree. The code there is built alone with clang over a made up control module: every
 run of a frame has its line, the middle of a catch-up too; the sum is the same for the same inputs and another for one frame of a
 command's life; a module of another kind is not read. A frame run again after a load with the same pads that comes out different is
@@ -21,7 +21,7 @@ SOURCE = r'''
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "hle_rb_net.h"
+#include "rollback/hle_rb_net.h"
 typedef unsigned char u8; typedef uint16_t u16; typedef uint32_t u32; typedef uint64_t u64;
 #define BOMA 0x1000ull
 #define MODULE 0x2000ull
@@ -79,13 +79,13 @@ int main(int argc, char **argv) {
 
 
 def block():
-    core = (ROOT / 'engine' / 'hle_rb_core.c').read_text(encoding='utf-8')
+    core = (ROOT / 'engine' / 'rollback/hle_rb_core.c').read_text(encoding='utf-8')
     a = core.index('/* INPUT_LOG begin */')
     return core[a:core.index('/* INPUT_LOG end */', a)]
 
 
 def records():
-    core = (ROOT / 'engine' / 'hle_rb_core.c').read_text(encoding='utf-8')
+    core = (ROOT / 'engine' / 'rollback/hle_rb_core.c').read_text(encoding='utf-8')
     return '\n'.join(re.search(rf'^typedef struct {n} \{{.*\}} {n};$', core, re.M).group(0) for n in ('FRec', 'FFrame'))
 
 

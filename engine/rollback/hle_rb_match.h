@@ -7,7 +7,7 @@
  * the game's own table of its 8 places. The addresses only say who may be the other one. */
 #ifndef HLE_RB_MATCH_H
 #define HLE_RB_MATCH_H
-#include "hle_rb_link.h"   /* (RblMatch) */
+#include "rollback/hle_rb_link.h"   /* (RblMatch) */
 #include <string.h>
 
 /* why a match is not played with rollback here: the word goes to a pre-release's data (perf_fight_left) and, as its number,
