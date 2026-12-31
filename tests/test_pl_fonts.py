@@ -4,7 +4,7 @@ third_party/fonts_open, or made-up ones - the firmware's for every type, for non
 firmware file that is no font or does not fit - and what nn::pl tells the game of each type.
 An open font comes with U+25A1 added to its character map; the rest of it, and every firmware
 font, as they were. No game files. Built with the platform's compiler: clang-cl on Windows,
-clang elsewhere (the Windows types from engine/macos/include and engine/linux/include);
+clang elsewhere (the Windows types from engine/platform/macos/include and engine/platform/posix/include);
 skipped where there is none, and on hosts the platform layer is not written for (Linux on
 x86-64 and macOS on Apple silicon only, as the game)."""
 from pathlib import Path
@@ -165,7 +165,7 @@ def build(folder):
                '/link', *cc.LINK_OPTIONS]
     else:
         exe = os.path.join(folder, 'pltest')
-        cmd = ['clang', '-O1', '-w', '-I', 'engine/macos/include', '-I', 'engine/linux/include', '-I', 'engine', src, '-o', exe]
+        cmd = ['clang', '-O1', '-w', '-I', 'engine/platform/macos/include', '-I', 'engine/platform/posix/include', '-I', 'engine', src, '-o', exe]
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     if r.returncode:
         raise AssertionError('pltest.c did not build:\n' + r.stdout + r.stderr)

@@ -184,7 +184,7 @@ class BeforeTheFight(unittest.TestCase):
 class DcDeferAllSource(unittest.TestCase):
     """SSBU_DCDEFER_ALL's wiring, checked against the sources (the give-backs need the game)."""
     def test_wiring(self):
-        k = (ROOT / 'engine' / 'kernel.c').read_text(encoding='utf-8')
+        k = (ROOT / 'engine' / 'kernel/kernel.c').read_text(encoding='utf-8')
         st = (ROOT / 'engine' / 'hle_rb_state.c').read_text(encoding='utf-8')
         core = (ROOT / 'engine' / 'hle_rb_core.c').read_text(encoding='utf-8')
         self.assertIn('getenv("SSBU_DCDEFER_ALL")', k)

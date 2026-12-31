@@ -1,4 +1,4 @@
-"""engine/freeze_schedule.h: when the freeze watchdog (debug_watchdog.c) writes a report. By default the first
+"""engine/kernel/freeze_schedule.h: when the freeze watchdog (debug_watchdog.c) writes a report. By default the first
 after 15 s with no frame (a stall of 5-15 s is a log line), with SSBU_FREEZE_CONFIRM=0 at 5, 30 and 120 s as
 before."""
 from pathlib import Path
@@ -18,7 +18,7 @@ else:
     HAVE = False
 
 SOURCE = r'''#include <stdio.h>
-#include "freeze_schedule.h"
+#include "kernel/freeze_schedule.h"
 #define CHECK(x) do { if (!(x)) { printf("failed: %s (line %d)\n", #x, __LINE__); return 1; } } while (0)
 /* the watchdog's looks every 500 ms from t0 to t1, frames last presented at `last`: the actions seen */
 static int run(FreezeSchedule *s, unsigned long long t0, unsigned long long t1, unsigned long long last, int *reports,

@@ -641,7 +641,7 @@ class WindowsBuildTests(Folder):
         write(self.runtime / 'host.h', '#pragma once\n#include "module.h"\n')
         write(self.runtime / 'host.c', '#include "host.h"\nint host;\n')
         write(self.runtime / 'kernel.c', '#include "host.h"\nint kernel;\n')
-        write(self.runtime / 'cpu_check.c', '#include "cpu_check.h"\n')
+        write(self.runtime / 'x86_64/cpu_check.c', '#include "cpu_check.h"\n')
         rt, exe = self.dir / 'build' / 'rt', self.dir / 'build' / 'ssbu.exe'
         check_flags = ['/nologo', '/I', str(self.runtime)]   # cc.CHECK_CFLAGS: for any x64 processor
         linked = []
@@ -689,7 +689,7 @@ class WindowsBuildTests(Folder):
         write(self.runtime / 'gpu_display.c', '#include "host.h"\n#include "gpu_display_loading.inc"\n')
         write(self.runtime / 'gpu_display_loading.inc', 'static int frames;\n#include "sub/more.inc"\n')
         write(self.runtime / 'sub' / 'more.inc', 'static int more;\n')
-        write(self.runtime / 'cpu_check.c', '#include "cpu_check.h"\n')
+        write(self.runtime / 'x86_64/cpu_check.c', '#include "cpu_check.h"\n')
         rt, exe = self.dir / 'build' / 'rt', self.dir / 'build' / 'ssbu.exe'
         names = sorted(os.path.relpath(p, self.runtime) for p in objcache.included_files(str(self.runtime / 'gpu_display.c')))
         self.assertEqual(names, ['gpu_display_loading.inc', os.path.join('sub', 'more.inc')])
@@ -768,7 +768,7 @@ class MovedInstallTests(Folder):
         write(install / 'engine' / 'host.h', '#pragma once\n#include "module.h"\n')
         write(install / 'engine' / 'host.c', '#include "host.h"\n#include "host_more.inc"\nint host;\n')
         write(install / 'engine' / 'host_more.inc', 'static int more;\n')
-        write(install / 'engine' / 'cpu_check.c', '#include "cpu_check.h"\n')
+        write(install / 'engine' / 'x86_64/cpu_check.c', '#include "cpu_check.h"\n')
         write(install / 'deps' / 'llvm' / 'bin' / 'clang-cl.exe', 'the compiler, 1\n')
         module = install / 'build' / 'main'
         write(module / 'manifest.tsv', 'g0000.c\t40000\t5000\ng0001.c\t30000\t5000\n')
@@ -926,7 +926,7 @@ class LinuxBuildTests(Folder):
         self.tc.RUNTIME = self.tc.INTERFACE = str(self.runtime)
         write(self.runtime / 'host.h', '#pragma once\n#include "module.h"\n')
         write(self.runtime / 'host.c', '#include "host.h"\nint host;\n')
-        write(self.runtime / 'cpu_check.c', '#include "cpu_check.h"\n')
+        write(self.runtime / 'x86_64/cpu_check.c', '#include "cpu_check.h"\n')
         write(self.runtime / 'linux' / 'win32.c', '#include "host.h"\nint win32;\n')
         write(self.runtime / 'linux' / 'include' / 'windows.h', '#pragma once\n')
         write(self.runtime / 'linux' / 'include' / 'vk_compat.h', '#pragma once\n')

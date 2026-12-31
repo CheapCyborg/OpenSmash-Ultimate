@@ -1,5 +1,5 @@
 """macOS: what `shader_aot.py --state` answers there, and the preparation it asks for: Metal's archives of every listed pipeline, made
-by the game's own program without playing (`ssbu --warm-shaders <cache>`, engine/macos/gpu_metal_ready.h). prepared.json is the other systems'
+by the game's own program without playing (`ssbu --warm-shaders <cache>`, engine/gfx/metal/gpu_metal_ready.h). prepared.json is the other systems'
 (tools/shader_ready.py): after a macOS update, on another Mac, with another list or translator, the launcher prepares again before Play.
 A program that has no such pass answers "none", and so does SSBU_SHADER_READY=0: Play is open and the game makes them itself."""
 import contextlib

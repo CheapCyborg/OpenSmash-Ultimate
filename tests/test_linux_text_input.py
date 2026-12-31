@@ -1,4 +1,4 @@
-"""The desktop's text input (engine/linux/window.c): off while the game has the keyboard, on only while the settings menu takes
+"""The desktop's text input (engine/platform/linux/window.c): off while the game has the keyboard, on only while the settings menu takes
 typed characters. With it on, an input method (KDE's plasma-keyboard) keeps the letters that have accents: Z, X, C, A and S, the
 keyboard's A, B, X, L and R, never reached the game."""
 import re
@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-WINDOW = (ROOT / 'engine' / 'linux' / 'window.c').read_text(encoding='utf-8')
+WINDOW = (ROOT / 'engine' / 'platform/linux/window.c').read_text(encoding='utf-8')
 MENU = (ROOT / 'engine' / 'gpu_menu.c').read_text(encoding='utf-8')
 MAIN = '''#include <stdio.h>
 static int open_, capture_key = -1, capture_button = -1;

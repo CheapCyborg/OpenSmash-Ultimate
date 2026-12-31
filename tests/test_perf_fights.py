@@ -201,7 +201,7 @@ class PerfFights(unittest.TestCase):
 
 HAVE_LAYER = os.name != 'nt' and shutil.which('clang') is not None and platform.machine() in (('arm64',) if sys.platform == 'darwin' else ('x86_64', 'AMD64'))
 # (the Mac's vector headers, taken first, would hide the compiler's own on Linux)
-MAC_TYPES = ['-I' if sys.platform == 'darwin' else '-idirafter', 'engine/macos/include']
+MAC_TYPES = ['-I' if sys.platform == 'darwin' else '-idirafter', 'engine/platform/macos/include']
 
 FRESH = r'''#include <windows.h>
 #include "perf_fight.h"
@@ -228,8 +228,8 @@ class NoReportsFolder(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='perffresh ') as tmp:
             src, exe = os.path.join(tmp, 't.c'), os.path.join(tmp, 't')
             Path(src).write_text(FRESH)
-            layer = ['engine/linux/win32.c'] + (['engine/macos/memory.c', 'engine/macos/platform.c'] if sys.platform == 'darwin' else ['-lpthread'])
-            r = subprocess.run(['clang', '-O1', '-w', *MAC_TYPES, '-I', 'engine/linux/include', '-I', 'engine', src,
+            layer = ['engine/platform/posix/win32.c'] + (['engine/platform/macos/memory.c', 'engine/platform/macos/platform.c'] if sys.platform == 'darwin' else ['-lpthread'])
+            r = subprocess.run(['clang', '-O1', '-w', *MAC_TYPES, '-I', 'engine/platform/posix/include', '-I', 'engine', src,
                                 'engine/debug_perf_session.c', *layer, '-o', exe], cwd=ROOT, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             env = {k: v for k, v in os.environ.items() if not k.startswith(('SSBU_PERF', 'OPENSMASH_CLEAN'))}
@@ -281,8 +281,8 @@ class BusyDisk(unittest.TestCase):
                 cmd = [cc.CLANG, '/nologo', '/O2', '/W3', '-D_CRT_SECURE_NO_WARNINGS', '-DSESSION_EVERY_MS=300', *cc.LINK_FLAGS, '/I', 'engine', src,
                        'engine/debug_perf_session.c', '/Fe' + exe, '/Fo' + tmp + os.sep, '/link', *cc.LINK_OPTIONS]
             else:
-                layer = ['engine/linux/win32.c'] + (['engine/macos/memory.c', 'engine/macos/platform.c'] if sys.platform == 'darwin' else ['-lpthread'])
-                cmd = ['clang', '-O1', '-w', '-DSESSION_EVERY_MS=300', *MAC_TYPES, '-I', 'engine/linux/include', '-I', 'engine', src, 'engine/debug_perf_session.c', *layer, '-o', exe]
+                layer = ['engine/platform/posix/win32.c'] + (['engine/platform/macos/memory.c', 'engine/platform/macos/platform.c'] if sys.platform == 'darwin' else ['-lpthread'])
+                cmd = ['clang', '-O1', '-w', '-DSESSION_EVERY_MS=300', *MAC_TYPES, '-I', 'engine/platform/posix/include', '-I', 'engine', src, 'engine/debug_perf_session.c', *layer, '-o', exe]
             r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             env = {k: v for k, v in os.environ.items() if not k.startswith(('SSBU_PERF', 'OPENSMASH_CLEAN'))}

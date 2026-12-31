@@ -91,7 +91,7 @@ void occ_@_fp(Cpu *c, u32 w) {
 """
 
 
-# Linux: how an exception (engine/linux/eh.cpp) comes to a landing pad of a function occ_opt.c wrote. The unwinder asks this
+# Linux: how an exception (engine/cpu/posix/eh.cpp) comes to a landing pad of a function occ_opt.c wrote. The unwinder asks this
 # for each such frame that has pads (.eh_frame names it), with the function's pad table (occ_opt.c, .rodata.occ_pads): which
 # call the frame is at, then the filter the C path's catch asks, with the guest SP the frame keeps. So a frame that is not the
 # one is passed as it stands, and one that is is entered at its stub with the exception, which occ_<tag>_caught ends.

@@ -6,7 +6,7 @@
 The programs are looked for in the player's own data.arc and executables (tools/shader_aot.py), translated to Metal's
 language by tools/shaderaot.c, which is the renderer's translator, and written into one file of the shader cache,
 "ahead_m<version>.pack" (each text compressed: some 660 MB of them). Which programs: those of the pipelines that
-media/vulkan_pipelines.warm and metal_pipelines.more list, by their hashes - no game data is in them. The game (engine/macos/gpu_metal_warm.h) has Metal
+media/vulkan_pipelines.warm and metal_pipelines.more list, by their hashes - no game data is in them. The game (engine/gfx/metal/gpu_metal_warm.h) has Metal
 make those pipelines before it draws with them: the menus' first, then the chosen fighters' and stage's. Without this file it
 makes each program at its first draw, and leaves that draw out until it is ready.
 """
@@ -47,7 +47,7 @@ def listed():
     out, seen, keys = [], set(), []
     for at in range(32, len(data) - size + 1, size):
         keys += (data[at + 8:at + 32], data[at + 32:at + 56])
-    if os.path.exists(MORE):                            # (engine/macos/gpu_metal_warm.h, OwnHead and WarmRec)
+    if os.path.exists(MORE):                            # (engine/gfx/metal/gpu_metal_warm.h, OwnHead and WarmRec)
         with open(MORE, "rb") as f:
             data = f.read()
         size = struct.unpack_from("<I", data, 8)[0]
@@ -77,7 +77,7 @@ def build(exe):
         return
     import build_mac as B
     os.makedirs(os.path.dirname(exe), exist_ok=True)
-    inc = [a for i in ("engine", os.path.join("engine", "macos", "include"), os.path.join("engine", "linux", "include")) for a in ("-I", os.path.join(ROOT, i))]
+    inc = [a for i in ("engine", os.path.join("engine", "platform/macos/include"), os.path.join("engine", "platform/posix/include")) for a in ("-I", os.path.join(ROOT, i))]
     r = subprocess.run([B.CLANG, *B.TARGET, "-O2", "-w", *inc, *sources, "-o", exe], capture_output=True, text=True)
     if r.returncode:
         raise SystemExit("cannot build shaderaot:\n" + r.stderr[-3000:])

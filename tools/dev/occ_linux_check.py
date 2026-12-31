@@ -7,7 +7,7 @@ Usage: occ_linux_check.py --work DIR [--jobs N] [--save DIR] [--steps compiler,e
 
 Run it in an OpenSmash folder set up by install-opensmash.sh (its dump/ and its tools: --skip-build --no-update is enough), with nothing else at work. The steps, each written down in
 <work>/done.json when it has passed, and skipped then (--again: this one once more); the first that fails ends it (but for stack and same-build):
-  stack       what the rollback saves of a thread's stack (tools/dev/stacktest.c): with the top engine/linux/win32.c had until 0.6.4-rc.3 the system's own
+  stack       what the rollback saves of a thread's stack (tools/dev/stacktest.c): with the top engine/platform/posix/win32.c had until 0.6.4-rc.3 the system's own
               thread data must be found in it, with today's none.
   compiler    tools/occ_opt.c compiled here by the system's clang writes, for whole modules and both instruction sets, the very objects that were
               checked on Windows (occ_linux_objects.tsv: their SHA-256; occsweep.py --sysv 1 runs that code).
@@ -200,18 +200,18 @@ class Check:
     # ---- the steps: each returns whether it passed
     def stack(self):
         import occ_opt
-        with open(os.path.join(ROOT, "engine", "linux", "win32.c"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "engine", "platform/posix/win32.c"), encoding="utf-8") as f:
             now = f.read()
         line = "tib.StackBase = entry_frame ? entry_frame : thread_base;"
         if now.count(line) != 1:
-            self.say("  engine/linux/win32.c has another way to the top of the stack than this step knows")
+            self.say("  engine/platform/posix/win32.c has another way to the top of the stack than this step knows")
             return False
         said = {}
         for what, text in (("without", now.replace(line, "tib.StackBase = thread_base;")), ("with", now)):
             src, exe = os.path.join(self.work, f"win32_{what}.c"), os.path.join(self.work, f"stacktest_{what}")
             with open(src, "w", encoding="utf-8", newline="\n") as f:
                 f.write(text)
-            if self.run("stack", [occ_opt.linux_clang(), "-O2", "-w", "-I", "engine/macos/include", "-I", "engine/linux/include", "-I", "engine", "-I", "engine/linux",
+            if self.run("stack", [occ_opt.linux_clang(), "-O2", "-w", "-I", "engine/platform/macos/include", "-I", "engine/platform/posix/include", "-I", "engine", "-I", "engine/linux",
                                   os.path.join("tools", "dev", "stacktest.c"), src, "-lpthread", "-o", exe]):
                 return False
             try:

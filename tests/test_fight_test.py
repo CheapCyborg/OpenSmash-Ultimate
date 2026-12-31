@@ -248,7 +248,7 @@ class RuntimeTests(unittest.TestCase):
         cls.addClassCleanup(shutil.rmtree, cls.dir, ignore_errors=True)
         cls.exe = os.path.join(cls.dir, 'fightruntest')
         rt = ROOT / 'engine'
-        r = subprocess.run([POSIX_CLANG, '-O1', '-Wall', '-Werror', '-pthread', '-I', str(rt / 'macos' / 'include'), '-I', str(rt / 'linux' / 'include'),
+        r = subprocess.run([POSIX_CLANG, '-O1', '-Wall', '-Werror', '-pthread', '-I', str(rt / 'platform/macos/include'), '-I', str(rt / 'platform/posix/include'),
                             '-I', str(rt), str(ROOT / 'tools' / 'dev' / 'fightruntest.c'), str(rt / 'hle_fight_test.c'), str(rt / 'core/hle_each_frame.c'),
                             '-o', cls.exe],
                            capture_output=True, text=True)

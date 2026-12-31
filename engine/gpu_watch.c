@@ -6,7 +6,7 @@
 #include <stdlib.h>
 
 #include "gpu_watch.h"
-#include "kernel_watch.h"   /* (kernel_write_watch) */
+#include "kernel/kernel_watch.h"   /* (kernel_write_watch) */
 
 WatchChunk *watch_chunks[ALIAS_SIZE / (WATCH_CHUNK * 0x1000ull)];
 u64 watch_clock;

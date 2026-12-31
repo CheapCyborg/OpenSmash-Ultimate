@@ -12,9 +12,9 @@
  *   configtest set <file> <section|-> <key> <value|->   one change as the settings menu makes it
  *
  * Built with engine/core/hle_config.c and hle_settings.c (and the platform layer outside Windows):
- *   clang -O1 -I engine/macos/include -I engine/linux/include -I runtime tools/dev/configtest.c \
- *       engine/core/hle_config.c engine/hle_settings.c engine/linux/win32.c engine/macos/memory.c \
- *       engine/macos/platform.c -o configtest            (macOS; Linux: -lpthread -lm for the last two)
+ *   clang -O1 -I engine/platform/macos/include -I engine/platform/posix/include -I runtime tools/dev/configtest.c \
+ *       engine/core/hle_config.c engine/hle_settings.c engine/platform/posix/win32.c engine/platform/macos/memory.c \
+ *       engine/platform/macos/platform.c -o configtest            (macOS; Linux: -lpthread -lm for the last two)
  * Exit code 0 when it did what it was asked. */
 #include "../../engine/hle_pad.c"
 #include "../../engine/hle_padusb.c"

@@ -78,7 +78,7 @@ static int one(const char *path, int type, compression_algorithm alg, uint8_t ra
     free(out); free(scr); munmap(in, n); close(fd);
     return r;
 }
-#ifndef FSCOMP_PART   /* (engine/macos/gpu_metal_ready.h takes the above) */
+#ifndef FSCOMP_PART   /* (engine/gfx/metal/gpu_metal_ready.h takes the above) */
 int main(int c, char **v) {
     if (c < 2 || (strcmp(v[1], "lzfse") && strcmp(v[1], "lzvn"))) { fprintf(stderr, "usage: fscomp lzfse|lzvn [--flush] <file>...\n"); return 2; }
     int lz = !strcmp(v[1], "lzfse"), bad = 0;

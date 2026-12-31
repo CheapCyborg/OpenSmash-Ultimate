@@ -1,4 +1,4 @@
-"""macOS: the locks under which a program the archives have is made from its text (engine/macos/gpu_metal_warm.h warm_text_lock)
+"""macOS: the locks under which a program the archives have is made from its text (engine/gfx/metal/gpu_metal_warm.h warm_text_lock)
 hold. Darwin's pthread_rwlock is not valid when it is only zeros: every take of one returned EINVAL, nobody was kept out, and two
 pipelines sharing a program freed the same object (the game ended at the results)."""
 import os
@@ -47,14 +47,14 @@ int main(void) {
 @unittest.skipUnless(sys.platform == "darwin" and shutil.which("clang"), "macOS with clang")
 class WarmTextLocks(unittest.TestCase):
     def test_one_thread_at_a_time(self):
-        with open(os.path.join(ROOT, "engine", "macos", "gpu_metal_warm.h"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "engine", "gfx/metal/gpu_metal_warm.h"), encoding="utf-8") as f:
             own = re.search(r"^static SRWLOCK \*warm_text_lock\(.*?^}", f.read(), re.M | re.S)[0]
         with tempfile.TemporaryDirectory() as d:
             c, exe = os.path.join(d, "locks.c"), os.path.join(d, "locks")
             with open(c, "w") as f:
                 f.write(MAIN % own)
-            subprocess.run(["clang", "-O2", "-w", "-I", os.path.join(ROOT, "engine", "macos", "include"),
-                            "-I", os.path.join(ROOT, "engine", "linux", "include"), c, "-o", exe], check=True)
+            subprocess.run(["clang", "-O2", "-w", "-I", os.path.join(ROOT, "engine", "platform/macos/include"),
+                            "-I", os.path.join(ROOT, "engine", "platform/posix/include"), c, "-o", exe], check=True)
             self.assertEqual(subprocess.run([exe], capture_output=True, text=True, timeout=60).stdout, "0 of 64 let two threads in at once\n")
 
 

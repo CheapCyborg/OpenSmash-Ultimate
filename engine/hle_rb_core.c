@@ -81,8 +81,8 @@ int rb_fight_counts(long long *frame, long long *rollbacks) { *frame = 0; *rollb
 
 #include "core/host.h"
 #include "core/frame_hooks.h"
-#include "fp_mode.h"
-#include "kernel_watch.h"   /* (kernel_rb_switch) */
+#include "cpu/fp_mode.h"
+#include "kernel/kernel_watch.h"   /* (kernel_rb_switch) */
 #include "runahead.h"
 #include "perf_fight.h"   /* (a pre-release's fight by fight: debug_perf_session.c) */
 #include "net_backend.h"

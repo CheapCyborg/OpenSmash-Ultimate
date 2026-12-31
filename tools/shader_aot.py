@@ -518,7 +518,7 @@ def build_tool(exe):
     sources = [os.path.join(ROOT, "tools", "shaderaot.c"), os.path.join(ROOT, "engine", "gpu_shader.c")]
     headers = [os.path.join(ROOT, "engine", n) for n in ("core/host.h", "gpu_shader.h", "gpu_shader_cache.h", "gpu_shader_info.h")]
     if HOST_LINUX:   # (--spirv: the same translator as Windows', linked in; vkd3d-shader for what it doesn't know, and for DXVK)
-        sources += [os.path.join(ROOT, "engine", "linux", "d3dcompile_vkd3d.c"), os.path.join(ROOT, "tools", "glslang_shim.c")]
+        sources += [os.path.join(ROOT, "engine", "gfx/d3d11/linux/d3dcompile_vkd3d.c"), os.path.join(ROOT, "tools", "glslang_shim.c")]
         headers += [os.path.join(ROOT, "tools", n) for n in ("hlsl_spirv.h", "spirv_simplify.h")]
     # (--spirv: the Vulkan back end's translator; on Windows through ssbu_glslang.dll beside the tool)
     sources.append(os.path.join(ROOT, "engine", "gpu_spirv.c"))
@@ -568,7 +568,7 @@ def tool_command(exe, pack, cache, *more):
 
 
 def build_tool_linux(exe, sources):
-    """On Linux the renderer's D3DCompile is vkd3d-shader (engine/linux/d3dcompile_vkd3d.c): the tool
+    """On Linux the renderer's D3DCompile is vkd3d-shader (engine/gfx/d3d11/linux/d3dcompile_vkd3d.c): the tool
     is linked with it, so that it makes the same DXBC the game would."""
     sys.path.insert(0, os.path.join(ROOT, "tools", "linux"))
     import toolchain as T
@@ -577,7 +577,7 @@ def build_tool_linux(exe, sources):
         print("the shader compiler (vkd3d-shader), once:", flush=True)
         if subprocess.run([sys.executable, os.path.join(ROOT, "tools", "linux", "build_vkd3d.py"), "linux"]).returncode:
             raise SystemExit("vkd3d-shader could not be built (see above)")
-    includes = ["-I", os.path.join(ROOT, "engine", "linux", "include"), "-I", os.path.join(T.DXVK_INCLUDE, "windows"),
+    includes = ["-I", os.path.join(ROOT, "engine", "platform/posix/include"), "-I", os.path.join(T.DXVK_INCLUDE, "windows"),
                 "-I", os.path.join(T.DXVK_INCLUDE, "directx"), "-I", os.path.join(T.SYSROOT, "usr", "include", "SDL2"),
                 "-I", os.path.join(T.VKD3D_SRC, "include")]
     r = subprocess.run([T.CLANG, "-O2", *T.CFLAGS, "-D_GNU_SOURCE", "-D_REENTRANT", "-DSSBU_HAVE_VKD3D", "-DSSBU_OWN_SPIRV", "-DSSBU_NO_GLSLANG", *includes, *sources, vkd3d, "-fuse-ld=lld",

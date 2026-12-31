@@ -160,7 +160,9 @@ class Systems(unittest.TestCase):
     def test_each_systems_own_files(self):
         def built(system, rel):
             return not rel.startswith(skyline.not_built(system))
-        for rel, systems in (('engine/linux/x.c', ('linux', 'macos')), ('engine/macos/x.m', ('macos',)),
+        for rel, systems in (('engine/platform/posix/x.c', ('linux', 'macos')), ('engine/platform/macos/x.m', ('macos',)),
+                             ('engine/platform/linux/x.c', ('linux',)), ('engine/gfx/d3d11/linux/x.c', ('linux',)), ('engine/gfx/metal/x.m', ('macos',)),
+                             ('engine/kernel/kernel.c', ('windows', 'linux', 'macos')),
                              ('tools/linux/x.py', ('linux',)), ('tools/mac/x.m', ('macos',)),
                              ('tools/localization.py', ('linux', 'macos')),   # (their font is made with it)
                              ('engine/ui_catalog.generated.h', ('windows', 'linux', 'macos')),

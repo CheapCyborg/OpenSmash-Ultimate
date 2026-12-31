@@ -60,7 +60,7 @@
  ["picture saved: <home>/Pictures/Rossi 1/vk_000.bmp", "picture saved: <home>/<path>.bmp"],
  ["sd:/ultimate/mods and rom:/fighter/mario", "sd:/ultimate/mods and rom:/fighter/mario"],
  ["[seq] step 3 (@until:2500-9000/30:A+X/60): keys", "[seq] step 3 (@until:2500-9000/30:A+X/60): keys"],
- ["engine\\kernel.c(120): error C2065: 'x': undeclared", "engine\\kernel.c(120): error C2065: 'x': undeclared"],
+ ["engine\\kernel\\kernel.c(120): error C2065: 'x': undeclared", "engine\\kernel\\kernel.c(120): error C2065: 'x': undeclared"],
  ["14:38:29  took 3.2 s, a/b 5/6 and/or -> done", "14:38:29  took 3.2 s, a/b 5/6 and/or -> done"],
  ["keys: <hidden> Early Access 4040 [EU]\\Rossi\\Keys 18.X.X (prod.keys + title.keys)", "keys: <hidden> <path>.keys)"],
  ["12:00:00    keys: <hidden> Rossi", "12:00:00    keys: <hidden> <path>"],

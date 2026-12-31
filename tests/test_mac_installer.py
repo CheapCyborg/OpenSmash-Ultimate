@@ -145,7 +145,7 @@ class CheckTests(unittest.TestCase):
 
     def test_check_tools_says_why(self):
         # (build_game.py --check's error names a source and says the compiler's words are below it: #155)
-        out = ('[1/1] Check the tools\nERROR: cannot compile engine/macos/gpu_metal_overlay.m (below).\n'
+        out = ('[1/1] Check the tools\nERROR: cannot compile engine/gfx/metal/gpu_metal_overlay.m (below).\n'
                "x.m:56:20: error: static assertion failed\n   56 |     _Static_assert(a == b);\n"
                '      |                    ^\n1 error generated.\n')
         failed = subprocess.CompletedProcess([], 1, out, '')
@@ -153,7 +153,7 @@ class CheckTests(unittest.TestCase):
             with self.assertRaises(im.Stop) as e:
                 im.check_tools()
         self.assertEqual(str(e.exception), 'The tools cannot build the game yet: cannot compile '
-                         'engine/macos/gpu_metal_overlay.m (below).\nx.m:56:20: error: static assertion failed\n'
+                         'engine/gfx/metal/gpu_metal_overlay.m (below).\nx.m:56:20: error: static assertion failed\n'
                          '   56 |     _Static_assert(a == b);\n      |                    ^\n1 error generated.')
         with mock.patch.object(im.subprocess, 'run', return_value=subprocess.CompletedProcess([], 1, 'no python\n', '')):
             with self.assertRaises(im.Stop) as e:

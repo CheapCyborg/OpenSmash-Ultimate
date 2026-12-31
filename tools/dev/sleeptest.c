@@ -4,7 +4,7 @@
  *
  *   Windows: python -c "import sys; sys.path.insert(0,'tools'); import cc, subprocess; subprocess.run([cc.CLANG, '/nologo', '/O2', *cc.BASE_CFLAGS, 'tools/dev/sleeptest.c', '/Febuild/sleeptest.exe'], check=True)"
  *   Linux:   clang -O2 tools/dev/sleeptest.c -o build/sleeptest -pthread
- *   macOS:   clang -O2 -I engine/macos/include -I engine/linux/include tools/dev/sleeptest.c engine/macos/platform.c -o build/sleeptest
+ *   macOS:   clang -O2 -I engine/platform/macos/include -I engine/platform/posix/include tools/dev/sleeptest.c engine/platform/macos/platform.c -o build/sleeptest
  *   sleeptest early|fine, SSBU_SLEEP=ms sleeptest ms
  *
  * early: every sleep at least as long as asked, from 1 us to 2.5 ms, and on four threads at once.

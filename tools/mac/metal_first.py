@@ -4,7 +4,7 @@ media/metal_pipelines.more: the pipelines it draws with that media/vulkan_pipeli
 
   python3 tools/mac/metal_first.py <file> [<file> ...]
 
-Each file is what one run wrote with SSBU_WARM_USED=<file> (engine/macos/gpu_metal_warm.h): a match with other fighters on another
+Each file is what one run wrote with SSBU_WARM_USED=<file> (engine/gfx/metal/gpu_metal_warm.h): a match with other fighters on another
 stage each time. <file>.own beside it: that run's metal_pipelines.warm (in its shader cache, removed before the run). "menus": what
 the way from the title to a match drew with in any run; "match": what a match drew with in MATCH_SHARE of the runs or more, the
 most often used first; "more": in two runs or more, waited for only while there is time. Pipelines' states, their checksums and
@@ -69,7 +69,7 @@ def main(files):
     order = [(x, n) for x, n in match.most_common() if n >= 2 and x not in menus]
     often = [x for x, n in order if n >= MATCH_SHARE * runs]
     rest = [x for x, n in order if n < MATCH_SHARE * runs]
-    out = ["# What macOS makes first of vulkan_pipelines.warm and metal_pipelines.more (engine/macos/gpu_metal_warm.h), by checksum. Written by tools/mac/metal_first.py"]
+    out = ["# What macOS makes first of vulkan_pipelines.warm and metal_pipelines.more (engine/gfx/metal/gpu_metal_warm.h), by checksum. Written by tools/mac/metal_first.py"]
     for kind, sums in (("menus", [x for x, _ in menus.most_common()]), ("match", often), ("more", rest)):
         out += [kind + " " + " ".join(sums[i:i + 16]) for i in range(0, len(sums), 16)]
     with open(os.path.join(ROOT, "media", "metal_first.txt"), "w", encoding="ascii", newline="\n") as f:

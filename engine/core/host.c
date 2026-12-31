@@ -25,7 +25,7 @@ char rt_romfs_warning[320];   /* (hle_fs.c fills it: unconfirmed game data, for 
 #include "core/settings.h"
 /* rt_cpu_needs: what this file was compiled for, which cpu_check.c checks the processor for first */
 #define RT_CPU_DEFINE_NEEDS
-#include "cpu_check.h"
+#include "cpu/cpu_check.h"
 #include "include/engine/upper_halves.h"
 #ifdef _WIN32
 #include <dbghelp.h>
@@ -1714,7 +1714,7 @@ void rt_backtrace_thread(HANDLE thread, int max_frames) {
 #endif
 
 #ifdef __linux__
-#include "linux/include/read_guard.h"
+#include "platform/posix/include/read_guard.h"
 #include "crash_torn.h"
 #define GUEST_OUT out
 #include "crash_guest.h"
@@ -1846,7 +1846,7 @@ static void install_signals(void) {
 #endif
 
 #if defined(SSBU_STORE_MARKS) && defined(__APPLE__)
-int rt_marks_map(u64 at, u64 size);   /* (engine/macos/memory.c) */
+int rt_marks_map(u64 at, u64 size);   /* (engine/platform/macos/memory.c) */
 static void marks_reserve(void) {
     marks_there = rt_marks_map(RT_MARK_TABLE, RT_MARK_TABLE_BYTES);
     if (!marks_there) fprintf(stderr, "[boot] store marks: could not open table [%#llx, %#llx)\n",

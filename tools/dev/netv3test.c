@@ -5,8 +5,8 @@
  * (none without it), the datagrams are the test's.
  *
  *   Windows: built as tools/dev/netcfgtest.c is (tests/test_settings.py), with cc.CFLAGS
- *   Linux:   clang -O1 -I engine/macos/include -I engine/linux/include -I runtime tools/dev/netv3test.c engine/linux/win32.c -lpthread -o build/netv3test
- *   macOS:   the same with engine/macos/memory.c and engine/macos/platform.c in place of -lpthread
+ *   Linux:   clang -O1 -I engine/platform/macos/include -I engine/platform/posix/include -I runtime tools/dev/netv3test.c engine/platform/posix/win32.c -lpthread -o build/netv3test
+ *   macOS:   the same with engine/platform/macos/memory.c and engine/platform/macos/platform.c in place of -lpthread
  *
  * Commands (a line each; numbers decimal, addresses as numbers, bytes in hex), and their answers:
  *   join SECS             start the client; wait until joined: "joined VERSION ADDRESS FLAGS FELL_BACK MEMBERS"

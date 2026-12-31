@@ -62,7 +62,7 @@ class PerfCleanExit(unittest.TestCase):
 
 class MacWindowClose(unittest.TestCase):
     def test_close_ends_as_quit(self):   # (it ended without either: a crash in the numbers, and what Metal had compiled was forgotten)
-        s = (ROOT / 'engine' / 'macos' / 'window.m').read_text(encoding='utf-8')
+        s = (ROOT / 'engine' / 'platform/macos/window.m').read_text(encoding='utf-8')
         close = s[s.index('case SDL_EVENT_QUIT:'):]
         close = close[:close.index('ExitProcess(0);')]
         self.assertIn('perf_session_clean_exit();', close)
@@ -71,7 +71,7 @@ class MacWindowClose(unittest.TestCase):
 
 class LinuxWindowClose(unittest.TestCase):
     def test_close_ends_as_quit(self):   # (it ended without: every session closed with the window's X was a crash in the numbers, and the fight under way was lost)
-        s = (ROOT / 'engine' / 'linux' / 'window.c').read_text(encoding='utf-8')
+        s = (ROOT / 'engine' / 'platform/linux/window.c').read_text(encoding='utf-8')
         close = s[s.index('case SDL_QUIT:'):]
         close = close[:close.index('ExitProcess(0);')]
         self.assertIn('perf_session_clean_exit();', close)

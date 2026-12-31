@@ -3,7 +3,7 @@
 #include <windows.h>
 
 #include "include/engine/module.h"
-#include "rt_marks.h"
+#include "cpu/rt_marks.h"
 
 /* ---- guest address space ---------------------------------------------------------
  * Everything the guest can see lives below 2^39, as on the console. */

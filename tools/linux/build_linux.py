@@ -9,7 +9,7 @@ The recompiled game is the C the Windows build already generated (tools/recomp.p
 of the Windows objects, into <out>/<module>/. <port> is a game tree, a folder with dump/ and
 build/ at its top: the port's own (toolchain.default_port). Files with exception landing sites (guest C++ try/catch) are
 compiled as C++ (see recomp.h). The runtime is engine/*.c with the Linux platform layer
-(engine/linux), and the program links against DXVK (Direct3D 11 on Vulkan), SDL2, vkd3d-shader
+(engine/platform/posix, engine/platform/linux), and the program links against DXVK (Direct3D 11 on Vulkan), SDL2, vkd3d-shader
 (built by build_vkd3d.py), libopus and libvpx, the last three statically (on Linux, libopus and
 libvpx as the system has them). Built on Linux, the DXVK libraries go into <out>/lib, so the
 program runs from its own folder. With --game-dll the game's modules are linked into a library of
@@ -58,7 +58,7 @@ OUT = os.path.abspath(arg("--out", os.path.join(REPO, "build-linux")))
 JOBS = int(arg("--jobs", str(max(4, (os.cpu_count() or 8) - 2))))
 GEN = os.path.join(OUT, "gen")
 
-RUNTIME_INCLUDES = ["-I", RUNTIME, "-I", os.path.join(RUNTIME, "linux", "include"), "-I", os.path.join(DXVK_INCLUDE, "windows"),
+RUNTIME_INCLUDES = ["-I", RUNTIME, "-I", os.path.join(RUNTIME, "platform/posix/include"), "-I", os.path.join(DXVK_INCLUDE, "windows"),
                     "-I", os.path.join(DXVK_INCLUDE, "directx"), "-I", os.path.join(SYSROOT, "usr", "include", "SDL2"),
                     "-I", os.path.join(VKD3D_SRC, "include"), "-I", GEN,
                     "-I", os.path.join(REPO, "third_party", "vulkan-headers", "include")]
@@ -73,7 +73,7 @@ if OWN_CODECS:   # (libvpx's headers with it: codec_lib)
 RUNTIME_LENIENT = ["-Wno-error=incompatible-pointer-types", "-Wno-error=int-conversion",
                    "-Wno-error=implicit-function-declaration", "-Wno-error=incompatible-function-pointer-types",
                    "-Wno-error=implicit-int", "-Wno-unknown-warning-option"]
-# The runtime's own, as tools/cc.py's: P and G2H (engine/rt_marks.h) give pointers to const, and one handed to what writes is an error.
+# The runtime's own, as tools/cc.py's: P and G2H (engine/cpu/rt_marks.h) give pointers to const, and one handed to what writes is an error.
 CONST_KEPT = ["-Wno-everything", "-Werror=incompatible-pointer-types-discards-qualifiers"]
 RUNTIME_DEFINES = ["-D_GNU_SOURCE", "-D_REENTRANT", "-DSSBU_HAVE_OPUS", "-DSSBU_HAVE_VPX", "-DSSBU_HAVE_SDL2",
                    # the Vulkan back end (gpu_vk.c), with OpenSmash's own shader translator (tools/glslang_shim.c) and
@@ -295,7 +295,7 @@ def engine_file(rel):
 
 def runtime_sources():
     """The runtime's sources the program is built from (those with flags of their own and the generated ones aside)."""
-    sources = [engine_file(n) for n in source_inventory.sources(RUNTIME, "linux") if n not in source_inventory.OWN_FLAGS]
+    sources = [engine_file(n) for n in source_inventory.sources(RUNTIME, "linux") if not source_inventory.own_flags(n)]
     # ssbu-recomp's block-texture decoder (gpu_d3d11.c's tex_decode_rgba8), as tools/recomp.py links it
     decode = os.path.join(os.path.dirname(RUNTIME), "ssbu-recomp", "runtime", "tex_decode.c")
     if os.path.isfile(decode):
@@ -321,8 +321,8 @@ def runtime_jobs(ahead=False):
             jobs.append(job)
     for src in sources:
         want((src, os.path.join(rt_out, os.path.basename(src).rsplit(".", 1)[0] + ".o"), "-O2", RUNTIME_INCLUDES + RUNTIME_DEFINES))
-    # the processor check, for any x86-64 processor (it runs before the rest: engine/cpu_check.c)
-    for n in source_inventory.OWN_FLAGS:
+    # the processor check, for any x86-64 processor (it runs before the rest: engine/cpu/x86_64/cpu_check.c)
+    for n in filter(source_inventory.own_flags, source_inventory.sources(RUNTIME, "linux")):
         want((engine_file(n), os.path.join(rt_out, os.path.splitext(os.path.basename(n))[0] + ".o"), "-O2", ["baseline"]))
     names = hle_names()
     table = os.path.join(GEN, "hle_table.c")

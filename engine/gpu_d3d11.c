@@ -27,7 +27,7 @@
 #include "gpu_texture_keep.h"
 #include "gpu_watch.h"
 #include "gpu_window.h"
-#include "kernel_watch.h"   /* (kernel_write_watch) */
+#include "kernel/kernel_watch.h"   /* (kernel_write_watch) */
 #include <ctype.h>
 #include <math.h>
 #include <d3d11.h>
@@ -46,7 +46,7 @@
 #include <sys/resource.h>
 #include <sys/stat.h>
 #include <sys/uio.h>   /* process_vm_readv */
-#include "linux/dxvk_cache.h"   /* (DXVK's and Mesa's shader caches, kept between runs) */
+#include "gfx/d3d11/linux/dxvk_cache.h"   /* (DXVK's and Mesa's shader caches, kept between runs) */
 #include <unistd.h>
 #endif
 

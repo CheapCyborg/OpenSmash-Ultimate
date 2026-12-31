@@ -1,4 +1,4 @@
-"""engine/linux/upnp.c's search for the router (Linux and macOS), its functions as they are there, with made-up answers and
+"""engine/net/posix/upnp.c's search for the router (Linux and macOS), its functions as they are there, with made-up answers and
 a made-up clock: no network, any system. Another device that answers first - with an address that is not its own, or with no
 WAN service - does not end the search: the router's answer after it is taken, and only at the router's own address. A router
 that gives a name instead is taken when the name leads to it, and nowhere else."""
@@ -211,7 +211,7 @@ int main(void) {
 
 
 def function(name):
-    text = (ROOT / 'engine/linux/upnp.c').read_text(encoding='utf-8')
+    text = (ROOT / 'engine/net/posix/upnp.c').read_text(encoding='utf-8')
     return re.search(r'^static [^\n]*\b' + name + r'\([^\n]*\{\n.*?^}\n', text, re.M | re.S).group(0)
 
 

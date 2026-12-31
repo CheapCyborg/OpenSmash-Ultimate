@@ -14,7 +14,7 @@ download:
   API.
 
 OpenSmash already recompiles the game's own NROs (the `lua2cpp_*` fighter modules) to C ahead
-of time and loads them natively (`tools/recomp.py`, `engine/hle_ro.c`). A plugin is the same
+of time and loads them natively (`tools/recomp.py`, `engine/loader/hle_ro.c`). A plugin is the same
 kind of file, so the plan is: recompile each plugin the same way, and provide what Skyline,
 Smashline and the other dependency plugins provide on the console natively in the runtime.
 

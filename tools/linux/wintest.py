@@ -35,7 +35,7 @@ def main():
     os.makedirs(rt, exist_ok=True)
     jobs = []
     for rel in source_inventory.sources(cc.RUNTIME, "windows"):
-        if rel in source_inventory.OWN_FLAGS:
+        if source_inventory.own_flags(rel):
             continue
         n = os.path.basename(rel)
         flags = ["/DD3DCompile=rt_vkd3d_D3DCompile"] if VKD3D and n in ("gpu_d3d11.c", "gpu_overlay.c") else []
@@ -43,7 +43,7 @@ def main():
             flags = ["/DSSBU_HLSL_FOR_VKD3D"]   # (the HLSL the Linux build writes for vkd3d-shader)
         jobs.append((os.path.join(cc.RUNTIME, *rel.split("/")), os.path.join(rt, n[:-2] + ".obj"), flags))
     if VKD3D:   # (only then linked with vkd3d-shader.lib)
-        jobs.append((os.path.join(cc.RUNTIME, "linux", "d3dcompile_vkd3d.c"), os.path.join(rt, "d3dcompile_vkd3d.obj"),
+        jobs.append((os.path.join(cc.RUNTIME, "gfx/d3d11/linux/d3dcompile_vkd3d.c"), os.path.join(rt, "d3dcompile_vkd3d.obj"),
                      ["/DLIBVKD3D_SHADER_SOURCE", "/I", os.path.join(VKD3D_SRC, "include")]))
     # (the Windows build's own tables: the same modules)
     jobs += [(os.path.join(PORT, "build", "rt", n), os.path.join(rt, n[:-2] + ".obj"), []) for n in ("hle_table.c", "nro_table.c")]

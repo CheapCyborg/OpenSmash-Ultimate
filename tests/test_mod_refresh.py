@@ -17,7 +17,7 @@ class ModRefreshTests(unittest.TestCase):
             cmd, exe = build(out)
             cmd = [part.replace('framehooktest', 'modrefreshtest') for part in cmd]
             if os.name != 'nt':   # (its file and thread calls: the platform layer, as the game's own build has)
-                layer = ['engine/linux/win32.c'] + (['engine/macos/memory.c', 'engine/macos/platform.c']
+                layer = ['engine/platform/posix/win32.c'] + (['engine/platform/macos/memory.c', 'engine/platform/macos/platform.c']
                                                      if sys.platform == 'darwin' else ['-lpthread'])
                 cmd = [part for part in cmd if part not in ('-Wall', '-Werror')]   # (the layer is built with -w elsewhere)
                 cmd[-2:-2] = ['-w', *(str(ROOT / f) if f.endswith('.c') else f for f in layer), '-lm']

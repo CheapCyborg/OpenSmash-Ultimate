@@ -47,6 +47,7 @@ import bigdir  # noqa: E402
 import copied  # noqa: E402
 import marks  # noqa: E402
 import progress  # noqa: E402  (a neighbour: after HERE is on sys.path, for python -P)
+import source_inventory  # noqa: E402
 
 # Game functions engine/hle_skyline.c hooks itself that the game also calls directly (the CSK
 # Collection's select-screen redirect: the fighter set-up and the portrait paths)
@@ -1832,11 +1833,12 @@ NOT_BUILT = ("tools/modmanager/", "tools/weblauncher/", "tools/app_window.py", "
              "tools/data_location.py", "tools/complete_save_masks.py", "tools/fighter_mod.py", "tools/fighter_skin.py",
              "tools/css_layout.py", "tools/shader_prewarm_list.py", "tools/shaderaot.c", "tools/trim.py")
 # (0.6.2) Another system's build files are not part of this one's program: 0.6.1 changed tools/linux/ only (and runtime
-# sources under #ifdef __linux__), and every Windows game was rebuilt for it. engine/*.c stay: they build everywhere.
-OTHER_SYSTEMS = {"windows": ("tools/linux/", "tools/mac/", "engine/linux/", "engine/macos/",
+# sources under #ifdef __linux__), and every Windows game was rebuilt for it. The engine's shared files stay: they build everywhere.
+OTHER_SYSTEMS = {"windows": ("tools/linux/", "tools/mac/",
                              "tools/localization.py"),   # (only the table it makes; the others make their font with it)
                  "macos": ("tools/linux/",),
-                 "linux": ("tools/mac/", "engine/macos/")}
+                 "linux": ("tools/mac/",)}
+OTHER_SYSTEMS = {s: (*own, *("engine/" + d for d in source_inventory.other_systems_folders(source_inventory.ENGINE, s))) for s, own in OTHER_SYSTEMS.items()}
 _EVERYWHERE = NOT_BUILT
 NOT_BUILT += OTHER_SYSTEMS["windows" if os.name == "nt" else "macos" if sys.platform == "darwin" else "linux"]
 # (SSBU_UPDATE_GATE, on unless 0) Nor these: the commit the sources are at, which the installer's updater writes last,

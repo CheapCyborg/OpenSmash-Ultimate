@@ -75,7 +75,7 @@ class UpperHalves(unittest.TestCase):
         Path(src).write_text(SOURCE, encoding='utf-8')
         wide = [f for f in cc.GAME_CFLAGS if f not in cc.GAME_NARROW]
         flags = [*wide, *cc.GAME_NARROW] if narrow else wide
-        r = subprocess.run([cc.CLANG, '/nologo', '/O2', *cc.LINK_FLAGS, *flags, '/I', str(ROOT / 'engine'), src, '/Fe' + exe, '/Fo' + folder + os.sep,
+        r = subprocess.run([cc.CLANG, '/nologo', '/O2', *cc.LINK_FLAGS, *flags, '/I', cc.INTERFACE, src, '/Fe' + exe, '/Fo' + folder + os.sep,
                             '/link', *cc.LINK_OPTIONS], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         return exe
@@ -106,7 +106,7 @@ class UpperHalves(unittest.TestCase):
         self.assertEqual(cc.GAME_NARROW, [*cc.NARROW, '/clang:-fno-vectorize'])
         self.assertEqual([f for f in cc.GAME_CFLAGS if f in cc.GAME_NARROW], cc.GAME_NARROW)
         self.assertEqual([f for f in cc.CFLAGS if f in cc.GAME_NARROW], cc.NARROW)
-        self.assertIn('#include "upper_halves.h"\n', (ROOT / 'engine' / 'core/host.c').read_text(encoding='utf-8'))
+        self.assertIn('#include "include/engine/upper_halves.h"\n', (ROOT / 'engine' / 'core/host.c').read_text(encoding='utf-8'))
         self.assertIn('#include "upper_halves.h"', game_dll.tables_text(str(ROOT / 'engine')))
 
     @unittest.skipUnless(cc.ISA == 'avx2', 'a build for AVX2')

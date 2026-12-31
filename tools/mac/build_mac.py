@@ -10,8 +10,8 @@ compiles and links it, with the runtime, into <out> (default <tree>/build-mac). 
 own (the default), or another laid out the same way (tools/mac/boottest's made-up game). Files
 with exception landing
 sites (guest C++ try/catch) are compiled as C++ (see recomp.h). The runtime is engine/*.c without
-the Direct3D 11 renderer, the POSIX parts of the Linux platform layer (engine/linux) and the
-macOS one (engine/macos: memory, fibers, window, the Metal renderer); it links against
+the Direct3D 11 renderer, the POSIX parts of the platform layer (engine/platform/posix) and the
+macOS one (the macos and metal folders: memory, fibers, window, the Metal renderer); it links against
 SDL3.framework (deps/SDL3) and libopus and libvpx, built from third_party/ (tools/codec_libs.py).
 The program is an app: <out>/OpenSmash.app, with SDL3.framework in it, signed (ad hoc) as a
 whole; <out>/ssbu.syms names its functions for the profiler. With --game-dll the game's modules are
@@ -82,7 +82,7 @@ UNFINISHED = os.path.join(OUT, "ssbu.unfinished")   # (there from the program's 
                                                     # killed, whose program is dated now and not whole. tools/skyline.py unfinished)
 BUNDLE_ID = "io.github.sno2207.windowsmash"
 
-RUNTIME_INCLUDES = ["-I", os.path.join(RUNTIME, "macos", "include"), "-I", os.path.join(RUNTIME, "linux", "include"),
+RUNTIME_INCLUDES = ["-I", os.path.join(RUNTIME, "platform", "macos", "include"), "-I", os.path.join(RUNTIME, "platform", "posix", "include"),
                     "-I", RUNTIME, "-I", INTERFACE, "-I", GEN, "-F", SDL3_DIR, "-I", os.path.join(REPO, "third_party", "libvpx")]
 STORE_MARKS = marks.on()
 STORE_MARKS_FLAGS = ["-DSSBU_STORE_MARKS"] if STORE_MARKS else []

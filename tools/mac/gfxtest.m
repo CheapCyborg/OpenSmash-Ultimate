@@ -1,8 +1,8 @@
-/* The Metal renderer (engine/macos/gpu_metal.m) end to end, without a window or the game: the
+/* The Metal renderer (engine/gfx/metal/gpu_metal.m) end to end, without a window or the game: the
  * renderer as the game's GPU command processor (gpu.c) drives it - the 3D engine's registers at a
  * clear, a draw, a 2D blit, a compute launch, the copy engine's hooks, a present - on guest memory
  * where the game's is (RT_MEMBASE up, in the write-watched alias area, through the real Win32
- * shim: engine/linux/win32.c and engine/macos), with Maxwell programs assembled here and
+ * shim: engine/platform/posix/win32.c and engine/platform/macos), with Maxwell programs assembled here and
  * translated by the real translator (engine/gpu_shader.c). Each check reads back what the GPU
  * made - a render target's pixels, a buffer's words in guest memory, the screenshot the F3 key
  * saves - and compares it with what the hardware would have made:
@@ -39,14 +39,14 @@
  *   mkdir -p /tmp/gfxtest && clang -arch arm64 -mmacosx-version-min=14.0 -fobjc-arc -O1 tools/mac/make_overlay_font.m \
  *     -framework CoreText -framework CoreGraphics -framework Foundation -o /tmp/gfxtest/font && /tmp/gfxtest/font /tmp/gfxtest/overlay_font.h
  *   clang -arch arm64 -mmacosx-version-min=14.0 -mcpu=apple-m1 -fobjc-arc -fno-strict-aliasing -ffp-contract=off -O1 -w \
- *     -I engine/macos/include -I engine/linux/include -I runtime -I /tmp/gfxtest \
- *     tools/mac/gfxtest.m engine/macos/gpu_metal.m engine/macos/gpu_metal_overlay.m engine/gpu_shader.c engine/gpu_texture.c \
- *     engine/linux/win32.c engine/macos/memory.c engine/macos/platform.c engine/macos/fiber.c engine/macos/fiber_arm64.S \
+ *     -I engine/platform/macos/include -I engine/platform/posix/include -I runtime -I /tmp/gfxtest \
+ *     tools/mac/gfxtest.m engine/gfx/metal/gpu_metal.m engine/gfx/metal/gpu_metal_overlay.m engine/gpu_shader.c engine/gpu_texture.c \
+ *     engine/platform/posix/win32.c engine/platform/macos/memory.c engine/platform/macos/platform.c engine/cpu/macos/fiber.c engine/cpu/macos/fiber_arm64.S \
  *     -framework Metal -framework QuartzCore -framework CoreGraphics -framework Foundation -o /tmp/gfxtest/gfxtest
  *   /tmp/gfxtest/gfxtest [-v]          (works in a folder of its own under $TMPDIR: shader cache, screenshot;
  *                                       GFXTEST_DIR=<dir>: that one - run twice, the second start prewarms) */
 #define _CRT_SECURE_NO_WARNINGS
-#include "macos/gpu_metal.h"
+#include "gfx/metal/gpu_metal.h"
 #include <dirent.h>
 #include <mach/mach_time.h>
 #include <math.h>

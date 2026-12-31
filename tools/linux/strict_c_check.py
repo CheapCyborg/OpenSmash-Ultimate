@@ -21,6 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import build_linux  # noqa: E402
+import source_inventory  # noqa: E402
 from toolchain import CFLAGS, CLANG, REPO, RUNTIME  # noqa: E402
 
 STRICT = ["-Wno-everything", "-Werror=incompatible-pointer-types", "-Werror=int-conversion",
@@ -40,7 +41,7 @@ def main():
     includes = [gen if x == build_linux.GEN else x for x in build_linux.RUNTIME_INCLUDES]
     defines = [d for d in build_linux.RUNTIME_DEFINES if d not in build_linux.RUNTIME_LENIENT]
     base = [f for f in CFLAGS if f != "-w"]
-    sources = build_linux.runtime_sources() + [build_linux.engine_file(n) for n in build_linux.source_inventory.OWN_FLAGS]
+    sources = build_linux.runtime_sources() + [build_linux.engine_file(n) for n in filter(source_inventory.own_flags, source_inventory.sources(RUNTIME, "linux"))]
 
     def one(src):
         lang = ["-x", "c++", "-std=gnu++20", "-fexceptions"] if src.endswith((".cpp", ".cc")) else []

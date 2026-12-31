@@ -5,7 +5,7 @@ Everything comes with the Command Line Tools (xcode-select --install; Install
 OpenSmash.command does it): clang, the macOS SDK, ar, nm and codesign. xcrun finds them, so a
 selected Xcode works too (xcode-select, DEVELOPER_DIR). SSBU_CLANG names another clang, SDKROOT
 another SDK. The SDK must be macOS 15's or newer (MIN_SDK): an older one lacks what the runtime
-uses (engine/macos), which @available cannot leave out when it is compiled.
+uses (engine/platform/macos, engine/gfx/metal), which @available cannot leave out when it is compiled.
 SDL3 is the official SDL3.framework in deps/SDL3 (SSBU_SDL3_DIR names another folder holding
 one); the codecs are built from third_party/ (tools/codec_libs.py)."""
 import json

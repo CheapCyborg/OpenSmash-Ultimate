@@ -848,7 +848,7 @@ class WindowsLadderTests(made_up.Folder):
         which it writes after the link."""
         made_up.write(self.runtime / 'host.h', '#pragma once\n#include "module.h"\n')
         made_up.write(self.runtime / 'host.c', '#include "host.h"\n/* crash at /O2 */\n')
-        made_up.write(self.runtime / 'cpu_check.c', '#include "recomp.h"\n')
+        made_up.write(self.runtime / 'x86_64/cpu_check.c', '#include "recomp.h"\n')
         exe, report = self.dir / 'build' / 'ssbu.exe', self.dir / 'build' / ladder.REPORT
 
         def link(**kw):

@@ -33,7 +33,7 @@
 #define DIR_SEP '\\'
 #define DIR_SEP_S "\\"
 #else
-#include "linux/include/vk_compat.h"
+#include "platform/posix/include/vk_compat.h"
 #include <errno.h>
 #include <fcntl.h>
 #ifdef __GLIBC__
@@ -2050,7 +2050,7 @@ static int gone_in(const void *p, size_t n) {
     return 0;
 }
 #ifndef _WIN32
-#include "linux/include/read_guard.h"
+#include "platform/posix/include/read_guard.h"
 #endif
 /* n bytes of guest memory at host address src into dst: 0 (dst partly written) if any of it is gone. */
 static int guest_read(void *dst, const void *src, size_t n) {

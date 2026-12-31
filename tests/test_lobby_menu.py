@@ -50,9 +50,9 @@ def build(folder, yuzu=False):
     else:
         exe = os.path.join(folder, 'lobbymenutest')
         Path(folder, 'd3d11.h').write_text(D3D11_STAND_IN)
-        layer = ['engine/linux/win32.c']
-        layer += ['engine/macos/memory.c', 'engine/macos/platform.c'] if sys.platform == 'darwin' else ['-lpthread', '-lm']
-        cmd = ['clang', '-O1', '-w', '-I', folder, '-I', 'engine/macos/include', '-I', 'engine/linux/include', '-I', 'engine', *src, *layer,
+        layer = ['engine/platform/posix/win32.c']
+        layer += ['engine/platform/macos/memory.c', 'engine/platform/macos/platform.c'] if sys.platform == 'darwin' else ['-lpthread', '-lm']
+        cmd = ['clang', '-O1', '-w', '-I', folder, '-I', 'engine/platform/macos/include', '-I', 'engine/platform/posix/include', '-I', 'engine', *src, *layer,
                '-o', exe]
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     if r.returncode:

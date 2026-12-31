@@ -7,9 +7,9 @@
  * runs in. Made-up data only: the build id it says is LOBBYMENUTEST_BUILD's (none without it).
  *
  *   Windows: clang-cl /O1 <cc.CFLAGS> tools/dev/lobbymenutest.c engine/net_relay.c engine/hle_settings.c
- *   Linux:   clang -O1 -I <stubs> -I engine/macos/include -I engine/linux/include -I runtime tools/dev/lobbymenutest.c
- *            engine/net_relay.c engine/hle_settings.c engine/linux/win32.c -lpthread
- *   macOS:   the same with engine/macos/memory.c and engine/macos/platform.c in place of -lpthread
+ *   Linux:   clang -O1 -I <stubs> -I engine/platform/macos/include -I engine/platform/posix/include -I runtime tools/dev/lobbymenutest.c
+ *            engine/net_relay.c engine/hle_settings.c engine/platform/posix/win32.c -lpthread
+ *   macOS:   the same with engine/platform/macos/memory.c and engine/platform/macos/platform.c in place of -lpthread
  *   (<stubs>: a folder with a d3d11.h that names the three types gpu_overlay.h needs; the test writes it)
  *
  * Commands (a line each), and their answers:

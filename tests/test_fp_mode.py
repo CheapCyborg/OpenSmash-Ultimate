@@ -1,4 +1,4 @@
-"""engine/fp_mode.h: a thread of the game's whose floating point mode was changed (by a driver, an overlay) is told and put back to the
+"""engine/cpu/fp_mode.h: a thread of the game's whose floating point mode was changed (by a driver, an overlay) is told and put back to the
 console's: round to nearest, small numbers kept, nothing trapped. Built with this system's compiler, warnings as errors, and run."""
 from pathlib import Path
 import os
@@ -18,7 +18,7 @@ else:
 
 TEST = r'''
 #include <stdio.h>
-#include "fp_mode.h"
+#include "cpu/fp_mode.h"
 #if defined(__aarch64__) || defined(_M_ARM64)
 static const uint32_t odd[] = {1u << 24, 1u << 22, 2u << 22, 3u << 22, 1u << 25, 1u << 24 | 1u << 22};   /* FZ, up, down, to zero, DN, two of them */
 #else
@@ -79,10 +79,10 @@ class FpMode(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_the_runtime_looks_at_each_place(self):
-        kernel = (ROOT / 'engine' / 'kernel.c').read_text(encoding='utf-8')
+        kernel = (ROOT / 'engine' / 'kernel/kernel.c').read_text(encoding='utf-8')
         self.assertIn('fp_look(c->thread, "system call", n);', kernel)
         self.assertRegex(kernel, r'    system_call\(c, n\);[\s\S]{0,600}?fp_look\(c->thread, "the end of system call", n\);\s+}')  # (what a driver left goes before the game computes)
-        self.assertEqual((ROOT / 'engine' / 'hle_fiber.c').read_text(encoding='utf-8').count('fp_look('), 3)  # (its declaration, a fiber's start, one going on)
+        self.assertEqual((ROOT / 'engine' / 'cpu/hle_fiber.c').read_text(encoding='utf-8').count('fp_look('), 3)  # (its declaration, a fiber's start, one going on)
         self.assertRegex(kernel, r'fp_look\(t, "its start[^\n]*\n(?:    (?:else )?if \(t->entry == TEST_[^\n]*\n)*    (?:else )?rt_call\(t->cpu, t->entry\);')
         self.assertIn('fp_look(c->thread, "logic frame", key);', (ROOT / 'engine' / 'hle_rb_core.c').read_text(encoding='utf-8'))
 

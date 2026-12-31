@@ -33,7 +33,7 @@
 
 #include "core/frame_hooks.h"
 #include "core/host.h"
-#include "kernel_watch.h"
+#include "kernel/kernel_watch.h"
 #include "rollback_ring.h"
 
 #define RING_PAGE 0x1000ull

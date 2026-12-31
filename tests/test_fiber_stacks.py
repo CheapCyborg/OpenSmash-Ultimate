@@ -1,4 +1,4 @@
-"""engine/hle_fiber.c "THE STACKS KEPT FOR THE SAVESTATES, GIVEN BACK" (SSBU_RB_FIBER_FREE): tools/dev/fibertest.c, the real file
+"""engine/cpu/hle_fiber.c "THE STACKS KEPT FOR THE SAVESTATES, GIVEN BACK" (SSBU_RB_FIBER_FREE): tools/dev/fibertest.c, the real file
 with coroutines of its own, and where the runtime asks for the sweeps."""
 import os
 from pathlib import Path
@@ -20,7 +20,7 @@ else:
 
 
 def build(folder, fiber_c=None):
-    """fibertest; fiber_c: another file in place of engine/hle_fiber.c."""
+    """fibertest; fiber_c: another file in place of engine/cpu/hle_fiber.c."""
     src = str(ROOT / 'tools' / 'dev' / 'fibertest.c')
     exe = os.path.join(folder, 'fibertest.exe' if os.name == 'nt' else 'fibertest')
     other = [f'-DFIBER_C="{Path(fiber_c).as_posix()}"'] if fiber_c else []
@@ -28,9 +28,9 @@ def build(folder, fiber_c=None):
         cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I' + str(ROOT / 'engine'), *other, src, '/Fe' + exe,
                '/Fo' + os.path.join(folder, 'fibertest.obj'), '/link', *cc.LINK_OPTIONS]
     else:
-        layer = ['engine/linux/win32.c']   # (the platform layer)
-        layer += ['engine/macos/memory.c', 'engine/macos/platform.c', 'engine/macos/fiber.c', 'engine/macos/fiber_arm64.S'] if sys.platform == 'darwin' else ['-lpthread']
-        cmd = ['clang', '-O1', '-w', '-I', 'engine/macos/include', '-I', 'engine/linux/include', '-I', 'engine', *other, src, *layer, '-o', exe]
+        layer = ['engine/platform/posix/win32.c']   # (the platform layer)
+        layer += ['engine/platform/macos/memory.c', 'engine/platform/macos/platform.c', 'engine/cpu/macos/fiber.c', 'engine/cpu/macos/fiber_arm64.S'] if sys.platform == 'darwin' else ['-lpthread']
+        cmd = ['clang', '-O1', '-w', '-I', 'engine/platform/macos/include', '-I', 'engine/platform/posix/include', '-I', 'engine', *other, src, *layer, '-o', exe]
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     if r.returncode:
         raise AssertionError('fibertest.c did not build:\n' + r.stdout + r.stderr)

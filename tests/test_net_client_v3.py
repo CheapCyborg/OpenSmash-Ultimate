@@ -9,7 +9,7 @@ version 2 don't, the room browser says why a room can't be joined, and a lobby o
 gets the game in version 2. Made-up data only, loopback only; waits are for conditions.
 
 Built with the platform's compiler as tests/test_kernel_threads.py builds kerneltest.c: clang-cl on
-Windows, clang with the platform layer elsewhere (engine/linux/win32.c, with engine/macos/'s memory
+Windows, clang with the platform layer elsewhere (engine/platform/posix/win32.c, with engine/platform/macos/'s memory
 and platform parts on macOS). Skipped where there is no such compiler, and on hosts the platform
 layer is not written for (Linux on x86-64 and macOS on Apple silicon only, as the game)."""
 from pathlib import Path
@@ -64,12 +64,12 @@ def build(folder):
                '/link', *cc.LINK_OPTIONS]
     else:
         exe = os.path.join(folder, 'netv3test')
-        layer = ['engine/linux/win32.c']   # (the platform layer)
+        layer = ['engine/platform/posix/win32.c']   # (the platform layer)
         if sys.platform == 'darwin':
-            layer += ['engine/macos/memory.c', 'engine/macos/platform.c']
+            layer += ['engine/platform/macos/memory.c', 'engine/platform/macos/platform.c']
         else:
             layer += ['-lpthread']
-        cmd = ['clang', '-O1', '-w', '-I', 'engine/macos/include', '-I', 'engine/linux/include', '-I', 'engine', src, *layer, '-o', exe]
+        cmd = ['clang', '-O1', '-w', '-I', 'engine/platform/macos/include', '-I', 'engine/platform/posix/include', '-I', 'engine', src, *layer, '-o', exe]
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     if r.returncode:
         raise AssertionError('netv3test.c did not build:\n' + r.stdout + r.stderr)

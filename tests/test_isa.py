@@ -1,8 +1,8 @@
 """The instruction set the game is compiled for (tools/isa.py): which one, from made-up processors and
 SSBU_ISA; the build folder's record, and a change of it building again; each one's flags, and what the
-compilers make of them (engine/cpu_check.h's bits); opus without its AVX2 code at x86-64-v2. Then,
+compilers make of them (engine/cpu/cpu_check.h's bits); opus without its AVX2 code at x86-64-v2. Then,
 where this machine can build and run x86-64 code (Windows and Linux on x86-64; Rosetta on a Mac):
-engine/cpu_check.c compiled for any x86-64 processor and run before main, and hand-assembled
+engine/cpu/x86_64/cpu_check.c compiled for any x86-64 processor and run before main, and hand-assembled
 instruction words lifted (tools/lift.py) and compiled at x86-64-v2 - no AVX instruction, the same
 results as at avx2, and fma() exactly rounded. Made-up processors and instruction words only."""
 from fractions import Fraction
@@ -233,8 +233,8 @@ class BuildIsCurrentTests(unittest.TestCase):
 
 # ---- the flags -----------------------------------------------------------------------------------
 def cpu_bits():
-    """engine/cpu_check.h: macro -> its RT_CPU_ bit, and the bits by name."""
-    text = (RUNTIME / 'cpu_check.h').read_text(encoding='utf-8')
+    """engine/cpu/cpu_check.h: macro -> its RT_CPU_ bit, and the bits by name."""
+    text = (RUNTIME / 'cpu/cpu_check.h').read_text(encoding='utf-8')
     bits = {name: 1 << int(n) for name, n in re.findall(r'#define RT_CPU_(\w+)\s+\(1u << (\d+)\)', text)}
     return {macro: bits[name] for macro, name in re.findall(r'#ifdef (\w+)\n\s+\| RT_CPU_(\w+)', text)}, bits
 
@@ -300,7 +300,7 @@ class FlagTests(unittest.TestCase):
 
     def test_what_the_compilers_make_of_them(self):
         """Each target's macros as clang (Linux) and clang-cl (Windows) define them, and the processor check's
-        bits (engine/cpu_check.h) they make: x86-64-v2 exactly RT_CPU_V2; avx2 what isa.NEEDS says, on both;
+        bits (engine/cpu/cpu_check.h) they make: x86-64-v2 exactly RT_CPU_V2; avx2 what isa.NEEDS says, on both;
         nothing for the check itself."""
         if not CLANG and not HAVE_CLANG_CL:
             self.skipTest('no clang')
@@ -465,7 +465,7 @@ def avx_in(test, text):
 
 # The processor check run as the game runs it (before main on Windows and Linux, from main on a Mac),
 # against the made-up processors of RT_CPU_TEST and this one.
-NEEDS_C = '#define RT_CPU_DEFINE_NEEDS\n#include "cpu_check.h"\n'
+NEEDS_C = '#define RT_CPU_DEFINE_NEEDS\n#include "cpu/cpu_check.h"\n'
 MAIN_C = r'''#include <stdio.h>
 void rt_cpu_check(void);
 int main(void) {
@@ -486,7 +486,7 @@ class CpuCheckTests(unittest.TestCase):
     def setUpClass(cls):
         cls.dir = Path(tempfile.mkdtemp(prefix='isa-check-'))
         src = cls.dir / 'cpu_check.c'
-        shutil.copy(RUNTIME / 'cpu_check.c', src)
+        shutil.copy(RUNTIME / 'cpu/x86_64/cpu_check.c', src)
         (cls.dir / 'needs.c').write_text(NEEDS_C)
         (cls.dir / 'main.c').write_text(MAIN_C)
         cls.check = cls.dir / 'check.obj'

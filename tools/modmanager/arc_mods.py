@@ -14,7 +14,7 @@ dump/modules/romfs.cfg, the file the runtime reads; plain or layered, see nca.Ro
 Paths are the archive's own, e.g. "prebuilt:/nro/release/lua2cpp_mario.nro"; `get` writes each
 file under its base name. `nro` extracts every module in prebuilt:/nro/release/ that is not
 compiled in yet (not in dump/nro/bases.txt) into dump/nro, where the next `recomp.py all` picks
-it up - the same place the runtime saves an NRO the game hands over (engine/hle_ro.c). The
+it up - the same place the runtime saves an NRO the game hands over (engine/loader/hle_ro.c). The
 archive stores only hashes of names, so `nro` knows a module by the names in NRO_NAMES.
 
 Layout (smash-arc's naming): a header, then a zstd-compressed file system table; a path's

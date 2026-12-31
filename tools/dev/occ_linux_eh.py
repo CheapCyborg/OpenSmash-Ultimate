@@ -119,7 +119,7 @@ def main():
         target += ["-isystem", os.path.join(root, "usr", "include", "x86_64-linux-gnu")]
     flags = [*target, *isa.CLANG["x86-64-v2" if emulate else cc.ISA], "-fno-strict-aliasing", "-ffp-contract=off", "-fno-pic", "-fno-plt", "-w", "-fasynchronous-unwind-tables", "-I", cc.RUNTIME, "-I", work, "-c"]
     cxx = ["-x", "c++", "-std=gnu++20", "-fexceptions"]
-    for src, obj, more in ((p("clang.cpp"), "clang.o", cxx), (p("helpers.c"), "helpers.o", []), (os.path.join(HERE, "occ_linux_eh.cpp"), "main.o", cxx), (os.path.join(cc.RUNTIME, "linux", "eh.cpp"), "eh.o", cxx)):
+    for src, obj, more in ((p("clang.cpp"), "clang.o", cxx), (p("helpers.c"), "helpers.o", []), (os.path.join(HERE, "occ_linux_eh.cpp"), "main.o", cxx), (os.path.join(cc.RUNTIME, "cpu/posix/eh.cpp"), "eh.o", cxx)):
         sh([clang, *flags, *more, "-O2", src, "-o", p(obj)])
 
     def link_run(obj, exe, chains, mixes):

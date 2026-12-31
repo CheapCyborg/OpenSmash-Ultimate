@@ -21,7 +21,7 @@
 #include "core/language.h"     /* (the save's text language) */
 #include "mod_refresh.h"
 
-#ifndef _WIN32   /* (the save journal's few calls Windows has no stand-in for in engine/linux) */
+#ifndef _WIN32   /* (the save journal's few calls Windows has no stand-in for in engine/platform/posix) */
 #include <fcntl.h>
 #include <signal.h>
 #include <sys/file.h>
@@ -2145,7 +2145,7 @@ HLE(_ZN2nn2fs15CreateDirectoryEPKc) {
     char path[1024];
     host_path(path, sizeof path, m, rest);
     BOOL made = CreateDirectoryA(path, NULL);
-    if (!made && (GetLastError() == ERROR_PATH_NOT_FOUND || GetLastError() == ERROR_FILE_NOT_FOUND)) {   /* (POSIX: ENOENT, engine/linux/win32.c) */
+    if (!made && (GetLastError() == ERROR_PATH_NOT_FOUND || GetLastError() == ERROR_FILE_NOT_FOUND)) {   /* (POSIX: ENOENT, engine/platform/posix/win32.c) */
         /* (its parents too: Skyline's create_dir_all makes only the last folder, so a plugin that
          * writes under sd:/atmosphere/contents/<title>/ - skyline-web's pages - counts on a console
          * SD card having the rest; here the SD card starts empty) */

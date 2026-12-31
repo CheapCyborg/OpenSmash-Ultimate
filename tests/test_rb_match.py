@@ -30,7 +30,7 @@ class Match(unittest.TestCase):
     def test_on_from_the_factory(self):
         """Rollback online: on with no setting on Windows, macOS and Linux (there with a kernel that watches the memory),
         off by the player's own hand alone: nothing but the menu's row writes the setting."""
-        kernel = (ROOT / 'engine' / 'kernel.c').read_text(encoding='utf-8')
+        kernel = (ROOT / 'engine' / 'kernel/kernel.c').read_text(encoding='utf-8')
         k = kernel[kernel.index('int kernel_rb_auto_allowed(void) {'):]
         k = k[:k.index('\n}\n')]
         self.assertIn('#if defined(_WIN32) || defined(__APPLE__)\n    return 1;', k)

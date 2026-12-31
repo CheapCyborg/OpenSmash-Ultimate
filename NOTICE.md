@@ -101,7 +101,7 @@ A developer can link their own libopus or libvpx builds instead of the included 
 
 ### Store marks for rollback, from osu-dragoon
 
-The store marks ([`engine/rt_marks.h`](engine/rt_marks.h), `hle_rb_marks.h`, `hle_rb_look.h`, and the calls that mark what the runtime writes) take their idea, the names `PW`, `G2W`, `G2V`, `rt_wrote` and `rt_writing`, and most of the places in the runtime that use them from [osu-dragoon](https://github.com/AlephZeroChill/osu-dragoon) by AlephZeroChill, a fork of OpenSmash-Ultimate, under GPL-3.0. The marks that the compiled game sets (`tools/lift.py`, `tools/occ_opt.c`) follow the idea of its compiler [Dragoon](https://github.com/AlephZeroChill/Dragoon) (MIT License, Copyright 2026 AlephZeroChill); none of Dragoon's code is copied here.
+The store marks ([`engine/cpu/rt_marks.h`](engine/cpu/rt_marks.h), `hle_rb_marks.h`, `hle_rb_look.h`, and the calls that mark what the runtime writes) take their idea, the names `PW`, `G2W`, `G2V`, `rt_wrote` and `rt_writing`, and most of the places in the runtime that use them from [osu-dragoon](https://github.com/AlephZeroChill/osu-dragoon) by AlephZeroChill, a fork of OpenSmash-Ultimate, under GPL-3.0. The marks that the compiled game sets (`tools/lift.py`, `tools/occ_opt.c`) follow the idea of its compiler [Dragoon](https://github.com/AlephZeroChill/Dragoon) (MIT License, Copyright 2026 AlephZeroChill); none of Dragoon's code is copied here.
 
 ### Ideas from OpenSmash Mod Manager
 

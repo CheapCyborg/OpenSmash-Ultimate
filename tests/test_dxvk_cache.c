@@ -1,8 +1,8 @@
-/* (tests/test_dxvk_cache.py) engine/linux/dxvk_cache.h from a command line */
+/* (tests/test_dxvk_cache.py) engine/gfx/d3d11/linux/dxvk_cache.h from a command line */
 #ifdef __linux__
 #define _GNU_SOURCE
 #endif
-#include "../engine/linux/dxvk_cache.h"
+#include "../engine/gfx/d3d11/linux/dxvk_cache.h"
 #include <stdlib.h>
 
 int main(int argc, char **argv) {

@@ -1,6 +1,6 @@
-/* Checks of the macOS platform layer: the Windows API of engine/linux/include/windows.h as the
- * macOS build has it (engine/linux/win32.c with engine/macos/'s memory, fibers and platform
- * code) and the profiler (engine/macos/profile.c) - what differs from Linux, on this Mac:
+/* Checks of the macOS platform layer: the Windows API of engine/platform/posix/include/windows.h as the
+ * macOS build has it (engine/platform/posix/win32.c with engine/platform/macos/'s memory, fibers and platform
+ * code) and the profiler (engine/diag/macos/profile.c) - what differs from Linux, on this Mac:
  *   - the guest's address space: its window and moats, reserving and committing at guest
  *     addresses, 4 KiB decommits on 16 KiB pages (zeros on recommit, neighbours kept);
  *   - the write watch: faults, exactly the written 4 KiB pages reported (all of a host page's
@@ -14,7 +14,7 @@
  *   - threads: ids, names, QoS classes; CRITICAL_SECTION's owner through SleepConditionVariableCS;
  *   - files and FindFirstFile; the clock; a fault's report (signal, ESR, address, frames); the
  *     frame walk over made-up chains (one record, none, a record ending it);
- *   - UPnP's requests (engine/linux/upnp.c): an answer that takes a while, and a router that
+ *   - UPnP's requests (engine/net/posix/upnp.c): an answer that takes a while, and a router that
  *     does not answer at all given up on in seconds, not TCP's 75;
  *   - the profiler: every thread's stack (named from ssbu.syms beside the program), a sampling
  *     report, the hitch log.
@@ -26,13 +26,13 @@
  *
  * Build and run, from the repository root (the game's flags: tools/mac/toolchain.py):
  *   F="-arch arm64 -mmacosx-version-min=14.0 -mcpu=apple-m1 -fno-strict-aliasing -ffp-contract=off -fno-stack-protector
- *      -fvisibility=hidden -O2 -I engine/macos/include -I engine/linux/include -I runtime"
- *   S="engine/linux/win32.c engine/macos/memory.c engine/macos/fiber.c engine/macos/fiber_arm64.S
- *      engine/macos/platform.c engine/macos/profile.c"
+ *      -fvisibility=hidden -O2 -I engine/platform/macos/include -I engine/platform/posix/include -I runtime"
+ *   S="engine/platform/posix/win32.c engine/platform/macos/memory.c engine/cpu/macos/fiber.c engine/cpu/macos/fiber_arm64.S
+ *      engine/platform/macos/platform.c engine/diag/macos/profile.c"
  *   mkdir -p build-mac/shimtest
  *   clang $F -Dmain=rt_host_main -c engine/core/host.c -o build-mac/shimtest/host.o
- *   clang $F -DSHIMTEST_HOST tools/mac/shimtest.c build-mac/shimtest/host.o engine/kernel.c engine/hle_hooks.c \
- *       engine/linux/upnp.c $S -o build-mac/shimtest/shimtest
+ *   clang $F -DSHIMTEST_HOST tools/mac/shimtest.c build-mac/shimtest/host.o engine/kernel/kernel.c engine/hle_hooks.c \
+ *       engine/net/posix/upnp.c $S -o build-mac/shimtest/shimtest
  *   nm -n --defined-only build-mac/shimtest/shimtest > build-mac/shimtest/ssbu.syms   (the profiler's names)
  *   (cd build-mac/shimtest && ./shimtest)
  * or without the loader and kernel: clang $F tools/mac/shimtest.c $S -o build-mac/shimtest/shimtest. Exit
@@ -68,7 +68,7 @@ extern char **environ;
 /* host.c's crash blame asks hle_skyline.c (not linked here) whether a plugin was built for 13.0.4: never, in this test */
 int skyline_plugin_built_for_1304(const char *name, size_t n) { (void)name; (void)n; return 0; }
 
-/* (engine/macos: not in windows.h, the shim's own) */
+/* (engine/platform/macos: not in windows.h, the shim's own) */
 int rt_ww_fault(void *address);
 const char *rt_futex_mode(void);
 
@@ -1107,11 +1107,11 @@ static void test_fault(void) {
     CHECK(n == 2 && f[1] == (void *)0x3000, "a walk with no record: %d frames", n);
 }
 
-/* ---- UPnP's requests: a copy of engine/linux/upnp.c, its state set by hand --------------- */
+/* ---- UPnP's requests: a copy of engine/net/posix/upnp.c, its state set by hand --------------- */
 #define rt_upnp_add shimtest_upnp_add
 #define rt_upnp_remove shimtest_upnp_remove
 #define now_ms upnp_now_ms   /* (this file has its own) */
-#include "linux/upnp.c"
+#include "net/posix/upnp.c"
 #undef now_ms
 #undef rt_upnp_add
 #undef rt_upnp_remove

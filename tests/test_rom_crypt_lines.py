@@ -23,7 +23,7 @@ CLANG = shutil.which(cc.CLANG) or not WIN and (shutil.which('clang') or shutil.w
 MAIN = r'''
 #ifdef _WIN32
 #include <windows.h>
-#else   /* the few calls of Windows the reader makes (the game's own stand-ins: engine/linux/win32.c, engine/macos/platform.c) */
+#else   /* the few calls of Windows the reader makes (the game's own stand-ins: engine/platform/posix/win32.c, engine/platform/macos/platform.c) */
 #include <fcntl.h>
 #include <strings.h>
 #include <unistd.h>

@@ -32,8 +32,7 @@ HEADERS = (".h", ".inc")
 TARGETS = ("windows", "linux", "macos")
 # The platform folders, and the systems each one's sources are for. A source is in a system's program when
 # every platform folder in its path is for that system (gfx/d3d11/linux/x.c: Linux's alone).
-# (linux: macOS's program has parts of it too, less LEFT_OUT's, until those are in posix/)
-FOLDER_TARGETS = {"windows": ("windows",), "linux": ("linux", "macos"), "macos": ("macos",),
+FOLDER_TARGETS = {"windows": ("windows",), "linux": ("linux",), "macos": ("macos",),
                   "posix": ("linux", "macos"),      # the Win32 calls on POSIX, and what else those two share
                   "win32": ("windows", "linux"),    # Win32 code, which Linux has too through its Win32 layer
                   "d3d11": ("windows", "linux"),    # Direct3D 11: Linux's is DXVK
@@ -44,22 +43,17 @@ HEADER_ONLY_FOLDER = "include"
 # What each system's program is built without on purpose, and why.
 LEFT_OUT = {
     "windows": {},
-    "linux": {"debug_profile.c": "Windows' profiler: linux/profile.c is Linux's"},
-    "macos": {"cpu_check.c": "the x86-64 processor check (CPUID): the Mac program is arm64",
-              "debug_profile.c": "Windows' profiler: macos/profile.c is macOS's",
-              "gpu_backend.c": "the back ends' table (Direct3D 11, Vulkan): macos/gpu_metal.m is macOS's only one",
-              "gpu_d3d11.c": "the Direct3D 11 renderer: macos/gpu_metal.m is macOS's",
-              "gpu_watch.c": "the write watch's stamps: macos/gpu_metal.m keeps its own",
-              "gpu_window.c": "the Win32 / SDL2 window: macos/window.m is macOS's",
-              "gpu_overlay.c": "the overlay, drawn with Direct3D 11: macos/gpu_metal_overlay.m is macOS's",
-              "linux/d3dcompile_vkd3d.c": "D3DCompile through vkd3d-shader, for DXVK: the Metal renderer takes no DXBC",
-              "linux/power_profile.c": "the desktop's power profile, over Linux's system bus",
-              "linux/profile.c": "Linux's profiler: macos/profile.c is macOS's",
-              "linux/window.c": "Linux's SDL2 window: macos/window.m is macOS's"},
+    "linux": {"debug_profile.c": "Windows' profiler: diag/linux/profile.c is Linux's"},
+    "macos": {"debug_profile.c": "Windows' profiler: diag/macos/profile.c is macOS's",
+              "gpu_backend.c": "the back ends' table (Direct3D 11, Vulkan): gfx/metal/gpu_metal.m is macOS's only one",
+              "gpu_d3d11.c": "the Direct3D 11 renderer: gfx/metal/gpu_metal.m is macOS's",
+              "gpu_watch.c": "the write watch's stamps: gfx/metal/gpu_metal.m keeps its own",
+              "gpu_window.c": "the Win32 / SDL2 window: platform/macos/window.m is macOS's",
+              "gpu_overlay.c": "the overlay, drawn with Direct3D 11: gfx/metal/gpu_metal_overlay.m is macOS's"},
 }
-# Sources compiled with flags of their own: each build names them (cpu_check.c runs before the
-# processor is known to have the instruction set the rest is compiled for).
-OWN_FLAGS = ("cpu_check.c",)
+# Sources in these folders are compiled for the plain processor (each build has the flags): the processor
+# check runs before the processor is known to have the instruction set the rest is compiled for.
+OWN_FLAGS_FOLDER = "x86_64"
 
 HLE = re.compile(r"^HLE\((\w+)\)", re.M)
 HLE_WRAP = re.compile(r"^HLE_WRAP\(([0-9a-fA-F]+)\)", re.M)
@@ -81,6 +75,24 @@ def targets_of(rel):
     """The systems a file is for: those every platform folder in its path is for; all of them outside one."""
     folders = [FOLDER_TARGETS[part] for part in rel.split("/")[:-1] if part in FOLDER_TARGETS]
     return tuple(t for t in TARGETS if all(t in f for f in folders))
+
+
+def other_systems_folders(runtime, target):
+    """The platform folders none of whose files are target's, as paths in the engine's folder ending in / (the topmost ones)."""
+    found = []
+    for folder, dirs, _names in os.walk(runtime):
+        rel = os.path.relpath(folder, runtime).replace(os.sep, "/")
+        for d in sorted(dirs):
+            path = d if rel == "." else f"{rel}/{d}"
+            if target not in targets_of(path + "/"):
+                found.append(path + "/")
+        dirs[:] = sorted(d for d in dirs if (d if rel == "." else f"{rel}/{d}") + "/" not in found)
+    return found
+
+
+def own_flags(rel):
+    """Whether a source is compiled for the plain processor, not for the build's instruction set."""
+    return OWN_FLAGS_FOLDER in rel.split("/")[:-1]
 
 
 def shared(rel):

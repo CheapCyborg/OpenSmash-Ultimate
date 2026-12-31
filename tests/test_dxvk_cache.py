@@ -1,4 +1,4 @@
-"""engine/linux/dxvk_cache.h: DXVK's shader cache mended after a run that was cut short, one writer at a time, and
+"""engine/gfx/d3d11/linux/dxvk_cache.h: DXVK's shader cache mended after a run that was cut short, one writer at a time, and
 Mesa's cache in the game's own folder. The table's format is DXVK 3.1.1's (src/dxvk/dxvk_shader_cache.cpp). The parts
 that need Linux (flock, /proc) run there only."""
 from pathlib import Path

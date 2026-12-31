@@ -28,12 +28,12 @@ static _Thread_local int rbw_mine; static void rbw_publish(void) {}
 static u64 gpu_va_to_guest(u64 va) { return va; }
 static u64 logged; static void gpu_rb_wrote(u64 g, u64 n) { (void)g; logged += n; }
 static int rt_guarded(void *d, const void *s, size_t n, int c, int *e) { (void)c; (void)e; memcpy(d, s, n); return 1; }
-#include "linux/include/gpu_apart.h"
+#include "platform/posix/include/gpu_apart.h"
 int rb_apart_in_state(u64 g) { return (g - 0x10000) >> 12 != (u64)outside; }
 const u8 *rb_apart_shadow(u64 g) { return rb_apart_in_state(g) ? copy + (g - 0x10000) : NULL; }
 u64 rb_apart_saves(void) { return saves; }
 static u32 stamped, st_of[8]; void watch_restamp(const u64 *p, u32 n) { stamped += n; for (u32 i = 0; i < n; i++) st_of[(p[i] - 0x10000) >> 12]++; }
-#include "linux/gpu_apart.inc"
+#include "platform/linux/gpu_apart.inc"
 #define PG(i) (0x10000ull + (i) * 0x1000ull)
 static int bad; static void ok(int c, const char *w) { printf("%s  %s\n", c ? "PASS" : "FAIL", w); bad |= !c; }
 static volatile int started, go; static u32 sum; static u8 seen[0x3000], other;

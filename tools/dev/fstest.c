@@ -2,9 +2,9 @@
  * makes, on made-up saves in a scratch folder (a made-up RomFS too: hle_fs.c opens one first).
  *
  *   Windows: clang-cl /nologo /O1 tools\dev\fstest.c /Febuild\fstest.exe   (with cc.BASE_CFLAGS)
- *   Linux:   clang -O1 -I engine/macos/include -I engine/linux/include -I runtime tools/dev/fstest.c engine/linux/win32.c -lpthread -o build/fstest
- *   macOS:   the same with engine/macos/memory.c and engine/macos/platform.c in place of -lpthread
- *   (engine/macos/include: the Windows types without the Linux build's Direct3D headers)
+ *   Linux:   clang -O1 -I engine/platform/macos/include -I engine/platform/posix/include -I runtime tools/dev/fstest.c engine/platform/posix/win32.c -lpthread -o build/fstest
+ *   macOS:   the same with engine/platform/macos/memory.c and engine/platform/macos/platform.c in place of -lpthread
+ *   (engine/platform/macos/include: the Windows types without the Linux build's Direct3D headers)
  *
  *   fstest <folder> checks <a running process's id>
  *       the journal in one process: reads see the session's writes, which reach the committed

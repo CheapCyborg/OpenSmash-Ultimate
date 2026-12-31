@@ -119,7 +119,7 @@ The words used here (picture shape, wide / zoomed / hybrid view, stage range, ..
   in F4's draw log.
 - `engine/gpu_menu.c`: the settings menu's Aspect ratio and Viewtype rows (both take effect without a
   restart).
-- `engine/gpu_window.c`, `engine/linux/window.c`: F9 passed to the renderer. Linux: the windowed SDL window
+- `engine/gpu_window.c`, `engine/platform/linux/window.c`: F9 passed to the renderer. Linux: the windowed SDL window
   takes the picture's shape (at the start, and at a shape change or a new window size from the menu, never
   inside an online fight: `display_take_window_size`); `rt_monitor_shape` gives `auto` the monitor's shape.
 - `engine/hle_rb_core.c`: `net_match_on()`, whether an online match is set up or under way (ADR 0002).

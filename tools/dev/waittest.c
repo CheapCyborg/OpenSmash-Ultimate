@@ -1,10 +1,10 @@
-/* Offline checks of the native kernel's waits (engine/kernel.c's wait queues), through its system
+/* Offline checks of the native kernel's waits (engine/kernel/kernel.c's wait queues), through its system
  * calls, with made-up guest threads (C functions standing in for guest code) and no game.
  *
  *   Windows: clang-cl /nologo /O1 tools\dev\waittest.c /Febuild\waittest.exe   (with cc.BASE_CFLAGS)
- *   Linux:   clang -O1 -I engine/macos/include -I engine/linux/include -I runtime tools/dev/waittest.c engine/linux/win32.c -lpthread -o build/waittest
- *   macOS:   the same with engine/macos/memory.c and engine/macos/platform.c in place of -lpthread
- *   (engine/macos/include: the Windows types without the Linux build's Direct3D headers)
+ *   Linux:   clang -O1 -I engine/platform/macos/include -I engine/platform/posix/include -I runtime tools/dev/waittest.c engine/platform/posix/win32.c -lpthread -o build/waittest
+ *   macOS:   the same with engine/platform/macos/memory.c and engine/platform/macos/platform.c in place of -lpthread
+ *   (engine/platform/macos/include: the Windows types without the Linux build's Direct3D headers)
  *
  *   waittest   (with SSBU_THREAD_RECYCLING=1, and without)
  *       WaitSynchronization on events and on threads ending, svcArbitrateLock/Unlock, the condition
@@ -35,7 +35,7 @@
 #endif
 static BOOL seen_set_priority(HANDLE thread, int priority);
 #define SetThreadPriority seen_set_priority
-#include "../../engine/kernel.c"
+#include "../../engine/kernel/kernel.c"
 void rb_shadow_note(u64 at, u64 size) { (void)at; (void)size; }   /* (hle_rb_state.c: the rollback shadow's shared pages) */
 void rb_thread_record(void *kthread) { (void)kthread; }   /* (hle_rb_state.c: SSBU_THREAD_TEST) */
 void *rb_thread_ended(void) { return 0; }                 /* (hle_rb_state.c: a thread's record) */

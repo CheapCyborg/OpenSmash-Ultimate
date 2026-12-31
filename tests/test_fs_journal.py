@@ -4,8 +4,8 @@ process that ends there, the save mounted again by a fresh process, which must f
 old save or all of the new one and nothing of the journal left; and the same once more with
 that recovery cut short too. Built with the platform's compiler: clang-cl on Windows (as
 tests/test_clock.py builds clocktest.c), clang with the platform layer elsewhere
-(engine/linux/win32.c, with engine/macos/'s memory and platform parts on macOS; the
-Windows types from engine/macos/include on both, the Linux build's own coming with its
+(engine/platform/posix/win32.c, with engine/platform/macos/'s memory and platform parts on macOS; the
+Windows types from engine/platform/macos/include on both, the Linux build's own coming with its
 Direct3D headers). Skipped where there is no such compiler, and on hosts the platform layer
 is not written for (Linux on x86-64 and macOS on Apple silicon only, as the game)."""
 from pathlib import Path
@@ -26,7 +26,7 @@ if os.name == 'nt':
 else:
     HAVE_CLANG = shutil.which('clang') is not None and platform.machine() in (('arm64',) if sys.platform == 'darwin' else ('x86_64', 'AMD64'))
 # (its emmintrin.h and the like are Arm's: on Linux the folder comes after the compiler's own headers)
-MAC_TYPES = ['-I' if sys.platform == 'darwin' else '-idirafter', 'engine/macos/include']
+MAC_TYPES = ['-I' if sys.platform == 'darwin' else '-idirafter', 'engine/platform/macos/include']
 CRASHED = 99   # (fstest's exit code at the step SSBU_FS_CRASH_AT names)
 
 
@@ -39,12 +39,12 @@ def build(folder, dirsync=False):
                '/link', *cc.LINK_OPTIONS]
     else:
         exe = os.path.join(folder, 'fstest_dirsync' if dirsync else 'fstest')
-        layer = ['engine/linux/win32.c']   # (the platform layer)
+        layer = ['engine/platform/posix/win32.c']   # (the platform layer)
         if sys.platform == 'darwin':
-            layer += ['engine/macos/memory.c', 'engine/macos/platform.c']
+            layer += ['engine/platform/macos/memory.c', 'engine/platform/macos/platform.c']
         else:
             layer += ['-lpthread']
-        cmd = ['clang', '-O1', '-w', *MAC_TYPES, '-I', 'engine/linux/include', '-I', 'engine',
+        cmd = ['clang', '-O1', '-w', *MAC_TYPES, '-I', 'engine/platform/posix/include', '-I', 'engine',
                *(['-include', 'tools/dev/fstest_dirsync.h'] if dirsync else []), src, *layer, '-o', exe]
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     if r.returncode:

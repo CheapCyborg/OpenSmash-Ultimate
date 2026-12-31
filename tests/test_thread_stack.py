@@ -1,4 +1,4 @@
-"""What the rollback saves of a thread's stack (engine/linux/win32.c NtCurrentTeb: from the stack pointer up to
+"""What the rollback saves of a thread's stack (engine/platform/posix/win32.c NtCurrentTeb: from the stack pointer up to
 StackBase) holds nothing of the system's own: the thread's structure, its thread-local variables, errno
 (tools/dev/stacktest.c). On glibc they lie at the end of the same block, where StackBase was until now: a load puts
 an old copy of them back, probably why the game died in the next wait (Linux, 0.6.0). The second test takes that old top on
@@ -22,8 +22,8 @@ class ThreadStackTests(unittest.TestCase):
     def setUpClass(cls):
         cls.dir = tempfile.TemporaryDirectory()
         cls.exe = os.path.join(cls.dir.name, 'stacktest')
-        layer = ['engine/linux/win32.c'] + (['engine/macos/memory.c', 'engine/macos/platform.c'] if sys.platform == 'darwin' else ['-lpthread'])
-        r = subprocess.run(['clang', '-O2', '-w', '-I', 'engine/macos/include', '-I', 'engine/linux/include', '-I', 'engine',
+        layer = ['engine/platform/posix/win32.c'] + (['engine/platform/macos/memory.c', 'engine/platform/macos/platform.c'] if sys.platform == 'darwin' else ['-lpthread'])
+        r = subprocess.run(['clang', '-O2', '-w', '-I', 'engine/platform/macos/include', '-I', 'engine/platform/posix/include', '-I', 'engine',
                             'tools/dev/stacktest.c', *layer, '-o', cls.exe], cwd=ROOT, capture_output=True, text=True)
         if r.returncode:
             raise AssertionError('stacktest.c did not build:\n' + r.stdout + r.stderr)

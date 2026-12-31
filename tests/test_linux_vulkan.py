@@ -1,6 +1,6 @@
 """Linux draws with the Vulkan back end, as Windows does: which shaders Prepare Shaders makes there (tools/shader_aot.py
 dxvk_draws), the locks it shares with a game (engine/gpu_vk.c), how the driver's pipelines stand (warm.state), the guarded
-read of guest memory (engine/linux/include/read_guard.h), and the names of display.ini's renderer (engine/renderer.h)."""
+read of guest memory (engine/platform/posix/include/read_guard.h), and the names of display.ini's renderer (engine/renderer.h)."""
 from pathlib import Path
 import os
 import shutil
@@ -119,7 +119,7 @@ GUARD_C = """#include <pthread.h>
 #include <stdlib.h>
 #include <sys/mman.h>
 #include <unistd.h>
-#include "linux/include/read_guard.h"
+#include "platform/posix/include/read_guard.h"
 _Thread_local RtReadGuard rt_read_guard;
 static void fault(int sig, siginfo_t *si, void *u) { (void)sig; (void)u; rt_read_guard_fault((uintptr_t)si->si_addr); _exit(9); }
 static void *run(void *seed_) {

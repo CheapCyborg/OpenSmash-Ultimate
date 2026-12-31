@@ -34,7 +34,7 @@ class TheRealTree(unittest.TestCase):
                 self.assertTrue(rel in built[target] or inv.LEFT_OUT[target].get(rel), (rel, target))
         for target, left_out in inv.LEFT_OUT.items():
             self.assertLessEqual(set(left_out), set(every), target)   # (none listed that is gone)
-        self.assertLessEqual(set(inv.OWN_FLAGS), set(built["windows"]))
+        self.assertEqual([rel for rel in built["windows"] if inv.own_flags(rel)], ["cpu/x86_64/cpu_check.c"])
 
     def test_no_two_objects_of_one_name(self):
         # (tools/recomp.py's and build_linux.py's objects are all in one folder, until phase B4 removes them)

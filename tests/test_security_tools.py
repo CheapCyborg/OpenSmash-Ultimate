@@ -124,7 +124,7 @@ class InstallLinuxSafeZipRelTest(unittest.TestCase):
             self.assertFalse(install_linux.safe_zip_rel(bad), f"should reject {bad!r}")
 
     def test_accepts_normal_repo_paths(self):
-        for good in ("README.md", "tools/recomp.py", "engine/linux/win32.c"):
+        for good in ("README.md", "tools/recomp.py", "engine/platform/posix/win32.c"):
             self.assertTrue(install_linux.safe_zip_rel(good), f"should accept {good!r}")
 
 

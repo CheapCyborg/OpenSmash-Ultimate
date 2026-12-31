@@ -12,7 +12,7 @@
  * backing memory; the renderer's existing write watch uploads them again on their next use.
  */
 #include "core/frame_hooks.h"
-#include "kernel_watch.h"
+#include "kernel/kernel_watch.h"
 #include "pad.h"
 #include "core/settings.h"
 #include "core/config_folder.h"

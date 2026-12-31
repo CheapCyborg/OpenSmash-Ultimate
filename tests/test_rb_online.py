@@ -85,7 +85,7 @@ class OnlineMatch(unittest.TestCase):
                       'the next match may have other players')
 
     def test_poll_parks(self):
-        net, kernel = src('hle_net.c'), src('kernel.c')
+        net, kernel = src('hle_net.c'), src('kernel/kernel.c')
         self.assertIn('if (c && kernel_rb_park_guest(NULL)) {', net)
         self.assertIn('kernel_rb_park_guest(c->thread);', net)
         self.assertIn('if (!kernel_rb_wake_hook) kernel_rb_wake_hook = net_wake;', net, 'a hold wakes the poll')

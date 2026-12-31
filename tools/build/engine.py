@@ -204,7 +204,7 @@ def write(target, out):
         objects.append(made)
     rels = source_inventory.sources(RUNTIME, workspace.SYSTEM)
     for rel, made in source_inventory.objects(rels, target.suffix).items():
-        compile_(os.path.join(RUNTIME, *rel.split("/")), made, "/O2" if file.msvc else "-O2", rel, rel in source_inventory.OWN_FLAGS)
+        compile_(os.path.join(RUNTIME, *rel.split("/")), made, "/O2" if file.msvc else "-O2", rel, source_inventory.own_flags(rel))
     for src, more in target.outside():
         base = os.path.basename(src)
         compile_(src, "_outside/" + base[:-2] + target.suffix, "/O2" if file.msvc else "-O2", os.path.relpath(src, ROOT).replace(os.sep, "/"), more=more)

@@ -14,14 +14,14 @@ def read(*path):
 
 class LinuxRollback(unittest.TestCase):
     def test_switch(self):
-        k = read("engine", "kernel.c")
+        k = read("engine", "kernel/kernel.c")
         allowed = k[k.index("int kernel_rb_auto_allowed(void) {"):k.index("int kernel_rb_switch(void) {")]
         self.assertRegex(allowed, r"#if defined\(_WIN32\)[^\n]*\s+return 1;", "Windows unchanged")
         linux = allowed[allowed.index("defined(__linux__)"):allowed.index("#else")]
         self.assertIn('getenv("SSBU_RB_LINUX")', linux)
         self.assertIn("if (l && *l) return *l != '0';", linux, "set: 0 off, anything else on")
         self.assertIn("return rt_ww_mode()[0] == 'k';", linux, "not set: on where the kernel lists the written pages")
-        w = read("engine", "linux", "win32.c")
+        w = read("engine", "platform/posix/win32.c")
         self.assertIn('return ww_mode == WW_SCAN ? "kernel (userfaultfd + PAGEMAP_SCAN)" : "page protection (fallback)";', w)
         self.assertRegex(allowed, r"#if[^\n]*defined\(__APPLE__\)\s+return 1;", "macOS: by default too, since 0.6.4")
         switch = k[k.index("int kernel_rb_switch(void) {"):]
@@ -36,7 +36,7 @@ class LinuxRollback(unittest.TestCase):
 
     def test_unwatched_memory(self):
         """An area whose registration failed after the start is watched by nobody: no rollback online then, nor a HERE for it."""
-        w = read("engine", "linux", "win32.c")
+        w = read("engine", "platform/posix/win32.c")
         reg = w[w.index("static void ww_register(u64 base, u64 size) {\n"):]
         reg = reg[:reg.index("\n}\n")]
         self.assertEqual(reg.count("ww_lost = 1;"), 2, "no room for it, or the kernel refused it")

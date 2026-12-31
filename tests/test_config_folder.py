@@ -123,12 +123,12 @@ def build(folder):
                '/link', *cc.LINK_OPTIONS]
     else:
         exe = os.path.join(folder, 'configtest')
-        layer = ['engine/linux/win32.c']   # (the platform layer)
+        layer = ['engine/platform/posix/win32.c']   # (the platform layer)
         if sys.platform == 'darwin':
-            layer += ['engine/macos/memory.c', 'engine/macos/platform.c']
+            layer += ['engine/platform/macos/memory.c', 'engine/platform/macos/platform.c']
         else:
             layer += ['-lpthread']
-        cmd = ['clang', '-O1', '-w', '-I', 'engine/macos/include', '-I', 'engine/linux/include', '-I', 'engine', *srcs, *layer,
+        cmd = ['clang', '-O1', '-w', '-I', 'engine/platform/macos/include', '-I', 'engine/platform/posix/include', '-I', 'engine', *srcs, *layer,
                '-lm', '-o', exe]
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     if r.returncode:

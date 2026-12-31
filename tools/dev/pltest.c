@@ -4,7 +4,7 @@
  * the firmware's, and the open ones are made up or third_party/fonts_open's.
  *
  *   Windows: clang-cl /nologo /O1 tools\dev\pltest.c /Febuild\pltest.exe   (with cc.BASE_CFLAGS)
- *   Linux and macOS: clang -O1 -I engine/macos/include -I engine/linux/include -I runtime tools/dev/pltest.c -o build/pltest
+ *   Linux and macOS: clang -O1 -I engine/platform/macos/include -I engine/platform/posix/include -I runtime tools/dev/pltest.c -o build/pltest
  *
  *   pltest <firmware folder> <open folder> <area file> [area size]
  *       writes the area, up to the end of its last font, to <area file>, and prints for each

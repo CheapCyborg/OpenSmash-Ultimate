@@ -149,8 +149,8 @@ int gpu_rb_written_at(u64 i, u64 *lo, u64 *hi) {
 #ifdef __linux__
 #include "gpu_renderer.h"
 #include "renderer.h"
-#include "linux/include/read_guard.h"
-#include "linux/gpu_apart.inc"
+#include "platform/posix/include/read_guard.h"
+#include "platform/linux/gpu_apart.inc"
 #endif
 static DWORD WINAPI gpu_thread(LPVOID unused) {
     (void)unused;

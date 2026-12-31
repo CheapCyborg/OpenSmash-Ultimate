@@ -100,7 +100,7 @@ runtime's imitations step aside when they're there. With ARCropolis, the game ke
 only syncs the plugins.
 
 What it took (runtime + tools, all plain C/Python; no `recomp.h` change, so no game recompile):
-- **nn::ro as rtld keeps it** (`engine/hle_rtld.c`, new): a `ModuleObject` per loaded module, filled from its
+- **nn::ro as rtld keeps it** (`engine/loader/hle_rtld.c`, new): a `ModuleObject` per loaded module, filled from its
   dynamic section, on the SDK's own `g_pAutoLoadList` / `g_pManualLoadList`; `LoadModule` goes through
   `LoadModuleInternal`'s dispatch entry so a plugin's hook on it sees every module load; `nn::ro::Module`
   carries the `ModuleObject*`; `LookupModuleSymbol`. QueryMemory now reports code / read-only data / data as

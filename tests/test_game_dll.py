@@ -135,7 +135,7 @@ class RealRuntime(unittest.TestCase):
         the C could call: one added there is one the library calls through a slot of its own (and RT_GAME_ABI changes
         with it)."""
         header = (RUNTIME / 'include/engine/recomp.h').read_text()
-        own = {'rt_unwind_jumpto': 'hle_unwind.c', 'rt_inline_hook': 'hle_skyline.c'}   # (where each is defined)
+        own = {'rt_unwind_jumpto': 'cpu/hle_unwind.c', 'rt_inline_hook': 'hle_skyline.c'}   # (where each is defined)
         for name, head, _args in game_dll.CORE:
             for h in head if isinstance(head, tuple) else (head,):
                 if name in own:
@@ -188,7 +188,7 @@ class RealRuntime(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='game dll ') as tmp:
             for name, text, includes in ((game_dll.TABLES, game_dll.tables_text(RUNTIME), [RUNTIME]),
                                          (game_dll.FUNCS, game_dll.funcs_text(RUNTIME),
-                                          [RUNTIME / 'macos' / 'include', RUNTIME / 'linux' / 'include', RUNTIME])):
+                                          [RUNTIME / 'platform/macos/include', RUNTIME / 'platform/posix/include', RUNTIME])):
                 src = made_up.write(Path(tmp, name), text)
                 code, out = tc.run([tc.CLANG, *tc.TARGET, '-fsyntax-only', '-Wall', '-Wextra', '-Werror',
                                     *[a for i in includes for a in ('-I', str(i))], str(src)])
@@ -235,7 +235,7 @@ class WindowsLink(made_up.Folder):
         made_up.write(self.runtime / 'host.h', '#pragma once\n#include "module.h"\n')
         made_up.write(self.runtime / 'host.c', '#include "host.h"\nint host;\n')
         made_up.write(self.runtime / 'kernel.c', '#include "host.h"\nint kernel;\n')
-        made_up.write(self.runtime / 'cpu_check.c', '#include "cpu_check.h"\n')
+        made_up.write(self.runtime / 'x86_64/cpu_check.c', '#include "cpu_check.h"\n')
         self.module = self.dir / 'build' / 'main'
         for name in ('g0000.obj', 'g_module.obj'):   # (compiled: recomp.py compile)
             made_up.write(self.module / name, 'object\n')
@@ -529,7 +529,7 @@ class LinuxBuild(made_up.Folder):
         made_up_runtime(self.runtime)
         made_up.write(self.runtime / 'host.h', '#pragma once\n#include "module.h"\n')
         made_up.write(self.runtime / 'host.c', '#include "host.h"\nint host;\n')
-        made_up.write(self.runtime / 'cpu_check.c', '#include "cpu_check.h"\n')
+        made_up.write(self.runtime / 'x86_64/cpu_check.c', '#include "cpu_check.h"\n')
         made_up.write(self.runtime / 'linux' / 'win32.c', '#include "host.h"\nint win32;\n')
         made_up.write(self.runtime / 'linux' / 'include' / 'windows.h', '#pragma once\n')
         made_up.write(self.runtime / 'linux' / 'include' / 'vk_compat.h', '#pragma once\n')

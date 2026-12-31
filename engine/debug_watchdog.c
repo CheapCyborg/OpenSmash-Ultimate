@@ -17,7 +17,7 @@
 #include <windows.h>
 
 #include "debug_profile.h"
-#include "freeze_schedule.h"
+#include "kernel/freeze_schedule.h"
 
 typedef unsigned long long U64;
 

@@ -13,7 +13,7 @@
  * R7: SSBU_RB_NET=relay opens the other link instead, through the netplay relay (hle_rb_relay.c, which
  * sets rbl_relay): every rbl_* call below then goes there, and this file's socket is not opened.
  * Linux: the same link on POSIX UDP sockets; the waiting game's router is asked through
- * engine/linux/upnp.c (SSDP and SOAP) instead of Windows' UPnP NAT COM API, as net_relay.c does. */
+ * engine/net/posix/upnp.c (SSDP and SOAP) instead of Windows' UPnP NAT COM API, as net_relay.c does. */
 #ifdef _WIN32
 #define _CRT_SECURE_NO_WARNINGS
 #define COBJMACROS
@@ -26,7 +26,7 @@
 #define SIO_UDP_CONNRESET _WSAIOW(IOC_VENDOR, 12)   /* (mstcpip.h has it only for some Windows targets) */
 #endif
 #else
-/* (Linux: POSIX sockets, and the runtime's UPnP port mapping - engine/linux/upnp.c - in place of
+/* (Linux: POSIX sockets, and the runtime's UPnP port mapping - engine/net/posix/upnp.c - in place of
  * Windows' UPnP NAT COM API; as engine/net_relay.c does) */
 #include <sys/select.h>
 #include <fcntl.h>
@@ -106,7 +106,7 @@ static void show(const struct sockaddr_in *a, char *s, size_t n) {
  * The router's UPnP, as OpenSmash's netplay relay opens its port (engine/net_relay.c): on a thread
  * of its own (finding the router takes seconds), the mapping UDP <port> -> this PC, and the router's
  * outside address, which is what the other player types. Said in the log and in rollback_address.txt.
- * Windows' UPnP NAT COM API; on Linux, engine/linux/upnp.c's SSDP and SOAP.
+ * Windows' UPnP NAT COM API; on Linux, engine/net/posix/upnp.c's SSDP and SOAP.
  * A mapping left by an earlier run is replaced; this one is removed at exit.
  * Off unless SSBU_RB_UPNP=1: by default the router is left alone (the port forwarded by hand). */
 static volatile LONG upnp_state;   /* 0 asking, 1 open, 2 no UPnP router, 3 refused, 4 open but the router is behind another NAT */
@@ -117,7 +117,7 @@ static IStaticPortMappingCollection *upnp_maps;
 static const CLSID CLSID_UPnPNAT_ = {0xAE1E00AA, 0x3FD5, 0x403C, {0x8A, 0x27, 0x2B, 0xBD, 0xC3, 0x0C, 0xD0, 0xE1}};
 static const IID IID_IUPnPNAT_ = {0xB171C812, 0xCC76, 0x485A, {0x94, 0xD8, 0xB6, 0xB3, 0xA2, 0x79, 0x4E, 0x99}};
 #else
-/* (engine/linux/upnp.c: the router's port mapping through SSDP and SOAP, as Windows' UPnP NAT API do;
+/* (engine/net/posix/upnp.c: the router's port mapping through SSDP and SOAP, as Windows' UPnP NAT API do;
  * 1 mapped (public_ip filled when the router says), 2 no UPnP router, 3 the router refused) */
 int rt_upnp_add(uint16_t port, const char *lan_ip, const char *what, char *public_ip, size_t n);
 void rt_upnp_remove(void);
@@ -151,7 +151,7 @@ static void upnp_remove(void) {
     fprintf(stderr, "[rb] link: UPnP: the router's UDP port %d mapping %s\n", upnp_port, SUCCEEDED(r) ? "removed" : "could not be removed (the next start replaces it)");
 }
 #else
-static void upnp_remove(void) {   /* (engine/linux/upnp.c: DeletePortMapping, once; it forgets the mapping there) */
+static void upnp_remove(void) {   /* (engine/net/posix/upnp.c: DeletePortMapping, once; it forgets the mapping there) */
     if (!upnp_port) return;
     rt_upnp_remove();
     fprintf(stderr, "[rb] link: UPnP: the router's UDP port %d mapping removed (the next start replaces it)\n", upnp_port);
@@ -220,7 +220,7 @@ static DWORD WINAPI upnp_main(LPVOID unused) {
     return 0;
 }
 #else
-static DWORD WINAPI upnp_main(LPVOID unused) {   /* (engine/linux/upnp.c: the mapping, through the router's SSDP and SOAP, as net_relay.c's relay asks it) */
+static DWORD WINAPI upnp_main(LPVOID unused) {   /* (engine/net/posix/upnp.c: the mapping, through the router's SSDP and SOAP, as net_relay.c's relay asks it) */
     (void)unused;
     upnp_lan_address();
     char pub[64] = "";

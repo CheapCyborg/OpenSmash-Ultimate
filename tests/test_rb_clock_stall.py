@@ -1,4 +1,4 @@
-"""engine/kernel.c SSBU_RB_CLOCK_STALL: the rollback's fixed clock runs for the other threads while the main thread is
+"""engine/kernel/kernel.c SSBU_RB_CLOCK_STALL: the rollback's fixed clock runs for the other threads while the main thread is
 stuck in a kernel wait mid-frame (a DLC Final Smash movie froze online rollback fights). Checked against the source:
 the stall needs the game (it was reproduced and checked with Sephiroth's Final Smash, see the commit)."""
 from pathlib import Path
@@ -13,7 +13,7 @@ import unittest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 import cc
-K = (ROOT / 'engine' / 'kernel.c').read_text(encoding='utf-8')
+K = (ROOT / 'engine' / 'kernel/kernel.c').read_text(encoding='utf-8')
 
 
 def body(name):

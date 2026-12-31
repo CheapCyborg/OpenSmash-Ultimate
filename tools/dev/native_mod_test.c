@@ -1,4 +1,4 @@
-/* A native mod for testing engine/hle_native_mods.c in the game (Windows):
+/* A native mod for testing engine/loader/hle_native_mods.c in the game (Windows):
  *   clang-cl /LD /O1 tools/dev/native_mod_test.c /Fe<folder>\native_mod_test.dll
  *   SSBU_MODS=<folder>, a match started: the log gets "[mod] native_mod_test: ..." lines every 5 s with how often
  *   the fighters' frame line ran through the hook (installed by name before lua2cpp_common loads, so it waits for it).

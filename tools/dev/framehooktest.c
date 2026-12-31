@@ -4,7 +4,7 @@
  * registration made while a call runs, and registrations from several threads while the wraps run.
  *
  *   Windows: clang-cl /nologo /O1 tools\dev\framehooktest.c /Febuild\framehooktest.exe   (with cc.BASE_CFLAGS)
- *   Linux, macOS: clang -O1 -Wall -Werror -pthread -I engine/macos/include -I engine/linux/include \
+ *   Linux, macOS: clang -O1 -Wall -Werror -pthread -I engine/platform/macos/include -I engine/platform/posix/include \
  *                 -I runtime tools/dev/framehooktest.c -o framehooktest
  *
  * Prints "<n> checks, 0 failed" and exits 0 when every check passes (tests/test_frame_hooks.py). */

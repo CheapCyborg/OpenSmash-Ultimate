@@ -335,7 +335,7 @@ class MacRunTests(unittest.TestCase):
         harness = Path(tmp) / 'harness.c'
         harness.write_text(harness_text, encoding='utf-8')
         exe = Path(tmp) / 'run'
-        includes = ['-I', str(ROOT / 'engine' / 'macos' / 'include'), '-I', str(ROOT / 'engine' / 'linux' / 'include'),
+        includes = ['-I', str(ROOT / 'engine' / 'platform/macos/include'), '-I', str(ROOT / 'engine' / 'platform/posix/include'),
                     '-I', str(ROOT / 'engine')]
         r = subprocess.run([CLANG, *MAC_CFLAGS, '-DSSBU_STORE_MARKS', '-O2', *includes, *sources, str(harness), '-o', str(exe)],
                            capture_output=True, text=True, timeout=300)

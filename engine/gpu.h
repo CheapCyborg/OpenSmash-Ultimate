@@ -63,7 +63,7 @@ int gpu_queue_after(u64 mark, void (*fn)(void));          /* fn on the GPU threa
 void gpu_queue_after_wait(void);                          /* until that fn has returned */
 int gpu_queue_after_done(void);                           /* whether it has */
 #ifdef __linux__
-#include "linux/include/gpu_apart.h"   /* (a rollback's load beside the frame just drawn) */
+#include "platform/posix/include/gpu_apart.h"   /* (a rollback's load beside the frame just drawn) */
 #else
 #define GPU_SEEN(p, n) (p)
 #define GPU_PUT(g, src, n) 0

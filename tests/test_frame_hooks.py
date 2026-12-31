@@ -40,7 +40,7 @@ def build(out):
                 '/link', *cc.LINK_OPTIONS], exe
     exe = os.path.join(out, 'framehooktest')
     rt = ROOT / 'engine'
-    return [POSIX_CLANG, '-O1', '-Wall', '-Werror', '-pthread', '-I', str(rt / 'macos' / 'include'), '-I', str(rt / 'linux' / 'include'),
+    return [POSIX_CLANG, '-O1', '-Wall', '-Werror', '-pthread', '-I', str(rt / 'platform/macos/include'), '-I', str(rt / 'platform/posix/include'),
             '-I', str(rt), src, '-o', exe], exe
 
 

@@ -8,6 +8,6 @@ static inline HANDLE find_first_file(const char *pattern, WIN32_FIND_DATAA *fd) 
 #ifdef _WIN32
     return FindFirstFileExA(pattern, FindExInfoBasic, fd, FindExSearchNameMatch, NULL, FIND_FIRST_EX_LARGE_FETCH);
 #else
-    return FindFirstFileA(pattern, fd);   /* (Linux: engine/linux/win32.c reads the folder once) */
+    return FindFirstFileA(pattern, fd);   /* (Linux: engine/platform/posix/win32.c reads the folder once) */
 #endif
 }
