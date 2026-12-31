@@ -29,12 +29,25 @@ No game files? `dev game --made-up` makes a stand-in game library that the build
 | Build the desktop app | `dev build app` |
 | Try it as a player does (Windows): the app, the shaders' preparation, Play | `dev app` |
 | Run, with a save of its own per profile | `dev run --profile two`; `-- <arguments>` go to the game |
+| See the game's log as it runs | `dev run` shows it; `--log all` or `off`, `--console`; `dev log` in a second terminal ([below](#what-you-see-while-it-runs)) |
 | Test | `dev test`, or `dev test tests/test_rb_net.py`; `--strict` makes a skip a failure |
 | Measure | `dev bench build`, `startup` or `match`, then `dev bench compare`; `accept` makes the last reports the baseline |
 | Remove generated files | `dev clean engine`, `game`, `runs`, `tools`, `made-up` or `install` |
 | Debug (Windows, VS Code) | F5: builds, then starts the engine under the debugger |
 
 Everything generated is in `work/`, or in the folder `OSN_WORK` names. A second checkout needs its own.
+
+## What you see while it runs
+
+- **`dev run`** shows the game's log in the terminal, with errors in colour. The lines about single shaders, hundreds in a match, are left out and counted at
+  the end: `--log all` shows them, `--log off` shows nothing. The file, `work/run/<profile>/log.txt`, always has everything.
+- **`dev run --console`** (Windows) puts the log in a window of its own, which stays until Enter. Ctrl+C there ends the game, as it does in `dev run`.
+- **`dev log`** (`--profile two`, `--all`) follows the log of a game already running, and of the next ones, until Ctrl+C. It does not end the game.
+- **`dev app`** shows the game's log once Play is pressed.
+- **`dev test`** says what is running and for how long, and each file as it passes; one file alone is shown test by test. **`dev bench`** says which step it is at.
+
+Only in a terminal: into a file or a pipe, `dev` says what it always said, without colours, and `dev run` shows the log only with `--log`. Git Bash's own window
+counts as a pipe. `NO_COLOR=1` turns the colours off.
 
 ## What happens when
 

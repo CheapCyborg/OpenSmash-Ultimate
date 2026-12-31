@@ -20,9 +20,9 @@ import subprocess
 import sys
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
-from . import toolchain, workspace
+from . import live, toolchain, workspace
 
 ROOT = workspace.ROOT
 TESTS = os.path.join(ROOT, "tests")
@@ -31,6 +31,7 @@ SYSTEM_NEEDS = {"desktop-native": ("windows",), "launcher_localization": ("windo
                 "launcher_yuzu_ui": ("windows",)}
 LONG = {"tests/desktop": 1500}   # seconds, where one file may take longer than the others (about 13 minutes on 16 processors)
 FEW = 3                          # how many run beside each other the second time
+RUNNING = {}                     # {test: when it began}, for the line at the bottom
 BUILDING = threading.Lock()      # the C# checks build the same projects into the same folders: one after the other
 
 
@@ -89,14 +90,28 @@ def find(paths):
     return found
 
 
-def ended(command, env, limit):
-    """(exit code, what it said) of a command, stopped with everything it started after `limit` seconds."""
+def ended(command, env, limit, heard=None):
+    """(exit code, what it said) of a command, stopped with everything it started after `limit` seconds. heard: gets each line as it comes."""
     apart = {} if os.name == "nt" else {"start_new_session": True}
     p = subprocess.Popen(command, cwd=ROOT, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **apart)
-    try:
-        said, _ = p.communicate(timeout=limit)
-        return p.returncode, said.decode("utf-8", "replace")
-    except subprocess.TimeoutExpired:
+    said = []
+
+    def read():
+        for line in p.stdout:
+            said.append(line.decode("utf-8", "replace"))
+            if heard:
+                heard(said[-1].rstrip())
+    reader = threading.Thread(target=read, daemon=True)
+    end = time.monotonic() + limit
+    reader.start()
+    reader.join(limit)   # (until nobody holds the pipe any more: what the test started, too)
+    late = reader.is_alive()
+    if not late:
+        try:
+            p.wait(max(1, end - time.monotonic()))   # (one that closed its output can still run)
+        except subprocess.TimeoutExpired:
+            late = True
+    if late:
         if os.name == "nt":
             subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
         else:
@@ -106,14 +121,14 @@ def ended(command, env, limit):
             except ProcessLookupError:
                 pass
         p.kill()
-        try:
-            said, _ = p.communicate(timeout=10)
-        except subprocess.TimeoutExpired:   # (something it started left its group and holds the pipe)
-            said = b""
-        return 1, said.decode("utf-8", "replace") + f"\nstopped after {limit} s"
+        reader.join(10)   # (something it started may have left its group and hold the pipe)
+    if not reader.is_alive():
+        p.stdout.close()
+    code, text = p.wait(), "".join(said)
+    return (1, text + f"\nstopped after {limit} s") if late else (code, text)
 
 
-def one(test, limit):
+def one(test, limit, heard=None):
     name, command, needs = test
     why = unmet(needs)
     if why:
@@ -124,14 +139,17 @@ def one(test, limit):
     if not {"cc", "game"} & set(needs):
         for name_ in toolchain.ADDED:
             env.pop(name_, None)
+    if heard:
+        env["PYTHONUNBUFFERED"] = "1"
+        command = [*command, "-v"] if command[0] != "dotnet" else command
     code, said = 0, ""
     if command[0] == "dotnet":
         command = [toolchain.dotnet(), *command[1:]]
         with BUILDING:
-            code, said = ended([command[0], "build", *command[3:], "-v", "q"], env, limit)
+            code, said = ended([command[0], "build", *command[3:], "-v", "q"], env, limit, heard)
         command.insert(2, "--no-build")
     if not code:
-        code, said = ended(command, env, limit)
+        code, said = ended(command, env, limit, heard)
     ran = re.search(r"^Ran (\d+) test", said, re.M)
     skipped = re.search(r"skipped=(\d+)", said)
     if ran and skipped and code in (0, 5) and int(ran.group(1)) <= int(skipped.group(1)):   # (its own unittest.SkipTest)
@@ -156,16 +174,34 @@ def run(paths=(), strict=False, jobs=None, limit=300, report=None, say=print):
             with open(report, "w", encoding="utf-8") as f:
                 json.dump(results, f, indent=1)
 
+    heard = say if live.on() and len(tests) == 1 else None   # (one alone: what it says, as it says it)
+
+    def begin(test):
+        RUNNING[test[0]] = time.monotonic()
+        try:
+            return one(test, limit, heard)
+        finally:
+            RUNNING.pop(test[0], None)
+
     def each(some, at_once):
         with ThreadPoolExecutor(at_once) as pool:
-            for job in as_completed([pool.submit(one, t, limit) for t in some]):
-                yield job.result()
+            left = {pool.submit(begin, t) for t in some}
+            while left:
+                done, left = wait(left, 0.5, FIRST_COMPLETED)
+                for job in done:
+                    yield job.result()
+                now = sorted((t, n) for n, t in list(RUNNING.items()))
+                if not heard:
+                    live.status(f"  {len(some) - len(left)} of {len(some)} done, {time.monotonic() - t0:.0f} s; running: "
+                                + ", ".join(f"{n.removeprefix('tests/')} ({time.monotonic() - t:.0f} s)" for t, n in now))
     # the C# checks first: they are the longest, and the end of a run should not wait for one of them
     for r in each(sorted(tests, key=lambda t: t[1][0] != "dotnet"), jobs):
         results.append(r)
         keep()
         if r["result"] == "fail":
-            say(f"FAIL  {r['test']} ({r['seconds']} s)")
+            say(live.colour("FAIL", "red") + f"  {r['test']} ({r['seconds']} s)")
+        elif r["result"] == "pass" and live.on() and not heard:
+            say(live.colour("pass", "green") + f"  {r['test']} ({r['ran']} tests, {r['seconds']} s)")
     failed = {r["test"]: r for r in results if r["result"] == "fail"}
     if len(tests) > FEW and jobs > FEW and failed:
         for r in each([t for t in tests if t[0] in failed and t[1][0] != "dotnet"], FEW):
@@ -182,7 +218,8 @@ def run(paths=(), strict=False, jobs=None, limit=300, report=None, say=print):
     for why, n in sorted(whys.items()):
         say(f"SKIP  {n} file{'s' if n != 1 else ''}: {why}")
     for r in count["fail"]:
-        say(f"\n==== {r['test']}\n{r['output'][-2500:]}")
+        if not heard:
+            say(f"\n==== {r['test']}\n{r['output'][-2500:]}")
     say(f"\n{len(count['pass']) + len(count['alone'])} of {len(results)} test files passed ({sum(r['ran'] for r in results)} tests), "
         f"{len(count['fail'])} failed, {len(count['skip'])} skipped, in {time.monotonic() - t0:.0f} s")
     return 1 if count["fail"] or (strict and count["skip"]) else 0

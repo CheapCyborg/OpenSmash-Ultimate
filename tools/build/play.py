@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import time
 
-from . import engine, game, toolchain, workspace
+from . import engine, game, live, toolchain, workspace
 
 USER = "0123456789abcdeffedcba9876543210"   # (runtime/hle_acc.c's one player)
 SAVE_SIZE = 0x5b4af8                          # (a whole system_data.bin: OpenSmash.Core/CompleteSave.cs)
@@ -198,7 +198,7 @@ def stop(process):
 
 def wait_for(process, log, words, limit):
     """Seconds until a line of the log has one of `words`: (seconds, line), or (None, why)."""
-    t0, at = time.perf_counter(), 0
+    t0, at, last = time.perf_counter(), 0, ""
     while time.perf_counter() - t0 < limit:
         ended = process.poll() is not None
         with open(log, "rb") as f:
@@ -208,6 +208,8 @@ def wait_for(process, log, words, limit):
             if any(w.encode() in line for w in words):
                 return time.perf_counter() - t0, line.decode("utf-8", "replace").strip()
             at += len(line) + 1
+            last = line.decode("utf-8", "replace").strip() or last
+        live.status(f"  {time.perf_counter() - t0:4.0f} s  {last}")
         if ended:
             return None, f"the game ended (exit {process.returncode})"
         time.sleep(0.02)

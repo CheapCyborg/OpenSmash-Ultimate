@@ -19,7 +19,7 @@ import statistics
 import subprocess
 import time
 
-from . import engine, game, identity, ninja, play, toolchain, workspace
+from . import engine, game, identity, live, ninja, play, toolchain, workspace
 
 FOLDER = workspace.path("reports", "bench")
 KINDS = ("build", "startup", "match")
@@ -55,24 +55,27 @@ def bench_build(runs, config, _a, say):
     source, header = (os.path.join(engine.RUNTIME, n) for n in ("game/hle_bench.c", "core/host.h"))
     results = []
 
-    def timed():
+    def timed(what="once, not counted"):
+        live.status(f"  building the engine: {what}", 0)
         t0 = time.perf_counter()
         engine.build(config, out=out, quiet=True, say=lambda _m: None, with_game=False)
         return time.perf_counter() - t0
 
-    def touched(file):
+    def touched(file, what):
         """The build after `file` alone changed (its date, which is put back)."""
         st = os.stat(file)
         try:
             os.utime(file)
-            return timed()
+            return timed(what)
         finally:
             os.utime(file, ns=(st.st_atime_ns, st.st_mtime_ns))
     timed()   # (the first one also makes what is made once: the codecs, the shader translator)
     for n in range(runs):
         if ninja.run(out, targets=("-t", "clean"), quiet=True):
             raise Failed("the last build could not be cleaned away")
-        r = {"clean_s": timed(), "nothing_s": timed(), "one_source_s": touched(source), "one_header_s": touched(header)}
+        at = f"run {n + 1} of {runs}, "
+        r = {"clean_s": timed(at + "all of it"), "nothing_s": timed(at + "nothing changed"),
+             "one_source_s": touched(source, at + "one source"), "one_header_s": touched(header, at + "one header")}
         timed()   # (the dates put back)
         r["program_mb"] = os.path.getsize(os.path.join(out, engine.PROGRAM[workspace.SYSTEM])) / 1048576
         results.append(r)

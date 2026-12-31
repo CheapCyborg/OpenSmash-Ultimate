@@ -10,8 +10,8 @@ Where the project stands. This file says what is true now; history is in git, fi
 
 ## Phase
 
-**Phases A (build), A2 (shaders), B1 (engine source organisation) and C1 (start and stop of the engine) are finished; C1 waits for the owner to
-accept it.** Phase C has five parts, in section 21 of the architecture; only C1 was approved. A2 has not been run on other cards yet.
+**Phases A (build), A2 (shaders), B1 (engine source organisation) and C1 (start and stop of the engine) are finished. The owner played C1 and accepted
+it on 2026-12-31.** Phase C has five parts, in section 21 of the architecture; only C1 was approved. A2 has not been run on other cards yet.
 
 C1: the engine starts through one list of stages (`engine/core/host.c`) and ends through `rt_exit` (`engine/core/exit.h`). What it changed for players
 and what it left: "Phase C1 as built" in the architecture. **Upstream's v0.6.7 is merged** (2026-12-31); the owner wants to stay up to date with upstream.
@@ -66,6 +66,12 @@ The merge of v0.6.7 and phase C1, on the same PC, 2026-12-31:
   program using a third to half of the graphics card, up to 12 % of the frames were late, with the engine from before C1 too.
 - 293 engine test files pass, 35 skip themselves; the app's tests pass on the merge. Linux, in a container: both builds and the tests of what changed.
 
+What `dev` shows while it runs ([`dev/building.md`](dev/building.md)), on the same PC, 2026-12-31:
+
+- In a terminal: `dev run` with the real game (hidden, Vulkan), `dev log` beside it, `--console`, `dev test`, `dev bench startup`, and `dev app` with lines added to its log by hand. No line was lost.
+- With a made-up game: its exit code and a last line without its end are kept. A test that hangs, also one that closed its output, is stopped at its limit.
+- Only `dev` changed, not the engine. Not run: Play pressed in `dev app`, `dev bench build` and `match` since, `--console` with a game that starts itself again, Linux and macOS.
+
 A new person's start, on the same PC, 2026-12-31: a fresh clone and a plain Python 3.12.14 (no packages), with Visual Studio and the .NET SDK there:
 
 - `dev setup` 25 s on a fast line, `dev game --from` 1.8 min, `dev build` 16 s. `dev run`, `dev bench match` (no late frame) and `dev app` work.
@@ -110,5 +116,5 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
 
 ## Next action
 
-The owner accepts C1, then chooses: C2 (events) follows it, and C5 (lifetimes) needs C2; B2 to B5 are independent of one another, but B4 needs B3. Still open
+The owner chooses the next phase; none is approved yet. C2 (events) comes after C1, and C5 (lifetimes) needs C2; B2 to B5 are independent of one another, but B4 needs B3. Still open
 from A2: runs on an AMD card, a two-card laptop and a Steam Deck.

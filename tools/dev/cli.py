@@ -6,6 +6,7 @@
     dev game --from <dump>    the recompiled game, once, from your own game files
     dev build [app|all]       the engine, in seconds; or the desktop app
     dev run                   the game, on data of its own
+    dev log                   the game's log as it is written, for a second terminal
     dev app                   the desktop app and the game, in a test install of their own
     dev test [paths]          the tests this PC can run
     dev bench <what>          measure, keep the numbers, compare them
@@ -26,6 +27,8 @@ OLDEST_PYTHON = (3, 11)
 
 
 def say(text=""):
+    from build import live
+    live.clear()
     print(text, flush=True)
 
 
@@ -119,7 +122,11 @@ def build(a):
 
 
 def run(a):
-    from build import engine, play
+    import subprocess
+    from build import engine, live, play, workspace
+    if a.console and workspace.SYSTEM != "windows":
+        say("--console is for Windows; here: dev log, in a second terminal")
+        return 1
     config = "release" if a.release else "dev"
     if not a.no_build:
         done = engine.build(config, say=say, quiet=True)
@@ -128,19 +135,64 @@ def run(a):
             return 1
     process, log = play.start(config, a.profile, a.hidden, a.args)
     say(f"process {process.pid}, log {log}")
+    how = a.log or ("short" if live.on() and not a.console else "off")
+    if a.console:
+        subprocess.Popen([sys.executable, os.path.abspath(__file__), "log", "--profile", a.profile, "--pid", str(process.pid), *(["--all"] if how == "all" else [])],
+                         creationflags=subprocess.CREATE_NEW_CONSOLE)
+        how = "off"
+    return watched(process, live.Log(log, how == "all") if how != "off" else None, a.seconds)
+
+
+def watched(process, view, seconds=None):
+    """The game until it ends, what it says shown on the way."""
+    from build import play
+    t0 = time.monotonic()
+
+    def rest():
+        if view:
+            view.show(say, last=True)
+            view.left_out(say)
     try:
-        code = process.wait(a.seconds)
-    except Exception as e:
-        if type(e).__name__ != "TimeoutExpired":
-            raise
-        play.stop(process)
-        say(f"stopped after {a.seconds:g} s")
-        return 0
+        while (code := process.poll()) is None:
+            if view:
+                view.show(say)
+            if seconds and time.monotonic() - t0 > seconds:
+                play.stop(process)
+                rest()
+                say(f"stopped after {seconds:g} s")
+                return 0
+            time.sleep(0.1)
     except KeyboardInterrupt:
         play.stop(process)
+        rest()
         return 130
+    rest()
     say(f"ended, exit {code}")
     return code
+
+
+def log(a):
+    """In a terminal of its own, over as many runs as come; with --pid (dev run --console) until that game has ended."""
+    from build import live, play, workspace
+    view = live.Log(os.path.join(workspace.run(a.profile), "log.txt"), a.all)
+    if a.pid:
+        os.system(f"title OpenSmash Next: {a.profile}")
+        process = play.Process(a.pid)
+        if process.handle:
+            code = watched(play.Game(process, view.file), view)
+        else:   # (its number is gone, and its exit code with it)
+            view.show(say, last=True)
+            say("the game had ended before this window opened: dev run says its exit code")
+            code = 1
+        input("Enter closes this window")
+        return code
+    say(f"{view.file} (Ctrl+C ends this)")
+    try:
+        while True:
+            view.show(say)
+            time.sleep(0.1)
+    except KeyboardInterrupt:
+        return 0
 
 
 def app(a):
@@ -208,7 +260,13 @@ def parser():
     c.add_argument("--hidden", action="store_true", help="no window and no sound")
     c.add_argument("--seconds", type=float, help="stop it after that long")
     c.add_argument("--no-build", action="store_true")
+    c.add_argument("--log", choices=("short", "all", "off"), help="how much of the game's log is shown here (default: short, in a terminal)")
+    c.add_argument("--console", action="store_true", help="the log in a window of its own (Windows)")
     c.add_argument("args", nargs=argparse.REMAINDER, help="-- and then the program's own arguments")
+    c = command("log", log, "show the game's log as it is written")
+    c.add_argument("--profile", default="dev", help="whose (work/run/<profile>)")
+    c.add_argument("--all", action="store_true", help="the lines about single shaders too")
+    c.add_argument("--pid", type=int, help=argparse.SUPPRESS)
     c = command("app", app, "build both and open the desktop app, in a test install of its own (Windows)")
     c.add_argument("--release", action="store_true")
     c.add_argument("--seconds", type=float, help="close it after that long")
@@ -238,9 +296,11 @@ def main(argv=None):
     if sys.version_info < OLDEST_PYTHON:
         sys.exit(f"Python {'.'.join(map(str, OLDEST_PYTHON))} or newer is needed; this is {sys.version.split()[0]}")
     a = parser().parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")   # (a log line can have letters the terminal has not)
     if getattr(a, "args", None) and a.args[0] == "--":
         a.args = a.args[1:]
-    from build import toolchain
+    from build import live, toolchain
     if a.command not in ("setup", "clean"):
         toolchain.use()
     try:
@@ -248,6 +308,7 @@ def main(argv=None):
     except Exception as e:
         if type(e).__name__ not in ("Failed", "LinkFailed", "ValueError"):
             raise
+        live.clear()
         print(f"dev {a.command}: {e}", file=sys.stderr)
         return 1
 

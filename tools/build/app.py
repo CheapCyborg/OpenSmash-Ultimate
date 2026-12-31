@@ -11,7 +11,7 @@ import shutil
 import subprocess
 import time
 
-from . import engine, play, workspace
+from . import engine, live, play, workspace
 
 FOLDERS = ("tools", "engine", "media", "third_party")
 NOWHERE = "http://127.0.0.1:9"
@@ -106,11 +106,20 @@ def run(config, release, say=print, seconds=None):
         raise play.Failed(f"{e.filename2 or e.filename} is in use: close the app and the game of an earlier dev app")
     say(f"the app, on {root}")
     t0 = time.monotonic()
+    view = live.Log(os.path.join(root, "build", "play.log"), from_end=True) if live.on() else None   # (the game's, once Play is pressed)
     process = subprocess.Popen([program(release), "--project", root], cwd=root, env=environment(root), stdin=subprocess.DEVNULL)
     try:
-        code = process.wait(seconds)
-    except (subprocess.TimeoutExpired, KeyboardInterrupt):
+        while (code := process.poll()) is None and not (seconds and time.monotonic() - t0 > seconds):
+            if view:
+                view.show(say)
+            time.sleep(0.1)
+    except KeyboardInterrupt:
+        code = None
+    if code is None:
         play.stop(process)
+    if view:
+        view.show(say, last=True)
+    if code is None:
         return 0
     if time.monotonic() - t0 < 3:
         say("it ended at once: is another OpenSmash launcher open? Only one can be. Close it, then dev app again")

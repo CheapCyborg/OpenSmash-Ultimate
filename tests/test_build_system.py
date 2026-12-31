@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import types
 import unittest
 import zipfile
@@ -13,7 +14,7 @@ from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
-from build import app, bench, engine, game, identity, ninja, play, testing, toolchain, workspace  # noqa: E402
+from build import app, bench, engine, game, identity, live, ninja, play, testing, toolchain, workspace  # noqa: E402
 
 
 class Case(unittest.TestCase):
@@ -277,6 +278,60 @@ class StartedAgain(Case):
             self.assertIsNotNone(run.poll())
 
 
+class Live(Case):
+    def test_a_log_is_followed_over_runs(self):
+        file, said = os.path.join(self.folder(), "log.txt"), []
+
+        def write(text, how="ab"):
+            with open(file, how) as f:
+                f.write(text)
+        view = live.Log(file)
+        view.show(said.append)   # (no file yet)
+        write(b"[boot] one\r\n[vulkan] made in play: program x\nha")
+        view.show(said.append)
+        self.assertEqual((said, view.hidden), (["[boot] one"], 1))
+        write(b"lf\n")
+        view.show(said.append)
+        write(b"[boot] two\nend", "wb")   # (a new run)
+        view.show(said.append, last=True)
+        self.assertEqual(said, ["[boot] one", "half", "[boot] two", "end"])
+
+    def test_nothing_is_drawn_into_a_file(self):
+        with mock.patch.object(live, "on", lambda: False), mock.patch("builtins.print") as printed:
+            live.status("x", 0)
+            live.clear()
+            self.assertEqual(live.painted("*** stopped"), "*** stopped")
+        printed.assert_not_called()
+
+    def test_a_test_alone_is_heard_as_it_runs(self):
+        heard = []
+        r = testing.one(("t", [sys.executable, "-c", "print('a'); print('b'); raise SystemExit(1)"], ()), 10, heard.append)
+        self.assertEqual((heard, r["result"]), (["a", "b"], "fail"))
+
+
+class Watched(Case):
+    """`dev run` and `dev log --pid`: the exit code and the last words of the game, a made-up one here."""
+    def watched(self, code, everything=False, seconds=None):
+        cli, said = engine.load("osn_cli", os.path.join(ROOT, "tools", "dev", "cli.py"), []), []
+        log = os.path.join(self.folder(), "log.txt")
+        with open(log, "wb") as out:
+            process = subprocess.Popen([sys.executable, "-u", "-c", code], stdout=out)
+        with mock.patch.object(cli, "say", said.append):
+            return cli.watched(play.Game(process, log), live.Log(log, everything), seconds), said
+
+    def test_the_exit_code_and_a_last_line_without_its_end(self):
+        code, said = self.watched("print('[boot] one'); print('[vulkan] program cost: x'); print('[exit] code 4: why', end=''); raise SystemExit(4)")
+        self.assertEqual((code, said[:2], said[-1]), (4, ["[boot] one", "[exit] code 4: why"], "ended, exit 4"))
+        self.assertIn("1 lines about single shaders not shown", said[2])
+
+    def test_all_hides_nothing(self):
+        self.assertEqual(self.watched("print('[vulkan] program cost: x')", True), (0, ["[vulkan] program cost: x", "ended, exit 0"]))
+
+    def test_one_that_is_stopped_has_its_last_line_shown_too(self):
+        code, said = self.watched("import time; print('one'); print('half', end=''); time.sleep(60)", seconds=2)
+        self.assertEqual((code, said), (0, ["one", "half", "stopped after 2 s"]))
+
+
 class Bench(Case):
     def one(self, median, spread=0.0):
         return {"median": median, "spread": spread}
@@ -321,13 +376,19 @@ class Runner(Case):
         self.assertEqual(r["result"], "fail")
         self.assertIn("stopped after 1 s", r["output"])
 
+    def test_one_that_closed_its_output_is_stopped_too(self):
+        t0 = time.monotonic()
+        r = testing.one(("t", [sys.executable, "-c", "import os, time; print('said', flush=True); os.close(1); os.close(2); time.sleep(30)"], ()), 2)
+        self.assertLess(time.monotonic() - t0, 20)
+        self.assertEqual((r["result"], r["output"].split()), ("fail", ["said", "stopped", "after", "2", "s"]))
+
 
 class Command(Case):
     def test_every_command_says_what_it_does(self):
         spec = engine.load("osn_cli", os.path.join(ROOT, "tools", "dev", "cli.py"), [])
         self.assertIsInstance(spec, types.ModuleType)
         text = spec.parser().format_help()
-        for name in ("setup", "doctor", "game", "build", "run", "test", "bench", "clean"):
+        for name in ("setup", "doctor", "game", "build", "run", "log", "test", "bench", "clean"):
             self.assertIn(name, text)
 
 
