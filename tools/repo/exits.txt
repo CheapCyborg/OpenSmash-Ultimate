@@ -30,8 +30,3 @@ rollback/hle_rb_core.c: TerminateProcess    # SSBU_TEST_QUIT_AT_END, Windows
 rollback/hle_rb_core.c: ExitProcess         # the same, Linux and macOS
 sdk/hle_fs.c: TerminateProcess              # SSBU_FS_CRASH_AT, in tools/dev/fstest.c alone
 sdk/hle_fs.c: _exit                         # the same, Linux and macOS
-
-# Out of memory in the online session's code
-game/competitive/net_nex_ranked.c: abort x5 # to become rt_fatal
-net/nex/net_nex_core.c: abort x13           # to become rt_fatal
-net/nex/net_nex_match.c: abort x4           # to become rt_fatal

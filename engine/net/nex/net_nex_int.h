@@ -21,6 +21,9 @@
 #define NEX_DATASTORE_NOT_FOUND 0x80690004u
 #define NEX_NO_ROUND 0x80690002u
 
+_Noreturn void rt_fatal(const char *fmt, ...);   /* (core/host.c; the tests bring their own) */
+#define nex_no_memory() rt_fatal("out of memory, in the online session")
+
 /* ---- encoding (tools/nex/streams.py) ---- */
 typedef struct NexOut { uint8_t *p; size_t n, cap; } NexOut;
 void no_put(NexOut *o, const void *d, size_t n);

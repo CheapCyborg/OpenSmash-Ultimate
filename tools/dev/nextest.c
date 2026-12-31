@@ -20,6 +20,7 @@
 
 #include "../../engine/net/nex/net_nex.h"
 #include "../../engine/net/nex/net_nex_int.h"
+_Noreturn void rt_fatal(const char *fmt, ...) { fprintf(stderr, "%s\n", fmt); exit(3); }   /* (core/host.c, not linked here) */
 
 static uint8_t seed[64];
 static size_t seed_n;

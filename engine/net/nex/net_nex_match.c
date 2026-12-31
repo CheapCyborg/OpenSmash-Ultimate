@@ -29,7 +29,7 @@ static const char ID_LETTERS[] = "0123456789ABCDEFGHJKLMNPQRSTUVWXY";
 static void bytes_set(NexBytes *b, const uint8_t *p, size_t n) {
     free(b->p);
     b->p = malloc(n ? n : 1);
-    if (!b->p) abort();
+    if (!b->p) nex_no_memory();
     if (n) memcpy(b->p, p, n);
     b->n = n;
 }
@@ -42,7 +42,7 @@ void nex_session_free(NexSession *ms) {
 }
 static NexSession *session_new(void) {
     NexSession *ms = calloc(1, sizeof *ms);
-    if (!ms) abort();
+    if (!ms) nex_no_memory();
     ms->min_participants = 1; ms->max_participants = 2;
     ms->open = 1;
     ms->data_level = -1;
@@ -955,7 +955,7 @@ static NexSession *ls_add(void *ctx, NexSession *ms) {
     if (l->n == l->cap) {
         l->cap = l->cap ? l->cap * 2 : 16;
         l->s = realloc(l->s, (size_t)l->cap * sizeof *l->s);
-        if (!l->s) abort();
+        if (!l->s) nex_no_memory();
     }
     ms->gid = l->next_gid++;
     l->s[l->n++] = ms;
@@ -979,7 +979,7 @@ static void ls_destroy(void *ctx) {
 }
 NexStore nex_store_local(void) {
     LocalStore *l = calloc(1, sizeof *l);
-    if (!l) abort();
+    if (!l) nex_no_memory();
     l->next_gid = 0x10000;
     NexStore st = {l, ls_count, ls_at, ls_get, ls_add, ls_remove, NULL, NULL, NULL, NULL, NULL, ls_destroy, NULL, NULL};
     return st;

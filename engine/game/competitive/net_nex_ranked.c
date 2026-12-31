@@ -44,10 +44,10 @@ static NexStats *entry(NexServer *s, uint64_t pid, uint32_t category, uint32_t i
     if (s->nstats == s->capstats) {
         s->capstats = s->capstats ? s->capstats * 2 : 16;
         s->stats = realloc(s->stats, (size_t)s->capstats * sizeof *s->stats);
-        if (!s->stats) abort();
+        if (!s->stats) nex_no_memory();
     }
     e = malloc(sizeof *e);
-    if (!e) abort();
+    if (!e) nex_no_memory();
     *e = fresh(pid, category, initial, has_initial);
     s->stats[s->nstats++] = e;
     if (s->store.stats_changed) s->store.stats_changed(s->store.ctx, e);
@@ -177,7 +177,7 @@ static uint32_t rf_start_round(NexServer *s, NexConn *c, NexIn *in, NexOut *out)
     if (ms) for (uint32_t i = 0; i < ms->nparticipants; i++) in_it |= ms->participants[i] == c->pid;
     if (!in_it) return NEX_RV_NOT_PARTICIPATED;
     uint64_t *players = malloc(sizeof *players * ((size_t)n + 1));
-    if (!players) abort();
+    if (!players) nex_no_memory();
     uint32_t np = 0;
     for (uint32_t i = 0; i < n; i++) {   /* (once each, in order, of the gathering's players) */
         int dup = 0, member = 0;
@@ -189,7 +189,7 @@ static uint32_t rf_start_round(NexServer *s, NexConn *c, NexIn *in, NexOut *out)
     if (s->nrounds == s->caprounds) {
         s->caprounds = s->caprounds ? s->caprounds * 2 : 16;
         s->rounds = realloc(s->rounds, (size_t)s->caprounds * sizeof *s->rounds);
-        if (!s->rounds) abort();
+        if (!s->rounds) nex_no_memory();
     }
     NexRound *r = &s->rounds[s->nrounds++];
     memset(r, 0, sizeof *r);
@@ -307,7 +307,7 @@ static uint32_t rf_end_round(NexServer *s, NexConn *c, NexIn *in, NexOut *out) {
     r->ended = 1; r->has_outcome = 1; r->reporter = c->pid;
     r->opids = malloc(sizeof *r->opids * ((size_t)nr + 1));
     r->owl = malloc(sizeof *r->owl * ((size_t)nr + 1));
-    if (!r->opids || !r->owl) abort();
+    if (!r->opids || !r->owl) nex_no_memory();
     for (uint32_t i = 0; i < nr; i++) { r->opids[i] = report[i].pid; r->owl[i] = report[i].winloss; }
     r->nout = nr;
     apply(s, r->category, report, nr);

@@ -22,7 +22,7 @@ void no_put(NexOut *o, const void *d, size_t n) {
         size_t cap = o->cap ? o->cap : 64;
         while (cap < o->n + n) cap *= 2;
         uint8_t *p = realloc(o->p, cap);
-        if (!p) abort();
+        if (!p) nex_no_memory();
         o->p = p;
         o->cap = cap;
     }
@@ -49,11 +49,11 @@ void no_free(NexOut *o) { free(o->p); o->p = NULL; o->n = o->cap = 0; }
 
 void *nex_tmp(NexArena *a, size_t n) {
     void *p = calloc(1, n ? n : 1);
-    if (!p) abort();
+    if (!p) nex_no_memory();
     if (a->n == a->cap) {
         size_t cap = a->cap ? a->cap * 2 : 64;
         void **q = realloc(a->p, cap * sizeof *q);
-        if (!q) abort();
+        if (!q) nex_no_memory();
         a->p = q;
         a->cap = cap;
     }
@@ -68,7 +68,7 @@ static void arena_clear(NexArena *a) {
 char *nex_strdup(const char *s) {
     size_t n = strlen(s ? s : "");
     char *p = malloc(n + 1);
-    if (!p) abort();
+    if (!p) nex_no_memory();
     memcpy(p, s ? s : "", n + 1);
     return p;
 }
@@ -501,7 +501,7 @@ static void conn_close(NexServer *s, NexConn *c, const char *why) {
         if (s->ndead == s->capdead) {
             s->capdead = s->capdead ? s->capdead * 2 : 16;
             s->dead = realloc(s->dead, (size_t)s->capdead * sizeof *s->dead);
-            if (!s->dead) abort();
+            if (!s->dead) nex_no_memory();
         }
         s->dead[s->ndead++] = c;
         server_closed(s, c, why);
@@ -610,7 +610,7 @@ static void on_data(NexServer *s, NexConn *c, const Lite *p) {
     h->used = 1; h->seq = (uint16_t)p->seq; h->frag = (uint8_t)p->frag;
     free(h->p);
     h->p = malloc(p->n ? p->n : 1);
-    if (!h->p) abort();
+    if (!h->p) nex_no_memory();
     memcpy(h->p, p->payload, p->n);
     h->n = p->n;
     c->held_bytes += p->n;
@@ -647,7 +647,7 @@ static void lite_in(NexServer *s, int k, uint32_t ip, uint16_t port, const uint8
         if (mine >= MAX_CONNS_PER_HOST) conn_close(s, oldest, "too many connections from there");
         if (s->nconns[k] >= MAX_CONNS) return;
         c = calloc(1, sizeof *c);
-        if (!c) abort();
+        if (!c) nex_no_memory();
         c->secure = k; c->ip = ip; c->port = port; c->vport = (uint8_t)p.src; c->seen = s->now;
         c->in_seq = 1; c->out_seq = 1;
         uint8_t session;
@@ -655,7 +655,7 @@ static void lite_in(NexServer *s, int k, uint32_t ip, uint16_t port, const uint8
         if (s->nconns[k] == s->capconns[k]) {
             s->capconns[k] = s->capconns[k] ? s->capconns[k] * 2 : 8;
             s->conns[k] = realloc(s->conns[k], (size_t)s->capconns[k] * sizeof *s->conns[k]);
-            if (!s->conns[k]) abort();
+            if (!s->conns[k]) nex_no_memory();
         }
         s->conns[k][s->nconns[k]++] = c;
         c->local_vport = (uint8_t)p.dst;
@@ -1084,7 +1084,7 @@ static int power_put(NexServer *s, uint64_t pid, const uint8_t *rec) {
     if (s->npowers == s->cappowers) {
         s->cappowers = s->cappowers ? s->cappowers * 2 : 16;
         s->powers = realloc(s->powers, (size_t)s->cappowers * NEX_POWER_ENTRY);
-        if (!s->powers) abort();
+        if (!s->powers) nex_no_memory();
     }
     uint8_t *e = s->powers + (size_t)s->npowers++ * NEX_POWER_ENTRY;
     for (int i = 0; i < 8; i++) e[i] = (uint8_t)(pid >> (8 * i));
@@ -1243,7 +1243,7 @@ int nex_stream_open(NexServer *s, uint32_t ip, uint16_t port, uint16_t sport) {
     if (s->nstreams == s->capstreams) {
         s->capstreams = s->capstreams ? s->capstreams * 2 : 8;
         s->streams = realloc(s->streams, (size_t)s->capstreams * sizeof *s->streams);
-        if (!s->streams) abort();
+        if (!s->streams) nex_no_memory();
     }
     NexStream *st = &s->streams[s->nstreams++];
     memset(st, 0, sizeof *st);
@@ -1288,7 +1288,7 @@ static int lite_packets(NexServer *s, uint32_t ip, uint16_t port, uint16_t sport
         if (n < 0 || n > STREAM_PACKET) return 0;
         if (n == 0 || (size_t)n > st->lite.n) return 1;
         uint8_t *pkt = malloc((size_t)n);
-        if (!pkt) abort();
+        if (!pkt) nex_no_memory();
         memcpy(pkt, st->lite.p, (size_t)n);
         memmove(st->lite.p, st->lite.p + n, st->lite.n - (size_t)n);
         st->lite.n -= (size_t)n;
@@ -1360,7 +1360,7 @@ int nex_stream_bytes(NexServer *s, uint32_t ip, uint16_t port, uint16_t sport, c
             if (have < need) break;
             uint32_t opcode = b[0] & 0x0F;
             uint8_t *payload = malloc((size_t)len + 1);
-            if (!payload) abort();
+            if (!payload) nex_no_memory();
             for (size_t i = 0; i < len; i++) payload[i] = b[head + (masked ? 4 : 0) + i] ^ (masked ? b[head + (i & 3)] : 0);
             memmove(st->in.p, st->in.p + need, st->in.n - need);
             st->in.n -= need;
@@ -1403,7 +1403,7 @@ void nex_datagram(NexServer *s, uint32_t ip, uint16_t port, uint16_t dport, uint
         if (s->npia == s->cappia) {
             s->cappia = s->cappia ? s->cappia * 2 : 8;
             s->pia = realloc(s->pia, (size_t)s->cappia * sizeof *s->pia);
-            if (!s->pia) abort();
+            if (!s->pia) nex_no_memory();
         }
         s->pia[s->npia].ip = ip;
         s->pia[s->npia].port = port;
