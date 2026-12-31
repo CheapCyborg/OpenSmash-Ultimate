@@ -11,7 +11,7 @@
 ![Windows, Linux, macOS](https://img.shields.io/badge/Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-555)
 [![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/pkgyYGf3YB)
 
-[What it is](#what-it-is) · [Why](#why-rebuild-it) · [Goals](#goals) · [Progress](#progress) · [Features](#what-the-game-can-do) · [Build it](#build-it) · [Guides](#guides) · [Contributing](#contributing)
+[What it is](#what-it-is) · [Progress](#progress) · [Features](#what-the-game-can-do) · [Requirements](#requirements) · [Build it](#build-it) · [Guides](#guides) · [Contributing](#contributing) · [Credits](#credits)
 
 </div>
 
@@ -27,6 +27,12 @@
 
 The game's ARM64 code is translated into C once, ahead of time, and compiled for the PC. An engine written for this project stands in for the Nintendo Switch:
 graphics, sound, controllers, saves and online play.
+
+| 1. Your dump | 2. Translate | 3. Compile | 4. Play |
+|:---|:---|:---|:---|
+| Your own copy of the game, read on your PC | The recompiler turns its ARM64 code into C | A normal C compiler makes a PC library of it | The engine loads that library and runs it |
+
+Every step happens on your own PC, and what it makes stays there. More: [how it works](docs/dev/how-it-works.md).
 
 OpenSmash Next (a working name) continues [OpenSmash-Ultimate](https://github.com/OpenSmash-Ultimate/OpenSmash-Ultimate), which joined WindowSmash and ssbu-recomp.
 It keeps that project's features and history, takes in its new versions, and moves everything to a new foundation, one phase at a time.
@@ -79,6 +85,17 @@ Why each decision was made: [decision records](docs/adr/).
 
 These come from OpenSmash-Ultimate; not each was tried again on this branch. Windows is the main system; Linux and macOS are experimental.
 
+## Requirements
+
+| | |
+|:---|:---|
+| **Game** | *Super Smash Bros. Ultimate* 13.0.5 and your console's keys, dumped from your own Switch. Firmware is optional |
+| **System** | 64-bit Windows 10 or 11. Linux and macOS are experimental: [Linux](docs/player/linux.md), [macOS](docs/player/macos.md) |
+| **Processor** | AVX2 recommended; SSE4.2 works and is slower |
+| **Memory** | 16 GB is comfortable |
+
+These are the current releases' numbers. How much disk space a build of this branch takes has not been measured.
+
 ## Build it
 
 You need Git, Python 3.12 or newer, and on Windows Visual Studio or its Build Tools.
@@ -124,10 +141,45 @@ guide. Say in your pull request what you checked yourself.
 
 The tests use made-up data and need no game files: `dev test`.
 
+## Credits
+
+OpenSmash Next stands on other people's work. What was taken from whom, with each licence, is in **[NOTICE.md](NOTICE.md)**.
+
+**The projects this one continues**
+
+- [**OpenSmash-Ultimate**](https://github.com/OpenSmash-Ultimate/OpenSmash-Ultimate) and [everyone who contributed to it](https://github.com/OpenSmash-Ultimate/OpenSmash-Ultimate/graphs/contributors): nearly all of what runs here.
+- **WindowSmash** by SNO2207, and [**ssbu-recomp**](https://github.com/Denkishi/ssbu-recomp) by Denkishi: the two projects it was made from.
+
+**Code and ideas in the engine**
+
+| Project | What it gave |
+|:---|:---|
+| [osu-dragoon](https://github.com/AlephZeroChill/osu-dragoon) by AlephZeroChill | The store marks that rollback uses to know what changed |
+| mkw-neo by seedds, through [mkw-recomp](https://github.com/adriadam10/mkw-recomp) | Switch 2 controllers over Bluetooth |
+| [HayBox](https://github.com/JonnyHaystack/HayBox) by JonnyHaystack | Leverless keyboard controls |
+| OpenSmash Mod Manager by TRLLZR | Ideas for the mod manager |
+| yuzu, suyu, Eden and Ryujinx | Public knowledge of the console, the yuzu rooms' format, open fonts, and data named in the notices |
+| Slippi and [GGPO](https://github.com/pond3r/ggpo) | The public design of rollback play |
+
+**Libraries and tools:** [SDL](https://www.libsdl.org/), [LLVM](https://llvm.org/), [Ninja](https://ninja-build.org/), [Avalonia](https://avaloniaui.net/),
+libvpx, Opus, ENet, Zstandard, HDE64, glslang, SPIRV-Tools and the Vulkan headers, vkd3d and DXVK.
+
+**Recompilations we learned from** while planning the new foundation: [mkw-recomp](https://github.com/adriadam10/mkw-recomp),
+[TotK Recomp](https://github.com/valentderah/totk-pc-recomp), [LAS Recomp](https://github.com/peiikai/LASRecomp), [Kalamar](https://github.com/CyriacFR/Kalamar),
+[Recompia](https://github.com/Dittobyte/Recompia), [Longshot](https://github.com/Recomper/Longshot) and [Savage Wind](https://github.com/Revivedx/SavageWindRecomp).
+
+And the Smash modding community, whose research and tools (ARCropolis and Skyline among them) made mods for this game possible.
+
+Is your work used here and not named, or named wrongly? Tell us on [Discord](https://discord.gg/pkgyYGf3YB) and it will be put right.
+
 ## License
 
 Free software under the GNU General Public License, version 3 or any later version (**GPL-3.0-or-later**): [LICENSE](LICENSE). Third-party parts keep their own
 licenses: [NOTICE.md](NOTICE.md). [`ssbu-recomp/`](ssbu-recomp/) keeps its history, so that `git log` still shows who wrote what.
 
-The license covers this project's own source. It gives no rights to Super Smash Bros. Ultimate, its files, or anything built from them. The game and related names
-belong to their respective owners. This is an independent project, not affiliated with or endorsed by Nintendo.
+The license covers this project's own source. It gives no rights to Super Smash Bros. Ultimate, its files, or anything built from them.
+
+## Legal
+
+This is an independent project. It is not affiliated with, endorsed by or sponsored by Nintendo or any other owner of the game or its characters. *Super Smash
+Bros. Ultimate*, *Nintendo Switch* and related names are trademarks of their owners and are used only to say what the program works with.
