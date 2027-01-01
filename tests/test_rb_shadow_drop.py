@@ -374,7 +374,7 @@ class TheCode(unittest.TestCase):
 class Where(unittest.TestCase):
     def test_at_the_match_end_only(self):
         point = body(CORE, 'static void safe_point(Cpu *c, uintptr_t sp) {')
-        drop = point.index('if (net_mode == 2 && !hold) { int rb_shadow_drop(void); rb_shadow_drop(); }')
+        drop = point.index('if (net_mode && !hold) { int rb_shadow_drop(void); rb_shadow_drop(); }')
         self.assertLess(point.index('rb_state_map_fight(0);'), drop, 'the state map off first')
         self.assertLess(point.index('rb_release_held();'), drop, 'and the threads let go')
         self.assertLess(point.index('rb_ring_drop();'), drop, 'and the states')

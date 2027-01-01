@@ -1,6 +1,6 @@
 # What a match leaves behind
 
-2027-01-01, for phase C5. 20 one-minute matches in one process (two CPU fighters, Battlefield, Vulkan, four times the speed, the generators set at each fight), with
+2027-01-01, for phase C5. First with rollback off; [with it on](#with-rollback-on) is below. 20 one-minute matches in one process (two CPU fighters, Battlefield, Vulkan, four times the speed, the generators set at each fight), with
 rollback off. Handles by kind and every private region of memory were read at the same place of each fight, from outside. One PC (RTX 4090, Windows 11), one run each.
 
 ## Measured
@@ -36,6 +36,29 @@ The fights are the same in all of them: the first 3,600 frames of matches 1 to 1
 - **A debugger that leaves while the game throws kills it:** the guest's exceptions are the host's, and one taken as handled returns to where it must not.
 - **The seed must be fixed to compare two rollback runs** (`SSBU_FIXED_SEED=1 SSBU_DETERMINISTIC=1`). The bench does not set it.
 
+## With rollback on
+
+The same day: 20 matches in the loop mode (Mario and Donkey Kong, one minute, a changed pad guessed wrong and rolled back two frames), four times the speed.
+
+| | Match 2 | 3 | 8 | 14 | 20 |
+|---|---|---|---|---|---|
+| Private regions, as it was (MB) | 5,495 | 5,660 | 5,693 | 5,759 | 5,781 |
+| The loop mode ends a match as an online one does | 4,426 | 4,633 | 4,790 | 4,747 | 4,829 |
+| Emptied chunks given back as well | 4,425 | 4,667 | 4,701 | 4,784 | 4,726 |
+| of that, blocks under 8 MB | 395 | 398 | 390 | 401 | 399 |
+
+Handles: 713 at match 2, 706 at match 20, in all three. No rollback was refused.
+
+- **The loop mode did not end a match as an online one does.** It kept the states and the copy of memory (`rb_ring_drop`, `rb_shadow_drop`), so it measured 1 GB that no online match keeps, and did
+  not test what an online match does at its end. It does both now.
+- **A leak, online matches included: 2 MB a match.** The copy of memory is made in chunks of 2 MB by guest address. A thread's stack is mapped at an address of its own, picked at random, so nearly
+  every match's made one more chunk, kept for the session (up to 2 GB, the whole area for stacks). Chunks with nothing in them go at a match's first save now (`chunks_empty_drop`): no state is kept
+  then and every guest thread is held. 20 went in 19 matches.
+- The chunks of the alias area still grow in number (1,180 at match 4, 1,320 at match 11, 1,358 at match 20). Their copies are only reserved, and the area bounds them.
+- **The fights are the same,** the first 3,600 frames of each, in the first two runs. In the third, match 4 has 16 other lines: the script's "stick down" for the menus came just before the fight
+  began, and Donkey Kong began it crouched. All lines after that are the same. A script must stop pressing before the fight.
+
 ## Not covered
 
-Matches with rollback on, one after the other, and online ones. Other cards, other systems. Real speed. A session of hours.
+Online matches: what only they do at the end (the kernel's put-off give-backs, the link, the room) was not run. Other fighters and stages with rollback on. Other cards, other systems. Real speed.
+A session of hours.

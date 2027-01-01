@@ -3485,6 +3485,24 @@ void rb_prof_report(const char *when) {
 }
 
 static void sdrop_rest(void);   /* (SSBU_RB_SHADOW_DROP, below) */
+/* (a first save, memory's layout just read: no state is kept, every guest thread is held) The chunks no page is in any more, given
+ * back with their copies. A thread's stack is mapped at an address of its own, a match's threads are new ones, and a copy
+ * outside the alias area is 2 MB in memory: one more stayed with nearly every match. (The alias area's are only reserved.) */
+static void chunks_empty_drop(void) {
+    u32 n = 0;
+    undo_marks_off();   /* (its list names chunks) */
+    for (u32 i = 0; i < nchunks; i++) {
+        Chunk *c = chunk_map[chunk_ids[i]];
+        u64 any = c->kind == K_ALIAS;
+        for (u32 w = 0; w < CH_PAGES / 64; w++) any |= c->present[w];
+        if (any) { chunk_ids[n++] = chunk_ids[i]; continue; }
+        chunk_map[chunk_ids[i]] = NULL;
+        VirtualFree(c->copy, 0, MEM_RELEASE);
+        free(c);
+    }
+    if (n < nchunks) LOG_I(rb, "%u chunks with nothing in them any more given back (%u MB), %u left", nchunks - n, (nchunks - n) << (CH_SHIFT - 20), n);
+    nchunks = n;
+}
 static int memory_save(int *lost) {
     double t0 = now_ms();
     flags_once();
@@ -3499,6 +3517,7 @@ static int memory_save(int *lost) {
         u64 lazy_clock = 0;
         int lazy_done = lazy_first(&lazy_clock);   /* (SSBU_RB_LAZY_FIRST: the alias area's pages shared, not copied) */
         settle_all(1);
+        chunks_empty_drop();
         undo_to = keep;
         watches_reset();
         if (lazy_done) shadow_seen = lazy_clock;   /* (the alias area asked from before its pages were made read-only) */
