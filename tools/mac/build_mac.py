@@ -48,7 +48,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)                          # (toolchain, also under a Python that keeps
 sys.path.insert(1, os.path.dirname(HERE))         # a script's folder off sys.path; codec_libs)
-from toolchain import (AR, CFLAGS, CLANG, CODESIGN, CXXFLAGS, INTERFACE, MIN_MACOS, NM, REPO, RUNTIME, SDL3_DIR,  # noqa: E402
+from toolchain import (AR, CFLAGS, CLANG, CODESIGN, CXXFLAGS, HELPER, INTERFACE, MIN_MACOS, NM, REPO, RUNTIME, SDL3_DIR,  # noqa: E402
                        SDL3_FRAMEWORK, TARGET, compile_command, run, wrapped)
 import build_commit  # noqa: E402
 import game_dll  # noqa: E402
@@ -434,7 +434,7 @@ def overlay_font():
     if not needs(header, tool_src, os.path.join(REPO, "engine", "ui/ui_catalog.generated.h")) and overlay_font_sized(header):
         return
     tool = os.path.join(GEN, "make_overlay_font")
-    code, out = run([CLANG, *TARGET, "-O1", "-fobjc-arc", "-w", tool_src, "-o", tool,
+    code, out = run([CLANG, *HELPER, "-O1", "-fobjc-arc", "-w", tool_src, "-o", tool,
                      "-framework", "CoreText", "-framework", "CoreGraphics", "-framework", "Foundation"])
     if not code:
         r = subprocess.run([tool, header], capture_output=True, text=True)

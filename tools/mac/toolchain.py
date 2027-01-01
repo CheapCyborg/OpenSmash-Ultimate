@@ -102,7 +102,8 @@ CODESIGN = "/usr/bin/codesign"
 # check in every generated function that uses a stack array) and hidden symbols (a Mach-O
 # program otherwise exports every global: millions of f_* in its export trie). The unwind
 # tables stay: C++ exceptions pass through the generated C frames (engine/include/engine/recomp.h).
-TARGET = ["-arch", "arm64", f"-mmacosx-version-min={MIN_MACOS}", "-isysroot", SDK]
+HELPER = [f"-mmacosx-version-min={MIN_MACOS}", "-isysroot", SDK]   # (a program the build makes and runs itself: for the Mac it runs on, an Intel one on GitHub)
+TARGET = ["-arch", "arm64", *HELPER]
 CFLAGS = TARGET + ["-mcpu=apple-m1", "-fno-strict-aliasing", "-ffp-contract=off", "-fno-stack-protector",
                    "-fvisibility=hidden", "-w"]
 CXXFLAGS = ["-x", "c++", "-std=gnu++20", "-fexceptions"]
