@@ -1,0 +1,48 @@
+# What is to be tested by playing, and by which kind of test. `dev play-test --gaps` lists what no file covers.
+# A fault that was found and mended, or is still there, gets a row under [fault] until a test holds it.
+
+[area.title]
+about = "from the start to the main menu"
+kinds = ["menus"]
+[area.stage-select]
+about = "the stage picked is the one fought on"
+kinds = ["menus"]
+[area.character-select]
+about = "the fighters picked are the ones that fight"
+kinds = ["menus"]
+[area.back]
+about = "back out of each screen to the title, and in again"
+kinds = ["menus"]
+[area.rules]
+about = "rules changed on the rules screen hold in the fight"
+kinds = ["menus"]
+[area.training]
+about = "training: in, and out again"
+kinds = ["menus"]
+[area.own-menu]
+about = "our own settings menu over the game: opened, a setting changed, closed"
+kinds = ["menus"]
+[area.whole-match]
+about = "menus, fight, results, and a second match"
+kinds = ["whole"]
+[area.close]
+about = "the window closed: the game ends well"
+kinds = ["whole"]
+[area.match-end]
+about = "a match ends and leaves nothing behind"
+kinds = ["fights"]
+[area.repeat]
+about = "the same match again is the same fight"
+kinds = ["fights"]
+[area.rollback]
+about = "rollback changes nothing in a fight"
+kinds = ["fights"]
+[area.other-fighters]
+about = "rollback with other fighters and stages than the standard ones"
+kinds = ["fights"]
+[area.sudden-death]
+about = "a tie and the sudden death after it"
+kinds = ["fights"]
+[area.shortcut]
+about = "a match picked by hand is the same fight as one set by the test"
+kinds = ["whole"]

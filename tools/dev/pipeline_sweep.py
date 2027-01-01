@@ -39,6 +39,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import bigdir  # noqa: E402
+from build import menus  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -69,24 +70,8 @@ dracula_castle mario_odyssey jack_mementoes brave_altar buddy_spiral dolly_stadi
 ff_cave xeno_alst demon_dojo trail_castle metroid_kraid mario_pastx""".split()
 STAGES = list(dict.fromkeys(STAGES))
 
-# Boot to the first battle frame: the movie, the title, the main menu, Smash, the select screen (a fighter
-# picked: SSBU_DEBUG_MATCH replaces it), Ready to fight, the stage screen (replaced too), the fight
-# (as plan/phases/R7_tools/gate2.seq; draw counts of this renderer. The title is 462 draws, 489-507 with the
-# standard Skyline plugins loaded, hence 430-520: the menus around it are 24 and 940).
-MENUS = """@movie
-@draws:430-520/30
-30:A
-@until:400-3000/40:A/150
-300:A
-300:A
-300:A
-@until:3000-3400/30:A/300
-60:SUP/30 20:SLEFT/18 30:A
-90:PLUS
-100:A
-@fight
-240
-"""
+# From the start to the fight's fourth second; SSBU_DEBUG_MATCH says who fights, and where.
+MENUS = menus.to_fights()[0] + "\n@fight\n240\n"
 # One round of player 1's moves (about 900 frames): jabs, tilts (stick held, then A), smash attacks (stick and
 # A together), aerials, the four specials on the ground and in the air (charged too), grabs and throws,
 # shield, dodges, taunts. Its neutral special after SSBU_DEBUG_FINAL is its Final Smash.
@@ -424,15 +409,15 @@ def groups_runs():
     """(name, debug match or None for the menus, frames, items): the base run, the menus, a run for each fighter
     (player 1 the fighter, the other Mario, on Final Destination) and for each stage (Mario against Mario)."""
     o = GROUP_FIGHTER_OPP
-    runs = [("base", f"p1={o},p2={o},p2=cpu,cpu=9,stage={GROUP_STAGE},form=normal,stock=99,items=off,hazards=on", 900),
-            ("items", f"p1={o},p2={o},p2=cpu,cpu=9,stage={GROUP_STAGE},form=normal,stock=99,items=on,hazards=on", 2400),
+    runs = [("base", f"p1={o},p2={o},p2=cpu,cpu=9,c1=0,c2=0,stage={GROUP_STAGE},form=normal,stock=99,items=off,hazards=on", 900),
+            ("items", f"p1={o},p2={o},p2=cpu,cpu=9,c1=0,c2=0,stage={GROUP_STAGE},form=normal,stock=99,items=on,hazards=on", 2400),
             ("menus", None, 0)]
-    runs += [(f"f_{f}", f"p1={f},p2={o},p2=cpu,cpu=9,stage={GROUP_STAGE},form=normal,stock=99,items=off,hazards=on", 1500) for f in FIGHTERS]
-    runs += [(f"s_{s}", f"p1={o},p2={o},p2=cpu,cpu=9,stage={s},form=normal,stock=99,items=off,hazards=on", 900) for s in STAGES]
+    runs += [(f"f_{f}", f"p1={f},p2={o},p2=cpu,cpu=9,c1=0,c2=0,stage={GROUP_STAGE},form=normal,stock=99,items=off,hazards=on", 1500) for f in FIGHTERS]
+    runs += [(f"s_{s}", f"p1={o},p2={o},p2=cpu,cpu=9,c1=0,c2=0,stage={s},form=normal,stock=99,items=off,hazards=on", 900) for s in STAGES]
     # the fighter played by a CPU player too (its moves as the CPU uses them), the stages' Battlefield and Omega forms
     # (the same stage's group: the record has the stage, the form apart), and more items on other stages
-    runs += [(f"fc_{f}", f"p1={f},p2={f},p2=cpu,cpu=9,stage={GROUP_STAGE},form=normal,stock=99,items=off,hazards=on", 1500) for f in FIGHTERS]
-    runs += [(f"s_{s}_{form[:2]}", f"p1={o},p2={o},p2=cpu,cpu=9,stage={s},form={form},stock=99,items=off,hazards=on", 300)
+    runs += [(f"fc_{f}", f"p1={f},p2={f},p2=cpu,cpu=9,c1=0,c2=0,stage={GROUP_STAGE},form=normal,stock=99,items=off,hazards=on", 1500) for f in FIGHTERS]
+    runs += [(f"s_{s}_{form[:2]}", f"p1={o},p2={o},p2=cpu,cpu=9,c1=0,c2=0,stage={s},form={form},stock=99,items=off,hazards=on", 300)
              for form in ("battlefield", "omega") for s in STAGES if not s.startswith("battle_field") and s != "end"]
     runs += [(f"items_{s}", f"p1={o},p2={o},p2=cpu,cpu=9,p3={o},p4={o},stage={s},form=normal,stock=99,items=on,hazards=on", 3000)
              for s in ("battle_field", "fox_lylatcruise", "poke_kalos", "mario_galaxy")]

@@ -30,6 +30,9 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from build import menus  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, "build", "relay_pair")
 
@@ -102,7 +105,7 @@ def main(argv):
                               *([] if plain else ["--relay-only", "--ticket-secret-file", os.path.join(out, "secret.txt"), "--min-client-level", "1"])],
                              cwd=out, stdout=lobby_log, stderr=subprocess.STDOUT)
     time.sleep(1.0)
-    match = "p1=mario,p2=fox,p2=human,stage=%s,items=%s,hazards=%s" % (stage, rules["items"], rules["hazards"])
+    match = "p1=mario,p2=fox,p2=human,c1=0,c2=0,stage=%s,items=%s,hazards=%s" % (stage, rules["items"], rules["hazards"])
     games = []
     try:
         if lobby.poll() is not None: raise SystemExit("the lobby did not start: see " + os.path.join(out, "lobby.log"))
@@ -116,9 +119,8 @@ def main(argv):
                 "SSBU_NET_UPNP": "0", "SSBU_NET_LOG": "1",
                 "SSBU_RB": "1", "SSBU_RB_NET": "relay,%d" % g, "SSBU_RB_NET_BOT": "1", "SSBU_RB_SEED": "1", "SSBU_RB_LOG": "1",
                 "SSBU_DEBUG_MATCH": match,
-                # (the menus as tools/dev/rb_bench.py's: A alone from the title to the fighter select, a fighter, +, then A and +
-                # until the fight; the second controller connected and hands off, as a rollback fight wants two humans)
-                "SSBU_SEQ": "@movie 60 @until:2500-9000/30:A/120 60:SUP/30 20:SLEFT/18 30:A 90:PLUS 100:A @untilmark:fight:A+PLUS/40/6",
+                # (the second controller connected and hands off, as a rollback fight wants two humans)
+                "SSBU_SEQ": menus.to_fights()[0],
                 "SSBU_SEQ2": "900000 900000 900000",
                 "SSBU_SKIP_MOVIES": "1", "SSBU_VOLUME": "0", "SSBU_DATA_ROOT": data,
             })

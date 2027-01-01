@@ -28,6 +28,7 @@ These switches make a scripted run of the game quicker and less dependent on the
 | `SSBU_DETERMINISTIC=1` | Meant to make the same input give the same fight: fixed random generators (the 9 script ones and, from 2026-11-03, the game's global one, whose state at the fight depended on how long the menus took; from 2026-12-24 also the stage's own seed and history, which a networked match's host sends), no extra logic frames, `SSBU_SEQ` counted in fight frames. `SSBU_DET_OFF=<mask>` turns parts off. |
 | `SSBU_FIXED_SEED=<n>` | The clock reads and random bytes the game seeds its generators from come from n. |
 | `SSBU_DEBUG_MATCH=<settings>` | The fighters, stage and rules of the match, whatever the menus chose. `SSBU_DEBUG_MATCH_LIST=<file>` takes one line per match. |
+| `SSBU_SHORTCUT=fight` | With a debug match: from the start-up straight into it, without title, menus and select screens. |
 | `SSBU_DEBUG_END=<n>s` | The run ends after n seconds of fight (`<n>` without `s`: n fight frames). |
 | `SSBU_DEBUG_FINAL=<first>[,<every>]` | The fighters get their Final Smash one at a time, in turn: the first at fight frame `<first>`, the next `<every>` frames later (600 without it), and round again after the last. Forced on all of them at the same frame, which a normal match never does, the scripts broke (a Mega Man status script stopped the game with Dark Samus and Isabelle in the match). Each one: its `FIGHTER_INSTANCE_WORK_ID_FLAG_FINAL` turned on (`WorkModule::on_flag`, what breaking a Smash Ball gives) and its status asked to be `FIGHTER_STATUS_KIND_FINAL` (`StatusModule::change_status_request_from_script`): the Final Smash starts there. For the [pipeline sweep](#the-pipeline-sweep). |
 | `SSBU_FIGHT_SCENE=0` | A match that was left (from its pause menu, or by a lost connection) counts as a fight until the next one is loaded, as before. Unset, the game's scene is looked at twice a second while its fight flag is set, and another one for two seconds ends the fight for the renderer's shader threads and cache saves (Vulkan) and for a pre-release's line of that fight (`perf_fights.jsonl`). |
@@ -72,6 +73,7 @@ Steps are separated by spaces or new lines, and `#` starts a comment that runs t
 | :--- | :--- |
 | `<n>` | Nothing for n ticks. |
 | `<n>:<keys>[/<h>]` | Nothing for n ticks, then the keys for h ticks (8 if not given). |
+| `<n>[:<keys>[/<h>]]!<mark>` | The same, but passed over, or ended at once, when the mark has been raised. For rounds of presses that stop where they were to lead. |
 | `@<mark>` | Wait until the mark has been raised (marks are listed below). |
 | `@draws:<lo>-<hi>[/<n>]` | Wait until every frame shown has had lo to hi draw calls for n ticks in a row (20 if not given). A screen can be recognised by its draw count, whatever the loading time was. |
 | `@until:<lo>-<hi>[/<n>]:<keys>[/<p>]` | Press the keys for 8 ticks until the draw count has been in range for n ticks in a row. The first press comes at once and the next p ticks after it began (200 if not given), each on a tick when the count is out of range. A press under way is finished first. |
@@ -88,6 +90,8 @@ What the runtime does around it (not yet run with the game):
 
 - **Player 1 is the sequence's.** Player 1's pad is not read, and player 1 is connected as a Pro Controller throughout. The keyboard plays for nobody unless `SSBU_SEQ_KEYBOARD=1`. Players 2-8 keep their pads, so unplug them for a run that has to repeat exactly.
 - **Marks:** `movie` when a movie's stream is opened, `module:<name>` when the game has loaded that module (the name its `[ro] loaded` log line gives), and `fight` at the first battle frame (the frame line is watched for it whenever `SSBU_SEQ` is set, as with `SSBU_FIGHT_HASH` or `SSBU_DETERMINISTIC`), with `fight:<n>` for the n-th fight of the process: `fight` stays raised after the first, so a second fight is waited for with `@fight:2`. Up to 512 different marks are kept; past that the log says a mark was not kept, and a step waiting for it waits forever.
+- **Marks by match:** `match:<n>` as the n-th match is set up (the log then says who fights, `match 1 set up: player 1 mario ...`), `over:<n>` when its fight has ended.
+- **The screen:** `@screen:CharaSelectScene` holds while the game is on that screen, `@screen:!TitleScene` while it is on another one; in `@untilmark:screen:<name>:<keys>` too. It can be waited for again and again. Each new one is in the log: `[seq] screen MainMenuScene`. Prefer it to draw counts and to counting ticks. From the title to a fight: [`tools/build/menus.py`](../../tools/build/menus.py).
 - **Draw counts** are the draw calls the GPU ran for each frame shown. They are not the same numbers as ssbu-recomp's, which counted at a higher level, so its ranges don't carry over: use `SSBU_SEQ_LOG` to find yours. With `SSBU_GPU_THREAD=0` they are approximate.
 - **The log** has one line per press and per wait that ends: `[seq] poll 812: tick 812, step 3 (60:A): keys for 8 ticks`.
 
@@ -178,7 +182,7 @@ Not yet checked in a run:
 
 ## `SSBU_DEBUG_MATCH`
 
-Sets the fighters, stage and rules of the match, whatever the menus chose ([`hle_fight_test.c`](../../engine/game/fight_test/hle_fight_test.c)). The menus still have to be walked to the fight, with `SSBU_SEQ`: they only confirm. When *Ready to fight* is confirmed, the game builds each player's record of the match from that player's choice on the select screen (`PLAYER_RECORD_BUILDER` in [`game_addr.h`](../../engine/core/game_addr.h)). The hook changes the choice just before the game's function runs, so the record and everything that follows from it are the game's own work. The stage choice is changed at the same time, when player 1's record is built.
+Sets the fighters, stage and rules of the match, whatever the menus chose ([`hle_fight_test.c`](../../engine/game/fight_test/hle_fight_test.c)). The menus still have to be walked to the fight, with `SSBU_SEQ`: they only confirm. With `SSBU_SHORTCUT=fight` there are none: the start-up goes straight into the match, and its results into the next ([`hle_shortcut.c`](../../engine/game/fight_test/hle_shortcut.c), 13.0.5, tried on Windows alone). When *Ready to fight* is confirmed, the game builds each player's record of the match from that player's choice on the select screen (`PLAYER_RECORD_BUILDER` in [`game_addr.h`](../../engine/core/game_addr.h)). The hook changes the choice just before the game's function runs, so the record and everything that follows from it are the game's own work. The stage choice is changed at the same time, when player 1's record is built.
 
 Settings are separated by commas. A setting left out keeps what the menus chose. Set but empty (`SSBU_DEBUG_MATCH=`), it is off, as every switch here is.
 

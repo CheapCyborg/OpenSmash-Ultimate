@@ -144,6 +144,8 @@ int rb_ra_predicting(void) { return 0; }   /* (hle_rb_core.c: run-ahead, off her
 int net_match_on(void) { return 0; }       /* (hle_rb_core.c: no networked match here) */
 int input_seq2_on(void) { return 0; }      /* (hle_hid.c: player 2's sequence, SSBU_SEQ2: off here) */
 int input_seq_on(void) { return 0; }       /* (hle_hid.c: SSBU_SEQ, off here) */
+void input_seq_screen(const char *name) { (void)name; }
+int test_shortcut_on(void) { return 0; }   /* (hle_shortcut.c, which hooks the game) */
 int net_match_now(void) { return 0; }      /* (host.c: no online match here) */
 void online_search_frame(void) {}          /* (hle_online_delay.c: no Quickplay search here) */
 int results_fighter_key(uint64_t ui_chara, char *out, size_t cap) { (void)ui_chara; if (cap) *out = 0; return 0; }   /* (net_results.c) */

@@ -35,6 +35,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.dirname(HERE)
 ROOT = os.path.dirname(TOOLS)
 sys.path[:0] = [TOOLS, HERE]
+from build import menus  # noqa: E402
 LIST = os.path.join(HERE, "occ_linux_objects.tsv")
 MODULES = ("lua2cpp_mario", "lua2cpp_common", "subsdk0", "sdk", "main")
 BUILT = os.path.join(HERE, "occ_linux_build.tsv")
@@ -43,7 +44,6 @@ CLANG_STEPS = ("build-clang", "speed")   # (only with --clang, or named in --ste
 FIGHT = """@fight 520
 60:SRIGHT/50 10:A 25:A 40:SLEFT/50 10:B 40:X 30:SLEFT/30 10:A 40:SRIGHT/20 5:A 60:Y/4 20:A 40:SDOWN/20 10:X
 60:SRIGHT/50 10:A 25:A 40:SLEFT/50 10:B 40:X 30:SLEFT/30 10:A 40:SRIGHT/20 5:A 60:Y/4 20:A 40:SUP/6 10:X """
-MENUS = "@movie 60 @until:2500-9000/30:A/120 60:SUP/30 20:SLEFT/18 30:A 90:PLUS 100:A @untilmark:module:lua2cpp_fox:A+PLUS/40/6 "   # (tools/dev/stutter_run.py's)
 
 
 def arg(name, default=None):
@@ -335,8 +335,8 @@ class Check:
         shutil.rmtree(data, ignore_errors=True)
         shutil.copytree(os.path.join(save, "save"), os.path.join(data, "save"))
         env = {k: v for k, v in os.environ.items() if not k.startswith("SSBU_")}
-        env.update(SSBU_DATA_ROOT=data, SSBU_SKIP_MOVIES="1", SSBU_VOLUME="0", SSBU_FIXED_SEED="1", SSBU_DETERMINISTIC="1", SSBU_SPEED="0", SSBU_SEQ=MENUS + FIGHT * 4,
-                   SSBU_DEBUG_MATCH="p1=mario,p2=fox,p2=cpu,cpu=9,stage=battle_field,stock=9,items=off,hazards=off", SSBU_DEBUG_END=arg("--seconds", "60") + "s", **extra)
+        env.update(SSBU_DATA_ROOT=data, SSBU_SKIP_MOVIES="1", SSBU_VOLUME="0", SSBU_FIXED_SEED="1", SSBU_DETERMINISTIC="1", SSBU_SPEED="0", SSBU_SEQ=menus.to_fights()[0] + " " + FIGHT * 4,
+                   SSBU_DEBUG_MATCH="p1=mario,p2=fox,p2=cpu,cpu=9,c1=0,c2=0,stage=battle_field,stock=9,items=off,hazards=off", SSBU_DEBUG_END=arg("--seconds", "60") + "s", **extra)
         before = resource.getrusage(resource.RUSAGE_CHILDREN)
         with open(os.path.join(self.work, tag + ".log"), "w") as f:
             p = subprocess.Popen([os.path.join(self.work, arm, "build-linux", "ssbu"), os.path.join("dump", "modules"), "--status", "30"], cwd=ROOT, env=env, stdout=f, stderr=subprocess.STDOUT)

@@ -151,7 +151,7 @@ static inline long fight_steps(FightSteps *s, long long frame, int on) {
 }
 
 /* ---- SSBU_DEBUG_MATCH ------------------------------------------------------------------- */
-/* "p1=<fighter>,p2=<fighter>|cpu|human,p3=..,p4=..,c1=<colour>..c4=<colour>,stage=<name>,
+/* "p1=<fighter>|cpu|human,p2=<fighter>|cpu|human,p3=..,p4=..,c1=<colour>..c4=<colour>,stage=<name>,
  * form=omega|battlefield|normal,hazards=on|off,cpu=<level>,items=on|off|low|high|<0-4>,stock=<n>,time=<min>"
  * (items: the match block's item appearance word, 0 none, on = 2 as before, high = 3; round 7)
  * (ssbu-recomp's debug match; c1..c4: a player's costume, 0-7, as ssbu-recomp's c1..c8). A
@@ -160,11 +160,11 @@ static inline long fight_steps(FightSteps *s, long long frame, int on) {
  * name tag n (1: the list's first slot, 0: none), as if picked on the select screen (#152). */
 typedef struct DebugMatch {
     char name[4][32], stage[48];
-    int p2type, form, hazards, cpu, items, time, stock, colour[4], tag[4];
+    int p1type, p2type, form, hazards, cpu, items, time, stock, colour[4], tag[4];
 } DebugMatch;
 static inline void dm_init(DebugMatch *m) {
     memset(m, 0, sizeof *m);
-    m->p2type = m->form = m->hazards = m->cpu = m->items = m->time = m->stock = -1;
+    m->p1type = m->p2type = m->form = m->hazards = m->cpu = m->items = m->time = m->stock = -1;
     for (int i = 0; i < 4; i++) m->colour[i] = m->tag[i] = -1;
 }
 static inline void dm_parse(DebugMatch *m, const char *text) {
@@ -178,6 +178,7 @@ static inline void dm_parse(DebugMatch *m, const char *text) {
         *eq = 0;
         const char *k = t, *v = eq + 1;
         if (!strcmp(k, "p2") && (!strcmp(v, "cpu") || !strcmp(v, "human"))) m->p2type = !strcmp(v, "cpu");
+        else if (!strcmp(k, "p1") && (!strcmp(v, "cpu") || !strcmp(v, "human"))) m->p1type = !strcmp(v, "cpu");
         else if ((k[0] == 'p') && k[1] >= '1' && k[1] <= '4' && !k[2]) snprintf(m->name[k[1] - '1'], sizeof m->name[0], "%s", v);
         else if (k[0] == 'c' && k[1] >= '1' && k[1] <= '4' && !k[2]) m->colour[k[1] - '1'] = atoi(v) & 7;
         else if (!strncmp(k, "tag", 3) && k[3] >= '1' && k[3] <= '4' && !k[4]) { int t = atoi(v); m->tag[k[3] - '1'] = t < 0 || t > 60 ? 0 : t; }   /* (the list has 60 slots) */
@@ -218,7 +219,8 @@ static inline uint32_t dm_player(const DebugMatch *m, int idx, uint8_t *st, uint
     }
     if (idx >= 0 && idx < 2 && m->name[idx][0] && type_was != 3) {
         dm_chara(st, m->name[idx]);
-        if (idx == 1 && m->p2type >= 0) fight_put32(st + 0x78, (uint32_t)m->p2type);
+        int type = idx ? m->p2type : m->p1type;
+        if (type >= 0) fight_put32(st + 0x78, (uint32_t)type);
         if (m->cpu > 0 && fight_get32(st + 0x78) == 1) { st[0x91] = (uint8_t)m->cpu; fight_put32(st + 0x224, 0xffffffffu); }
     }
     if (idx >= 0 && idx < 4 && m->colour[idx] >= 0 && type_was != 3) st[0x90] = (uint8_t)m->colour[idx];
@@ -228,6 +230,30 @@ static inline uint32_t dm_player(const DebugMatch *m, int idx, uint8_t *st, uint
         if (m->tag[idx] && fight_get32(st + 0x78) == 0) st[0x450] = 1;
     }
     return type_was;
+}
+
+/* What the select screens leave in the panel of a player who picked (read from both ways to a match, 2027-01-01), for a match without
+ * them (SSBU_SHORTCUT): the rules as a new save has them (time, 2:30), then the player, of whom the panel has two copies. Player 1 is a
+ * human on controller 1, player 2 a CPU of level 3; dm_player goes on from there. */
+enum { DM_SECOND = 0x228, DM_SECONDS = 150 };
+static inline uint32_t dm_seat(int idx, uint8_t *st) {
+    fight_put32(st + 4, 0x40000000u);
+    st[8] = DM_SECONDS;
+    st[0x18] = 0;
+    fight_put32(st + 0x20, 0);
+    fight_put32(st + 0x24, 1);
+    st[0x2b] = 0xff;
+    for (int k = 0; k < 2; k++) {
+        uint8_t *p = st + k * DM_SECOND;
+        fight_put32(p + 0x70, (uint32_t)idx + 1);
+        fight_put32(p + 0x74, 3);
+        fight_put32(p + 0x78, idx ? 1 : 0);
+        fight_put32(p + 0x7c, 0);
+        fight_put32(p + 0x90, idx ? 0x300 : 0);
+        fight_put32(p + 0x94, 150u << 16);
+    }
+    if (!idx) { fight_put32(st + 0x210, 0); st[0x450] = 1; }
+    return idx ? 1 : 0;
 }
 
 /* The stage choice, which the game reads right after player 1's record: the current entry (+0
@@ -258,6 +284,9 @@ static inline int dm_next(DebugMatch *m, FILE *list) {
     dm_parse(m, line);
     return 1;
 }
+
+/* ---- SSBU_SHORTCUT (hle_shortcut.c) ---- */
+int test_shortcut_on(void);   /* no select screens: a debug match's players have to be seated */
 
 /* ---- SSBU_DEBUG_END --------------------------------------------------------------------- */
 /* "<n>s": n seconds of fight, n * 60 frames; "<n>": n frames (an s right after the number, or

@@ -11,6 +11,8 @@
  * LSTICK RSTICK, and SLEFT SUP SRIGHT SDOWN for the left stick), joined by '+'.
  *   <n>                         nothing for n ticks
  *   <n>:<keys>[/<h>]            nothing for n ticks, then the keys for h ticks (8 if not given)
+ *   <n>[:<keys>[/<h>]]!<mark>   the same, but passed over, or ended at once, when that mark has been raised: rounds
+ *                               of presses that stop where they were to lead
  *   @<mark>                     wait until something raised that mark (input_seq_mark)
  *   @draws:<lo>-<hi>[/<n>]      wait until the frames shown had lo..hi draw calls each for n
  *                               ticks in a row (20 if not given): a screen known by its draw count
@@ -23,13 +25,15 @@
  *                               press the keys (h ticks, 8 if not given) at once and again every
  *                               p ticks (200) until the mark has been raised; a press under way
  *                               is finished first
+ * A mark "screen:<name>" holds while the game shows that screen ("screen:!<name>": another one), so it can be waited for
+ * again and again: @screen:CharaSelectScene, @untilmark:screen:!TitleScene:A/60. The names are the game's own.
  * A step that waits ends on the tick its condition is met, and the next step starts on the tick
  * after. Holds are exact: "0:A/3 2:B" is A for ticks 1-3, nothing for 4-5, B for 6-13. */
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
 
-enum { SEQ_STEPS = 2048, SEQ_TEXT = 48, SEQ_HOLD = 8, SEQ_RUN = 20, SEQ_PERIOD = 200 };
+enum { SEQ_STEPS = 2048, SEQ_TEXT = 64, SEQ_HOLD = 8, SEQ_RUN = 20, SEQ_PERIOD = 200 };
 #define SEQ_MAX_N 10000000L   /* (any count in a step: some 46 hours of frames) */
 
 typedef enum { SEQ_KEYS, SEQ_MARK, SEQ_DRAWS, SEQ_UNTIL, SEQ_UNTILMARK } SeqKind;
@@ -39,7 +43,7 @@ typedef struct SeqStep {
     long lo, hi, need;        /* DRAWS, UNTIL: lo..hi draw calls for need ticks in a row */
     uint64_t buttons;         /* the keys: NpadButton bits, and the left stick */
     int lx, ly;
-    char mark[SEQ_TEXT];
+    char mark[SEQ_TEXT];      /* what it waits for; KEYS: what ends it ("": nothing) */
     char text[SEQ_TEXT];      /* as written, for the log */
 } SeqStep;
 
@@ -79,6 +83,11 @@ int input_seq_on(void);
  * stream is opened (hle_movie_skip.c), "module:<name>" when the game has loaded that module
  * (host.c: the name its "[ro] loaded" line gives). */
 void input_seq_mark(const char *what);
+/* The game's frame thread: the screen the game is on now, by the game's name for it ("" between two). Each new one is
+ * said in the log. */
+void input_seq_screen(const char *name);
+/* Does a mark's text ("<name>" or "!<name>", without its "screen:") hold on that screen? Between two screens none does. */
+int seq_on_screen(const char *wanted, const char *now);
 /* The hook the sequence asks at each of player 1's polls for the ticks to move on by (seq_poll);
  * NULL, the default, is 1 a poll. */
 void input_seq_set_steps(SeqStepsFn *steps_per_poll);

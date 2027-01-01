@@ -1,0 +1,21 @@
+about = "the same 20 matches with rollback at work in each"
+covers = ["match-end", "repeat", "rollback"]
+
+[match]
+fighters = ["mario", "donkey"]
+stage = "battle_field"
+minutes = 1
+
+[run]
+matches = 20
+rollback = true
+
+[expect]
+matches = 20
+fighters = ["mario", "donkey"]
+stage = "battle_field"
+same_fight = true
+growth_mb = 60
+growth_handles = 3
+rolled_back = 20
+refused_rollbacks = 0

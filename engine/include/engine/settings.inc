@@ -615,6 +615,7 @@ WORDS(SSBU_SHADER_SETTLE, DEV, "Direct3D 11: longest the game settles its shader
 FLAG(SSBU_SHADER_SHARE, 1, DEV, "Vulkan: 0 stops the launcher's and the game's shader preparations coordinating with each other")
 WORDS(SSBU_SHADER_WARM, DEV, "Direct3D 11 driver warm pass: 0 off, 1 on for any card, 2 also draws the prewarm programs at start")
 WORDS(SSBU_SHADER_WARM_ALL, DEV, "Direct3D 11: 1 makes the warm pass redraw everything, ignoring what it already did")
+WORDS(SSBU_SHORTCUT, DEV, "fight: a test run goes from the start-up straight into its debug match, and from its results into the next")
 WORDS(SSBU_SKYLINE_LOG, DEV, "0 quiets the log line for each call a mod plugin makes")
 WORDS(SSBU_SKYLINE_PROBE, DEV, "Any value makes this start a plugin probe: no window or sound, exits once the plugins have loaded")
 WORDS(SSBU_SKYLINE_PROBE_EARLY, DEV, "1 ends the plugin probe's wait 1 s after the plugins have finished their mods-mounted work")

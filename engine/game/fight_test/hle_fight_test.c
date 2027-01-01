@@ -107,6 +107,15 @@ static int scene_name(u64 name[2]) {
     return kernel_read64(SCENE_ROOT, &q) && q && kernel_read64(q + 0x20, &x) && x && kernel_read64(x + 0x60, &p) && p &&
            kernel_read64(p + 0x10, &name[0]) && kernel_read64(p + 0x18, &name[1]) && name[0];
 }
+/* SSBU_SEQ: the screen the game is on, for its "screen:<name>" marks. Each frame end. */
+static void screen_hook(Cpu *c, const u64 args[8], void *unused) {
+    (void)c; (void)args; (void)unused;
+    u64 q, x, p, name[5] = {0};
+    if (!(kernel_read64(SCENE_ROOT, &q) && q && kernel_read64(q + 0x20, &x) && x && kernel_read64(x + 0x60, &p) && p)) { input_seq_screen(""); return; }
+    for (int i = 0; i < 4; i++) if (!kernel_read64(p + 0x10 + 8 * (u64)i, &name[i])) { name[0] = 0; break; }
+    for (char *t = (char *)name; *t; t++) if (*t < 33 || *t > 126) { *t = 0; break; }
+    input_seq_screen((const char *)name);
+}
 /* A match left from its pause menu, or by a lost connection, leaves the flag set as well: it is still set on the character select
  * screen, until the next match (24/12). So for a fight of any kind the scene is looked at twice a second, and once it has been
  * another one for two seconds the flag is stale: the renderer's shader threads and cache saves go on (gpu_vk.c fight_now), and
@@ -163,6 +172,15 @@ static void data_flag(int on) {
     }
     if (was && (!on || left)) { was = 0; perf_fight_flag(0, 0, ~0u); }
 }
+/* SSBU_SEQ's marks by match: "match:<n>" at the n-th set-up, "over:<n>" when a fight of it has ended (the first, where a
+ * sudden death follows). */
+static int matches;
+static void match_over(void) {
+    char nth[24];
+    if (!matches) return;   /* (the controls screen's test area has a fight of its own) */
+    snprintf(nth, sizeof nth, "over:%d", matches);
+    input_seq_mark(nth);
+}
 static void fight_flag_hook(Cpu *c, const u64 args[8], void *unused) {
     (void)c; (void)args; (void)unused;
     LONG on = ready_go(), was = game_fight_set((int)on);
@@ -172,7 +190,7 @@ static void fight_flag_hook(Cpu *c, const u64 args[8], void *unused) {
     /* (only a ready-go that stays cleared ends the fight: one cleared on a predicted frame, or by a "GAME!" a rollback
      * undoes, is set again at the next frame end and takes the end back) */
     if (rb_ra_predicting()) return;
-    if (was && !on) InterlockedExchange(&fight_ended, 1);
+    if (was && !on) { InterlockedExchange(&fight_ended, 1); match_over(); }
     else if (!was && on) InterlockedExchange(&fight_ended, 0);
 }
 static int ready_go(void) {
@@ -441,6 +459,11 @@ int input_seq2_on(void);   /* (hle_hid.c) */
 int net_match_on(void);    /* (hle_rb_core.c: a networked match is set up or under way) */
 static u64 record_was;
 static u32 record_type_was;
+/* (SSBU_DETERMINISTIC, for every match: one picked on the screens too) */
+static void record_seeds(Cpu *c, const u64 args[8], void *ctx) {
+    (void)c; (void)ctx;
+    if (args[1] == 0 && !(det_off & DET_OFF_RNG)) { global_rng_fixed("the match set-up"); if (!net_match_on()) stage_seed_fixed(); }
+}
 static void record_before(Cpu *c, const u64 args[8], void *ctx) {
     (void)c; (void)ctx;
     u64 st = args[0];
@@ -451,7 +474,10 @@ static void record_before(Cpu *c, const u64 args[8], void *ctx) {
         match_fight++;
         LOG_I(fight, "SSBU_DEBUG_MATCH_LIST: match %d", match_fight);
     }
-    if (idx == 0 && det && !(det_off & DET_OFF_RNG)) { global_rng_fixed("the match set-up"); if (!net_match_on()) stage_seed_fixed(); }
+    if (test_shortcut_on() && type_was == 3 && idx >= 0 && idx < 2 && match.name[idx][0]) {
+        type_was = dm_seat(idx, G2W(st, DM_PANEL));
+        if (idx == 0) st32(GAME_ADDR(MATCH_BLOCK) + 0x48, DM_SECONDS * 60);
+    }
     u32 tag_was = ld32(st + 0x214);
     DebugMatch m = match;
     /* (a networked match: every game plays each player with the tag agreed in the handshake, hle_rb_core.c's record hook
@@ -493,6 +519,28 @@ static void record_after(Cpu *c, const u64 args[8], void *ctx) {
     LOG_I(fight, "debug match: player %d: screen choice %llx type %u -> record: ui_chara %llx, fighter kind %d, type %u, "
           "colour %u, cpu level %u", idx, (unsigned long long)record_was, record_type_was, (unsigned long long)ld64(rec), (int)(i8)ld8(rec + 8),
           ld8(rec + 0xa), ld8(rec + 0x19), ld8(rec + 0x79));
+}
+
+/* SSBU_SEQ: who a match is set up with, whether the screens chose them or a debug match did, and the mark "match:<n>": a sequence that presses until then presses nothing into the fight. */
+int results_fighter_key(uint64_t ui_chara, char *out, size_t cap);   /* (net_results.c) */
+static void match_said(Cpu *c, const u64 args[8], void *ctx) {
+    (void)c; (void)ctx;
+    static const char *const TYPES[] = {"human", "cpu"};
+    int idx = (int)args[1];
+    u64 rec = args[3];
+    if (idx == 0) {
+        u64 sel = stage_choice();
+        char nth[24];
+        snprintf(nth, sizeof nth, "match:%d", ++matches);
+        LOG_I(fight, "match %d set up: stage %010llx form %u", matches, (unsigned long long)(ld64(sel) & 0xFFFFFFFFFFull), ld32(sel + 8));
+        input_seq_mark(nth);
+    }
+    if (!rec || (i8)ld8(rec + 8) < 0) return;
+    char name[40] = "?";
+    u32 type = ld8(rec + 0xa);
+    results_fighter_key(ld64(rec), name, sizeof name);
+    LOG_I(fight, "match %d set up: player %d %s %010llx colour %u %s", matches, idx + 1, name, (unsigned long long)(ld64(rec) & 0xFFFFFFFFFFull),
+          ld8(rec + 0x19), type < 2 ? TYPES[type] : "?");
 }
 
 /* ---- SSBU_DEBUG_END --------------------------------------------------------------------- */
@@ -634,6 +682,10 @@ void test_fight_start(void) {
         frame_hook_add(FRAME_HOOK_LINE, FRAME_ORDER_FIGHT_TEST, frame_line_hook, NULL, NULL);
     }
     if (det) frame_hook_add(FRAME_HOOK_END, FRAME_ORDER_FIGHT_TEST, NULL, frame_end_hook, NULL);
+    if (input_seq_on()) {
+        frame_hook_add(FRAME_HOOK_END, FRAME_ORDER_FIGHT_TEST, NULL, screen_hook, NULL);
+        frame_hook_add(FRAME_HOOK_RECORD, FRAME_ORDER_FIGHT_TEST + 50, NULL, match_said, NULL);
+    }
     frame_hook_add(FRAME_HOOK_END, FRAME_ORDER_FIGHT_TEST, NULL, fight_flag_hook, NULL);   /* (game_fight_on, always) */
     { int results_fighter_key(uint64_t ui_chara, char *out, size_t cap); perf_fight_keys((int (*)(unsigned long long, char *, size_t))results_fighter_key); }   /* (net_results.c) */
     frame_hook_add(FRAME_HOOK_RECORD, FRAME_ORDER_FIGHT_TEST + 50, NULL, shaders_record, NULL);   /* (the match's pipelines, always) */
@@ -652,6 +704,7 @@ void test_fight_start(void) {
     if (m) dm_parse(&match, m);
     match_on = m || match_list;
     if (match_on) LOG_I(fight, "debug match: %s%s%s", m ? m : "", m && match_list ? ", then " : "", match_list ? list : "");
+    if (det) frame_hook_add(FRAME_HOOK_RECORD, FRAME_ORDER_FIGHT_TEST, record_seeds, NULL, NULL);
     if (match_on) frame_hook_add(FRAME_HOOK_RECORD, FRAME_ORDER_FIGHT_TEST, record_before, record_after, NULL);
     if ((end_limit = dm_end_parse(setting(SSBU_DEBUG_END)))) {
         LOG_I(fight, "SSBU_DEBUG_END: the run ends after %lld fight frames", end_limit);

@@ -19,7 +19,7 @@ import statistics
 import subprocess
 import time
 
-from . import engine, game, identity, live, ninja, play, toolchain, workspace
+from . import engine, game, identity, live, menus, ninja, play, toolchain, workspace
 
 FOLDER = workspace.path("reports", "bench")
 KINDS = ("build", "startup", "match")
@@ -116,8 +116,6 @@ def bench_startup(runs, config, a, say):
     return results
 
 
-# from the title to the first fight, for a completed save: tools/dev/rb_bench.py's way there; the list below says who fights
-MENUS = ("@movie 60 @until:2500-9000/30:A/120 60:SUP/30 20:SLEFT/18 30:A 90:PLUS 100:A @untilmark:module:lua2cpp_{p2}:A+PLUS/40/6")
 FPS = 60
 
 
@@ -130,7 +128,7 @@ def bench_match(runs, config, a, say):
     p1, p2 = (a.fighters.split(",") + ["mario"])[:2]
     results, folder = [], workspace.run("bench")
     listed, frames, session = (os.path.join(FOLDER, "match.list"), os.path.join(FOLDER, "match.frames"), os.path.join(folder, "reports", "perf_session.json"))
-    workspace.write_if_changed(listed, f"p1={p1},p2={p2},p1=cpu,p2=cpu,cpu=9,stage=battle_field,stock=9,items=off,hazards=off\n")
+    workspace.write_if_changed(listed, f"p1={p1},p2={p2},p2=cpu,cpu=9,c1=0,c2=0,stage=battle_field,stock=9,items=off,hazards=off\n")
     count = int(a.seconds * FPS)
     for n in range(runs):
         for old in (session, frames):
@@ -139,7 +137,7 @@ def bench_match(runs, config, a, say):
         play.fresh_save(config, "bench", always=True, say=say)
         t0 = time.perf_counter()
         process, log = play.start(config, "bench", hidden=not a.show, log=os.path.join(FOLDER, "match.log"),
-                                  extra={"SSBU_DEBUG_MATCH_LIST": listed, "SSBU_SEQ": MENUS.format(p2=p2), "SSBU_FIXED_SEED": "1", "SSBU_VOLUME": "0",
+                                  extra={"SSBU_DEBUG_MATCH_LIST": listed, "SSBU_SEQ": menus.to_fights()[0], "SSBU_FIXED_SEED": "1", "SSBU_VOLUME": "0",
                                          "SSBU_DEBUG_END": str(count), "SSBU_PERF_FRAMES": frames, "SSBU_RENDERER": a.renderer, "SSBU_ERROR_DIALOG": "0"})
         try:
             took, line = play.wait_for(process, log, ("SSBU_DEBUG_END: " + str(count) + " fight frames at",), 80 + a.seconds)

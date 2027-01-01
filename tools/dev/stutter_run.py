@@ -23,11 +23,11 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from build import menus  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, "build", "stutter")
-MENUS = ["@movie", "60", "@until:2500-9000/30:A/120", "60:SUP/30", "20:SLEFT/18", "30:A", "90:PLUS", "100:A",
-         "@untilmark:module:lua2cpp_%s:A+PLUS/40/6"]   # (tools/dev/rb_bench.py's way to the first fight: until the match
-                                                      # loads player 2's scripts, then hands off - a + in the fight pauses it)
 
 
 def running_games():
@@ -82,12 +82,12 @@ def main():
     p1, p2 = fighters.split(",")
     listf = os.path.join(out, "list.txt")
     with open(listf, "w") as f:
-        f.write("p1=%s,p2=%s,p2=cpu,cpu=9,stage=%s,stock=9,items=off,hazards=off\n" % (p1, p2, stage))
+        f.write("p1=%s,p2=%s,p2=cpu,cpu=9,c1=0,c2=0,stage=%s,stock=9,items=off,hazards=off\n" % (p1, p2, stage))
     data = os.path.join(out, "data")
     shutil.copytree(os.path.join(save, "save"), os.path.join(data, "save"))
     frames = os.path.join(out, "frames.txt")
     env = {k: v for k, v in os.environ.items() if not k.startswith("SSBU_")}
-    env.update({"SSBU_DEBUG_MATCH_LIST": listf, "SSBU_SEQ": " ".join(MENUS) % p2, "SSBU_SKIP_MOVIES": "1", "SSBU_VOLUME": "0",
+    env.update({"SSBU_DEBUG_MATCH_LIST": listf, "SSBU_SEQ": menus.to_fights()[0], "SSBU_SKIP_MOVIES": "1", "SSBU_VOLUME": "0",
                 "SSBU_DATA_ROOT": data, "SSBU_PERF_FRAMES": frames})
     for kv in extra:
         k, v = kv.split("=", 1)

@@ -47,19 +47,17 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from build import menus  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, "build", "rb_bench")
 STAGES = "battle_field battle_field_s end poke_stadium2 animal_city animal_village"
-# The menus, from the boot: the opening movie skipped, then A (and +, which starts the match at character select once
-# both players are in) every 40 polls until the bench's mark says the fight began; after each match the same through
-# the results, character select and stage select.
-def menu_seq(stages):
-    # (the first fight, as tools/dev/pipeline_sweep.py's MENUS: A alone from the title - before its idle timeout, which
-    # opens ARCropolis's menu, and never +, which opens the main menu's side panel - until a screen with thousands of
-    # draw calls, the fighter select; a fighter picked, + for Ready to fight; then A and + until the mark)
-    first = ["@movie", "60", "@until:2500-9000/30:A/120", "60:SUP/30", "20:SLEFT/18", "30:A", "90:PLUS", "100:A"]
-    steps = first + ["@untilmark:rbb_fight%d:A+PLUS/40/6" % (n + 1) for n in range(stages)]
-    return " ".join(steps)
+def menu_env(stages):
+    """The presses into that many matches. After the first, player 2 has to pick too; a single match keeps its player 2 without a
+    sequence, as every number measured before."""
+    one, two = menus.to_fights(stages, stages > 1)
+    return {"SSBU_SEQ": one, **({"SSBU_SEQ2": two} if two else {})}
 
 
 def running_games():
@@ -115,7 +113,7 @@ def run(tag, args):
         tagg = "" if chain else "_%d" % (g + 1)
         listf = os.path.join(out, "list%s.txt" % tagg)
         with open(listf, "w") as f:
-            for x in group: f.write("p1=%s,p2=%s,p2=%s,cpu=9,stage=%s,stock=9,items=%s,hazards=%s\n" % (fighters[0], fighters[1], p2, x, items, hazards))
+            for x in group: f.write("p1=%s,p2=%s,p2=%s,cpu=9,c1=0,c2=0,stage=%s,stock=9,items=%s,hazards=%s\n" % (fighters[0], fighters[1], p2, x, items, hazards))
         data = os.path.join(out, "data")
         shutil.rmtree(data, ignore_errors=True)
         shutil.copytree(os.path.join(save, "save"), os.path.join(data, "save"))
@@ -125,7 +123,7 @@ def run(tag, args):
         env.update({
             "SSBU_RB": "1", "SSBU_RB_NET": "loop,%d,%d,%d,0,1000000" % (delay, lag, lag), "SSBU_RB_SEED": "1",
             "SSBU_RB_STDBENCH": "%d,%d,%d" % (warm, meas, len(group)), "SSBU_RB_STDBENCH_TICKS": os.path.join(out, "ticks" + tagg),
-            "SSBU_DEBUG_MATCH_LIST": listf, "SSBU_SEQ": menu_seq(len(group)),
+            "SSBU_DEBUG_MATCH_LIST": listf, **menu_env(len(group)),
             "SSBU_SKIP_MOVIES": "1", "SSBU_VOLUME": "0", "SSBU_DATA_ROOT": data,
         })
         # (player 2 connected, a Pro Controller: hands off until the first fight; in a fight the loop bot plays its slot;

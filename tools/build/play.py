@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import time
 
-from . import engine, game, live, toolchain, workspace
+from . import engine, game, live, menus, toolchain, workspace
 
 USER = "0123456789abcdeffedcba9876543210"   # (runtime/hle_acc.c's one player)
 SAVE_SIZE = 0x5b4af8                          # (a whole system_data.bin: OpenSmash.Core/CompleteSave.cs)
@@ -82,7 +82,7 @@ def first_save(config, say=print):
     say("  " + r.stdout.strip().splitlines()[-1][:200])
     # once through the title to the main menu, as fast as it goes: the announcements a new save shows there are seen
     process, log = start(config, "first-save", hidden=True, prepared=False, extra={
-        "SSBU_DATA_ROOT": folder, "SSBU_PERF_SESSION": "0", "SSBU_SPEED": "0", "SSBU_SEQ": "@movie 20 @until:900-9000/8:A+X/24 480"})
+        "SSBU_DATA_ROOT": folder, "SSBU_PERF_SESSION": "0", "SSBU_SPEED": "0", "SSBU_SEQ": menus.NEW_SAVE})
     try:
         took, line = wait_for(process, log, ("the sequence has ended",), 60)
     finally:

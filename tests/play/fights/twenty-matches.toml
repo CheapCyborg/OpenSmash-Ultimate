@@ -1,0 +1,19 @@
+about = "20 matches in one game: the same fight each time, and nothing kept"
+covers = ["match-end", "repeat"]
+
+[match]
+fighters = ["mario", "donkey"]
+stage = "battle_field"
+minutes = 1
+
+[run]
+matches = 20
+speed = 0   # as fast as it goes
+
+[expect]
+matches = 20
+fighters = ["mario", "donkey"]
+stage = "battle_field"
+same_fight = true
+growth_mb = 60
+growth_handles = 3

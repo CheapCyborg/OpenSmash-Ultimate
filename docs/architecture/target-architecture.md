@@ -822,6 +822,8 @@ Not built in this initiative: any server.
 - **Integration:** `tests/integration/` starts the built engine with a launch file and reads the status file:
   the same interface the app uses, so the contract is tested by use. Short by rule: a boot-to-menu smoke test,
   a two-engine local match of seconds.
+- **Played tests** (accepted, built for Windows but for `online/`, [0019](../adr/0019-a-test-starts-in-the-fight.md)): `tests/play/{menus,fights,whole,online}/<name>.toml` says what to play and what must be true;
+  one runner plays it. Only `fights/` may skip screens, and a match played both ways shows that skipping changes nothing. Until the launch file exists (phase E) the runner starts the engine as `dev run` does.
 - **Runner:** `dev test [path] [--needs …] [--strict]`; runs tests in parallel; chooses by path.
 - **C#:** two projects, `Core.Tests` and `Desktop.Tests`.
 
@@ -1101,6 +1103,20 @@ Phase C is five parts, each approved on its own:
 
 C5 needs C2: a match's end is an event. It is likely the largest part: `rollback/` alone has about 600 variables that live until the program ends,
 `net/` and `game/` about 250 more, and one that is missed is a desync in the next match.
+
+### Played tests, before the rest of C5 (accepted 2027-01-01; T1 to T3 built, [how to use it](../dev/played-tests.md))
+
+B3's part that plays the game, taken early: C5's large part is checked by playing many matches after each step. Each part is approved on its own.
+
+| Part | Work | Done when |
+|---|---|---|
+| **T1. The runner** | One command, presses that follow the screen's name, the list of gaps; a first file for `menus/`, for `whole/` and for `fights/` (C5's 20 matches) | The three pass, the 20 matches with rollback off and on, with no run lost in the menus; a menu file that asks for a shortcut is refused; the seven tools' own presses are gone |
+| **T2. Straight to Smash** | The engine asks for the Smash sequence after start-up | No title and no main menu in a fight test; the same match by hand and by the shortcut is the same line by line |
+| **T3. Straight to the fight** | No select screens between matches (the results are pressed through: they belong to a match's end) | Time outside the fights under half of today's 39 %: **missed, it is 25 %** (20 matches with rollback, speed 4), nearly all of it the results screens; no fighter loaded that does not play; the same comparison passes |
+| **T4. The fight again** | The fight's first frame from a saved state | The same fight begins again in under a second, the same line by line |
+
+T4 is wanted when a fight itself is worked on. Online files,
+recorded menu tests and pictures of our own menu come later, as needed.
 
 ### Phase A as built
 

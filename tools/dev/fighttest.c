@@ -106,6 +106,17 @@ static void test_parse(void) {
         dm_parse(&it, "items=9"); CHECK(it.items == 0, "items out of the range: none");
     }
     dm_parse(&m, "p2=human,form=battlefield,hazards=on,items=off,,junk,p5=x");
+    for (int i = 0; i < 2; i++) {   /* (a match without select screens: an empty panel gets a player, in both its copies) */
+        uint8_t seat[DM_PANEL] = {0};
+        fight_put32(seat + 0x78, 3); fight_put32(seat + 0x210, 0xffffffffu);
+        CHECK(dm_seat(i, seat) == (uint32_t)i && fight_get32(seat + 0x78) == (uint32_t)i && fight_get32(seat + 0x78 + DM_SECOND) == (uint32_t)i, "player 1 a human, player 2 a CPU");
+        CHECK(fight_get32(seat + 0x70) == (uint32_t)i + 1 && seat[0x450] == !i && fight_get32(seat + 0x210) == (i ? 0xffffffffu : 0), "each in their place, controller 1 for player 1 alone");
+    }
+    DebugMatch one; dm_init(&one); dm_parse(&one, "p1=mario,p1=cpu,cpu=9");
+    CHECK(one.p1type == 1 && !strcmp(one.name[0], "mario"), "player 1 a CPU, and still its fighter (not one named cpu)");
+    uint8_t panel[DM_PANEL] = {0};
+    dm_player(&one, 0, panel, 0, NULL);
+    CHECK(fight_get32(panel + 0x78) == 1 && panel[0x91] == 9, "and its panel says so, with its level");
     CHECK(m.p2type == 0 && m.form == 1 && m.hazards == 1 && m.items == 0 && !strcmp(m.name[0], "mario"), "a second text adds to the first; junk is ignored");
     dm_parse(&m, "form=normal");
     CHECK(m.form == 0, "any other form is the normal one");

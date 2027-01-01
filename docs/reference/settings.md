@@ -633,6 +633,7 @@ both players need the same.
 | `SSBU_SHADER_SHARE` | Vulkan: 0 stops the launcher's and the game's shader preparations coordinating with each other | on |
 | `SSBU_SHADER_WARM` | Direct3D 11 driver warm pass: 0 off, 1 on for any card, 2 also draws the prewarm programs at start |  |
 | `SSBU_SHADER_WARM_ALL` | Direct3D 11: 1 makes the warm pass redraw everything, ignoring what it already did |  |
+| `SSBU_SHORTCUT` | fight: a test run goes from the start-up straight into its debug match, and from its results into the next |  |
 | `SSBU_SKYLINE_LOG` | 0 quiets the log line for each call a mod plugin makes |  |
 | `SSBU_SKYLINE_PROBE` | Any value makes this start a plugin probe: no window or sound, exits once the plugins have loaded |  |
 | `SSBU_SKYLINE_PROBE_EARLY` | 1 ends the plugin probe's wait 1 s after the plugins have finished their mods-mounted work |  |

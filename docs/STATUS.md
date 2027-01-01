@@ -13,7 +13,7 @@ Where the project stands. This file says what is true now; history is in git, fi
 **Phases A (build), A2 (shaders), B1 (engine source organisation) and C1 (start and stop of the engine) are finished. The owner played C1 and accepted
 it on 2026-12-31. C2 (events) and C3 (settings) are built and checked; the owner and a friend played four games on them over the internet (2026-12-31).** Phase C has five parts, in section 21 of the
 architecture. **C4 (log and diagnostics) is built and checked**, both halves. **C5 (lifetimes) has begun:** the repetition it is
-measured by exists as a trial, and the two leaks it showed are closed. A2 has not been run on other cards yet.
+measured by is two played tests, and the three leaks it showed are closed. A2 has not been run on other cards yet.
 
 **A test build for a friend can be made** (`tools/release/make_test_build.py`, [`dev/building.md`](dev/building.md)): a zip that is closed to the official
 servers and touches no other install. The first is the pre-release `next-test-1` on the fork: the owner built it from nothing in the app and
@@ -26,6 +26,9 @@ C5, so far: 20 matches are played in one process, with rollback off and on, and 
 longer are: the host's handles of four ended guest threads (`engine/kernel/kernel.c`), 2.5 MB of the GPU's page table (`engine/sdk/hle_nv.c`), and with rollback 2 MB of copies of stacks that
 are gone (`engine/rollback/hle_rb_state.c`). The loop mode ends a match as an online one does now. No state has been given a lifetime yet, and there is no
 `core/lifetime.h`. What was measured, and how: [`research/2027-01-01-what-a-match-leaves-behind.md`](research/2027-01-01-what-a-match-leaves-behind.md).
+
+**Tests that play the game** (ADR [0019](adr/0019-a-test-starts-in-the-fight.md), parts T1 to T3 built): `dev play-test` plays the files of `tests/play/`, which are of a kind each: `menus/` and `whole/` skip nothing, `fights/` go
+straight from the start-up into the match they set (`engine/game/fight_test/hle_shortcut.c`), and one test in `whole/` holds that shortcut to a match picked by hand. C5's 20 matches, rollback off and on, are two of them. A run that stuck says "did not get there", not "failed". The presses follow the screen's name, and there is one copy of them. [How to use it](dev/played-tests.md).
 
 C4, second half: the crash handlers, their reports and the minidumps are in `engine/diag/crash.c`, moved out of `engine/core/host.c` without a change of logic.
 
@@ -139,6 +142,20 @@ Phase C4, second half (the crash handler's move), on the same PC, 2026-12-31:
   `test_compile_ladder.py` failed beside many others and pass alone. `tests/core` passes. `tests/desktop` was not run.
 - Linux, in a container: 124 of 128 sources compile, the other four as before; 133 test files give the same results before and after.
 
+Tests that play the game, on the same PC, 2027-01-01:
+
+- `dev play-test fights`, by the shortcut: 20 matches with rollback off in 301 s (as fast as it goes) and 20 with it on in 413 s (speed 4); through the menus they took 521 and 488 s, both at
+  speed 4. All 20 fights the same line by line in each; 20 of 20 rolled back, no rollback refused. Handles do not grow (691 at match 2, 685 at match 20; with rollback 708 at match 4, 704 at
+  match 20). Memory from match 5 to match 20: +34 MB with rollback off, going up and down by as much on the way, and +10 MB with it on.
+- The shortcut against a match picked by hand (`whole/by-hand-or-shortcut`): the same for all 9,000 frames of a 2:30 match. To get there, the fixed random state had to be given to every match of a
+  test run, not to debug matches alone, and the clock to be set to 2:30.
+- `menus/pick-and-fight` (11 s) and `whole/two-matches` (two fights picked by hand and back to the main menu) pass, and close well. Two runs made to stick said "did not get there", with the
+  screen's name (before the shortcut).
+- `dev bench match`, the shared presses against the old ones on the same engine, two runs each: no late frame, memory 4,058 and 4,026 MB against 4,042 and 4,064, p99 17.7 and 17.8 ms against 17.4 and 17.1. The accepted
+  baseline (3,737 MB, `be4b0a2d`) is older than all of this.
+- Tests: 32 files that read the changed sources pass (443 tests), `test_played.py` (new) included. Linux, in a container: 125 of 129 sources compile, the other four as before, and seven related test
+  files pass; the shortcut's order among the start-up listeners was changed after that. The README's commands for a fight at once were run as written, in PowerShell.
+
 Phase C5, what each match left behind, on the same PC, 2027-01-01:
 
 - 20 matches in one process, rollback off: handles do not grow (674 at match 2, 670 at match 20; before, about 4 more a match), and the fights are the same. Memory grows by about 4 MB
@@ -187,6 +204,7 @@ Setup's page after that build, on the same PC, 2026-12-31: it stood at "100 / 10
 - **The test build:** whether the port opened by itself (UPnP) or by hand in the match over the internet, how far apart the two were, and whether the friend's PC had
   a compiler before its setup. No log of that match was read.
 
+- **Played tests:** Linux and macOS (the runner and the shortcut are for Windows), the shortcut with other rules than a new save's or more than two players, the benchmark on the engine with the shortcut in it (off, it hooks nothing), a run with `--hidden`, and of the tools that take the shared presses now all but `dev bench`: only loaded, not run. What has no test: `dev play-test --gaps`.
 - **C5:** online matches one after the other (the loop mode does most of what they do at their end, not all), a session of hours, and other cards. macOS was not compiled.
 - **C4:** macOS was converted by script and compared, not compiled, the crash handler's move included; its own test build (`tests/test_mac_build.py`) names the new file. No crash was made on Linux after the move. A report of a real crash in the middle of a match, and the rollback's report since it takes its lines from the log, were
   not seen; the crash on purpose was at the start. No match between two games was played on it.
@@ -240,6 +258,6 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
 
 ## Next action
 
-C5: the repetition, with rollback off and on, as a command and a test of the repository; after that the state of `rollback/` gets its lifetimes, a part at a time, the
+C5 goes on, when the owner says so. The state of `rollback/` gets its lifetimes, a part at a time, the
 benchmark fight compared after each. B2 to B5 are independent of one another, but B4 needs B3. Still open
 from A2: runs on an AMD card, a two-card laptop and a Steam Deck.

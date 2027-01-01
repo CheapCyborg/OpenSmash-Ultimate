@@ -114,6 +114,12 @@ static const char *step(Parse *t, SeqStep *st) {
     } else {
         st->kind = SEQ_KEYS;
         st->hold = 0;
+        const char *bang = memchr(t->p, '!', n), *end = t->end;
+        if (bang) {
+            if (bang + 1 == end) return "expected a mark after '!'";
+            memcpy(st->mark, bang + 1, (size_t)(end - bang - 1));
+            t->end = bang;
+        }
         if (!number(t, &st->wait)) return "expected a number of ticks, or @";
         if (take(t, ':')) {
             if ((e = keys(t, st))) return e;
@@ -176,6 +182,7 @@ int seq_tick(Seq *s, long draws, SeqSeenFn *seen, void *user) {
     int in_range = draws >= st->lo && draws <= st->hi && draws >= 0;
     switch (st->kind) {
     case SEQ_KEYS:
+        if (st->mark[0] && seen && seen(st->mark, user)) { done = 1; say(s, "%s seen: passed over", st->mark); break; }
         press = p > st->wait;
         if (p == st->wait + 1 && press) say(s, "keys for %ld ticks", st->hold);
         done = p >= st->wait + st->hold;
@@ -212,6 +219,11 @@ int seq_tick(Seq *s, long draws, SeqSeenFn *seen, void *user) {
     if (press) { s->buttons = st->buttons; s->lx = st->lx; s->ly = st->ly; }
     if (done) begin(s, s->index + 1);
     return s->said[0] != 0;
+}
+
+int seq_on_screen(const char *wanted, const char *now) {
+    if (!now[0]) return 0;
+    return wanted[0] == '!' ? strcmp(wanted + 1, now) != 0 : !strcmp(wanted, now);
 }
 
 int seq_finished(const Seq *s) { return s->index >= s->count; }

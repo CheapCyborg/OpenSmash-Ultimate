@@ -1,7 +1,7 @@
 # Building and running, for developers
 
 For players' installs see [the setup guides](../player/installing.md). This page is about the `dev` command (since phase A, 2026-12-30).
-On Windows it is `dev`, in Git Bash, on Linux and on macOS `./dev`.
+In PowerShell it is `.\dev`, in the old Command Prompt `dev`, in Git Bash, on Linux and on macOS `./dev`.
 
 ## Start
 
@@ -31,6 +31,7 @@ No game files? `dev game --made-up` makes a stand-in game library that the build
 | Run, with a save of its own per profile | `dev run --profile two`; `-- <arguments>` go to the game |
 | See the game's log as it runs | `dev run` shows it; `--log all` or `off`, `--console`; `dev log` in a second terminal ([below](#what-you-see-while-it-runs)) |
 | Test | `dev test`, or `dev test tests/test_rb_net.py`; `--strict` makes a skip a failure |
+| Test in the game itself | `dev play-test` ([played tests](played-tests.md)) |
 | Measure | `dev bench build`, `startup` or `match`, then `dev bench compare`; `accept` makes the last reports the baseline |
 | Remove generated files | `dev clean engine`, `game`, `runs`, `tools`, `made-up` or `install` |
 | Debug (Windows, VS Code) | F5: builds, then starts the engine under the debugger |

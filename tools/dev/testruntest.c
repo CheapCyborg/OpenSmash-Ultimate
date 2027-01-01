@@ -60,6 +60,7 @@ static void test_parse(void) {
     bad("5:A/", "hold of 1 or more");
     bad("x", "expected a number of ticks");
     bad("5x", "unexpected text");
+    bad("5:A!", "expected a mark after");
     bad("5:A/3/4", "unexpected text");
     bad("5:SLEFT+SRIGHT", "two opposite ways");
     bad("@", "a mark's name");
@@ -73,7 +74,7 @@ static void test_parse(void) {
     bad("@untilmark:m:A/10/10", "period must be longer");
     bad("@untilmark:A", "expected @untilmark:<mark>:<keys>");
     bad("99999999999", "expected a number of ticks");
-    bad("@a_mark_whose_name_runs_on_far_too_long_for_a_step", "longer than 47");
+    bad("@a_mark_whose_name_runs_on_far_too_long_for_a_step_of_a_sequence", "longer than 63");
     char many[SEQ_STEPS * 2 + 8] = "";
     for (int i = 0; i <= SEQ_STEPS; i++) strcat(many, "1 ");
     bad(many, "more than 2048 steps");
@@ -192,6 +193,20 @@ static void test_waits(void) {
     raised[0] = "ok";
     run(2, -1, k);   /* tick 26 between presses: ends; tick 27: the next step */
     CHECK(!k[0] && k[1] == A, "@untilmark: ends when the mark is seen between presses");
+
+    /* rounds of presses that end where they were to lead */
+    parse("2:A/3!there 2:B/3!there 1:X/1");
+    raised[0] = NULL;
+    run(4, -1, k);
+    CHECK(!k[0] && !k[1] && k[2] == A && k[3] == A, "a press with a mark is a press until the mark");
+    raised[0] = "there";
+    run(3, -1, k);
+    CHECK(!k[0] && !k[1] && !k[2], "the mark ends the press under way at once, and the next is passed over");
+    run(1, -1, k);
+    CHECK(k[0] == X && seq_finished(&s), "and what has no mark comes after it");
+    raised[0] = NULL;
+    CHECK(seq_on_screen("A", "A") && !seq_on_screen("A", "B") && !seq_on_screen("A", ""), "on a screen");
+    CHECK(seq_on_screen("!A", "B") && !seq_on_screen("!A", "A") && !seq_on_screen("!A", ""), "off a screen: another one, not none");
 
     parse("@untilmark:ok:X");
     raised[0] = "ok";

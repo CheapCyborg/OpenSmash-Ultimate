@@ -1,0 +1,82 @@
+about = "title, menus, a fight, its results, a second fight, back to the main menu, and the window closed"
+covers = ["whole-match", "close"]
+
+[[step]]
+screen = "TitleScene"
+wait = 120
+press = ["A"]
+to = "MainMenuScene"
+
+[[step]]
+screen = "MainMenuScene"
+wait = 60
+press = ["A"]
+to = "MeleeRuleScene"
+
+[[step]]
+screen = "MeleeRuleScene"
+wait = 60
+press = ["A"]
+to = "StageSelectScene"
+
+[[step]]
+screen = "StageSelectScene"
+ready = true
+wait = 30
+press = ["SRIGHT/25", "A"]   # from Random to Battlefield
+to = "CharaSelectScene"
+
+[[step]]
+screen = "CharaSelectScene"
+ready = true
+wait = 60
+press = ["SUP/30", "SLEFT/18", "A", "PLUS"]
+to = "match:1"
+
+[[step]]
+mark = "fight:1"
+wait = 120
+press = ["SRIGHT/200"]   # player 1 runs off the stage until the match is lost
+to = "over:1"
+again = 260
+
+[[step]]
+wait = 120
+press = ["A/6"]   # the results
+to = "CharaSelectScene"
+
+[[step]]
+screen = "CharaSelectScene"
+ready = true
+wait = 60
+press = ["SDOWN/40", "SUP/30", "A", "PLUS"]
+to = "match:2"
+
+[[step]]
+mark = "fight:2"
+wait = 120
+press = ["SRIGHT/200"]
+to = "over:2"
+again = 260
+
+[[step]]
+wait = 120
+press = ["A/6"]
+to = "CharaSelectScene"
+
+[[step]]
+screen = "CharaSelectScene"
+ready = true
+wait = 60
+press = ["B/90"]   # held: back, screen by screen
+to = "MainMenuScene"
+again = 150
+
+[[step]]
+screen = "MainMenuScene"
+wait = 120
+
+[expect]
+screens = ["TitleScene", "MainMenuScene", "CharaSelectScene", "MeleeScene", "CharaSelectScene", "MeleeScene", "CharaSelectScene", "MainMenuScene"]
+matches = 2
+closes = true

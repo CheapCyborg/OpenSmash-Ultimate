@@ -51,6 +51,7 @@ enum { SEQ_MARKS = 512 };   /* (a mark per module the game loads, and a few more
 static SRWLOCK seq_marks_lock = SRWLOCK_INIT;
 static char seq_marks[SEQ_MARKS][SEQ_TEXT];
 static int seq_mark_count;
+static char seq_screen[SEQ_TEXT];   /* the screen the game is on (input_seq_screen), under the same lock */
 
 static BOOL CALLBACK seq_start(PINIT_ONCE once, PVOID param, PVOID *ctx) {
     (void)once; (void)param; (void)ctx;
@@ -90,6 +91,7 @@ static int seq_seen(const char *mark, void *unused) {
     (void)unused;
     int found = 0;
     AcquireSRWLockShared(&seq_marks_lock);
+    if (!strncmp(mark, "screen:", 7)) found = seq_on_screen(mark + 7, seq_screen);
     for (int i = 0; i < seq_mark_count && !found; i++) found = !strcmp(seq_marks[i], mark);
     ReleaseSRWLockShared(&seq_marks_lock);
     return found;
@@ -104,6 +106,16 @@ void input_seq_mark(const char *what) {
     ReleaseSRWLockExclusive(&seq_marks_lock);
     if (kept) LOG_I(seq, "mark %s", what);
     else if (!known) LOG_I(seq, "mark %s not kept: %d marks already, so a step waiting for it waits for ever", what, SEQ_MARKS);
+}
+
+void input_seq_screen(const char *name) {
+    static char said[SEQ_TEXT];   /* (this thread's own) */
+    AcquireSRWLockExclusive(&seq_marks_lock);
+    snprintf(seq_screen, sizeof seq_screen, "%s", name);
+    ReleaseSRWLockExclusive(&seq_marks_lock);
+    if (!name[0] || !strcmp(said, name)) return;
+    snprintf(said, sizeof said, "%s", name);
+    LOG_I(seq, "screen %s", name);
 }
 
 void input_seq_set_steps(SeqStepsFn *steps_per_poll) { seq_steps = steps_per_poll; }

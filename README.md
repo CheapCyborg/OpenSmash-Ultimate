@@ -11,7 +11,7 @@
 ![Windows, Linux, macOS](https://img.shields.io/badge/Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-555)
 [![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/pkgyYGf3YB)
 
-[What it is](#what-it-is) · [Progress](#progress) · [Features](#what-the-game-can-do) · [Requirements](#requirements) · [Build it](#build-it) · [Guides](#guides) · [Contributing](#contributing) · [Credits](#credits)
+[What it is](#what-it-is) · [Progress](#progress) · [Features](#what-the-game-can-do) · [Requirements](#requirements) · [Build it](#build-it) · [Commands](#commands) · [Guides](#guides) · [Contributing](#contributing) · [Credits](#credits)
 
 </div>
 
@@ -48,6 +48,7 @@ The new foundation is there so that **a change is quick to build, easy to test, 
 
 - **One of everything:** one build command, one launcher, one table of settings, one renderer on Windows and Linux (Vulkan).
 - **Features that plug in:** each in a folder of its own, removable without touching the engine.
+- **Tests that play the game:** a short file for each and one command. Fight tests are in the fight three seconds after the start, menu tests skip nothing, and what has no test is listed ([how](docs/dev/played-tests.md)).
 - **Smooth play:** no stutter from shaders, and every speed claim measured.
 - **Online play that stays in step,** match after match, without restarting.
 - **Updates without a new install:** people who already have OpenSmash keep their game, saves, settings and mods.
@@ -61,9 +62,10 @@ The new foundation is there so that **a change is quick to build, easy to test, 
 | ✅ | **A2. Shaders** | Prepared once, kept, and checked with the driver; no draw left out in the test matches |
 | ✅ | **B1. Engine source** | One folder per part of the engine, with rules for who may use what |
 | ✅ | **C1. Start and stop** | One way in and one way out, so nothing is lost when the game closes |
-| 🧪 | **C2. Events** | The engine says what happened and features listen. Built and tested; an online match is still to be played |
+| ✅ | **C2. Events** | The engine says what happened and features listen, so a feature can be added without touching the core |
 | ✅ | **C3. Settings** | Every engine switch is in one table, and one `settings.ini` replaces a dozen files. Old settings are taken over by themselves |
-| ⬜ | **C4, C5** | Clear logs and crash reports; a clean start and end for every match |
+| ✅ | **C4. Logs** | One way to write to the log, and crash reports that end with its last lines |
+| 🧪 | **C5. Every match ends clean** | 20 matches in one run, rollback on or off, without a leak that grows. The rollback code itself is next |
 | ⬜ | **B2 to B5** | The recompiler and tools sorted, faster tests, the older code removed |
 | ⬜ | **D, E, F** | Features as plug-ins, one contract between launcher and engine, the largest files split |
 | ⬜ | **G. Product** | Installer, updates, and the move of existing installs |
@@ -98,16 +100,68 @@ These are the current releases' numbers. How much disk space a build of this bra
 
 ## Build it
 
-You need Git, Python 3.12 or newer, and on Windows Visual Studio or its Build Tools.
+You need Git, Python 3.12 or newer, and on Windows Visual Studio or its Build Tools (with C++). Then, in PowerShell:
 
-```
-dev setup                        gets the pinned tools
-dev game --from <dump folder>    makes the game library from your own dump
-dev run                          builds what changed and starts the game
+```powershell
+git clone -b feat/opensmash-next https://github.com/CheapCyborg/OpenSmash-Ultimate.git OpenSmash-Next
+cd OpenSmash-Next
+.\dev setup                        # gets the pinned tools, about 0.6 GB
+.\dev game --from <dump folder>    # makes the game library from your own dump, once
+.\dev run                          # builds what changed and starts the game
 ```
 
-On Linux and macOS it is `./dev`. Everything it makes stays in `work/`, and it never touches a player's install. No dump? `dev game --made-up` makes a stand-in
-that is enough to build and test the engine. More: [building and running](docs/dev/building.md).
+- **On Linux, macOS and in Git Bash** it is `./dev`. Linux needs [a few packages](docs/dev/building.md#start) first.
+- **You already play OpenSmash-Ultimate?** Its `dump` folder is the one to name: `.\dev game --from "C:\...\OpenSmash\dump"`. It is only read.
+- **No dump?** `.\dev game --made-up` makes a stand-in that is enough to build and test the engine.
+- **Something missing?** `.\dev doctor` says what, and the command that gets it.
+
+Everything it makes stays in `work/`. It never touches a player's install, and a development build never talks to the official servers.
+
+## Commands
+
+One command does everything. `.\dev <command> --help` has the rest.
+
+**Every day**
+
+| To | Run |
+|:---|:---|
+| Build the engine, in seconds | `.\dev build` |
+| Build and start the game | `.\dev run` |
+| The same with another save | `.\dev run --profile two` |
+| Follow the game's log in a second terminal | `.\dev log` |
+| Build and open the launcher, as a player sees it (Windows) | `.\dev app` |
+| Start again from clean | `.\dev clean engine` (or `game`, `runs`, `tools`) |
+
+**Straight into a fight,** without title, menus or select screens (Windows, for a quick look at a change):
+
+```powershell
+$env:SSBU_SHORTCUT = "fight"
+$env:SSBU_DEBUG_MATCH = "stage=battle_field,p1=mario,p1=human,p2=donkey,p2=cpu"
+.\dev run
+```
+
+They stay set until that terminal is closed. Every setting of the match: [test runs](docs/dev/test-runs.md).
+
+**Before a pull request**
+
+| To | Run |
+|:---|:---|
+| Run the tests. No game files needed | `.\dev test`, or one file: `.\dev test tests/test_played.py` |
+| Let the game play its own tests | `.\dev play-test fights`, `menus` or `whole` |
+| See what no played test covers yet: a good place to start | `.\dev play-test --gaps` |
+| Measure a match, and compare it with the last accepted numbers | `.\dev bench match`, then `.\dev bench compare` |
+
+**Adding to the engine**
+
+| To | Do |
+|:---|:---|
+| Add a source file | Put it in its folder under `engine/`. There is no list to edit |
+| Add a setting | A row in `engine/include/engine/settings.inc`, then `python tools/repo/settings.py --write` |
+| Write to the log | `LOG_I(tag, "...")`, from `engine/log.h` |
+| Add a played test | A short file in `tests/play/` ([how](docs/dev/played-tests.md)) |
+
+**Keys in the game:** <kbd>Esc</kbd> settings · <kbd>F1</kbd> frame rate · <kbd>F2</kbd> details · <kbd>F3</kbd> screenshot · <kbd>F11</kbd> full screen.
+Controls: [playing](docs/player/playing.md).
 
 ## Guides
 
@@ -116,9 +170,9 @@ that is enough to build and test the engine. More: [building and running](docs/d
 | [Installing](docs/player/installing.md) | [Building and running](docs/dev/building.md) |
 | [Playing: controls, window, saves](docs/player/playing.md) | [How it works](docs/dev/how-it-works.md) |
 | [Multiplayer](docs/player/multiplayer.md) | [Test runs](docs/dev/test-runs.md) |
-| [DLC and unlocks](docs/player/dlc-and-unlocks.md) | [Mods and Skyline plugins](docs/dev/skyline-plugins.md) |
-| [The 13.0.5 update](docs/player/game-version.md) | [The launcher](docs/dev/launcher.md) |
-| [Linux](docs/player/linux.md) · [macOS](docs/player/macos.md) | [Translations](docs/dev/translations.md) |
+| [DLC and unlocks](docs/player/dlc-and-unlocks.md) | [Played tests](docs/dev/played-tests.md) |
+| [The 13.0.5 update](docs/player/game-version.md) | [Mods and Skyline plugins](docs/dev/skyline-plugins.md) |
+| [Linux](docs/player/linux.md) · [macOS](docs/player/macos.md) | [The launcher](docs/dev/launcher.md) · [Translations](docs/dev/translations.md) |
 | [If something goes wrong](docs/player/troubleshooting.md) | [Architecture](docs/architecture/target-architecture.md) |
 
 The players' guides describe OpenSmash-Ultimate's releases.
@@ -139,7 +193,7 @@ issues](https://github.com/OpenSmash-Ultimate/OpenSmash-Ultimate/issues), with i
 Much of this project is written with AI coding assistants, directed and checked by its maintainers. They work by the same rules, and [AGENTS.md](AGENTS.md) is their
 guide. Say in your pull request what you checked yourself.
 
-The tests use made-up data and need no game files: `dev test`.
+The commands to run before you open one are [above](#commands).
 
 ## Credits
 

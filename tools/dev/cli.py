@@ -9,6 +9,7 @@
     dev log                   the game's log as it is written, for a second terminal
     dev app                   the desktop app and the game, in a test install of their own
     dev test [paths]          the tests this PC can run
+    dev play-test [names]     the tests that play the game
     dev bench <what>          measure, keep the numbers, compare them
     dev clean <what>          take generated files away
 
@@ -214,6 +215,11 @@ def test(a):
     return testing.run(a.paths, a.strict, a.jobs, a.limit, a.report, say)
 
 
+def play_test(a):
+    from build import played
+    return played.main(a, say)
+
+
 def bench(a):
     from build import bench as b
     return b.main(a, say)
@@ -277,6 +283,12 @@ def parser():
     c.add_argument("--jobs", type=int)
     c.add_argument("--limit", type=int, default=300, help="seconds for one file")
     c.add_argument("--report", help="write the results there, as JSON")
+    c = command("play-test", play_test, "play the game and check what came of it (tests/play/)")
+    c.add_argument("tests", nargs="*", help="a kind or a test: menus, fights/twenty-matches (default: all)")
+    c.add_argument("--list", action="store_true", help="the tests, and how each went here last")
+    c.add_argument("--gaps", action="store_true", help="what has no test yet")
+    c.add_argument("--hidden", action="store_true", help="no window and no sound (and no picture where it gets stuck)")
+    c.add_argument("--no-build", action="store_true")
     c = command("bench", bench, "measure, keep the numbers, compare them")
     c.add_argument("what", choices=("build", "startup", "match", "compare", "accept"))
     c.add_argument("--runs", type=int, help="repeat it (the middle one counts)")

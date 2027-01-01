@@ -1,0 +1,43 @@
+about = "a match picked on the screens, then the same one by the shortcut of fights/: the same fight, frame by frame"
+covers = ["shortcut"]
+
+[[step]]
+screen = "TitleScene"
+wait = 120
+press = ["A"]
+to = "MainMenuScene"
+
+[[step]]
+screen = "MainMenuScene"
+wait = 60
+press = ["A"]
+to = "MeleeRuleScene"
+
+[[step]]
+screen = "MeleeRuleScene"
+wait = 60
+press = ["A"]
+to = "StageSelectScene"
+
+[[step]]
+screen = "StageSelectScene"
+ready = true
+wait = 30
+press = ["SRIGHT/25", "A"]   # from Random to Battlefield
+to = "CharaSelectScene"
+
+[[step]]
+screen = "CharaSelectScene"
+ready = true
+wait = 60
+press = ["SUP/30", "SLEFT/18", "A", "PLUS"]
+to = "match:1"
+
+[[step]]
+mark = "over:1"
+
+[expect]
+fighters = ["diddy", "*"]   # the CPU is whoever comes: the second game gets the same
+stage = "battle_field"
+matches = 1
+same_as_shortcut = true

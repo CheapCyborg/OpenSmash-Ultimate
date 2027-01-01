@@ -1,0 +1,44 @@
+about = "from the title to a fight: the stage and the fighter picked are the ones that fight"
+covers = ["title", "stage-select", "character-select"]
+
+[[step]]
+screen = "TitleScene"
+wait = 120
+press = ["A"]
+to = "MainMenuScene"
+
+[[step]]
+screen = "MainMenuScene"
+wait = 60
+press = ["A"]
+to = "MeleeRuleScene"
+
+[[step]]
+screen = "MeleeRuleScene"
+wait = 60
+press = ["A"]
+to = "StageSelectScene"
+
+[[step]]
+screen = "StageSelectScene"
+ready = true
+wait = 30
+press = ["SRIGHT/25", "A"]   # from Random to Battlefield
+to = "CharaSelectScene"
+
+[[step]]
+screen = "CharaSelectScene"
+ready = true
+wait = 60
+press = ["SUP/30", "SLEFT/18", "A", "PLUS"]
+to = "match:1"
+
+[[step]]
+mark = "fight:1"
+wait = 60
+
+[expect]
+screens = ["TitleScene", "MainMenuScene", "MeleeRuleScene", "StageSelectScene", "CharaSelectScene", "MeleeScene"]
+fighters = ["diddy", "*"]   # the CPU stays at Random
+stage = "battle_field"
+closes = true
