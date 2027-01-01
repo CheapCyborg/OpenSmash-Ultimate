@@ -42,7 +42,8 @@ def stub_toolchain(runtime=ROOT / 'engine', sdl3_dir=ROOT / 'deps' / 'SDL3'):
     """What build_mac.py takes from the toolchain, with no compiler behind it."""
     tc = types.ModuleType('toolchain')
     tc.AR, tc.CLANG, tc.CODESIGN, tc.NM = 'ar', 'clang', '/usr/bin/codesign', 'nm'
-    tc.TARGET = ['-arch', 'arm64', '-mmacosx-version-min=14.0', '-isysroot', '/sdk']
+    tc.HELPER = ['-mmacosx-version-min=14.0', '-isysroot', '/sdk']
+    tc.TARGET = ['-arch', 'arm64', *tc.HELPER]
     tc.CFLAGS = tc.TARGET + ['-mcpu=apple-m1', '-ffp-contract=off', '-w']
     tc.CXXFLAGS = ['-x', 'c++', '-std=gnu++20', '-fexceptions']
     tc.MIN_MACOS, tc.REPO, tc.RUNTIME = '14.0', str(ROOT), str(runtime)

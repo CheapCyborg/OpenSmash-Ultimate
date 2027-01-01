@@ -119,7 +119,7 @@ class Toolchain(Case):
                 mock.patch.object(toolchain, "fetch", lambda p, _say: order.append(p.name) or True), mock.patch.object(toolchain, "visual_studio", lambda: True):
             toolchain.setup(["engine"], say=lambda _m: None)
         self.assertEqual(order[0], "python")
-        self.assertIn("llvm", order)
+        self.assertIn("ninja" if workspace.SYSTEM == "macos" else "llvm", order)   # (a Mac has Apple's compiler)
 
     def test_another_file_than_the_pinned_one_is_not_kept(self):
         folder = self.folder()
