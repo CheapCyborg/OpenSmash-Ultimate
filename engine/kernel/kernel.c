@@ -78,7 +78,8 @@ typedef struct KThread {
     u64 cv_mutex;       /* the mutex to re-acquire when a condition variable wait is signalled */
     u64 wakes;          /* how often it was woken (kwake): the tests check a signal wakes only its own waiters */
     CONDITION_VARIABLE woken;   /* what this thread sleeps on (kwait): wakes go to the threads concerned */
-    struct KThread *next_dead;   /* (recycling) the next thread waiting for its host thread to end */
+    struct KThread *next_dead;   /* the next thread waiting for its host thread to end (dead, left) */
+    int host_closed;             /* it ran, and its host thread's handle has been given back since (host is NULL again) */
     volatile int rb_state;   /* (rollback, SSBU_RB) 1 while asleep in kwait: kernel_rb_census */
     u32 fp_odd;              /* (fp_look) (SSBU_FP_GUARD=0) its last floating point mode that was not the usual one */
 } KThread;
@@ -113,6 +114,7 @@ static u64 heap_size, tlr_next = KERNEL_BASE, next_thread_id = 1;
 #define TLR_AREA 0x1000000ull                /* thread-local regions: a page each from KERNEL_BASE */
 static int recycle;                          /* SSBU_THREAD_RECYCLING=1 (see "thread lifetime") */
 static KThread *dead;                        /* (recycling) threads freed but for their host thread */
+static KThread *left;                        /* (without) threads that have ended, their host thread's handle still open */
 _Static_assert(KERNEL_THREADS <= TLR_AREA / 0x1000, "a thread-local region a thread");
 _Static_assert(0xA000 + HANDLES <= 0x10000 && HANDLES <= 0x8000, "handles below the pseudo-handles, and slots within a recycled handle's bits");
 static u64 spare_tlrs[TLR_AREA / 0x1000];    /* (recycling) regions of freed threads, for the next ones */
@@ -1147,9 +1149,10 @@ void kernel_rb_defer_fight(int on) {
 /* ---- thread lifetime ---------------------------------------------------------------
  * With SSBU_THREAD_RECYCLING=1, as on the console: a thread object lives while its thread runs
  * or a handle names it, and once it has exited and its handle is closed, its place in threads[],
- * its handle and its thread-local region go to the next ones. Without it nothing of a thread is
- * ever freed, as before: a session that has made KERNEL_THREADS threads, running or not, stops at the
- * next ("too many threads").
+ * its handle and its thread-local region go to the next ones. Without it nothing the game or a
+ * rollback's state can name of a thread is ever freed, as before: a session that has made
+ * KERNEL_THREADS threads, running or not, stops at the next ("too many threads"). Its host thread's
+ * handle is, which neither knows: left open, every match left four behind.
  *
  * A thread leaves the tables at once. Its KThread, Cpu and thread-local region, and its host
  * thread's handle, wait until its host thread has ended, which the next thread made or object
@@ -1174,6 +1177,21 @@ static void reap(void) {
         free(t);
     }
 }
+
+/* (without recycling) The host threads' handles of the threads that have ended, closed as the next thread is made: the record stays. */
+static void close_left(void) {
+    for (KThread **p = &left; *p;) {
+        KThread *t = *p;
+        if (WaitForSingleObject(t->host, 0) != WAIT_OBJECT_0) { p = &t->next_dead; continue; }
+        *p = t->next_dead;
+        t->next_dead = NULL;
+        CloseHandle(t->host);
+        t->host = NULL;
+        t->host_closed = 1;
+    }
+}
+/* It has, or has had, a host thread: it is no "late start" a load could drop. */
+static int has_run(const KThread *t) { return t->host || t->host_closed; }
 
 static void drop_thread(KThread *t) {
     for (u32 i = 0; i < nthreads; i++)
@@ -1282,6 +1300,7 @@ static KThread *new_thread(u64 entry, u64 arg, u64 stack_top, i32 priority, i32 
                          (unsigned long long)entry, (int)priority, (int)core, (unsigned)nthreads);
     }
     if (recycle) reap();
+    else close_left();
     if (nspare_tlrs) {
         t->tlr = spare_tlrs[--nspare_tlrs];
         memset(G2W(t->tlr, 0x1000), 0, 0x1000);   /* (a new thread's starts zeroed) */
@@ -1416,6 +1435,7 @@ static _Noreturn void exit_thread(KThread *t) {
         ended[t->place] = 1;
     }
     if (recycle) release(index_of(t->handle));   /* (freed now if its handle was closed already) */
+    else { t->next_dead = left; left = t; }
     LeaveCriticalSection(&klock);
     if (io && kernel_rb_io_leave) kernel_rb_io_leave(io);
     sleep_thread_cleanup();
@@ -2266,9 +2286,9 @@ const char *kernel_rb_check(const void *p) {
         if (s->ptr[i] != threads[i]) return "the guest threads differ from the save";
         if (s->ended[i]) continue;   /* (ended now too) */
         if (ended[i] && !s->th[i].leaving) return "a guest thread ended since the save";   /* (one parked at its end then is not needed: "late ends") */
-        if (threads[i]->host && !s->th[i].host) return "a guest thread started since the save";   /* (it may have ended again: the count is the save's then) */
+        if (has_run(threads[i]) && !has_run(&s->th[i])) return "a guest thread started since the save";   /* (it may have ended again: the count is the save's then) */
     }
-    for (u32 i = s->nthreads; i < nthreads; i++) if (threads[i]->host) return "a guest thread was made since the save";   /* (one that never ran is dropped by the load: "late starts") */
+    for (u32 i = s->nthreads; i < nthreads; i++) if (has_run(threads[i])) return "a guest thread was made since the save";   /* (one that never ran is dropped by the load: "late starts") */
     if (kernel_rb_strict()) {
         const char *why = NULL;
         EnterCriticalSection(&klock);
@@ -2291,10 +2311,10 @@ const char *kernel_rb_never(const void *p) {
     const KSnap *s = p;
     const char *why = NULL;
     EnterCriticalSection(&klock);
-    if (!recycle) for (u32 i = s->nthreads; i < nthreads && !why; i++) if (threads[i]->host) why = "a guest thread was made since the save";
+    if (!recycle) for (u32 i = s->nthreads; i < nthreads && !why; i++) if (has_run(threads[i])) why = "a guest thread was made since the save";
     for (u32 i = 0; i < s->nthreads && !why; i++) {
         if (s->ended[i]) continue;
-        if (!s->th[i].host) { if (i < nthreads && threads[i] == s->ptr[i] && threads[i]->host) why = "a guest thread started since the save"; continue; }
+        if (!has_run(&s->th[i])) { if (i < nthreads && threads[i] == s->ptr[i] && has_run(threads[i])) why = "a guest thread started since the save"; continue; }
         if (s->th[i].exited) continue;
         const KThread *t = i < nthreads && threads[i] == s->ptr[i] ? threads[i] : NULL;   /* (its place is nearly always the same) */
         for (u32 k = 0; k < nthreads && !t; k++) if (threads[k] == s->ptr[i]) t = threads[k];
@@ -2315,10 +2335,10 @@ void kernel_rb_load(const void *p) {
         HANDLE host = t->host;
         int gone = thread_gone(t), leaving = t->leaving;
         CONDITION_VARIABLE woken = t->woken;
-        int state = t->rb_state, band = t->band;   /* (host things: its thread, what it sleeps on, its host priority) */
+        int state = t->rb_state, band = t->band, closed = t->host_closed;   /* (host things: its thread, what it sleeps on, its host priority) */
         KThread *next_dead = t->next_dead;
         *t = s->th[i];
-        t->host = host; t->woken = woken; t->rb_state = state; t->band = band; t->next_dead = next_dead;
+        t->host = host; t->host_closed = closed; t->woken = woken; t->rb_state = state; t->band = band; t->next_dead = next_dead;
         *t->cpu = s->cpu[i];
         if (gone) t->leaving = 0;   /* (ended at the save already, its host thread gone since) */
         if (leaving && !t->exited) leaves_undone++;

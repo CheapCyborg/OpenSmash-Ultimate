@@ -568,6 +568,15 @@ static void late_both_ways(Cpu *c) {
     CHECK(kernel_rb_leaving() == 1, "a state has it alive: it stays");
     let_go(both, 1);
     CHECK(until(leaving_is, (void *)0) && alive_now(c) == base && WaitForSingleObject(thread_of(t)->host, 10000) == WAIT_OBJECT_0, "gone (%u parked, %u alive)", kernel_rb_leaving(), alive_now(c));
+    /* its host thread's handle closed as another thread is made: a state in which it was parked can still be loaded, one in which it ran cannot */
+    KThread *gone = thread_of(t);
+    u32 other;
+    create(c, g_return, 0, &other);
+    CHECK(!gone->host && gone->host_closed, "its host thread's handle is still open");
+    CHECK(!kernel_rb_check(over), "refused: %s", kernel_rb_check(over));
+    load(over);
+    CHECK(!gone->host && gone->host_closed && gone->exited && !gone->leaving && !kernel_rb_leaving(), "a load brought an ended thread back");
+    CHECK(kernel_rb_check(runs) && kernel_rb_never(runs) && kernel_rb_check(none) && kernel_rb_never(none), "a state from before its end, or from before it was made, was taken");
     kernel_rb_leaving_said(now);
     CHECK(now[0] == was[0] + 1 && now[1] == was[1] + 1, "one late end, put back once (%lld, %lld)", now[0] - was[0], now[1] - was[1]);
     kernel_rb_free(none); kernel_rb_free(waits); kernel_rb_free(runs); kernel_rb_free(over);
@@ -608,6 +617,10 @@ static void hours_of_play(Cpu *c) {
         above += h[i] > 0xB000;
     }
     CHECK(above > 100, "%u handles above 0xB000", above);
+    /* (the host's handles of them: closed as the next thread is made, but for the last ones, still on their way out) */
+    u32 kept = 0, closed = 0;
+    for (int i = 0; i < LONG_GAME - 50; i++) { kept += thread_of(h[i])->host != NULL; closed += thread_of(h[i])->host_closed; }
+    CHECK(kept < 50 && kept + closed == LONG_GAME - 50, "%u host threads' handles of %d ended threads open, %u closed", kept, LONG_GAME - 50, closed);
     CHECK(live() == base + LONG_GAME - 50, "%u threads in the table", live());
     u64 id;
     CHECK(wait_on(c, MAIN_ARRAY, h[LONG_GAME - 51], 0) == R_OK && thread_id(c, h[LONG_GAME - 51], &id) == R_OK && id > LONG_GAME - 60, "the last thread's handle, waited on again");
@@ -658,6 +671,13 @@ static void hours_of_play(Cpu *c) {
     CHECK(start(c, t) == R_OK && wait_on(c, MAIN_ARRAY, t, 10 * SECOND) == R_OK, "that thread ran and ended");
     why = kernel_rb_check(s2);
     CHECK(why && strstr(why, "made since"), "a state from before a thread was made: %s", why ? why : "taken");
+    /* ... and still once its host thread's handle is closed */
+    KThread *ran = thread_of(t);
+    CHECK(WaitForSingleObject(ran->host, 10000) == WAIT_OBJECT_0, "its host thread did not end");
+    create(c, g_return, 0, &t);
+    CHECK(!ran->host && ran->host_closed, "its host thread's handle is still open");
+    why = kernel_rb_check(s2);
+    CHECK(why && strstr(why, "made since") && kernel_rb_never(s2), "a state from before a thread was made, its handle closed: %s", why ? why : "taken");
     kernel_rb_free(s); kernel_rb_free(s2);
 }
 

@@ -1,7 +1,7 @@
 # Status
 
 Where the project stands. This file says what is true now; history is in git, findings in [`research/`](research/), decisions in
-[`adr/`](adr/). Last updated 2026-12-31.
+[`adr/`](adr/). Last updated 2027-01-01.
 
 ## Objective
 
@@ -12,8 +12,8 @@ Where the project stands. This file says what is true now; history is in git, fi
 
 **Phases A (build), A2 (shaders), B1 (engine source organisation) and C1 (start and stop of the engine) are finished. The owner played C1 and accepted
 it on 2026-12-31. C2 (events) and C3 (settings) are built and checked; the owner and a friend played four games on them over the internet (2026-12-31).** Phase C has five parts, in section 21 of the
-architecture. **C4 (log and diagnostics) is built and checked**, both halves. C5 is not approved. A2 has not been run on
-other cards yet.
+architecture. **C4 (log and diagnostics) is built and checked**, both halves. **C5 (lifetimes) has begun:** the repetition it is
+measured by exists as a trial, and the two leaks it showed are closed. A2 has not been run on other cards yet.
 
 **A test build for a friend can be made** (`tools/release/make_test_build.py`, [`dev/building.md`](dev/building.md)): a zip that is closed to the official
 servers and touches no other install. The first is the pre-release `next-test-1` on the fork: the owner built it from nothing in the app and
@@ -21,6 +21,10 @@ played four games with a friend over the internet, which "feels like a local mat
 
 C4, first half: the engine speaks through one log (`engine/include/engine/log.h`): a tag and a level to each line, one write, the last 4 MB kept in memory. A crash report ends with
 the log's last 200 lines. No message's words changed. `tools/repo/log.py`, run by the tests, keeps other prints out. What differs from the plan: "Phase C4 as built" in the architecture.
+
+C5, so far: 20 matches are played in one process, and handles and memory are read at the same place of each. Two things were left behind by every match and no longer are: the
+host's handles of four ended guest threads (`engine/kernel/kernel.c`), and 2.5 MB of the GPU's page table (`engine/sdk/hle_nv.c`). No state has been given a lifetime yet, and there is no
+`core/lifetime.h`. What was measured, and how: [`research/2027-01-01-what-a-match-leaves-behind.md`](research/2027-01-01-what-a-match-leaves-behind.md).
 
 C4, second half: the crash handlers, their reports and the minidumps are in `engine/diag/crash.c`, moved out of `engine/core/host.c` without a change of logic.
 
@@ -134,6 +138,17 @@ Phase C4, second half (the crash handler's move), on the same PC, 2026-12-31:
   `test_compile_ladder.py` failed beside many others and pass alone. `tests/core` passes. `tests/desktop` was not run.
 - Linux, in a container: 124 of 128 sources compile, the other four as before; 133 test files give the same results before and after.
 
+Phase C5, the first two leaks, on the same PC, 2027-01-01:
+
+- 20 matches in one process, rollback off: handles do not grow (674 at match 2, 670 at match 20; before, about 4 more a match), and the fights are the same. Memory grows by about 4 MB
+  a match still, all of it fighters loaded for the first time.
+- A rollback match in loop mode, with a fixed seed, the last commit's engine and this one: 193 rollbacks each, none refused, the fight's log the same byte for byte. Rollback frame 3.83 and 3.80 ms
+  (median), p99 5.48 and 5.73 ms; one run each. With a thread made every 40 ms both refuse the same 19 loads; the old one ends with 1,720 handles open, this one with 735.
+- Tests: `test_kernel_threads.py` (new checks) and `test_gpu_address_space.py` (new), each seen to fail with the change broken; 48 more that read the changed folders. Linux, in a container: the
+  same two and ten more pass, 124 of 128 sources compile, as before. `test_kernel_waits.py` fails there at the same lines with and without the change. `tests/core`, `tests/desktop` and the whole
+  suite were not run.
+- `dev bench match`, one run: no late frame, p99 17.1 ms, memory 3,963 MB (+6 % against `be4b0a2d`, as before this change).
+
 What `dev` shows while it runs ([`dev/building.md`](dev/building.md)), on the same PC, 2026-12-31:
 
 - In a terminal: `dev run` with the real game (hidden, Vulkan), `dev log` beside it, `--console`, `dev test`, `dev bench startup`, and `dev app` with lines added to its log by hand. No line was lost.
@@ -167,6 +182,7 @@ Setup's page after that build, on the same PC, 2026-12-31: it stood at "100 / 10
 - **The test build:** whether the port opened by itself (UPnP) or by hand in the match over the internet, how far apart the two were, and whether the friend's PC had
   a compiler before its setup. No log of that match was read.
 
+- **C5:** several rollback matches in one process, online matches, a session of hours, and other cards. macOS was not compiled.
 - **C4:** macOS was converted by script and compared, not compiled, the crash handler's move included; its own test build (`tests/test_mac_build.py`) names the new file. No crash was made on Linux after the move. A report of a real crash in the middle of a match, and the rollback's report since it takes its lines from the log, were
   not seen; the crash on purpose was at the start. No match between two games was played on it.
 - **C3:** only the benchmark match was played; the game's own menu was tried by tests alone. The carry-over was not tried on a copy of a
@@ -219,5 +235,6 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
 
 ## Next action
 
-The owner chooses: C5 (lifetimes, which C2 opened), or B; B2 to B5 are independent of one another, but B4 needs B3. Still open
+C5: the same repetition with rollback on (its loop mode), then as a command and a test of the repository; after that the state of `rollback/` gets its lifetimes, a part at a time, the
+benchmark fight compared after each. B2 to B5 are independent of one another, but B4 needs B3. Still open
 from A2: runs on an AMD card, a two-card laptop and a Steam Deck.

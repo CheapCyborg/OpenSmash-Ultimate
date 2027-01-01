@@ -55,6 +55,12 @@ u32 gpu_syncpt_min[SYNCPT_MAX], gpu_syncpt_max[SYNCPT_MAX];
 #define LEAF_BITS 10
 #define TOP_COUNT (1u << (40 - PAGE_BITS - LEAF_BITS))
 static u64 *page_dir[TOP_COUNT];
+static u16 leaf_used[TOP_COUNT];   /* (how many pages of each leaf are mapped) */
+/* Addresses go up for as long as the game runs (next_va), by over 1 GB a match, and each 4 MB of them takes a leaf of 8 KB. A leaf with nothing
+ * mapped any more goes to the next addresses: kept where it was, every match left 2.5 MB behind. It is never freed: the GPU thread reads the
+ * table without the lock. */
+static u64 **leaf_spare;
+static u32 leaf_nspare, leaf_spare_cap;
 static struct { u64 va, size; } *map_sizes;
 static u32 map_count, map_cap, next_handle = 1, next_syncpoint = 20;
 static u64 next_va = 0x100000000ull;   /* bump allocator for VA requests without a fixed address */
@@ -139,6 +145,19 @@ u64 gpu_va_to_guest(u64 va) {   /* 0 when unmapped */
 
 u64 gpu_stat_drains;   /* (the GPU thread's queue drained for an unmapping) */
 
+static u64 *leaf_take(void) { return leaf_nspare ? leaf_spare[--leaf_nspare] : calloc(1u << LEAF_BITS, sizeof(u64)); }
+static void leaf_give(u64 **leaf) {   /* (all its entries are 0) */
+    if (leaf_nspare == leaf_spare_cap) {
+        u32 cap = leaf_spare_cap * 2 + 256;
+        u64 **more = realloc(leaf_spare, sizeof *more * cap);
+        if (!more) return;   /* (it stays where it is) */
+        leaf_spare = more;
+        leaf_spare_cap = cap;
+    }
+    leaf_spare[leaf_nspare++] = *leaf;
+    *leaf = NULL;
+}
+
 /* Point the pages of [va, va + size) at guest memory from `guest` on (0: unmap them). Where a
  * page mapped other memory before, queued GPU work runs first (it may still read the old), and
  * the renderer then lets go of what it made from the old mapping. */
@@ -150,7 +169,7 @@ static void set_pages(u64 va, u64 size, u64 guest) {
         u64 **leaf = &page_dir[page >> LEAF_BITS];
         if (!*leaf) {
             if (!guest) continue;
-            *leaf = calloc(1u << LEAF_BITS, sizeof **leaf);
+            *leaf = leaf_take();
         }
         u64 *entry = &(*leaf)[page & ((1u << LEAF_BITS) - 1)], now = guest ? guest + off : 0;
         if (*entry && *entry != now) {
@@ -158,7 +177,11 @@ static void set_pages(u64 va, u64 size, u64 guest) {
             if (!hi) lo = va + off;
             hi = va + off + (1u << PAGE_BITS);
         }
+        u16 *used = &leaf_used[page >> LEAF_BITS];
+        int was = *entry != 0;
         *entry = now;
+        if (!was && now) ++*used;
+        else if (was && !now && !--*used) leaf_give(leaf);
     }
     if (hi) gfx_gpu_unmapped(lo, hi - lo);
 }
