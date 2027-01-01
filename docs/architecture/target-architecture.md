@@ -1197,7 +1197,16 @@ C5 needs C2: a match's end is an event. It is likely the largest part: `rollback
 - **Levels:** an error or a warning where the words said so when they were converted; nearly all is information, as before. `SSBU_LOG_LEVELS` sets them. The many switches that turn on
   a part's details (`SSBU_RB_LOG`, `SSBU_NET_LOG`) stay.
 
-**`diag/` (second half): not done.** The crash handler and its report are still in `engine/core/host.c`. They move by themselves, without a change.
+**`diag/` (second half)**
+
+- **Moved as it was:** the crash handlers of the three systems, their reports, the minidumps, the stack walks the freeze report and the `[status]` lines read, `rt_fatal`, and the
+  crash on purpose are in `engine/diag/crash.c`. Compared by line with what was in `core/host.c`: four names changed (`rt_phase`, `rt_guest_of`, `rt_guest_of_frame`, `rt_marks_fault`: two files use
+  them now), no other line of code. `host.c` has 2,290 lines left of 3,260.
+- **The line between the two** is `engine/core/crash.h`: the start calls the stage "crash reports" and `--write-dump`; the crash handler asks the loader which guest function a host
+  address is in, what the start is at, and whether a fault is the store marks' own. `core/` no longer includes anything of `diag/`.
+- **Stays in `host.c`:** naming a guest address (it is the loader's table) and the memory of the store marks, until `loader/` exists.
+- **Not as planned:** one file for three systems, not one per system: they share the report, and taking them apart is a change of its own. The camera hunt
+  (`SSBU_DEBUG_CAMERA_HUNT`, a research tool) came along, as it lives on the same faults. A "problem report" and the flight recorder's own file are not built.
 
 ### Decided by the owner (2026-12-30)
 

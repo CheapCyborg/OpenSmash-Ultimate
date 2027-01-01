@@ -1,5 +1,5 @@
 /* (0.5.5, SSBU_PLUGIN_VERSION_WARN, default on; 0 = not said, as 0.5.4) Plugins built for game 13.0.4 on 13.0.5
- * (hle_skyline.c, host.c crash_blame). A function hook at a 13.0.4 address that misses a function start is moved by
+ * (hle_skyline.c, diag/crash.c crash_blame). A function hook at a 13.0.4 address that misses a function start is moved by
  * hle_skyline.c's MOVED_IN_13_0_5 table - which proves the plugin was built for 13.0.4 - but its inline hooks and the
  * game addresses its own code computes cannot be moved. cupheadplugin (a Smashline 1.6 plugin with a hook at the
  * 13.0.4 address main+0x33bd9c0) crashed in its own code on 9 PCs from 28/11 to 30/11. Such a plugin is said once at

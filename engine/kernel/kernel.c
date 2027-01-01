@@ -893,7 +893,7 @@ static const char *mem_event_name(char k) {
            k == 'K' ? "given back (UnmapPhysicalMemory), KEPT COMMITTED (SSBU_RB_DCDEFER in a rollback fight, SSBU_DCDEFER_ALL outside)" :
            k == 'M' ? "pages a rollback load gave back, KEPT COMMITTED (SSBU_RB_DCDEFER), within" : "?";
 }
-/* (host.c, a crash's report) What the kernel's map and Windows say about guest address g, and the recent changes near it.
+/* (diag/crash.c, a crash's report) What the kernel's map and Windows say about guest address g, and the recent changes near it.
  * 0, nothing said: g is in none of the guest's reservations (a host pointer, 0xffff...: the report says so). */
 static const struct { u64 base, size; } guest_areas[] = {{HEAP_BASE, HEAP_LIMIT}, {ALIAS_BASE, ALIAS_SIZE}, {STACK_BASE, STACK_SIZE}, {KERNEL_BASE, TLR_AREA}};
 int kernel_fault_report(void (*line)(const char *), u64 g) {
@@ -1444,7 +1444,7 @@ static void thread_test_maker(Cpu *c) {
 }
 
 #ifndef __APPLE__
-__thread Cpu *rt_thread_cpu;   /* (a crash report, host.c: this host thread's own guest registers; on a fiber hle_fiber.c knows better) */
+__thread Cpu *rt_thread_cpu;   /* (a crash report, diag/crash.c: this host thread's own guest registers; on a fiber hle_fiber.c knows better) */
 #endif
 static DWORD WINAPI thread_main(LPVOID param) {
     KThread *t = param;

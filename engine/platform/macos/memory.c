@@ -19,7 +19,7 @@
  * decommitted 4 KiB pages of the others, so that a recommit reads zeros, as on Windows.
  *
  * The write watch is page protection (Linux's fallback): a watched host page is read-only until
- * written; the fault (SIGBUS, host.c) marks it written - every committed 4 KiB page of it, since
+ * written; the fault (SIGBUS, diag/crash.c) marks it written - every committed 4 KiB page of it, since
  * which one the later writes go to is not seen - and makes it writable. GetWriteWatch reports 4
  * KiB pages, as the renderer expects, clipped to the range asked about; a reset clears just the
  * pages in the range and makes read-only again every host page it touches. Protecting before

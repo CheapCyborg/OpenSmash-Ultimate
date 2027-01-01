@@ -2053,7 +2053,7 @@ BOOL GetProcessAffinityMask(HANDLE process, DWORD_PTR *process_affinity_mask, DW
 }
 
 /* Vectored exception handlers: the handlers added, in the order they would be called (one
- * added with first=1 before the ones added after it, as Windows does). On Linux host.c's signal
+ * added with first=1 before the ones added after it, as Windows does). On Linux diag/crash.c's signal
  * handler hands them the writes that fault (rt_veh_fault, below) before it reports one: the
  * rollback's state map (hle_rb_state.c's sm_fault) is the one there is. Windows' own reports
  * (host.c, gpu_vk_landing.c) are not registered here. */
@@ -2098,7 +2098,7 @@ BOOL RemoveVectoredExceptionHandler(PVOID handle) {
 }
 
 #ifndef __APPLE__
-/* (from host.c's fault handler) A write to `address` faulted at `pc`: 1 if a handler took it (the
+/* (from diag/crash.c's fault handler) A write to `address` faulted at `pc`: 1 if a handler took it (the
  * write goes again), 0 if none did - a real crash, reported as ever. It runs inside the signal, on
  * the thread that wrote, so nothing here locks or allocates (the list is only ever added to while
  * the game runs), and a handler may only take a lock that no thread holds while it writes guest
@@ -2129,7 +2129,7 @@ int rt_veh_fault(void *address, u64 pc, u64 sp) {
 #endif
 
 /* No window system here: the message goes to stderr (hle_env.c's error dialog, hle_rb_core.c's
- * net_gone_box, host.c's fatal reports) and answers OK. */
+ * net_gone_box, diag/crash.c's fatal reports) and answers OK. */
 int MessageBoxA(HWND owner, LPCSTR text, LPCSTR caption, UINT type) {
     (void)owner; (void)type;
     if (caption && caption[0]) LOG_BARE(host, "%s: %s\n", caption, text ? text : "");

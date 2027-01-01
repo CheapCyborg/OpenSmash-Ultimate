@@ -2037,7 +2037,7 @@ static inline u64 gpu_va_contig(u64 va, u64 size) {
  * guarded: a page that is gone reads as zeros, as an unmapped one does. A page found gone is remembered for
  * the rest of the submission (each thread its own list), so a binding drawn again and again faults once a
  * submission, not at every draw. */
-extern __declspec(thread) int rt_probing;   /* (host.c: the crash handler leaves a fault to us) */
+extern __declspec(thread) int rt_probing;   /* (diag/crash.c: the crash handler leaves a fault to us) */
 static __declspec(noinline) void guest_copy_raw(void *dst, const void *src, size_t n) { memcpy(dst, src, n); }
 static __declspec(noinline) int guest_cmp_raw(const void *a, const void *b, size_t n) { return memcmp(a, b, n); }
 static u64 vk_stat_gone_reads;   /* (reads that found guest memory gone: the status lines) */
@@ -6345,7 +6345,7 @@ static void marker_rest(void) {   /* (a warm thread that found nothing to make n
 #define WARM_RETRIES 3   /* (unfinished warm starts in a row before the list is started again) */
 static char warm_capped[1200];   /* "<list>.capped": this card's driver crashed in a warm start; its budget is WARM_CAPPED_MB */
 #define WARM_CAPPED_MB 320   /* (some four hundred pipelines, the menus' first) */
-extern void (*rt_crash_module_hook)(const char *module);   /* host.c: called with the faulting module's name */
+extern void (*rt_crash_module_hook)(const char *module);   /* diag/crash.c: called with the faulting module's name */
 
 /* "<list>.passed-over": what is left out of the list on this version of the graphics driver, one a line (a record's sum, a compute program's
  * hash). "? <sum>": a suspect, at the driver as a process ended without a word (at_driver); with several threads that is some ten of them, all

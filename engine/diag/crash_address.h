@@ -1,11 +1,11 @@
 /* (v0.5.5, Windows) A crash at an address no loaded module holds - a return into a hook whose DLL was unloaded, code a
- * tool wrote into the process, a pointer into freed memory: the crash report (engine/core/host.c crash_report) said
+ * tool wrote into the process, a pointer into freed memory: the crash report (engine/diag/crash.c crash_report) said
  * "? +0x7ff9..." under "host pc" and nothing that names it. crash_unknown_address prints, there, what VirtualQuery says
  * of that memory (free, reserved, committed; image, mapped or private; its protection; the file of an image or a
  * mapping still there) and the DLLs the process unloaded so far (RtlGetUnloadEventTraceEx: ntdll's ring of the last
  * 64 unloads), marking the one the faulting pc, the address it touched or a word of the stack shown falls in.
- * Lines go to CRASH_OUT(fmt, ...), which the includer defines (host.c: out, its report and stderr). Reads ntdll's ring
- * under __try: the caller keeps its own fault handler out of it (host.c: rt_probing). SSBU_CRASH_UNLOADED=0 (host.c):
+ * Lines go to CRASH_OUT(fmt, ...), which the includer defines (crash.c: out, its report and stderr). Reads ntdll's ring
+ * under __try: the caller keeps its own fault handler out of it (crash.c: rt_probing). SSBU_CRASH_UNLOADED=0 (crash.c):
  * none of this, as before. A header so that tests/test_crash_address.py can run it on a DLL it loads and unloads. */
 #pragma once
 #include <stdio.h>

@@ -99,7 +99,7 @@ static int pread_all(HANDLE h, u64 offset, void *buf, u64 size) {
  * many there are: one lost or damaged would leave encrypted bytes taken for the game's. */
 enum { ROM_SAMPLE_MAX = 65536 };
 typedef struct { u64 from, to, nca; u8 rk[11][16]; u8 ctr[8]; } RomCrypt;
-/* The game's key is not left on the stack: a crash report holds the words around the stack pointer (host.c). So the readers
+/* The game's key is not left on the stack: a crash report holds the words around the stack pointer (diag/crash.c). So the readers
  * below take each round key from where it is kept (rk: at any address, no aligned load) and make no copy of them; a key is
  * read in there and its round keys are worked out there, in functions of their own (noinline, and given
  * rk alone: the compiler keeps values on the stack by itself, or hands them over there, where no wiping reaches them); and its text is wiped (volatile: that may not be left out). */
@@ -518,7 +518,7 @@ static HANDLE rom_file_open(const char *path) {
  * bytes could not be confirmed against the update's hashes, one "<block> <image offset>" line each
  * (what each holds indented below it). A player's merged base left LoupeSubstance's model files
  * wrong there, and the game crashed at boot with nothing to say why: every crash report now
- * carries this line (host.c). Empty when there is no such file. */
+ * carries this line (diag/crash.c). Empty when there is no such file. */
 /* (rt_romfs_warning: host.c's, which every build links - a crash report reads it) */
 
 extern unsigned rt_romfs_blocks_open;   /* (debug_perf_session.c: the fight's row) */

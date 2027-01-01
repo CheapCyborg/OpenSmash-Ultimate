@@ -115,7 +115,7 @@ static void rb_keep_dump(const char *why) {
     double now = (double)GetTickCount64();
     if (last && now - last < 20000) return;   /* (one report per event, not one per frame) */
     last = now;
-#ifndef _WIN32   /* (host.c: with this system's own separator; Windows' made a file called "reports\rollback_..." beside the folder) */
+#ifndef _WIN32   /* (diag/crash.c: with this system's own separator; Windows' made a file called "reports\rollback_..." beside the folder) */
     void rt_report_path(char *path, size_t n, const char *kind, const char *ext);
     rt_report_path(rb_kept_path, sizeof rb_kept_path, "rollback", "txt");
 #else

@@ -18,7 +18,7 @@
  *     does not answer at all given up on in seconds, not TCP's 75;
  *   - the profiler: every thread's stack (named from ssbu.syms beside the program), a sampling
  *     report, the hitch log.
- * Built with -DSHIMTEST_HOST and the loader and kernel (engine/core/host.c, kernel.c, hle_hooks.c, linux/upnp.c),
+ * Built with -DSHIMTEST_HOST and the loader and kernel (engine/core/host.c, diag/crash.c, kernel.c, hle_hooks.c, linux/upnp.c),
  * it also starts a made-up game in a child process the way the game starts (guest window,
  * modules mapped at guest addresses, kernel areas, the guest main thread), checks its memory
  * and system calls, and lets it crash on purpose: the crash report must name the guest
@@ -31,7 +31,7 @@
  *      engine/platform/macos/platform.c engine/diag/macos/profile.c"
  *   mkdir -p build-mac/shimtest
  *   clang $F -Dmain=rt_host_main -c engine/core/host.c -o build-mac/shimtest/host.o
- *   clang $F -DSHIMTEST_HOST tools/mac/shimtest.c build-mac/shimtest/host.o engine/kernel/kernel.c engine/mods/hle_hooks.c \
+ *   clang $F -DSHIMTEST_HOST tools/mac/shimtest.c build-mac/shimtest/host.o engine/diag/crash.c engine/kernel/kernel.c engine/mods/hle_hooks.c \
  *       engine/net/posix/upnp.c $S -o build-mac/shimtest/shimtest
  *   nm -n --defined-only build-mac/shimtest/shimtest > build-mac/shimtest/ssbu.syms   (the profiler's names)
  *   (cd build-mac/shimtest && ./shimtest)
@@ -65,7 +65,7 @@
 
 extern char **environ;
 
-/* host.c's crash blame asks hle_skyline.c (not linked here) whether a plugin was built for 13.0.4: never, in this test */
+/* crash.c's crash blame asks hle_skyline.c (not linked here) whether a plugin was built for 13.0.4: never, in this test */
 int skyline_plugin_built_for_1304(const char *name, size_t n) { (void)name; (void)n; return 0; }
 
 /* (engine/platform/macos: not in windows.h, the shim's own) */
@@ -1041,7 +1041,7 @@ static void test_clock_and_more(void) {
     CHECK(!strcmp(rt_unix_path("a\\b\\c", p, sizeof p), "a/b/c"), "rt_unix_path");
 }
 
-/* ---- a fault: what host.c's handler reads from it ----------------------------------------- */
+/* ---- a fault: what crash.c's handler reads from it ----------------------------------------- */
 static u8 *ro_page;
 __attribute__((noinline)) static void fault_inner(volatile u8 *p, int write) {
     if (write) *p = 1;
@@ -1419,7 +1419,7 @@ static void g_start(Cpu *c) {   /* nn::init::Start, standing in for the game */
             "svcGetInfo 11: the clock's");
     c->x[0] = ALIAS_BASE + 0x100000; c->x[1] = 0x20000;
     rt_svc(c, 0x2C);
-    st32(ALIAS_BASE + 0x105000, 1);   /* (a write the write watch takes, in host.c's handler) */
+    st32(ALIAS_BASE + 0x105000, 1);   /* (a write the write watch takes, in crash.c's handler) */
     void *pages[16];
     ULONG_PTR n = 16;
     ULONG gran;

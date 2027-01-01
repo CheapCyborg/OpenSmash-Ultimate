@@ -4184,7 +4184,7 @@ static void resident_snapshot(Resident *r) {
  * memory under a resident region (svc UnmapPhysicalMemory). The renderer hears of that and drops
  * the region (gfx_guest_unmapped), but only if the memory held an nvmap allocation when it went. */
 #ifdef _WIN32
-extern __declspec(thread) int rt_probing;   /* host.c: the crash handler leaves a fault to us */
+extern __declspec(thread) int rt_probing;   /* diag/crash.c: the crash handler leaves a fault to us */
 static __declspec(noinline) void copy_guest(void *dst, const void *src, u32 n) { memcpy(dst, src, n); }
 static int read_guarded(void *dst, u64 g, u32 n) {
     volatile int ok = 1;
@@ -5614,9 +5614,9 @@ static void set_samplers(int stage, u32 count, ID3D11SamplerState *const *v) {
 /* SSBU_DEBUG_CAMERA_HUNT (research): a 3D draw's vertex constant buffers searched for a
  * camera matrix: rows (or columns) for x and y whose first three entries' lengths differ by 16:9,
  * true of a projection however the view turns it. Each new one is logged with its guest address,
- * which host.c's hunt then watches for the game code writing it. */
+ * which diag/crash.c's hunt then watches for the game code writing it. */
 static int cam_hunt_draw;
-void camera_hunt_watch(u64 guest);   /* (host.c) */
+void camera_hunt_watch(u64 guest);   /* (diag/crash.c) */
 static void cam_hunt_cb(const Shader *s, u32 b, u64 va, u32 size) {
     static float m[1024];
     static u64 seen[128];

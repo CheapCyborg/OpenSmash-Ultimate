@@ -1,4 +1,4 @@
-/* (crash reports, engine/core/host.c crash_blame: SSBU_CRASH_BLAME, default on, 0 = off as before) Whether a guest module is
+/* (crash reports, engine/diag/crash.c crash_blame: SSBU_CRASH_BLAME, default on, 0 = off as before) Whether a guest module is
  * one the game does not have: a Skyline plugin, a mod's or one of the standard ones (ARCropolis, Smashline...). The
  * game's own modules are main, sdk, subsdk<n> and rtld, and its NROs, which are all lua2cpp_<name> (seen in 13.0.5's
  * romfs, nro/release). `name` is n characters, not ended. A header so that tests/test_crash_blame.py can run it. */
@@ -12,7 +12,7 @@ static inline int plugin_module(const char *name, size_t n) {
     return 1;
 }
 
-/* Known crashes (host.c crash_blame, SSBU_CRASH_BLAME_KNOWN: default on, 0 = off as before): a crash whose faulting frames
+/* Known crashes (crash.c crash_blame, SSBU_CRASH_BLAME_KNOWN: default on, 0 = off as before): a crash whose faulting frames
  * are all the game's (so no plugin is named above) but that field reports show only with one plugin loaded. The report's
  * first line then ends " - with plugin <module> (a known crash with it loaded: <frame>)", which the launcher reads
  * (OpenSmash.Core CrashBlame.cs) as it reads " - in plugin" and suggests turning off the mod behind it.

@@ -370,7 +370,7 @@ static u32 parked_now(void *self) {
 }
 
 #ifndef __APPLE__
-/* for host.c's crash report (crash_state): a load under way, the last one's save */
+/* for diag/crash.c's crash report (crash_state): a load under way, the last one's save */
 static volatile int load_on;
 static long long load_seq;
 static void crash_state(char *b, size_t n, const void *kthread);
@@ -3276,7 +3276,7 @@ void rb_state_map_fight(int on) {
     rb_look_end();
 #endif
 #if !defined(_WIN32) && !defined(__APPLE__)
-    /* (Linux: the faults reach sm_fault through host.c's signal handler, rt_veh_fault. Never with the write watch that
+    /* (Linux: the faults reach sm_fault through diag/crash.c's signal handler, rt_veh_fault. Never with the write watch that
      * protects pages itself: a page opened here would be written without that watch seeing it) */
     if (sm_want < 0) { const char *e = setting(SSBU_RB_SM); sm_want = !(e && *e == '0') && !strncmp(rt_ww_mode(), "kernel", 6); }
 #else
@@ -4724,7 +4724,7 @@ void rb_load(Cpu *c, u64 frame) {
 }
 
 #ifndef __APPLE__
-/* host.c's crash report: how the rollback stood, and this thread in it. Numbers only, read as they are: no lock. */
+/* diag/crash.c's crash report: how the rollback stood, and this thread in it. Numbers only, read as they are: no lock. */
 static void crash_state(char *b, size_t n, const void *kthread) {
     int k = snprintf(b, n, "rollback: %lld saves and %lld loads done, the last load of save %lld, begun %.1f ms ago; hold %ld %s%s; ", saves, loads,
                      load_seq, load_seq ? now_ms() - load_t0 : 0.0, (long)hold_no, rb_hold ? "under way" : "over", load_on ? ", a load under way" : "");

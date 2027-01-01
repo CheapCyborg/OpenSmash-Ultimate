@@ -1,4 +1,4 @@
-"""The walk of a stopped thread's stack (engine/core/host.c unwind: the [status] lines every 30 s): a thread stopped between a function's last pops
+"""The walk of a stopped thread's stack (engine/diag/crash.c unwind: the [status] lines every 30 s): a thread stopped between a function's last pops
 and its ret, with a vzeroupper there, makes Windows read past the stack's top. The walk ends there with the frames it has. unwind()'s own code."""
 from pathlib import Path
 import os
@@ -28,7 +28,7 @@ __asm__(".text\n.globl big\n.globl big_pop\n.seh_proc big\nbig:\n"
         "add rsp, 0x1098\n"
         "big_pop:\npop r15\nvzeroupper\nret\n.seh_endproc\n");
 
-/* (host.c on_fault: a fault outside a guard is the game's end) */
+/* (crash.c on_fault: a fault outside a guard is the game's end) */
 static LONG WINAPI on_fault(EXCEPTION_POINTERS *e) {
     if (rt_probing || e->ExceptionRecord->ExceptionCode != EXCEPTION_ACCESS_VIOLATION) return EXCEPTION_CONTINUE_SEARCH;
     printf("crash: reading %#llx\n", (unsigned long long)e->ExceptionRecord->ExceptionInformation[1]);
@@ -101,7 +101,7 @@ int main(void) {
 @unittest.skipUnless(os.name == "nt" and os.path.exists(cc.CLANG), "Windows' own stack walk")
 class StatusWalkTests(unittest.TestCase):
     def test_walk(self):
-        source = (ROOT / "engine" / "core/host.c").read_text(encoding="utf-8")
+        source = (ROOT / "engine" / "diag/crash.c").read_text(encoding="utf-8")
         at = source.index("static int unwind(CONTEXT ctx")
         walk = source[at:source.index("\n}\n", at) + 3]
         with tempfile.TemporaryDirectory() as d:

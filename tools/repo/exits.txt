@@ -5,10 +5,10 @@ core/exit.c: ExitProcess                    # the one end
 platform/posix/win32.c: _exit               # what ExitProcess is on Linux and macOS
 
 # A crash: the memory, the heap and the locks may be broken, so the report is written and nothing else runs
-core/host.c: ExitProcess                    # Windows: the crash report is written
-core/host.c: TerminateProcess               # Windows: a second crash, and the first one's report has not come to an end in 90 s
-core/host.c: _exit x2                       # Linux, macOS: the crash report is written; a crash inside it
-core/host.c: __fastfail                     # a C function was given a broken argument: Windows' own end for that, with its event
+diag/crash.c: ExitProcess                   # Windows: the crash report is written
+diag/crash.c: TerminateProcess              # Windows: a second crash, and the first one's report has not come to an end in 90 s
+diag/crash.c: _exit x2                      # Linux, macOS: the crash report is written; a crash inside it
+diag/crash.c: __fastfail                    # a C function was given a broken argument: Windows' own end for that, with its event
 platform/posix/win32.c: abort x2            # Linux: a fiber came back from its last function; a processor the layer has no context switch for
 cpu/macos/fiber.c: abort                    # macOS: a fiber came back from its last function
 

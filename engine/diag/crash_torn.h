@@ -1,4 +1,4 @@
-/* A fault while a crash is being reported (Linux, host.c's on_fault): most often the walk of a stack that is itself what
+/* A fault while a crash is being reported (Linux, crash.c's on_fault): most often the walk of a stack that is itself what
  * the crash ruined. The report then ended empty and the game without a word. What is said here instead: the first fault's
  * signal, place and address as they came, its stack's words, and which program or library lies where, so that the places
  * can be named afterwards. Nothing here follows a pointer of the ruined stack (the kernel copies it, or says no), and

@@ -1,4 +1,4 @@
-/* A crash report's last part (Linux, host.c's on_fault, after the backtraces): the processor's registers, the guest's as
+/* A crash report's last part (Linux, crash.c's on_fault, after the backtraces): the processor's registers, the guest's as
  * its code last wrote them down (before its last call or system call: inside a function the newer values are in the
  * processor's), and the memory they point to: the guest's stack from sp (0x80 bytes) and 32 bytes at each of x19 to x28,
  * a function's own values. The kernel copies that memory (process_vm_readv) or says no: a bad pointer is no second fault.

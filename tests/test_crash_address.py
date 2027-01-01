@@ -1,4 +1,4 @@
-"""engine/diag/crash_address.h: a crash at an address no loaded module holds (host.c crash_report, SSBU_CRASH_UNLOADED).
+"""engine/diag/crash_address.h: a crash at an address no loaded module holds (crash.c crash_report, SSBU_CRASH_UNLOADED).
 A made-up DLL is loaded, a function's address in it taken, the DLL unloaded: crash_unknown_address must say what the
 memory there is now and name the DLL among the unloaded modules, marked as the one the pc and a stack word are in;
 with only an address touched, no whole list, just the unloaded module that held it."""

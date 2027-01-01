@@ -106,7 +106,7 @@ static RUNTIME_FUNCTION *function_entry(int m, U64 rip) {
 /* Walk a suspended thread's stack from its context. A function without unwind data is a leaf,
  * its return address on top of the stack; outside every module, the walk stops. A stack word
  * that cannot be read ends the walk (rt_probing tells the crash handler it is expected). */
-extern __declspec(thread) int rt_probing;   /* host.c */
+extern __declspec(thread) int rt_probing;   /* diag/crash.c */
 static U32 walk(CONTEXT *ctx, U64 *pc) {
     volatile U32 d = 0;
     pc[d++] = ctx->Rip;

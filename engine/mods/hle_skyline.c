@@ -121,7 +121,7 @@ static size_t plugin_of(u64 at, char *buf, size_t size) {
     if (!plus || d != buf || !plugin_module(d, (size_t)(plus - d))) return 0;
     return (size_t)(plus - d);
 }
-/* (host.c crash_blame) 1: plugin `name` (n characters) had a function hook at a 13.0.4 address */
+/* (diag/crash.c crash_blame) 1: plugin `name` (n characters) had a function hook at a 13.0.4 address */
 int skyline_plugin_built_for_1304(const char *name, size_t n) {
     if (!plugin_version_warn()) return 0;
     AcquireSRWLockShared(&plugin_versions_lock);

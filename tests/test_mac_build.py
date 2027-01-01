@@ -798,7 +798,7 @@ class TestProgramTests(unittest.TestCase):
                     'engine/platform/macos/platform.c', 'engine/diag/macos/profile.c']
             host, exe = os.path.join(tmp, 'host.o'), os.path.join(tmp, 'shimtest')
             self.build(*f, '-Dmain=rt_host_main', '-c', 'engine/core/host.c', '-o', host)
-            self.build(*f, '-DSHIMTEST_HOST', 'tools/mac/shimtest.c', host, 'engine/kernel/kernel.c', 'engine/mods/hle_hooks.c', 'engine/core/hle_build_commit.c', 'engine/core/events.c', 'engine/core/play_state.c',
+            self.build(*f, '-DSHIMTEST_HOST', 'tools/mac/shimtest.c', host, 'engine/diag/crash.c', 'engine/kernel/kernel.c', 'engine/mods/hle_hooks.c', 'engine/core/hle_build_commit.c', 'engine/core/events.c', 'engine/core/play_state.c',
                        'engine/gfx/common/gpu_h264.c', 'engine/net/posix/upnp.c', *shim, '-o', exe)
             with open(os.path.join(tmp, 'ssbu.syms'), 'w') as syms:   # (the profiler's names)
                 subprocess.run(['nm', '-n', '--defined-only', exe], stdout=syms, check=True)

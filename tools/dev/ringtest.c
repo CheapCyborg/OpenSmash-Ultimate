@@ -85,7 +85,7 @@ static int failures, checks;
 int rt_ww_fault(void *address);   /* (win32.c, macos/memory.c) */
 static void on_fault(int sig, siginfo_t *si, void *uc) {
     (void)uc;
-    if (rt_ww_fault(si->si_addr)) return;   /* (a write the write watch takes, as host.c's handler has it) */
+    if (rt_ww_fault(si->si_addr)) return;   /* (a write the write watch takes, as crash.c's handler has it) */
     signal(sig, SIG_DFL);                    /* (anything else: the crash it is) */
 }
 #endif

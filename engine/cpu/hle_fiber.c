@@ -517,7 +517,7 @@ static __declspec(noinline) void arrived(void) {
 }
 
 #ifndef __APPLE__
-/* (a crash report, host.c) the guest registers of the fiber this thread is on; NULL: on none */
+/* (a crash report, diag/crash.c) the guest registers of the fiber this thread is on; NULL: on none */
 Cpu *rt_fiber_cpu(void) {
     Fib *f = IsThreadAFiber() ? GetFiberData() : NULL;
     return f ? f->cpu : NULL;

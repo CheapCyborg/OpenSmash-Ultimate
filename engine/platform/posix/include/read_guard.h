@@ -1,5 +1,5 @@
 /* A read of guest memory that may be gone (Linux; Windows has __try there): a plain copy, and only where it faults does
- * the fault handler (host.c's on_fault) jump out of it. process_vm_readv, a system call for each read, took the Vulkan
+ * the fault handler (diag/crash.c's on_fault) jump out of it. process_vm_readv, a system call for each read, took the Vulkan
  * back end's thread from about half a core to a whole one. */
 #pragma once
 #include <stdint.h>

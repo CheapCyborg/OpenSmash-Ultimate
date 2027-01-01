@@ -1,4 +1,4 @@
-"""A crash on a thread whose stack cannot be walked still gives a whole report (engine/core/host.c crash_report): the guest frames, the other
+"""A crash on a thread whose stack cannot be walked still gives a whole report (engine/diag/crash.c crash_report): the guest frames, the other
 threads and the minidump. host.c's own report, walk, fault handler and minidump helper; what the game would add is a line each."""
 from pathlib import Path
 import os
@@ -27,7 +27,7 @@ static void nap(DWORD ms) { if (ms != 90000) SleepEx(ms, FALSE); }   /* (on_faul
 #define H2G(p) ((u64)(uintptr_t)(p))
 typedef struct Cpu { void *thread; } Cpu;
 static __declspec(thread) Cpu *rt_thread_cpu; static Cpu *rt_fiber_cpu(void) { return NULL; }
-static const char *phase = "the test"; static int rt_trace; static char rt_romfs_warning[8];
+static const char *rt_phase = "the test"; static int rt_trace; static char rt_romfs_warning[8];
 static void (*rt_crash_module_hook)(const char *);
 
 /* functions with a frame of 0x1098 bytes that read address 0x123450: on the stack given, and on the thread's own */
@@ -38,7 +38,7 @@ __asm__(".text\n.globl broken\n.globl sound\n.globl game_code\n.globl game_end\n
         ".seh_proc sound\nsound:\nsub rsp, 0x98\n.seh_stackalloc 0x98\n.seh_endprologue\n"
         "mov eax, 0x123450\nmov rax, qword ptr [rax]\nadd rsp, 0x98\nret\n.seh_endproc\ngame_end:\n");
 
-static u64 guest_of_frame(u64 pc, int exact) { (void)exact; return pc >= (u64)game_code && pc < (u64)game_end ? 0x1000 : 0; }
+static u64 rt_guest_of_frame(u64 pc, int exact) { (void)exact; return pc >= (u64)game_code && pc < (u64)game_end ? 0x1000 : 0; }
 static const char *rt_describe(u64 a, char *b, size_t n) { snprintf(b, n, "main+%#llx", a); return b; }
 static void crash_blame(void **f, int n, int from_pc, int near_null) {}
 int kernel_fault_report(void (*line)(const char *), u64 g) { return 0; }
@@ -66,7 +66,7 @@ int main(int argc, char **argv) {
 @unittest.skipUnless(os.name == "nt" and os.path.exists(cc.CLANG), "Windows' crash report")
 class BrokenStackTests(unittest.TestCase):
     def test_report(self):
-        source = (ROOT / "engine" / "core/host.c").read_text(encoding="utf-8")
+        source = (ROOT / "engine" / "diag/crash.c").read_text(encoding="utf-8")
 
         def part(first, last):
             at = source.index(first)

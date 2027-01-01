@@ -20,7 +20,7 @@ HARNESS = r'''
 #define _CRT_SECURE_NO_WARNINGS
 #include "net/nex/net_nex_match.c"
 #include <stdio.h>
-_Noreturn void rt_fatal(const char *fmt, ...) { fprintf(stderr, "%s\n", fmt); exit(3); }   /* (core/host.c, not linked here) */
+_Noreturn void rt_fatal(const char *fmt, ...) { fprintf(stderr, "%s\n", fmt); exit(3); }   /* (diag/crash.c, not linked here) */
 static NexSession arena;
 static int count(void *ctx) { (void)ctx; return 1; }
 static NexSession *at(void *ctx, int i) { (void)ctx; (void)i; return &arena; }

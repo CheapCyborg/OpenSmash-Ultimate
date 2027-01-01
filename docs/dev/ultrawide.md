@@ -124,7 +124,7 @@ The words used here (picture shape, wide / zoomed / hybrid view, stage range, ..
   inside an online fight: `display_take_window_size`); `rt_monitor_shape` gives `auto` the monitor's shape.
 - `engine/rollback/hle_rb_core.c`: `net_match_on()`, whether an online match is set up or under way (ADR 0002).
 - `engine/core/play_state.h`: `game_first_fighter_frame`, so the camera trace's lines join the fight hash log's.
-- `engine/core/host.c` (Windows and Linux; the camera hunt, `SSBU_DEBUG_CAMERA_HUNT`, Windows only):
+- `engine/core/host.c` (Windows and Linux; the camera hunt, `SSBU_DEBUG_CAMERA_HUNT`, Windows only, is in `engine/diag/crash.c`):
   - `wide_camera` (each frame's end): the render camera's width `+0x164` (and `+0x16c`) set from the
     shape when wider than 16:9, written back to 16:9's once when 16:9 returns.
   - `pane_place` (nn::ui2d's Pane::CalculateGlobalMatrixSelf, `f_71000589a0`): in a fight's scene (the game's camera

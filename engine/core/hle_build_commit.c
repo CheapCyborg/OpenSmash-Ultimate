@@ -7,7 +7,7 @@
  * (tools/source_version.txt, which the updater writes), with a warning when the build is not the sources' one: an
  * update whose build was skipped or failed. Before, reports named the sources' commit only, which said nothing of
  * the program that ran (two PCs ran a build of 17/11 and reported v0.5.4's commit). The crash reports end with it too
- * (engine/core/host.c report_close), and the launcher sends it with a report (OpenSmash.Core/BuildCommit.cs).
+ * (engine/diag/crash.c report_close), and the launcher sends it with a report (OpenSmash.Core/BuildCommit.cs).
  * SSBU_BUILD_COMMIT_CHECK=0: nothing said, as before. */
 #include <stdint.h>
 #include <stdio.h>
@@ -35,7 +35,7 @@ static void copy_mark(volatile const char *mark, char out[41]) {
     if (!is_commit(out)) out[0] = 0;
 }
 
-/* The program's commit (40 hex digits), or NULL when the build did not write it: a report's last lines (host.c) */
+/* The program's commit (40 hex digits), or NULL when the build did not write it: a report's last lines (diag/crash.c) */
 const char *rt_build_commit(void) {
     static char commit[41];
     copy_mark(rt_build_commit_mark, commit);

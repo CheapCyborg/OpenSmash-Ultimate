@@ -89,7 +89,7 @@ static volatile int probing;
 
 static void on_fault(int sig, siginfo_t *si, void *uc) {
     (void)uc;
-    if (rt_ww_fault(si->si_addr)) return;   /* (a write the write watch takes, as host.c's handler has it) */
+    if (rt_ww_fault(si->si_addr)) return;   /* (a write the write watch takes, as crash.c's handler has it) */
     if (probing) siglongjmp(probe_out, 1);
     signal(sig, SIG_DFL);                    /* (anything else: the crash it is) */
 }

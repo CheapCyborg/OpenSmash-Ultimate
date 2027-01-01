@@ -1,4 +1,4 @@
-"""engine/diag/crash_blame.h: which guest modules a crash report's first line may name as a plugin (host.c crash_blame,
+"""engine/diag/crash_blame.h: which guest modules a crash report's first line may name as a plugin (crash.c crash_blame,
 SSBU_CRASH_BLAME): any but the game's own (main, sdk, subsdk<n>, rtld, lua2cpp_<name>), and never an address; and the
 known crashes (known_crash, SSBU_CRASH_BLAME_KNOWN): the CSK Collection's null read in the game's code, named only with
 the plugin (or a copy of it) loaded, a read below 0x1000, and its frames among the innermost five."""

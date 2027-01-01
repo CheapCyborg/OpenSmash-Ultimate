@@ -1317,7 +1317,7 @@ static class Program
         }
         finally { try { Directory.Delete(rroot, true); } catch { } }
 
-        // ---- a crash in a plugin (CrashBlame.cs): the report's first line (engine/core/host.c crash_blame), the mod it came from
+        // ---- a crash in a plugin (CrashBlame.cs): the report's first line (engine/diag/crash.c crash_blame), the mod it came from
         string broot = Path.Combine(Path.GetTempPath(), "os-core-blame-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.Combine(broot, "dump", "skyline"));
         try

@@ -193,7 +193,7 @@ int rt_frame_walk(uint64_t pc, uint64_t lr, uint64_t fp, void **frames, int max)
  * nothing between that allocates or locks, which the stopped thread might hold. pc and lr: its
  * registers (when not NULL). 0 frames if it could not be stopped (it ended). One thread at a
  * time stops another, in the whole process: two stopping each other at once would both stay
- * stopped (host.c's thread dumps and the profiler both come here). */
+ * stopped (diag/crash.c's thread dumps and the profiler both come here). */
 static pthread_mutex_t stop_lock = PTHREAD_MUTEX_INITIALIZER;
 
 int rt_thread_frames(unsigned port, void **frames, int max, uint64_t *pc, uint64_t *lr) {

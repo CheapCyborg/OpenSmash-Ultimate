@@ -1,4 +1,4 @@
-"""engine/mods/plugin_version.h (hle_skyline.c, host.c crash_blame; SSBU_PLUGIN_VERSION_WARN): a plugin one of whose
+"""engine/mods/plugin_version.h (hle_skyline.c, crash.c crash_blame; SSBU_PLUGIN_VERSION_WARN): a plugin one of whose
 function hooks was at a 13.0.4 address is known as built for 13.0.4, said once, and named so in crash reports.
 Made-up plugin names, no game files."""
 from pathlib import Path
@@ -52,12 +52,12 @@ class PluginVersion(unittest.TestCase):
 
     def test_wiring(self):
         sky = (ROOT / 'engine' / 'mods/hle_skyline.c').read_text(encoding='utf-8')
-        host = (ROOT / 'engine' / 'core/host.c').read_text(encoding='utf-8')
+        crash = (ROOT / 'engine' / 'diag/crash.c').read_text(encoding='utf-8')
         self.assertIn('setting_on(SSBU_PLUGIN_VERSION_WARN)', sky)
         self.assertIn("on = setting_on(SSBU_PLUGIN_VERSION_WARN)", sky)
         hook = sky[sky.index('HLE(A64HookFunction) {'):]
         self.assertLess(hook.index('if (target != asked && plugin_version_warn())'), hook.index('\n}\n'))
-        self.assertIn('if (skyline_plugin_built_for_1304(d, (size_t)(plus - d))) out(", built for game 13.0.4");', host)
+        self.assertIn('if (skyline_plugin_built_for_1304(d, (size_t)(plus - d))) out(", built for game 13.0.4");', crash)
 
 
 if __name__ == '__main__':

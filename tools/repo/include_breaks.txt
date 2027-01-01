@@ -52,10 +52,6 @@ sdk/hle_fs.c -> mods/mod_refresh.h
 services/ipc_vi.c -> input/input_seq.h
 
 [diag: crash and profiler hooks called from below (phase C: diag/)]
-core/host.c -> diag/crash_address.h
-core/host.c -> diag/crash_blame.h
-core/host.c -> diag/crash_guest.h
-core/host.c -> diag/crash_torn.h
 diag/debug_watchdog.c -> kernel/freeze_schedule.h
 gfx/d3d11/gpu_d3d11.c -> diag/debug_profile.h
 gfx/metal/gpu_metal.h -> diag/debug_profile.h
