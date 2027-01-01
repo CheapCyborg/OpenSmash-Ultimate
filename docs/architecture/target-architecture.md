@@ -430,6 +430,9 @@ answer for everything, "until the process ends", which is why leaving a match in
 | **Online session** | connected to a lobby | left or lost | lobby connection, ticket in use, relay, region | Yes |
 | **Mode** | a mode is entered from the menus | back to the menus | the mode's rules, locks, queue, screens | Yes |
 | **Match** | the peers agree to start | verdict, abort, or a peer leaves | rollback session, inputs, checksums, statistics, result | Yes |
+| **Fight** (proposed with C5's first part) | the fight's first frame | its report is written | what it counted, its hashes, the pads of its frames | Yes |
+
+A match has one fight, or two when a sudden death follows a tie. Its frames are numbered anew, so what belongs to frames lives for the fight.
 
 Player and online session sit beside the guest runtime, not inside it: a sign-in outlives a lost connection, and a
 player can play with neither. A mode sits in the guest runtime; a match sits in a mode, and in an online session when
@@ -1103,6 +1106,31 @@ Phase C is five parts, each approved on its own:
 
 C5 needs C2: a match's end is an event. It is likely the largest part: `rollback/` alone has about 600 variables that live until the program ends,
 `net/` and `game/` about 250 more, and one that is missed is a desync in the next match.
+
+#### C5's work on `rollback/`, in parts (2027-01-01)
+
+Counted from the sources by a script that reads text, so roughly: 1,080 variables outside functions and 240 inside them. 110 of the latter are switches, read once, and stay.
+The table has the rest, but for some 50 of the safe point and its hooks. Each part is approved, built and compared on its own.
+
+| Part | Variables | Lives for |
+|---|---|---|
+| **1. What a fight counted**, for its report and the lines once a second | 150: 73 of them done, the rest are settings or belong to what parts 2 to 6 move | a fight |
+| **2. What the two games found of each other**: hashes, resync, what a desync's report is made of | 65 | a fight; the totals its match reports, a match |
+| **3. The fight as it is played**: pads, pace, the last catch-up | 50 | a fight, some a frame |
+| **4. Before and after**: the wait for GO!, sudden death, a player gone, the results | 55 | a match |
+| **5. The match agreed on**: handshake, rules, panels, arena, the watcher | 120 | a match, some the online session |
+| **6. The states and the copy of memory** | 450 | the program (buffers, threads, locks); the rest a fight, or one save or load |
+| Last, or left alone: the link, run-ahead, test tools, films | 270 | |
+
+Part 1 as built:
+
+- **`FightCounts` in `hle_rb_core.c`:** 69 counts in one structure. Nothing that decides how a fight goes on reads it, so a mistake in it is a wrong line in the log, not a desync. Its fields keep the variables' names,
+  so that a change from upstream still finds them.
+- **Two events,** `EV_FIGHT_START` and `EV_FIGHT_OVER`, raised by the rollback core's safe point; the second comes after the fight's report. The events of a match did not fit: `EV_MATCH_START`
+  is not raised for a sudden death, and `EV_MATCH_END` is raised for online matches alone, before the report.
+- **No `core/lifetime.h`.** One structure and two subscribers need none. Part 4 or 5, with a lifetime inside another, will show whether it is wanted.
+- **Found by it:** the pad reads "in this fight", the saves held up by a thread, and the rollbacks from the wait for the display were never cleared: each line said the sum since the program's start.
+- **Kept out on purpose:** `net_desyncs` and `net_resyncs`. The match's report reads them, which after an expected sudden death that does not come is written long after the fight's end. Part 2.
 
 ### Played tests, before the rest of C5 (accepted 2027-01-01; T1 to T3 built, [how to use it](../dev/played-tests.md))
 

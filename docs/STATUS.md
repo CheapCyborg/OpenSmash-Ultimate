@@ -13,7 +13,7 @@ Where the project stands. This file says what is true now; history is in git, fi
 **Phases A (build), A2 (shaders), B1 (engine source organisation) and C1 (start and stop of the engine) are finished. The owner played C1 and accepted
 it on 2026-12-31. C2 (events) and C3 (settings) are built and checked; the owner and a friend played four games on them over the internet (2026-12-31).** Phase C has five parts, in section 21 of the
 architecture. **C4 (log and diagnostics) is built and checked**, both halves. **C5 (lifetimes) has begun:** the repetition it is
-measured by is two played tests, and the three leaks it showed are closed. A2 has not been run on other cards yet.
+measured by is two played tests, the three leaks it showed are closed, and the first of six parts of `rollback/` has its lifetime. A2 has not been run on other cards yet.
 
 **A test build for a friend can be made** (`tools/release/make_test_build.py`, [`dev/building.md`](dev/building.md)): a zip that is closed to the official
 servers and touches no other install. The first is the pre-release `next-test-1` on the fork: the owner built it from nothing in the app and
@@ -24,8 +24,11 @@ the log's last 200 lines. No message's words changed. `tools/repo/log.py`, run b
 
 C5, so far: 20 matches are played in one process, with rollback off and on, and handles and memory are read at the same place of each. Three things were left behind by every match and no
 longer are: the host's handles of four ended guest threads (`engine/kernel/kernel.c`), 2.5 MB of the GPU's page table (`engine/sdk/hle_nv.c`), and with rollback 2 MB of copies of stacks that
-are gone (`engine/rollback/hle_rb_state.c`). The loop mode ends a match as an online one does now. No state has been given a lifetime yet, and there is no
-`core/lifetime.h`. What was measured, and how: [`research/2027-01-01-what-a-match-leaves-behind.md`](research/2027-01-01-what-a-match-leaves-behind.md).
+are gone (`engine/rollback/hle_rb_state.c`). The loop mode ends a match as an online one does now. What was measured, and how: [`research/2027-01-01-what-a-match-leaves-behind.md`](research/2027-01-01-what-a-match-leaves-behind.md).
+
+**C5, `rollback/`, part 1 of 6 is built:** what a fight counted for its report is one structure (`FightCounts`, `engine/rollback/hle_rb_core.c`), at zero as a fight begins and again after it, by two new
+events, `EV_FIGHT_START` and `EV_FIGHT_OVER`. Three lines of the report had told the sum of all fights since the start and tell this fight's now. The six parts, their order and why there is no `core/lifetime.h` yet: "C5's work on
+`rollback/`" in the architecture. New there, and for the owner to accept: a fight is a lifetime of its own inside a match, as a sudden death is a second one.
 
 **Tests that play the game** (ADR [0019](adr/0019-a-test-starts-in-the-fight.md), parts T1 to T3 built): `dev play-test` plays the files of `tests/play/`, which are of a kind each: `menus/` and `whole/` skip nothing, `fights/` go
 straight from the start-up into the match they set (`engine/game/fight_test/hle_shortcut.c`), and one test in `whole/` holds that shortcut to a match picked by hand. C5's 20 matches, rollback off and on, are two of them. A run that stuck says "did not get there", not "failed". The presses follow the screen's name, and there is one copy of them. [How to use it](dev/played-tests.md).
@@ -180,6 +183,17 @@ Phase C5, what each match left behind, on the same PC, 2027-01-01:
   nine related ones, and 124 of 128 sources compile, as before.
 - `dev bench match`, one run, before the rollback changes: no late frame, p99 17.1 ms, memory 3,963 MB (+6 % against `be4b0a2d`, as before this change).
 
+Phase C5, part 1 of `rollback/` (what a fight counted), on the same PC, 2027-01-01:
+
+- The move alone was compared by script: with the structure's name taken off, every line but the declarations is the old one. The game id is unchanged.
+- `fights/twenty-matches-rollback`: passed in 413 s. All 20 fights are the same line by line as in the run before the change, 20 of 20 rolled back, none refused. Handles 709 at match 2, 702 at match 20; memory 4,749 MB at
+  match 5, 4,766 at match 20.
+- Three matches with the report asked for in each, the last commit's engine and this one: pad reads of player 1 a frame 1.10, 2.56, 4.02 before and 1.10 each time now; rollbacks (290) and frames run again (590) the same.
+- The benchmark fight is the same byte for byte (1,634 lines), no frame late, p99 17.0 ms and 4,154 MB with both engines. `dev bench compare` against `be4b0a2d`: all the same but the memory, +11 %, for the last commit's engine too.
+- The rollback benchmark, one run each: rollback frame 3.67 and 3.76 ms (median), p99 5.10 and 4.97 ms, 193 rollbacks each.
+- 118 test files that read the changed folders: 111 pass, 7 skip themselves; `test_rb_page_hash.py` passes. `test_rb_fight_counts.py` (new) was seen to fail with the change broken four ways. Linux, in a container: the
+  three changed sources compile, and seven related test files pass.
+
 What `dev` shows while it runs ([`dev/building.md`](dev/building.md)), on the same PC, 2026-12-31:
 
 - In a terminal: `dev run` with the real game (hidden, Vulkan), `dev log` beside it, `--console`, `dev test`, `dev bench startup`, and `dev app` with lines added to its log by hand. No line was lost.
@@ -215,6 +229,7 @@ Setup's page after that build, on the same PC, 2026-12-31: it stood at "100 / 10
 
 - **Played tests:** Linux and macOS (the runner and the shortcut are for Windows), the shortcut with other rules than a new save's or more than two players, the benchmark on the engine with the shortcut in it (off, it hooks nothing), a run with `--hidden`, and of the tools that take the shared presses now all but `dev bench`: only loaded, not run. What has no test: `dev play-test --gaps`.
 - **C5:** online matches one after the other (the loop mode does most of what they do at their end, not all), a session of hours, and other cards. macOS was not compiled.
+  Part 1 of `rollback/`: no online match and no sudden death was played on it, so the report of a real one, and the two events around a sudden death, were only read in the code. `tests/core`, `tests/desktop`, `test_installer.py` and the rest of the suite were not run.
 - **C4:** macOS was converted by script and compared, not compiled, the crash handler's move included; its own test build (`tests/test_mac_build.py`) names the new file. No crash was made on Linux after the move. A report of a real crash in the middle of a match, and the rollback's report since it takes its lines from the log, were
   not seen; the crash on purpose was at the start. No match between two games was played on it.
 - **C3:** only the benchmark match was played; the game's own menu was tried by tests alone. The carry-over was not tried on a copy of a
@@ -269,6 +284,6 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
 
 ## Next action
 
-C5 goes on, when the owner says so. The state of `rollback/` gets its lifetimes, a part at a time, the
-benchmark fight compared after each. B2 to B5 are independent of one another, but B4 needs B3. Still open
+Part 2 of `rollback/`, what the two games found of each other (hashes, resync, a desync's report), when the owner says so. Part 1 is committed, as a move and then its logic, and not pushed. The benchmark
+fight and the 20 matches are compared after each. B2 to B5 are independent of one another, but B4 needs B3. Still open
 from A2: runs on an AMD card, a two-card laptop and a Steam Deck.

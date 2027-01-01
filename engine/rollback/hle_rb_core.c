@@ -260,10 +260,12 @@ static struct {
     double last_t, gap_lo, gap_hi, gap_sum; long long ngap;
     long long win;
     int idle;                           /* this fight: no savestate work (run-ahead off, no rollback or test mode) */
+    int over;                           /* a fight ended at this safe point: EV_FIGHT_OVER once savestates has reported it */
 } S;
 
 /* What the fight under way counted, for its report and the lines once a second: read by whoever writes the log, and by nothing that
- * decides how the fight goes on. A count that only gets said belongs here, whatever part of the file counts it. */
+ * decides how the fight goes on. A count that only gets said belongs here, whatever part of the file counts it: it then begins at
+ * zero with each fight and needs no line of its own for that. */
 typedef struct FightCounts {
     /* the pads as the game read them (on several threads) */
     volatile LONG64 pr_hist[2][5], pr_reads_p0;     /* #181: by [another thread than the safe point's][logic frame - the safe point's, -2..+2] */
@@ -303,7 +305,12 @@ typedef struct FightCounts {
     double rb_ff_get_ms; long long rb_ff_get_n;     /* fight_frame's calls into the game: the getters */
     double rb_rng_slow_ms; long long rb_rng_slow_n; /* the generators' address asked of Windows */
 } FightCounts;
-static FightCounts FC = {.net_rtt_min_s = 1e9};
+static FightCounts FC;
+static void counts_clear(void) { FC = (FightCounts){.net_rtt_min_s = 1e9}; }
+static void counts_begin(const void *none) { (void)none; counts_clear(); }   /* (the menus draw on some of them too) */
+static void counts_over(const void *none) { (void)none; counts_clear(); }
+ON_EVENT(EV_FIGHT_START, 10, counts_begin)
+ON_EVENT(EV_FIGHT_OVER, 10, counts_over)
 
 static int cmp_d(const void *a, const void *b) { double x = *(const double *)a, y = *(const double *)b; return (x > y) - (x < y); }
 
@@ -393,7 +400,7 @@ static void safe_point(Cpu *c, uintptr_t sp) {
             watch_fight_over();   /* (delayed spectating: the stream's end) */
             ms_fight_end();   /* (before the match's report: online_restore) */
             int hold = sd_hold_begin(c);   /* (a tie: the match goes on with a sudden death, the same match's next fight) */
-            summary(hold ? "fight over (a sudden death may follow)" : "fight over"); S.in_fight = 0; rb_pin(0); gc_skipf_summary();
+            summary(hold ? "fight over (a sudden death may follow)" : "fight over"); S.in_fight = 0; S.over = 1; rb_pin(0); gc_skipf_summary();
             { void perf_rb_fight(int desyncs); perf_rb_fight(net_mode == 2 ? (int)net_desyncs : 0); }   /* (debug_perf_session.c) */
             if (net_mode == 2) { perf_net_over(); ap_step(~0u, 1); if (gen_fight) gen_report(); gen_fight = 0; }
             auto_cost_fight_end();   /* (0.6.0 Auto delay v5: the fight's catch-ups -> this PC's rollback cost for the next Auto pick) */
@@ -431,6 +438,7 @@ static void safe_point(Cpu *c, uintptr_t sp) {
         tape_clear();
         S.in_fight = 1; S.fights++; S.frames = 0; S.thread = GetCurrentThreadId(); S.thread_changed = 0;
         S.sp_ref = sp; S.last_t = 0;
+        event_raise(EV_FIGHT_START, NULL);
         /* (run-ahead off in the settings menu and no rollback: this fight needs no savestates, so no state map, no wait
          * for the other threads at each frame - the cost a player saw after turning run-ahead off, until a restart) */
         S.idle = rb_idle();
@@ -2166,7 +2174,6 @@ static void net_report(void) {
             LOG_I(rb, "this game's player %d: %lld pad reads in this fight, %lld with input (the first at logic frame %u); "
                   "its pad is this PC's controller slot %u", net_local + 1, (long long)FC.own_reads, (long long)FC.own_live, FC.own_live ? FC.own_first : 0,
                   net_local >= 0 ? rb_slot_phys((u32)net_local) + 1 : 0);
-            FC.own_reads = FC.own_live = 0; FC.own_first = 0;
         }
         rbl_relay_report();   /* (R7, SSBU_RB_NET=relay: which way the messages went) */
     }
@@ -3557,18 +3564,13 @@ static void net_step(Cpu *c, u64 frame) {
         }
         memset(net_acked_by, 0, sizeof net_acked_by); memset(net_heard, 0, sizeof net_heard); net_checked = key;
         net_countdown = 0;
-        /* (every count of the report from zero: it added up over a session's fights, twopc14) */
-        FC.first_load = 0;
-        FC.net_rollbacks = FC.net_rerun = FC.net_waits = FC.net_too_deep = FC.net_saves_made = FC.net_saves_skipped = FC.net_saves_same = FC.net_saves_sparse = FC.net_saves_threads = FC.net_saves_pending = FC.net_older = 0;
-        net_resyncs = FC.net_impossible = 0; net_resync_last = net_resync_key = net_last_good = net_resync_seen = 0; net_resync_pending = 0;
-        net_alike_from = net_last_bad = net_resync_min = 0; FC.net_saves_refused = FC.net_resync_impossible = 0; FC.net_desyncs_at_resync = 0;
-        net_resync_good_at = 0; net_resync_same = net_resync_off = 0; FC.net_resync_too_deep = 0;   /* (net_resync_deep: read once) */
-        net_resync_hopeless = 0; FC.net_resync_hopeless_skipped = 0;
+        net_resyncs = 0; net_resync_last = net_resync_key = net_last_good = net_resync_seen = 0; net_resync_pending = 0;
+        net_alike_from = net_last_bad = net_resync_min = 0;
+        net_resync_good_at = 0; net_resync_same = net_resync_off = 0;   /* (net_resync_deep: read once) */
+        net_resync_hopeless = 0;
         rb_io_reset(); perf_reset();
-        rb_fiber_refused = rb_fiber_retried_ok = 0;
-        memset(FC.net_depth, 0, sizeof FC.net_depth);
         net_save_spacing(0, 0, 0, 0, 1);
-        FC.net_catch_ms = FC.net_catch_max = FC.net_wait_ms = 0; FC.net_saves_real = 0; FC.net_rerun_saved = FC.net_rerun_left = FC.net_extra = FC.net_saves_after_catch = 0; catch_last = 0;
+        catch_last = 0;
         {   /* (the draws and clears of a catch-up's frames left out on the GPU thread, all but the last frame's, as run-ahead's
              * hidden frames: nobody sees them, and the GPU's queue a load or save waits for is shorter. A frame run again
              * went from 2.5 to 1.7 ms; SSBU_RB_NET_HIDE=0: drawn, as before) */
@@ -3576,19 +3578,17 @@ static void net_step(Cpu *c, u64 frame) {
             const char *e = setting(SSBU_RB_NET_HIDE);
             if (!(e && *e == '0')) gpu_hide_fast = 2;
         }
-        memset(FC.catch_d_n, 0, sizeof FC.catch_d_n); memset(FC.catch_d_ms, 0, sizeof FC.catch_d_ms); memset(FC.catch_d_load, 0, sizeof FC.catch_d_load);
-        memset(FC.catch_s_n, 0, sizeof FC.catch_s_n); memset(FC.catch_s_ms, 0, sizeof FC.catch_s_ms); memset(FC.catch_s_load, 0, sizeof FC.catch_s_load);
-        FC.catch_over = FC.catch_lines = 0; memset(rbn_miss, 0, sizeof rbn_miss); catch_hash_from = 0;
-        net_checks = net_desyncs = FC.net_msgs_in = FC.net_msgs_out = FC.net_sync_waits = FC.net_saves_anchor = 0; FC.net_last_cmp = FC.net_gap_max = 0; FC.net_ts_n = 0; FC.net_ts_ms = 0;
+        memset(rbn_miss, 0, sizeof rbn_miss); catch_hash_from = 0;
+        net_checks = net_desyncs = 0;
         net_first_desync = -1; gen_reset();
-        FC.lw_n = 0; FC.lw_ms = 0; lw_p = -1; memset(net_arrived_ms, 0, sizeof net_arrived_ms);
-        memset(check_recs, 0, sizeof check_recs); FC.net_again = FC.net_again_bad = 0; ap_reset(); in_reset(); in_say(1);
-        FC.net_rtt_min_s = 1e9; FC.net_rtt_sum = 0; FC.net_rtt_n = 0; net_adv_ours = net_adv_peer = 0;
+        lw_p = -1; memset(net_arrived_ms, 0, sizeof net_arrived_ms);
+        memset(check_recs, 0, sizeof check_recs); ap_reset(); in_reset(); in_say(1);
+        net_adv_ours = net_adv_peer = 0;
         memset(net_sent_at, 0, sizeof net_sent_at);
         rbl_stats(&net_link_base[0], &net_link_base[1], &net_link_base[2]);
         rg_start(key);
         net_key0 = net_low = key; net_t0 = now_ms(); net_done = 0;
-        early_key = 0; FC.early_sends = FC.early_skipped = 0;   /* (SSBU_RB_EARLY_SEND) */
+        early_key = 0;   /* (SSBU_RB_EARLY_SEND) */
         we_sp_ok = 0;
         pace_reset(key);
         LOG_I(rb, "loop mode: fight starts at logic frame %u", key);
@@ -7822,7 +7822,6 @@ static void record_before_steps(Cpu *c) {
     }
     if (net_mode == 2 && idx == 0 && net_armed) {
         LOG_I(rb, "net mode: player 1's record is built (a match set-up): the %d players hold nothing until the fight", net_n);
-        InterlockedExchange64(&FC.own_reads, 0); InterlockedExchange64(&FC.own_live, 0); FC.own_first = 0;   /* (this match's own input counted anew) */
         tag_restore("a new set-up");
         memset(tag_given, 0, sizeof tag_given);
         watchdog_note("rollback: record_before -> net_hello_wait (the seed, up to 10 min)");
@@ -7981,6 +7980,7 @@ __attribute__((noinline)) void rb_job_kick(Cpu *c, GuestFn *orig) {
          * began the fight with the fighters at different points of their entrances (twopc2-5)) */
         if (clock_on) rb_clock_frame(S.in_fight || (net_countdown && net_early_on()), rt_now_ns());
         savestates(c, frame);
+        if (S.over) { S.over = 0; event_raise(EV_FIGHT_OVER, NULL); }
         /* (after a load this runs in the save's frame: the statics, not the locals of then, are now's) */
         double out = now_ms();
         if (fp_fast && !fp_loaded) {

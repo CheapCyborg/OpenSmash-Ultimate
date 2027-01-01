@@ -40,6 +40,7 @@
 
 #include "core/host.h"
 #include "core/cpu_count.h"
+#include "core/events.h"
 #include "gfx/common/gpu.h"
 #include "rollback/hle_rb_movie.h"
 
@@ -4571,6 +4572,11 @@ static const char *check(Cpu *c, u64 frame, u32 n, const Slot *s) {
 }
 /* (M7) loads refused because a thread was on another fiber, and how many a retry saved; hle_rb_core.c reports them */
 long long rb_fiber_refused, rb_fiber_retried_ok;
+static void held_up_begin(const void *none) {   /* (the fight's report says how many saves and loads a thread held up: this fight's) */
+    (void)none;
+    rb_fiber_refused = rb_fiber_retried_ok = rb_save_away_waits = rb_save_away_refused = 0;
+}
+ON_EVENT(EV_FIGHT_START, 20, held_up_begin)
 
 static void host_load(HostLoad *h) {   /* (this order: the signals of what comes after the kernel wait for the load's end, kernel_rb_load) */
     const Slot *s = h->s;

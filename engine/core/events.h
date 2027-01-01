@@ -29,6 +29,8 @@ typedef enum Event {
     /* A match. The game's thread. */
     EV_MATCH_SETUP,      /* a match is being set up, before it loads */
     EV_MATCH_START,      /* MatchStart (match.h): its first fight began. Not raised where nothing reads the fight (match.h says when) */
+    EV_FIGHT_START,      /* a fight begins that the rollback core watches: a match's first, its sudden death's, or one played here alone. Before EV_MATCH_START */
+    EV_FIGHT_OVER,       /* it is over, and its report is written. A match may go on with a sudden death */
     EV_MATCH_END,        /* MatchEnd (match.h): an online match is over, no sudden death to follow */
     EV_ONLINE_MENUS,     /* EvGuest: a frame's end outside a fight, with rollback set up for online play */
     EV_FIGHTER_FRAME,    /* EvFighter: a fighter's status ran (only where the plugins' line callbacks are hooked) */
