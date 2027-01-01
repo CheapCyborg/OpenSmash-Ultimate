@@ -29,7 +29,7 @@ class WaitNote(unittest.TestCase):
 
     def test_wait_shown(self):
         i = C.index('while (!rbn_can_run(key + 1) && now_ms() - w0 < 600000) {')
-        loop = C[i:C.index('net_wait_ms += now_ms() - w0;', i)]
+        loop = C[i:C.index('FC.net_wait_ms += now_ms() - w0;', i)]
         self.assertIn('if (!noted && now_ms() - w0 > 1000 && net_wait_note_on()) { noted = 1; net_wait_note(key, 1); }', loop)
         self.assertIn('if (noted) net_wait_note(key, 0);', loop)
         n = body('static void net_wait_note(u32 key, int on) {')
