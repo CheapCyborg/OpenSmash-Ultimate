@@ -355,10 +355,60 @@ static class SetupChecks
         finally { On(here.Platform); typeof(ClassicSurface).GetProperty("Project")!.SetValue(p.S, here); }
     }
 
+    // A network drive (next-test-1): the link had ended and the check of the game's data had minutes left. The page stood at "100 / 100"; now
+    // it says what it waits for and how long, goes on with it, and its one number never leaps or goes back.
+    static void SlowData(Page p)
+    {
+        string Bar(int percent, string what) => $"[{new string('#', percent * 30 / 100).PadRight(30, '-')}] {percent,3}%  {what}";
+        object Run() => p.Get<System.Collections.IList>("_steps").Cast<object>().Last(s => (string)s.GetType().GetField("State")!.GetValue(s)! == "run");
+        T Of<T>(string field) => (T)Run().GetType().GetField(field)!.GetValue(Run())!; string Says() => (string)typeof(ClassicSurface).GetMethod("Doing", any)!.Invoke(p.S, [Run()])!;
+        void Say(params string[] lines) { foreach (string line in lines) p.S.ReceiveInstallLine(line); }
+        var here = p.S.Project!; typeof(ClassicSurface).GetProperty("Project")!.SetValue(p.S, new Project(AccountChecks.Repo(), DesktopPlatform.Windows));
+        try
+        {
+            p.S.BeginInstall(); Say("[9/10] Build the game", "  the game data's check: 40%, about 5 min left", Bar(86, "under a minute left  (linking)"));
+            Check(Of<double?>("Left") == 300 && Says() == "Linking", "setup: the build is not over before the check beside it, and the time left says so");
+            Say(Bar(100, "done")); double linked = Of<double>("Share"); Check(linked < .75, "setup: with the link done the build's step is not at its end (" + linked + ")");
+            var at = new List<double>();
+            foreach (string done in new[] { "430,080", "600,000", "800,000", "1,000,000", "1,074,277" }) { Say($"checking the game data: {done} of 1,074,277 blocks, about 2 min left"); at.Add(Of<double>("Share")); }
+            Check(Says() == "Checking the game files" && Of<double?>("Left") == 120 && at.Zip(at.Skip(1), (a, b) => b - a).All(d => d > .005), "setup: the wait for the game's data is told and goes on: " + string.Join(" ", at.Select(a => a.ToString("0.00"))));
+            Say("testing the plugins in the game \u2014 20%, under a minute left"); Check(Says() == "Testing the plugins" && Of<double>("Share") > at[^1], "setup: and the plugins come after it");
+            p.Clear("the build's wait for the game's data");
+            double was = p.S.FrozenTime!.Value; p.S.WipeWhenFrozen = true;
+            try
+            {
+                double Shown(double to, double after) { p.S.FrozenTime += after; return (double)typeof(ClassicSurface).GetMethod("Followed", any)!.Invoke(p.S, ["a test", to])!; }
+                Shown(.42, 0); double soon = Shown(.71, .25), later = Shown(.71, 5), end = Shown(.71, 40);
+                Check(soon is > .42 and < .45 && later > soon && later < .68 && Math.Abs(end - .71) < .001, $"setup: a number that is far ahead is counted up to ({soon:0.000}, {later:0.000}, {end:0.000})");
+                double Left(double to, double after) { p.S.FrozenTime += after; return (double)typeof(ClassicSurface).GetMethod("Settled", any)!.Invoke(p.S, [to])!; }
+                typeof(ClassicSurface).GetField("_leftSaid", any)!.SetValue(p.S, null);
+                Check(Left(180, 0) == 180 && Math.Abs(Left(200, 10) - 170) < .01 && Left(400, 1) == 400, "setup: the time left goes down with the clock, and a really different guess is taken");
+            }
+            finally { p.S.WipeWhenFrozen = false; p.S.FrozenTime = was; }
+            p.S.EndInstall(1);
+        }
+        finally { typeof(ClassicSurface).GetProperty("Project")!.SetValue(p.S, here); }
+    }
+
+    /// <summary>the log of a real setup (build/logs/installer_window.log), line by line: each step's share, and all of it</summary>
+    internal static void Replay(string root, string log)
+    {
+        var p = new Page(["--installer"], root); typeof(ClassicSurface).GetProperty("Project")!.SetValue(p.S, new Project(AccountChecks.Repo(), DesktopPlatform.Windows)); p.S.BeginInstall(); string said = ""; double was = 0;
+        foreach (string line in File.ReadLines(log))
+        {
+            p.S.ReceiveInstallLine(line); var run = p.Get<System.Collections.IList>("_steps").Cast<object>().LastOrDefault(s => (string)s.GetType().GetField("State")!.GetValue(s)! == "run"); if (run == null) continue;
+            object Of(string field) => run.GetType().GetField(field)!.GetValue(run)!; double all = p.S.Progress;
+            string now = $"{all * 100,5:0.0}%  {Of("Title")} {(double)Of("Share") * 100:0}%  {typeof(ClassicSurface).GetMethod("Doing", any)!.Invoke(p.S, [run])}"; if (now == said) continue;
+            Console.WriteLine($"{(all - was > .03 ? "JUMP" : ""),-5}{now}"); said = now; was = all;
+            if (Environment.GetEnvironmentVariable("SETUP_PICTURE") is { Length: > 0 } picture && line.StartsWith("checking the game data: 7")) { p.Step(); p.Window.CaptureRenderedFrame()?.Save(picture); return; }
+        }
+        p.Window.Close();
+    }
+
     // The scripts say their steps one at a time, and the game's build numbers its own inside the installer's.
     static void Steps(Page p, string root)
     {
-        Bars(p);
+        Bars(p); SlowData(p);
         string script = p.S.Project!.PathIn("tools", p.S.Project.Platform switch { DesktopPlatform.Windows => "install_opensmash.ps1", DesktopPlatform.MacOS => "mac/install_mac.py", _ => "linux/install_linux.py" });
         string build = p.S.Project.PathIn("tools", "build_game.py"); Directory.CreateDirectory(Path.GetDirectoryName(script)!); bool had = File.Exists(script), hadBuild = File.Exists(build);
         if (!had) File.WriteAllText(script, "step(\"[1/3] Check this PC\")\nstep('[2/3] Build the game')\nstep(\"[3/3] The fonts: your firmware's (dump)\")\n");

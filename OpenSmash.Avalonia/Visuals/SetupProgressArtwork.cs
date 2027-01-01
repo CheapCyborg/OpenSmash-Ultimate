@@ -41,8 +41,8 @@ public sealed partial class ClassicSurface
         }
     }
 
-    // What is under the picture: how far, and one or two lines.
-    void PaintSetupShare(Graphics g, float cx, float y, float w, string large, string line, string small, bool bad)
+    // What is under the picture: how far, what is being done, and one or two lines.
+    void PaintSetupShare(Graphics g, float cx, float y, float w, string large, string doing, string line, string small, bool bad)
     {
         float s = _s, px = 58 * s; px = Math.Min(px, px * w / Math.Max(1, NameWidth(large, px)));
         PaintName(g, large, cx, y + 26 * s, px, OptInk, 0, Color.Transparent);
@@ -51,7 +51,9 @@ public sealed partial class ClassicSurface
             if (text == "") return;
             var (f, shown) = FitNav(g, text, size, w, bold); ArtworkTheme.Label(g, shown, f, A(c), cx - w / 2, at, 24 * s, 0, StringAlignment.Center, w);
         }
-        Line(line, y + 66 * s, 18 * s, OptInk, true); Line(small, y + (line == "" ? 66 : 92) * s, 16 * s, bad ? SetupRed : ArtworkTheme.Muted, bad);
+        float at = y + 66 * s; if (doing != "") { Line(UiLocaleText(doing), at, 18 * s, OptInk, true); at += 26 * s; }
+        if (line != "") { Line(line, at, (doing == "" ? 18 : 16) * s, OptInk, doing == ""); at += 26 * s; }
+        Line(small, at, 16 * s, bad ? SetupRed : ArtworkTheme.Muted, bad);
     }
 
     // The steps in the room there is: those round the one under way when there are too many.
@@ -174,25 +176,28 @@ public sealed partial class ClassicSurface
         {
             // (while the build's own steps are shown, the installer's that come after it stand under them: the shaders, minutes of it, came out of nowhere)
             var listed = _outer == null ? _steps : _steps.Concat(_outer.SkipWhile(st => st.State != "run").Skip(1));
+            // (a step that tells its share shows that alone: its parts count modules, files and blocks by turns, and the numbers leapt)
             var steps = listed.Select(st => new SetupStep(st.Title, st.State, st.State switch
             {
+                "run" when st.Share >= 0 => $"{(int)(Followed("step:" + st.Title, st.Share) * 100)}%",
                 "run" when st.Total > 0 && !st.EstP => st.Msg == "MB" ? Megabytes($"{OpenSmash.Launcher.UiLocale.Number(st.Done)} / {OpenSmash.Launcher.UiLocale.Number(st.Total)}") : $"{OpenSmash.Launcher.UiLocale.Number(st.Done)} / {OpenSmash.Launcher.UiLocale.Number(st.Total)}", "run" when st.T0 != null => FmtDur((OpenSmash.Core.SteadyClock.UtcNow - st.T0.Value).TotalSeconds),
                 "skip" => "Skipped", "dry" => "Would run", "fail" or "stop" => "Stopped", "done" when st.Secs >= 1 => FmtDur(st.Secs), _ => "",
-            }, st.Id == "shaders" ? (float)st.Share : st.Total > 0 ? (float)(st.Done / st.Total) : -1)).ToList();
+            }, st.Id == "shaders" || st.Share >= 0 ? (float)st.Share : st.Total > 0 ? (float)(st.Done / st.Total) : -1)).ToList();
             string left = "", took = Working ? OpenSmash.Launcher.UiLocale.Format("Elapsed {0}", FmtDur((OpenSmash.Core.SteadyClock.UtcNow - _jobStart).TotalSeconds)) : _jobEnd > _jobStart ? OpenSmash.Launcher.UiLocale.Format("Took {0}", FmtDur((_jobEnd - _jobStart).TotalSeconds)) : "";
             var now = Working ? _steps.FirstOrDefault(st => st.State == "run") : null;
-            if (now is { Share: >= 0, Left: double said }) left = FmtLeft(said + ShadersToCome(now));   // (the build knows its files and this computer's pace)
+            if (now is { Share: >= 0, Left: double said }) left = FmtLeft(Settled(said + ShadersToCome(now)));   // (the build knows its files and this computer's pace)
             else if (now is { Total: > 0, Done: > 0, T0: { } from } && (now.Share < 0 || IsShaders(now)))
             {
                 double part = Math.Clamp(now.Done / now.Total, 0, .999), gone = (OpenSmash.Core.SteadyClock.UtcNow - from).TotalSeconds;
-                if (part >= .03 && gone >= 8) left = FmtLeft(gone * (1 - part) / part);
+                if (part >= .03 && gone >= 8) left = FmtLeft(Settled(gone * (1 - part) / part));
             }
             if (_stopping) left = "";
             // (a build that fills the drive fails after hours: said while there is still time)
             bool full = _running && FreeSpace(Project!.Root) is < 3; if (full) took = OpenSmash.Launcher.UiLocale.Format("Only {0} GB left on this drive", Math.Floor(FreeSpace(Project!.Root)!.Value));
             if (left != "") left = char.ToUpperInvariant(left[0]) + left[1..];
-            string large = _succeeded && !SetupWaits ? game ? "Ready!" : "Done" : $"{(int)Math.Round(Progress * 100)}%";
-            PaintSetupWork(g, x, top, w, by - 30 * s - top, (float)Progress, Working || halted ? null : _succeeded, large, left, took, full, (rx, rw, room) =>
+            double share = Working ? Followed("all", Progress) : Progress;
+            string large = _succeeded && !SetupWaits ? game ? "Ready!" : "Done" : $"{(int)Math.Round(share * 100)}%";
+            PaintSetupWork(g, x, top, w, by - 30 * s - top, (float)share, Working || halted ? null : _succeeded, large, _stopping ? "" : Doing(now), left, took, full, (rx, rw, room) =>
             {
                 float y = top;
                 if (halted) { var st = PushIn(g, 0); y = PaintSetupStop(g, rx, y, rw, 250 * s, _errMsg != "" ? _errMsg : "What finished is kept. Resume goes on from there.", "", "You stopped the build", "opt:pause", PageColor()) + 26 * s; PopFade(g, st); }
@@ -233,13 +238,13 @@ public sealed partial class ClassicSurface
     }
 
     // The picture at the left with how far it is, and the rest beside it; in a tall window the picture comes first and the rest under it.
-    void PaintSetupWork(Graphics g, float x, float y, float w, float h, float share, bool? ended, string large, string line, string small, bool bad, Action<float, float, float> rest)
+    void PaintSetupWork(Graphics g, float x, float y, float w, float h, float share, bool? ended, string large, string doing, string line, string small, bool bad, Action<float, float, float> rest)
     {
         float s = _s; var st = PushIn(g, 0);
-        float side = Math.Min(300 * s, w * .34f), under = (small != "" && line != "" ? 146 : line + small != "" ? 120 : 84) * s, r = Math.Min(side * .36f, ((h - under) / 2 - 6 * s) / 1.27f), outer = r * 1.27f + 6 * s;
+        float side = Math.Min(300 * s, w * .34f), under = (84 + (doing + line + small == "" ? 0 : 10) + 26 * new[] { doing, line, small }.Count(text => text != "")) * s, r = Math.Min(side * .36f, ((h - under) / 2 - 6 * s) / 1.27f), outer = r * 1.27f + 6 * s;
         float all = 2 * outer + under, top = y + Math.Clamp((h - all) * .4f, 0, 60 * s);
         PaintSetupRing(g, x + side / 2, top + outer, r, share, ended);
-        PaintSetupShare(g, x + side / 2, top + 2 * outer + 26 * s, side, large, line, small, bad);
+        PaintSetupShare(g, x + side / 2, top + 2 * outer + 26 * s, side, large, doing, line, small, bad);
         PopFade(g, st);
         rest(x + side + 56 * s, w - side - 56 * s, h);
     }

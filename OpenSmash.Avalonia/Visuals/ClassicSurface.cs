@@ -119,6 +119,7 @@ public sealed partial class ClassicSurface : Control
         public string Id="",Title="",State="wait",Msg="";
         public double Est=10,Secs,Done,Total,Share=-1; // Share: how far the build's own bar says the step is (0 to 1, -1 without one)
         public double? Left;                           // and the seconds it says are left
+        public double? CheckLeft,CheckFrom;            // the game data's check beside the build: the seconds it says are left, and how far it was when the build began to wait for it
         public bool EstP;
         public bool Compiles;                          // (off Windows the C is written first, with a bar of its own: InstallerProgress.cs)
         public DateTime? T0;
@@ -600,7 +601,7 @@ public sealed partial class ClassicSurface : Control
         if(AskContainer(line))return;   // (ContainerPrompt.cs)
         if(Project is { } built&&_vulkan.Line(built,line))InvalidateVisual();   // (said on the page: SetupProgressArtwork.cs)
         if(line.StartsWith("##ssbu ")) { try {using var doc=JsonDocument.Parse(line[7..]);HandleEvent(doc.RootElement);}catch(JsonException){Log(line);} }
-        else { Log(line);if(!_jsonSeen&&!ParseSetupLine(line.Trim()))ApplyMeasure(line.Trim());if(line.Trim().StartsWith("ERROR")||line.StartsWith("FAILED"))_errMsg=line;_status=WithoutBar(line); }
+        else { Log(line);_doing.Line(line);if(!_jsonSeen&&!ParseSetupLine(line.Trim()))ApplyMeasure(line.Trim());if(line.Trim().StartsWith("ERROR")||line.StartsWith("FAILED"))_errMsg=line;_status=WithoutBar(line); }
         UpdateOverallProgress();
         SetupTold();   // (SetupMenu.cs)
     }

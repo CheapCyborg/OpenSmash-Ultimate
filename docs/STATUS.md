@@ -11,11 +11,12 @@ Where the project stands. This file says what is true now; history is in git, fi
 ## Phase
 
 **Phases A (build), A2 (shaders), B1 (engine source organisation) and C1 (start and stop of the engine) are finished. The owner played C1 and accepted
-it on 2026-12-31. C2 (events) and C3 (settings) are built and checked; the only match between two games on them was on one PC.** Phase C has five parts, in section 21 of the
+it on 2026-12-31. C2 (events) and C3 (settings) are built and checked; the owner and a friend played four games on them over the internet (2026-12-31).** Phase C has five parts, in section 21 of the
 architecture; C4 and C5 are not approved. A2 has not been run on other cards yet.
 
 **A test build for a friend can be made** (`tools/release/make_test_build.py`, [`dev/building.md`](dev/building.md)): a zip that is closed to the official
-servers and touches no other install. The first is the pre-release `next-test-1` on the fork. It is there for a first match between two PCs.
+servers and touches no other install. The first is the pre-release `next-test-1` on the fork: the owner built it from nothing in the app and
+played four games with a friend over the internet, which "feels like a local match" (2026-12-31, the owner's word; their logs were not read).
 
 C3: every switch and saved setting of the engine is in one table (`engine/include/engine/settings.inc`), and a switch without a row does not compile. What the
 player sets is in one file, `config/settings.ini`, instead of `display.ini` and a dozen `online_*.txt`; the game, both launchers, the web launcher and the scripts
@@ -127,14 +128,21 @@ The test build and a private-room match, on the same PC, 2026-12-31:
 - The app opens on the package's own folder, unpacked fresh and built, and asked no outside address in 12 seconds. Its Private room menu was not pressed.
 - Tests: `tests/core`, `tests/desktop`, `test_make_test_build.py`, `test_installer.py` (two of its tests need the project's own Python).
 
+Setup's page after that build, on the same PC, 2026-12-31: it stood at "100 / 100" for minutes, while the game's data was checked on a network drive, and its numbers leapt.
+
+- The check is told as it goes, in the log and on the page, with what is being done and the time left. A step shows one percentage, which never goes back; the page counts up
+  to a leap of the build's own estimate.
+- The log of the owner's build, with the check's new lines put in, was played through the page (`OpenSmash.Tests --setup-log <installer_window.log>`): no stop. A whole new build was not run.
+- Tests: `tests/desktop`, `test_data_check.py`, `test_update_hashes.py`, `test_data_copy_stays.py`. The page's new words are in every language already.
+
 ## Not verified
 
-- **The test build:** a match between two PCs, a real router (UPnP), and the setup on a PC without a compiler. On one PC the
-  messages take no time, so how it plays over a real distance is not known. The end of a match and its results were not seen.
+- **The test build:** whether the port opened by itself (UPnP) or by hand in the match over the internet, how far apart the two were, and whether the friend's PC had
+  a compiler before its setup. No log of that match was read.
 
 - **C3:** only the benchmark match was played; the game's own menu was tried by tests alone. The carry-over was not tried on a copy of a
   real player's install. macOS was converted by script and not compiled. Nothing was run on Linux but tests.
-- **C2:** one match between two games on one PC was played on it. A match's end, its report, the mastery tag, the arena's note and Discord's room are events now, and only
+- **C2:** matches were played on it, on one PC and over the internet, and their logs were not read for these. A match's end, its report, the mastery tag, the arena's note and Discord's room are events now, and only
   tests have seen them. macOS (Metal, its Discord) was not compiled, and nothing was linked or run on Linux.
 - **C1:** a real lobby told goodbye and a real router's port given back (only against a made-up lobby); a fatal error in the middle of a match; a save of shaders that takes
   long; macOS (not compiled); the real game on Linux.
@@ -167,6 +175,10 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
 - Vulkan, not Direct3D 11, is the Windows default on AMD, NVIDIA and Intel cards; section 8 of the architecture says otherwise.
 - The ranked proof of concept is still in the engine, off unless `SSBU_COMPETITIVE=1`. It is not being worked on. Its open
   points are in [`research/2026-12-30-phase-1-first-ranked-matches.md`](research/2026-12-30-phase-1-first-ranked-matches.md).
+- **Leaving is not clean (to do, set aside by the owner on 2026-12-31).** When the host closes the game or leaves the room, the other player gets a raw
+  "Error Code: 2618-0006" box (next-test-1, over the internet, the host's window closed on the results screen). Wanted: the game that leaves says so, and the other player
+  reads that they left and is back at the menu, with no box. From reading the code, not fixed or reproduced: the box is `error_dialog` (`engine/sdk/hle_env.c`); a player lost
+  in the fight gets another, `net_gone_box` (`engine/rollback/hle_rb_core.c`); "Opponent disconnected" is for Quickplay alone.
 
 ## To decide
 
@@ -178,6 +190,6 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
 
 ## Next action
 
-Play a private-room match between two PCs with it, away from the official servers. Then the owner chooses: C4 (logs) or C5 (lifetimes, which
+The match between two PCs, away from the official servers, is played. The owner chooses: C4 (logs) or C5 (lifetimes, which
 C2 opened); B2 to B5 are independent of one another, but B4 needs B3. Still open
 from A2: runs on an AMD card, a two-card laptop and a Steam Deck.

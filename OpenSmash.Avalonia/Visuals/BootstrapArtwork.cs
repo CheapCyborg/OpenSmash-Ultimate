@@ -207,7 +207,7 @@ public sealed partial class ClassicSurface
         int at = _bootstrapPhase switch { "download" => 0, "verify" => 1, "extract" => 2, _ => 3 };
         string amount = at == 0 ? Megabytes(_bootstrapTotal > 0 ? $"{OpenSmash.Launcher.UiLocale.Number(_bootstrapDone / 1048576d, 1)} / {OpenSmash.Launcher.UiLocale.Number(_bootstrapTotal / 1048576d, 1)}" : $"{OpenSmash.Launcher.UiLocale.Number(_bootstrapDone / 1048576d, 1)}") : at == 2 && _bootstrapTotal > 0 ? $"{OpenSmash.Launcher.UiLocale.Number(_bootstrapDone)} / {OpenSmash.Launcher.UiLocale.Number(_bootstrapTotal)}" : "";
         var steps = new[] { "Download", "Check the download", "Unpack", "Open setup" }.Select((name, i) => new SetupStep(name, i < at ? "done" : i == at ? "run" : "wait", i == at ? amount : "", i == at && _bootstrapTotal > 0 ? (float)fraction : -1)).ToList();
-        PaintSetupWork(g, x, top, w, by - 30 * s - top, unknown ? -1 : (float)shown, null, unknown ? Megabytes($"{OpenSmash.Launcher.UiLocale.Number(_bootstrapDone / 1048576d, 1)}") : $"{shown * 100:0}%", "", "", false, (rx, rw, room) =>
+        PaintSetupWork(g, x, top, w, by - 30 * s - top, unknown ? -1 : (float)shown, null, unknown ? Megabytes($"{OpenSmash.Launcher.UiLocale.Number(_bootstrapDone / 1048576d, 1)}") : $"{shown * 100:0}%", "", "", "", false, (rx, rw, room) =>
         {
             float high = Math.Min(room, 4 * 66 * s); PaintSetupSteps(g, steps, rx, top + Math.Clamp((room - high) * .4f, 0, 60 * s), rw, high, 66);
         });

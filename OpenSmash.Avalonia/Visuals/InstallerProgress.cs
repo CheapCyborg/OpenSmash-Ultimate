@@ -10,6 +10,7 @@ public sealed partial class ClassicSurface
             _steps.Clear(); _stepSeen.Clear();
             _overallProgress = 0;
             _jsonSeen = false; _fallbackN = 0; _stepNames = null; _lists.Clear(); _outer = null;
+            _doing = new(); _follows.Clear(); _leftSaid = null;
             _errMsg = _errShown = _errHint = _errAction = _doneMsg = "";
             _doneOk = null;
         }
@@ -33,11 +34,12 @@ public sealed partial class ClassicSurface
         // has one bar for both); the shaders are translated, then the graphics driver makes its pipelines; on Windows the plugins are
         // tried in the game after the link, and on the Mac the shaders are a part of the build too, its longest. The first bar at its end stood for the whole step, and the page stayed at 90 % through nearly
         // all the compiling. So each has its part of the step, about as long as it takes.
-        const double ShaderSeconds = 400, LinksPlugins = .8, TranslatesShaders = .08;
+        // After the link the build waits for the check of the game's data, which ran beside it: nothing on a fast disk, minutes on a network drive.
+        const double ShaderSeconds = 400, Links = .7, LinksPlugins = .85, TranslatesShaders = .08, ChecksData = .95;
         bool OnWindows => Project?.Platform == OpenSmash.Core.DesktopPlatform.Windows;
         bool OnMac => Project?.Platform == OpenSmash.Core.DesktopPlatform.MacOS;
         double WritesC => OnMac ? .08 : .2;     // (up to here the C is written,)
-        double CompilesC => OnMac ? .2 : 1;     // (and up to here it is compiled)
+        double CompilesC => OnMac ? .2 : ChecksData;     // (and up to here it is compiled)
         static bool IsBuild(Step step) => step.Title.Contains("build the game", StringComparison.OrdinalIgnoreCase);
         static bool IsShaders(Step step) => step.Title.Contains("shader", StringComparison.OrdinalIgnoreCase);
         void Reached(Step step, double from, double to, double part) => step.Share = Math.Max(step.Share, from + (to - from) * Math.Clamp(part, 0, 1));
@@ -45,9 +47,33 @@ public sealed partial class ClassicSurface
         {
             if (IsShaders(step)) Reached(step, 0, TranslatesShaders, part);
             else if (!IsBuild(step)) Reached(step, 0, 1, part);
-            else if (OnWindows) Reached(step, 0, LinksPlugins, part);
+            else if (OnWindows) Reached(step, 0, Links, part);
             else if (step.Compiles) Reached(step, WritesC, CompilesC, part);
             else Reached(step, 0, WritesC, part);
+        }
+
+        // What is being done within the step, in the words of an update (Core/UpdateProgress.cs); "" when the step's name says it.
+        UpdateProgress _doing = new();
+        string Doing(Step? step) => step == null || _doing.Label == "" || _doing.Label == step.Title ? "" : _doing.Label;
+
+        // What the page shows of a share: it follows the real one and never leaps. The build guesses how long its parts take and puts its
+        // bar right as it goes, 17 % at once; the number counts up to it, the faster the further it is behind.
+        readonly Dictionary<string, (double Value, double At)> _follows = [];
+        double Followed(string id, double to)
+        {
+            double at = Now;
+            if (!_follows.TryGetValue(id, out var last) || to < last.Value || at < last.At || FrozenTime != null && !WipeWhenFrozen) { _follows[id] = (to, at); return to; }
+            double gone = at - last.At, value = Math.Min(to, last.Value + (to - last.Value) * (1 - Math.Exp(-gone / 5)) + .002 * gone);
+            _follows[id] = (value, at); return value;
+        }
+
+        // The time left goes down with the clock; a new guess is taken when it says something really different.
+        (double Left, double At)? _leftSaid;
+        double Settled(double left)
+        {
+            double at = Now;
+            if (_leftSaid is { } said && at >= said.At && said.Left - (at - said.At) is > 0 and var still && Math.Abs(left - still) < Math.Max(45, still * .25)) return still;
+            _leftSaid = (left, at); return left;
         }
 
         static double Fraction(Step step) => step.State is "done" or "skip" or "dry" ? 1
@@ -193,6 +219,7 @@ public sealed partial class ClassicSurface
             if (t.Contains("shader")) return ShaderSeconds;
             if (t.Contains("compiler") || t.Contains("python") || t.Contains("packages") || t.Contains("vkd3d")) return 40;
             if (t.Contains("copy the game")) return 25;
+            if (t.Contains("connect your game data")) return 60;
             return 5;
         }
 
@@ -215,7 +242,7 @@ public sealed partial class ClassicSurface
             var s = _steps[i - 1];
             s.Title = ShortTitle(title);
             s.Est = EstFor(title);
-            s.Done = 0; s.Total = 0; s.Share = -1; s.Left = null; s.Compiles = false;
+            s.Done = 0; s.Total = 0; s.Share = -1; s.Left = s.CheckLeft = s.CheckFrom = null; s.Compiles = false;
             _genModules.Clear();
             _genTotal = 0;
             if (s.State != "run") SetStepState(s, "run", null, "");
@@ -244,6 +271,16 @@ public sealed partial class ClassicSurface
         {
             var run = _steps.LastOrDefault(s => s.State == "run");
             if (run == null) return;
+            var check = Regex.Match(line, @"^(?:the game data's check: \d+%|checking the game data: (?<n>[\d,]+) of (?<of>[\d,]+) blocks), (?:about (?:(?<h>\d+) h )?(?<m>\d+) min|under a minute) left");
+            if (check.Success)
+            {
+                double to = check.Groups["m"].Success ? (int.TryParse(check.Groups["h"].Value, out int h) ? h * 3600 : 0) + int.Parse(check.Groups["m"].Value, CultureInfo.InvariantCulture) * 60 : 30;
+                run.CheckLeft = to;
+                if (!IsBuild(run) || !TryCount(check.Groups["n"].Value, out double read) || !TryCount(check.Groups["of"].Value, out double whole) || whole <= 0) return;
+                double began = run.CheckFrom ??= read; run.Left = to;
+                Reached(run, OnWindows ? Links : ChecksData, OnWindows ? LinksPlugins : 1, whole > began ? (read - began) / (whole - began) : 1);
+                return;
+            }
             if (IsBuild(run) && Regex.IsMatch(line, @"^compiling it for (Linux|macOS)|\((compiling|linking)\b")) run.Compiles = true;
             var own = Regex.Match(line, @"\[[#\-]+\]\s+(\d+)\s*%\s+(.*)$");
             if (own.Success)
@@ -252,15 +289,16 @@ public sealed partial class ClassicSurface
                 var time = Regex.Match(own.Groups[2].Value, @"^about (?:(\d+) h )?(\d+) min left");
                 run.Left = time.Success ? (int.TryParse(time.Groups[1].Value, out int hours) ? hours * 3600 : 0) + int.Parse(time.Groups[2].Value, CultureInfo.InvariantCulture) * 60
                     : own.Groups[2].Value.StartsWith("under a minute left", StringComparison.Ordinal) ? 30 : null;
+                if (run.Left < run.CheckLeft) run.Left = run.CheckLeft;   // (the build is not over before the check beside it)
                 if (IsBuild(run) && !OnWindows && !run.Compiles) run.Left = null;   // (only until the C is written)
             }
             var tried = Regex.Match(line, @"^testing the plugins in the game\D+(\d+)\s*%");
-            if (tried.Success && IsBuild(run)) { Reached(run, LinksPlugins, 1, int.Parse(tried.Groups[1].Value, CultureInfo.InvariantCulture) / 100.0); run.Left = null; return; }
+            if (tried.Success && IsBuild(run)) { Reached(run, LinksPlugins, 1, int.Parse(tried.Groups[1].Value, CultureInfo.InvariantCulture) / 100.0); run.Left = line.Contains("under a minute left", StringComparison.Ordinal) ? 30 : null; return; }
             var made = Regex.Match(line, @"^(?<n>[\d,]+)\s+of\s+(?<of>[\d,]+)\s+pipelines\b|\bshaders: (?<n>\d+) of (?<of>\d+)");   // (the second: the Mac's)
             if (made.Success && TryCount(made.Groups["n"].Value, out double pd) && TryCount(made.Groups["of"].Value, out double pt) && pt > 0)
             {
                 run.Done = pd; run.Total = pt; run.Msg = "compiling shaders";
-                if (IsShaders(run)) Reached(run, TranslatesShaders, 1, pd / pt); else if (IsBuild(run) && OnMac) { Reached(run, CompilesC, 1, pd / pt); run.Left = null; }
+                if (IsShaders(run)) Reached(run, TranslatesShaders, 1, pd / pt); else if (IsBuild(run) && OnMac) { Reached(run, CompilesC, ChecksData, pd / pt); run.Left = null; }
                 return;
             }
             // (the Mac's compile has no bar: "game: 512/664 compiled, 325s")

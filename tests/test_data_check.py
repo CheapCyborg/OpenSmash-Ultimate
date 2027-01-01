@@ -41,6 +41,32 @@ class DataCheckTests(unittest.TestCase):
         self.assertIn('  all match', self.logged)
         self.assertIn('  given back', self.logged)
 
+    def test_the_wait_for_it_is_told(self):
+        """A network drive: the build had ended and the check had minutes left, in which nothing was said."""
+        gate = self.modules / 'go'
+        check = self.started(f"""
+import os, time
+print('  verified 20 of 100 blocks (20s)', flush=True)
+while not os.path.exists({str(gate)!r}): time.sleep(.02)
+print('  verified 60 of 100 blocks (60s)', flush=True)
+print('  100 of 100 blocks match', flush=True)""")
+        for _ in range(500):
+            if check.at:
+                break
+            time.sleep(.02)
+        real = self.g['log'] if callable(self.g['log']) else None
+
+        def log(text):
+            real(text)
+            if 'waiting for' in text:
+                gate.write_text('')
+        self.g['log'] = log
+        self.assertFalse(check.finish())
+        told = [x for x in self.logged if 'blocks' in x and 'background' not in x]
+        self.assertEqual(told, ['checking the game data: 20 of 100 blocks, about 1 min left',
+                                'checking the game data: 60 of 100 blocks, about 1 min left', '    100 of 100 blocks match'])
+        self.assertIn("  the game data's check: 20%, about 1 min left", self.logged)   # (meanwhile, for the page's time left)
+
     @unittest.skipUnless(sys.platform == 'linux', 'Linux')
     def test_data_counts_once_it_is_on_the_disk(self):
         """A power cut after the check cannot leave data that counts as set up with zeros in it."""

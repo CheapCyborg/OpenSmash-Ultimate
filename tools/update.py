@@ -685,13 +685,14 @@ def all_digests(patch, cfg):
     if jobs <= 1:
         return b"".join(hash_blocks(cfg, patch.block, b, n) for b, n in parts)
     from concurrent.futures import ProcessPoolExecutor
-    t0, digests, said = time.time(), [], 0
+    t0, digests = time.time(), []
+    said = t0
     with ProcessPoolExecutor(jobs) as pool:
         waiting = [pool.submit(hash_blocks, cfg, patch.block, b, n) for b, n in parts]
         for (b, n), job in zip(parts, waiting):
             digests.append(job.result())
-            if (b + n) // 200000 > said:
-                said = (b + n) // 200000
+            if time.time() - said >= 4:   # (by the clock: a slow disk or a network drive is seen to move too)
+                said = time.time()
                 log(f"  verified {b + n:,} of {patch.blocks:,} blocks ({time.time() - t0:.0f}s)")
     return b"".join(digests)
 

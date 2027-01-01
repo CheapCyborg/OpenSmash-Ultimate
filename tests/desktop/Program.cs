@@ -319,6 +319,21 @@ if(args.Contains("--stress"))
     if(args.Contains("memory")){string only=Directory.CreateTempSubdirectory("opensmash-memory-").FullName;try{StabilityChecks.Memory(only,args.Select(a=>int.TryParse(a,out int n)?n:0).Append(60).First(n=>n>15));}finally{Directory.Delete(only,true);}return;}
     StressChecks.Longer(args);return;
 }
+if(args.Length==2&&args[0]=="--setup-log")
+{   // (the log of a real setup: how its percentage went, SetupChecks.cs)
+    string only=Directory.CreateTempSubdirectory("opensmash-setup-log-").FullName;
+    AppBuilder.Configure<App>().With(OpenSmash.Program.OwnFont).UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions{UseHeadlessDrawing=false}).SetupWithoutStarting();
+    try{SetupChecks.Replay(only,args[1]);}finally{Directory.Delete(only,true);}
+    return;
+}
+if(args.Contains("--accounts"))
+{   // (only signing in, the regions and the rooms: AccountChecks.cs, RoomsChecks.cs)
+    string only=Directory.CreateTempSubdirectory("opensmash-accounts-").FullName;
+    AppBuilder.Configure<App>().With(OpenSmash.Program.OwnFont).UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions{UseHeadlessDrawing=false}).SetupWithoutStarting();
+    try{AccountChecks.Run(only,typeof(App).Assembly.Location.Replace("OpenSmash.Avalonia.dll","OpenSmash.Tests.dll"));AccountChecks.Region(only);RoomsChecks.Run(only);}
+    catch(Exception error){Console.WriteLine(error);Environment.ExitCode=1;return;}
+    Directory.Delete(only,true);return;
+}
 if(args.Contains("--setup-pad"))
 {   // (only setup and the pages under Manage install with a controller, SetupPadChecks.cs)
     string only=Directory.CreateTempSubdirectory("opensmash-setup-pad-").FullName;

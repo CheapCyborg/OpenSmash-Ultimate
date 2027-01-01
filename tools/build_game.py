@@ -776,6 +776,7 @@ class DataCheck:
     so a build cut short checks it at the next run."""
     def __init__(self, args):
         self.args, self.lines, self.code, self.freed = args, [], None, None
+        self.at, self.told, self.waiting, self.turn = None, 0, False, threading.Lock()
         import update
         self.layers = update.map_of(MODULES)
         self.found = os.path.join(MODULES, "romfs.found.json")   # (update.APART)
@@ -814,11 +815,35 @@ class DataCheck:
 
     def follow(self):
         for line in self.proc.stdout:
-            self.lines.append(line.rstrip())
+            self.heard(line.rstrip())
         self.code = self.proc.wait()
         self.seconds = time.time() - self.started
         if self.code == 0 and self.digest() == self.before and not os.path.exists(self.found):
             self.confirm()   # (as good as checked in step 6 from here on, whatever becomes of the build)
+
+    def heard(self, line):
+        """A line of the check: how far it is, or what it found. What it found is kept until the build has ended; once nothing
+        else is going on (finish) all of it is shown as it comes: minutes on a network drive, in which setup looked stuck."""
+        far = re.match(r"\s*verified ([\d,]+) of ([\d,]+) blocks \((\d+)s\)", line)
+        with self.turn:
+            if far:
+                self.at = tuple(int(x.replace(",", "")) for x in far.groups())
+                self.tell()
+            elif self.waiting:
+                log("  " + line)
+            else:
+                self.lines.append(line)
+
+    def tell(self):
+        """How far the check is, for the person who waits and for the launcher's page (InstallerProgress.cs)."""
+        import progress
+        done, total, seconds = self.at
+        left = progress.time_left(seconds * (total - done) / max(1, done))
+        if self.waiting:
+            log(f"checking the game data: {done:,} of {total:,} blocks, {left}")
+        elif done * 10 // total > self.told and not sys.stdout.isatty():   # (a console has the build's bar there)
+            self.told = done * 10 // total
+            log(f"  the game data's check: {done * 100 // total}%, {left}")
 
     def confirm(self):
         """The data counts as set up; the plain copy of the package, which the check read, can go."""
@@ -843,7 +868,11 @@ class DataCheck:
         """Waits for the check and shows what it found. True when fighters taken out of the data before it was mended
         were replaced: the build has to run again for them."""
         if self.thread.is_alive():
-            log("  waiting for the game data's check to finish")
+            with self.turn:
+                self.waiting = True
+                log("  waiting for the game data's check to finish")
+                if self.at:
+                    self.tell()
         self.thread.join()
         log(f"  the game data's check ({self.seconds:.0f} s, beside the build):")
         for line in self.lines:
