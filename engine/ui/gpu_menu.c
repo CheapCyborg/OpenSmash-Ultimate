@@ -70,7 +70,7 @@ int menu_blocks_input(void) { return open_ || news_open_ || wait_on || releasing
 
 /* ---- messages ------------------------------------------------------------------------- */
 static SRWLOCK toast_lock = SRWLOCK_INIT;
-static char toast[480];
+static char toast[640];
 static ULONGLONG toast_until; /* 1: not shown yet (its time starts at the first draw) */
 static ULONGLONG toast_ms;
 
@@ -84,13 +84,19 @@ static void toast_for(const char *text, unsigned ms)
 }
 
 void menu_toast(const char *text) { toast_for(text, 4000); }
-static void notice(const void *what) { const EvNotice *n = what; toast_for(n->text, n->ms); }
-ON_EVENT(EV_NOTICE, 10, notice)
 const char *menu_text(const char *source)
 {
     if (!ui_locale_initialized) ui_locale_load();
     return ui_text(source);
 }
+static void notice(const void *what)
+{
+    const EvNotice *n = what;
+    char t[sizeof toast];
+    if (n->more) snprintf(t, sizeof t, "%s\n%s", menu_text(n->text), n->more);
+    toast_for(n->more ? t : n->text, n->ms);
+}
+ON_EVENT(EV_NOTICE, 10, notice)
 
 static char corner[240]; /* (menu_corner; toast_lock) */
 static volatile LONG corner_on, corner_lit, corner_w; /* (corner_w: its width as drawn last, in 1080p pixels) */
@@ -4168,7 +4174,7 @@ static void wait_draw(float w, float h)
 
 static void draw_toast(float w, float h, float s)
 {
-    char t[480];
+    char t[640];
     if (!toast_now(t, sizeof t))
         return;
     float size = 28 * s;
@@ -5038,7 +5044,7 @@ void menu_draw(float w, float h)
     }
     else if (restart_pending)
         snprintf(banner, sizeof banner, ui_text("Some changes take effect when the game starts again: Game > Restart the game."));
-    char t[480];
+    char t[640];
     int have_toast = toast_now(t, sizeof t);
     if (have_toast)
         ovl_text(px + 300 * s, py + 34 * s, 24 * s, WHITE, t); /* (a message, in the menu: here) */

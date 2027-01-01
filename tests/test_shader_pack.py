@@ -160,6 +160,79 @@ class OldVersions(unittest.TestCase):
         self.assertEqual(S.drop_old_versions(self.cache, lambda _m: None, seconds=-1)[0], 255)
         self.assertEqual(S.drop_old_versions(self.cache, lambda _m: None, busy=lambda: True)[0], 255)
 
+    @unittest.skipUnless(sys.platform == "win32", "Windows stores files compressed")
+    def test_the_end_of_a_preparation_has_two_minutes(self):
+        """A mechanical disk: the removing and the storing stop in time, long before the launcher takes the run for a stuck one, and
+        the storing is left to the launcher."""
+        import compact
+        now, said = [1000.0], []
+        for k in range(600):
+            Path(self.cache, f"g1.01100600_vs_{k:016x}_00000001_0000000000000000.spv").write_bytes(b"")
+        with tempfile.TemporaryDirectory() as tree:
+            Path(tree, "build").mkdir()
+
+            def run(removed_in, stored_in):   # (seconds each file takes to remove; the storing's)
+                remove = os.remove
+
+                def slow(p):
+                    now[0] += removed_in
+                    remove(p)
+
+                def store(_tree, only, log, busy):
+                    now[0] += stored_in
+                    try:
+                        busy()
+                    except InterruptedError as e:
+                        log(f"nothing: {e}")
+                with mock.patch.object(S.time, "time", lambda: now[0]), mock.patch.object(S.os, "remove", slow), mock.patch.object(S, "drop_unused_on", return_value=True), \
+                        mock.patch.object(S, "stored_as", return_value=None), mock.patch.object(compact, "run_from_env", store), mock.patch.object(compact, "chosen", return_value={"shaders"}):
+                    began = now[0]
+                    self.assertTrue(S.store_shaders(tree, self.cache, said.append, lambda: False))
+                return now[0] - began, os.path.exists(os.path.join(tree, compact.LATER))
+            self.assertEqual(run(0.5, 1), (128.5, True))   # (255 files gone, the rest at the next time)
+            self.assertIn("nothing: 120 seconds are over", said)
+            os.remove(os.path.join(tree, compact.LATER))
+            took, later = run(0.01, 5)
+            self.assertEqual((round(took), later), (9, False))
+            self.assertEqual(sorted(os.listdir(self.cache)), sorted(self.keep))
+
+    def test_a_slow_disk_where_the_files_are_stored_as_they_are_made(self):
+        """The same two minutes in the other way (stored_as): cut short while it looks, or while it stores, the rest is the launcher's, and
+        the note that all of them are stored is not written. A game that starts is no slow disk."""
+        import compact
+        for k in range(600):
+            Path(self.cache, f"g9.99999999_vs_{k:016x}_00000001_0000000000000000.spv").write_bytes(b"")
+
+        def run(look, store, busy=lambda: False):   # (seconds: at each question of the look; the storing's)
+            now, said = [1000.0], []
+
+            def asked():
+                now[0] += look
+                return busy()
+
+            def compress(_files, _how, busy):
+                now[0] += store
+                busy()
+            with tempfile.TemporaryDirectory() as tree:
+                Path(tree, "build").mkdir()
+                with mock.patch.object(S.time, "time", lambda: now[0]), mock.patch.object(S, "drop_unused_on", return_value=False), mock.patch.object(S, "BEGAN", 0.0), \
+                        mock.patch.object(S, "stored_as", return_value="xpress16k"), mock.patch.object(compact, "compress", compress), \
+                        mock.patch.object(compact, "chosen", return_value={"shaders"}):
+                    went = S.store_shaders(tree, self.cache, said.append, asked)
+                noted = Path(self.cache, S.stored.NOTE)
+                result = went, os.path.exists(os.path.join(tree, compact.LATER)), noted.exists()
+                noted.unlink(missing_ok=True)
+            return result
+        # (put there before this run began, by the clock the cut goes by: BEGAN is 0, so the dxbc ones alone are left to store)
+        self.assertEqual(run(1, 5), (True, False, True))
+        later = sys.platform == "win32"   # (elsewhere no launcher goes on with it)
+        self.assertEqual(run(1, 500), (True, later, False))
+        self.assertEqual(run(100, 5), (True, later, False))
+
+        def game():
+            raise InterruptedError("a game started")
+        self.assertEqual(run(1, 5, game), (False, False, False))
+
     def test_the_names_are_the_games(self):
         # (engine/gfx/common/gpu_shader_cache.h's formats: what this takes for a shader file)
         header = (Path(S.ROOT) / "engine" / "gfx/common/gpu_shader_cache.h").read_text(encoding="utf-8")

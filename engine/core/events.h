@@ -50,7 +50,7 @@ typedef struct EvFighter { const char *name; int costume; } EvFighter;
 typedef struct EvStatus { int status; uint64_t motion; } EvStatus;
 typedef struct EvPicture { uint64_t chara; unsigned colour, kind; } EvPicture;
 typedef struct EvRoom { int in, players, most; uint32_t host; } EvRoom;   /* (host: its address, 0 outside a room) */
-typedef struct EvNotice { const char *text; unsigned ms; } EvNotice;   /* (in English: whoever shows it translates it; ms: from its first draw) */
+typedef struct EvNotice { const char *text; unsigned ms; const char *more; } EvNotice;   /* (in English: whoever shows it translates it; ms: from its first draw; more: a line below it, names, shown as they are, or NULL) */
 typedef struct EvArenaNote { const char *text; int kind; } EvArenaNote;   /* (NULL: no note; kind: 0 red, 1 green, 2 grey) */
 
 typedef void EventFn(const void *what);

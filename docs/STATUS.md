@@ -42,8 +42,8 @@ names a feature any more; `tools/repo/events.py`, run by the tests, keeps it so,
 as built" in the architecture.
 
 C1: the engine starts through one list of stages (`engine/core/host.c`) and ends through `rt_exit` (`engine/core/exit.h`). What it changed for players
-and what it left: "Phase C1 as built" in the architecture. **Upstream's v0.6.7 is merged** (2026-12-31); the owner wants to stay up to date with upstream.
-That changed the game id once, on purpose, from `1c0d182f780eefce` to `018875c665da6765`: four more wrapped functions and one line of the recompiler. A game
+and what it left: "Phase C1 as built" in the architecture. **Upstream's v0.6.8 is merged** (2027-01-01); the owner wants to stay up to date with upstream.
+v0.6.7 changed the game id once, on purpose, from `1c0d182f780eefce` to `018875c665da6765`: four more wrapped functions and one line of the recompiler. A game
 library from before needs `dev game` once.
 
 B1, in short:
@@ -84,6 +84,15 @@ Phase B1, on the same PC, 2026-12-31 ([what it found](research/2026-12-31-phase-
 - `dev bench compare` against `be4b0a2d`: build, startup and match within the thresholds; no late frame.
 - 214 engine test files: none failed. The app's tests (`tests/desktop`, `tests/core`) pass. `dev app` opens on its test install.
 - Linux, in a container: `dev build` and the older build both make the engine, and it loads the made-up game library.
+
+The merge of v0.6.8, on the same PC, 2027-01-01:
+
+- Twelve commits, six places in five files settled by hand. Two were more than words: the rollback core still calls no menu (the notice has a second line for the mods' names), and the storing of the shaders at the
+  end of a preparation keeps our way and gets upstream's limit of two minutes. The game id is the same, so no game library has to be made again.
+- The game: three matches with rollback, the same line by line, none refused; the menus; the new comparison of mods in the log.
+- The whole suite: of 341 test files 304 pass and 34 skip themselves. `tests/desktop` failed on a folder name of upstream's new check, and passes since (13 minutes); `test_installer.py` needs Windows' own `whoami`, which Git Bash hides,
+  and its failing test passes from PowerShell; `tests/launcher_localization` fails, as before the merge.
+- Linux, in a container: 125 of 129 sources compile, as before. `test_mod_play.py`, `test_shader_pack.py`, `test_compact.py`, `test_fight_test.py` and `test_played.py` pass there.
 
 The merge of v0.6.7 and phase C1, on the same PC, 2026-12-31:
 
@@ -214,7 +223,9 @@ Setup's page after that build, on the same PC, 2026-12-31: it stood at "100 / 10
   tests have seen them. macOS (Metal, its Discord) was not compiled, and nothing was linked or run on Linux.
 - **C1:** a real lobby told goodbye and a real router's port given back (only against a made-up lobby); a fatal error in the middle of a match; a save of shaders that takes
   long; macOS (not compiled); the real game on Linux.
-- **What v0.6.7 brought for online play** (Max ping, mods compared, arenas with spectators): its tests pass, no match between two PCs was played.
+- **What v0.6.7 and v0.6.8 brought for online play** (Max ping, mods compared and named, arenas with spectators): their tests pass, no match between two PCs was played, nor one against an OpenSmash-Ultimate of either version. The warning with the
+  mods' names was not seen on screen. The shaders' two minutes on a slow disk were tested with a made-up clock, not on such a disk.
+- **`tests/launcher_localization` fails** since C3, not since a merge: it looks for the older launcher's settings in `display.ini`. Both go in B4.
 - **Shaders on AMD, Intel, a two-card laptop, Linux and the Steam Deck:** nothing of A2 was run there. It builds on Linux. What a review found wrong for these was mended (2027-01-01), from the code and not from a run. NVIDIA installs need one new preparation after it.
 - **B1 on macOS and on a real Linux PC.** macOS's source list is the same as before; nothing was compiled there. The real game was not run on Linux.
 - **macOS: never built with `dev`.** Only its commands were compared with the old build's.

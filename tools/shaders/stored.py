@@ -16,13 +16,16 @@ def _read(cache):
         return "", 0.0
 
 
-def left(cache, how, began):
-    """The files to be stored, for a run that began then and whose own SPIR-V files are stored as they are made."""
+def left(cache, how, began, busy=None):
+    """The files to be stored, for a run that began then and whose own SPIR-V files are stored as they are made.
+    busy() is asked now and then, for what it raises: on a slow disk this look takes minutes."""
     was, until = _read(cache)
     since = until if was == how else 0.0
     out = []
     with os.scandir(cache) as files:
-        for f in files:
+        for k, f in enumerate(files):
+            if busy and k % 256 == 255:
+                busy()
             own = f.name.endswith(".spv")
             if own or f.name.endswith(".dxbc"):
                 made = f.stat(follow_symlinks=False).st_ctime   # (when it was put there: its date says when it was last used)
