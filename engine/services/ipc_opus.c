@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/log.h"
 #include "services/ipc.h"
 
 #ifdef SSBU_HAVE_OPUS
@@ -107,11 +108,11 @@ static Decoder *open_decoder(u32 rate, u32 channels, const u8 *layout) {
     if (layout) {   /* total streams, stereo streams, then the channel mapping */
         u32 streams = *(const u32 *)layout, coupled = *(const u32 *)(layout + 4);
         d->multi = opus_multistream_decoder_create((int)d->rate, (int)d->channels, (int)streams, (int)coupled, layout + 8, &err);
-        if (!d->multi) fprintf(stderr, "[opus] multistream decoder (%u Hz, %u channels, %u/%u streams) failed: %d\n", d->rate, d->channels,
-                               streams, coupled, err);
+        if (!d->multi) LOG_W(opus, "multistream decoder (%u Hz, %u channels, %u/%u streams) failed: %d", d->rate, d->channels,
+                             streams, coupled, err);
     } else {
         d->one = opus_decoder_create((int)d->rate, (int)d->channels, &err);
-        if (!d->one) fprintf(stderr, "[opus] decoder (%u Hz, %u channels) failed: %d\n", d->rate, d->channels, err);
+        if (!d->one) LOG_W(opus, "decoder (%u Hz, %u channels) failed: %d", d->rate, d->channels, err);
     }
 #else
     (void)layout;

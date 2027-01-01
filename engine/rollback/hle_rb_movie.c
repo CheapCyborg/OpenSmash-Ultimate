@@ -24,6 +24,7 @@
  *
  * Both frames are part of a state (hle_rb_movie.h). Without that, a prepare_movie of a frame run on a wrong guess while a movie played
  * stayed after the load that took its frame back: start_at was -1 on that PC alone, and there the movie never ended by the rule. */
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/host.h"
 #include "core/frame_hooks.h"
@@ -100,12 +101,12 @@ static void prepared_hook(Cpu *c) {
         long long ms = (long long)((double)GetTickCount64() - t0);
         waits++; waits_ms += ms; if (st != 4) waits_failed++;
         if (waits <= 8)
-            fprintf(stderr, "[rb] movie frames: logic frame %lld, %lld after prepare_movie: not loaded yet here (state %d), %s (waited %lld ms; SSBU_RB_MOVIE_WAIT_MS=%d; %lld times)\n",
-                    f, f - at, st, st == 4 ? "loaded meanwhile" : "started all the same", ms, wait_ms, waits);
+            LOG_I(rb, "movie frames: logic frame %lld, %lld after prepare_movie: not loaded yet here (state %d), %s (waited %lld ms; SSBU_RB_MOVIE_WAIT_MS=%d; %lld times)",
+                  f, f - at, st, st == 4 ? "loaded meanwhile" : "started all the same", ms, wait_ms, waits);
     }
     if (det != real && said_prep < 8 && (said_prep++, 1))
-        fprintf(stderr, "[rb] movie frames: is_prepared_movie at logic frame %lld (%lld after prepare_movie): %d here, %d by the logic frame (SSBU_RB_MOVIE_PREP_FRAMES=%d)\n",
-                f, at >= 0 ? f - at : -1, real, det, prep_frames);
+        LOG_I(rb, "movie frames: is_prepared_movie at logic frame %lld (%lld after prepare_movie): %d here, %d by the logic frame (SSBU_RB_MOVIE_PREP_FRAMES=%d)",
+              f, at >= 0 ? f - at : -1, real, det, prep_frames);
     c->x[0] = (u64)det;
 }
 static void end_hook(Cpu *c) {
@@ -115,8 +116,8 @@ static void end_hook(Cpu *c) {
     int real = (int)(c->x[0] & 1), end = movie.start_2d ? end_2d_frames : end_frames, det = at >= 0 && f >= at && f - at >= end;
     static int last_det = -1, last_real = -1;
     if ((det != last_det || real != last_real) && said_end < 32 && (said_end++, 1))
-        fprintf(stderr, "[rb] movie frames: is_end_movie at logic frame %lld (%lld after start_movie): %d here, %d by the logic frame (%s=%d)\n",
-                f, at >= 0 ? f - at : -1, real, det, movie.start_2d ? "SSBU_RB_MOVIE_END_2D_FRAMES" : "SSBU_RB_MOVIE_END_FRAMES", end);
+        LOG_I(rb, "movie frames: is_end_movie at logic frame %lld (%lld after start_movie): %d here, %d by the logic frame (%s=%d)",
+              f, at >= 0 ? f - at : -1, real, det, movie.start_2d ? "SSBU_RB_MOVIE_END_2D_FRAMES" : "SSBU_RB_MOVIE_END_FRAMES", end);
     last_det = det; last_real = real;
     c->x[0] = (u64)det;
 }
@@ -141,15 +142,15 @@ static void movie_frame_end(Cpu *c, const u64 args[8], void *ctx) {
     orig_end = hook(0x7102141910ull, end_hook, "rb movie: is_end_movie");
     hooks_in = orig_prepare && orig_prepared && orig_start && orig_start_2d && orig_end;
     if (!hooks_in)
-        fprintf(stderr, "[rb] movie frames: NOT on - a fighter manager movie function is not where 13.0.5 has it: no rollback online in this session, the game's own netcode plays\n");
+        LOG_W(rb, "movie frames: NOT on - a fighter manager movie function is not where 13.0.5 has it: no rollback online in this session, the game's own netcode plays");
     else
-        fprintf(stderr, "[rb] movie frames: on (SSBU_RB_MOVIE_FRAMES): in a fight with the fixed clock a Final Smash movie counts as loaded %d logic frames "
-                        "after prepare_movie and over %d after start_movie (Steve's: %d), the same on every PC\n", prep_frames, end_frames, end_2d_frames);
+        LOG_I(rb, "movie frames: on (SSBU_RB_MOVIE_FRAMES): in a fight with the fixed clock a Final Smash movie counts as loaded %d logic frames "
+                  "after prepare_movie and over %d after start_movie (Steve's: %d), the same on every PC", prep_frames, end_frames, end_2d_frames);
 }
 __attribute__((constructor)) static void rb_movie_init(void) {
     const char *e = setting(SSBU_RB_MOVIE_FRAMES), *s = setting(SSBU_RB_CLOCK_STALL_SYNC);
     if ((e && *e == '0') || (s && *s == '0')) return;   /* (off: nothing registered) */
     if (!frame_hook_add(FRAME_HOOK_END, FRAME_ORDER_NETPLAY + 1, movie_frame_end, NULL, NULL))
-        fprintf(stderr, "[rb] movie frames: NOT on - no room at the frame end: no rollback online in this session\n");
+        LOG_W(rb, "movie frames: NOT on - no room at the frame end: no rollback online in this session");
 }
 #endif

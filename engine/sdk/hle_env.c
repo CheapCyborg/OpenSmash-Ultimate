@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <time.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/events.h"
 #include "core/host.h"
@@ -65,7 +66,7 @@ static BOOL CALLBACK find_language(PINIT_ONCE once, PVOID param, PVOID *ctx) {
     const char *pick = language_pick(name);
     u64 v = 0;
     memcpy(&v, pick, strlen(pick));
-    fprintf(stderr, "[env] the game's language: %s (from %s, \"%s\")\n", pick, from, name);
+    LOG_I(env, "the game's language: %s (from %s, \"%s\")", pick, from, name);
     if (chosen && language_known(name)) chosen_language = pick;   /* (a typo is not a choice: the save keeps its own) */
     desired_code = v;
     desired_name = pick;
@@ -97,7 +98,7 @@ HLE(_ZN2nn2oe24GetExpectedVolumeBalanceEPfS1_) { *PW(f32, c->x[0]) = 1.0f; *PW(f
 /* Options > Language, once a language is picked: the game saves it and asks the console to start it again (0.6.4-rc.4: a player's
  * choice there was shown and sent as a crash). As the settings menu's restart: the save is written by now. */
 HLE(_ZN2nn2oe28RequestToRelaunchApplicationEv) {
-    fprintf(stderr, "[env] the game asks to be started again (its Options > Language does)\n");
+    LOG_I(env, "the game asks to be started again (its Options > Language does)");
     settings_restart();
     rt_fatal("the game asked to be started again, and that did not work: start it again yourself, nothing is lost");
 }
@@ -377,7 +378,7 @@ static void aoc_load(void) {
         if (line[0] != '#' && sscanf(line, "%d", &index) == 1 && index > 0) aoc_index[aoc_count++] = index;
     }
     if (f) fclose(f);
-    if (aoc_count) fprintf(stderr, "[aoc] %d add-on contents installed (%s)\n", aoc_count, path);
+    if (aoc_count) LOG_I(aoc, "%d add-on contents installed (%s)", aoc_count, path);
     InitOnceComplete(&once, 0, NULL);
 }
 
@@ -439,13 +440,13 @@ static void error_dialog(u32 category, u32 number) {
 #endif
 }
 HLE(_ZN2nn3err9ShowErrorENS0_9ErrorCodeE) {   /* ErrorCode { u32 category; u32 number } in x0 */
-    fprintf(stderr, "[game] error shown: %04u-%04u\n", (u32)(c->x[0] & 0xFFFFFFFF), (u32)(c->x[0] >> 32));
+    LOG_W(game, "error shown: %04u-%04u", (u32)(c->x[0] & 0xFFFFFFFF), (u32)(c->x[0] >> 32));
     if (net_log() > 1) rt_backtrace();
     error_dialog((u32)(c->x[0] & 0xFFFFFFFF), (u32)(c->x[0] >> 32));
 }
 HLE(_ZN2nn3err9ShowErrorENS_6ResultE) {
-    fprintf(stderr, "[game] error shown: result %#x (module %u, description %u)\n", (u32)c->x[0],
-            (u32)c->x[0] & 0x1FF, ((u32)c->x[0] >> 9) & 0x1FFF);
+    LOG_W(game, "error shown: result %#x (module %u, description %u)", (u32)c->x[0],
+          (u32)c->x[0] & 0x1FF, ((u32)c->x[0] >> 9) & 0x1FFF);
     error_dialog(2000 + ((u32)c->x[0] & 0x1FF), ((u32)c->x[0] >> 9) & 0x1FFF);
 }
 HLE(_ZN2nn4diag6detail9AbortImplEPKcS3_S3_i) {

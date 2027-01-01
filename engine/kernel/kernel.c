@@ -17,6 +17,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "kernel/kernel_sleep.h"
 #include "core/exit.h"
@@ -360,8 +361,7 @@ static void notify(KObject *o) {
         }
         if (!rb_sig_defer) {   /* (SSBU_RB_LOAD_SIGNALS=0: walked at once, as before - said first when it will go wrong) */
             if (bad && rb_sig_stale <= 20) {
-                fprintf(stderr, "[kernel] a signal in the middle of a load (object %u) walks a queue that disagrees with the stacks not yet put back (SSBU_RB_LOAD_SIGNALS=0)\n", (u32)(o - objects));
-                fflush(stderr);
+                LOG_I(kernel, "a signal in the middle of a load (object %u) walks a queue that disagrees with the stacks not yet put back (SSBU_RB_LOAD_SIGNALS=0)", (u32)(o - objects));
             }
             notify_now(o);
             return;
@@ -412,8 +412,8 @@ static void say_half_full(void) {
     u32 n[OBJ_MEMORY + 1] = {0};
     for (u32 i = 1; i < HANDLES; i++) n[objects[i].type]++;
     said_half_full = 1;
-    fprintf(stderr, "[kernel] half the handle table in use: %u threads, %u events, %u sessions, %u transfer memories (%d stop the run)\n",
-            n[OBJ_THREAD], n[OBJ_EVENT], n[OBJ_SESSION], n[OBJ_MEMORY], HANDLES - 1);
+    LOG_I(kernel, "half the handle table in use: %u threads, %u events, %u sessions, %u transfer memories (%d stop the run)",
+          n[OBJ_THREAD], n[OBJ_EVENT], n[OBJ_SESSION], n[OBJ_MEMORY], HANDLES - 1);
 }
 
 static u32 index_of(u32 handle) { return recycle ? handle & 0x7FFF : handle - 0xA000; }
@@ -823,10 +823,10 @@ static void unguard_source(u32 i) {
 /* For the status lines: the mappings made and what their copies took. */
 void kernel_map_status(void) {
     EnterCriticalSection(&klock);
-    fprintf(stderr, "[status] memory mappings: %llu made (%.1f MiB in all), %u mapped now (at most %u at once, of 1024); %.1f ms copying",
-            maps_made, (double)map_bytes / (1 << 20), maps_live, maps_peak, (double)map_copy_ns / 1e6);
-    if (map_guard) fprintf(stderr, "; %llu sources made inaccessible while mapped (SSBU_MAP_GUARD)", maps_guarded);
-    fprintf(stderr, "\n");
+    LOG_PART(status, "memory mappings: %llu made (%.1f MiB in all), %u mapped now (at most %u at once, of 1024); %.1f ms copying",
+             maps_made, (double)map_bytes / (1 << 20), maps_live, maps_peak, (double)map_copy_ns / 1e6);
+    if (map_guard) LOG_MORE("; %llu sources made inaccessible while mapped (SSBU_MAP_GUARD)", maps_guarded);
+    LOG_MORE("\n");
     LeaveCriticalSection(&klock);
     void kernel_dcd_status(void);
     kernel_dcd_status();
@@ -1033,8 +1033,8 @@ static int dcd_keep(u64 at, u64 size) {
     if (ok && !fight) {
         static volatile LONG said;
         if (!InterlockedExchange(&said, 1))
-            fprintf(stderr, "[kernel] memory the game gives back is kept committed outside rollback fights too (SSBU_DCDEFER_ALL=1, "
-                            "at most %lld MB; 0: decommitted at once as 0.5.4): a stray access to it no longer crashes\n", dcd_all_cap >> 8);
+            LOG_I(kernel, "memory the game gives back is kept committed outside rollback fights too (SSBU_DCDEFER_ALL=1, "
+                          "at most %lld MB; 0: decommitted at once as 0.5.4): a stray access to it no longer crashes", dcd_all_cap >> 8);
     }
     return ok;
 }
@@ -1043,11 +1043,11 @@ void kernel_dcd_status(void) {
     AcquireSRWLockShared(&dcd_lock);
     long long kept = dcd_st_kept, kp = dcd_st_kept_pages, capped = dcd_st_capped, cl = dcd_st_cleared, runs = dcd_st_clear_runs, ns = dcd_st_clear_ns, now = dcd.now;
     ReleaseSRWLockShared(&dcd_lock);
-    fprintf(stderr, "[status] physical memory: %lld maps (%.1f MB), %lld give-backs (%.1f MB)\n", dcd_st_maps, dcd_st_map_pages / 256.0, dcd_st_unmaps, dcd_st_unmap_pages / 256.0);
+    LOG_I(status, "physical memory: %lld maps (%.1f MB), %lld give-backs (%.1f MB)", dcd_st_maps, dcd_st_map_pages / 256.0, dcd_st_unmaps, dcd_st_unmap_pages / 256.0);
     if (!kept && !capped && !cl) return;
-    fprintf(stderr, "[status] memory given back: %lld give-backs kept committed outside fights (%.1f MB), %lld past the cap; "
-                    "%lld pages cleared when mapped again (%lld runs, %.1f ms); %.1f MB kept now\n",
-            kept, kp * 4096.0 / 1048576.0, capped, cl, runs, ns / 1e6, now * 4096.0 / 1048576.0);
+    LOG_I(status, "memory given back: %lld give-backs kept committed outside fights (%.1f MB), %lld past the cap; "
+                  "%lld pages cleared when mapped again (%lld runs, %.1f ms); %.1f MB kept now",
+          kept, kp * 4096.0 / 1048576.0, capped, cl, runs, ns / 1e6, now * 4096.0 / 1048576.0);
 }
 /* (svc UnmapPhysicalMemory, decommitted for real) its pages are not kept any more */
 static void dcd_forget(u64 at, u64 size) {
@@ -1117,9 +1117,9 @@ void kernel_dcd_hold(int on) {
     ReleaseSRWLockExclusive(&dcd_lock);
     LeaveCriticalSection(&klock);
     if (calls || freed || capped)
-        fprintf(stderr, "[kernel] savestates in use: memory kept committed outside a fight (SSBU_DCDEFER_ALL) decommitted now: %.1f MB in %.1f ms "
-                        "(since the last time: %lld give-backs kept, %.1f MB; %lld past the cap, decommitted at once)\n",
-                freed * 4096.0 / 1048576.0, (now_ns() - t0) / 1e6, calls, pages * 4096.0 / 1048576.0, capped);
+        LOG_I(kernel, "savestates in use: memory kept committed outside a fight (SSBU_DCDEFER_ALL) decommitted now: %.1f MB in %.1f ms "
+                      "(since the last time: %lld give-backs kept, %.1f MB; %lld past the cap, decommitted at once)",
+              freed * 4096.0 / 1048576.0, (now_ns() - t0) / 1e6, calls, pages * 4096.0 / 1048576.0, capped);
 }
 /* (hle_rb_core.c, at a rollback fight's start (1) and end (0), on the main thread) At the end the kept pages the
  * game has not taken again are decommitted for real, as UnmapPhysicalMemory would have (=2: left for the game). */
@@ -1137,11 +1137,11 @@ void kernel_rb_defer_fight(int on) {
     ReleaseSRWLockExclusive(&dcd_lock);
     LeaveCriticalSection(&klock);
     if (!s.calls && !s.load_pages && !s.zeroed && !freed) return;
-    fprintf(stderr, "[rb] memory the game gave back in the fight kept committed (SSBU_RB_DCDEFER=%d): %lld give-backs, %.1f MB, "
-                    "and %lld pages a load would have decommitted; at most %.1f MB at once; %lld pages cleared when mapped again "
-                    "(%lld times); decommitted now %.1f MB%s\n",
-            dcd_mode, s.calls, s.pages * 4096.0 / 1048576.0, s.load_pages, s.peak * 4096.0 / 1048576.0, s.zeroed, s.zero_calls,
-            freed * 4096.0 / 1048576.0, dcd_mode == 2 ? " (=2: the rest stays until the game maps it)" : "");
+    LOG_I(rb, "memory the game gave back in the fight kept committed (SSBU_RB_DCDEFER=%d): %lld give-backs, %.1f MB, "
+              "and %lld pages a load would have decommitted; at most %.1f MB at once; %lld pages cleared when mapped again "
+              "(%lld times); decommitted now %.1f MB%s",
+          dcd_mode, s.calls, s.pages * 4096.0 / 1048576.0, s.load_pages, s.peak * 4096.0 / 1048576.0, s.zeroed, s.zero_calls,
+          freed * 4096.0 / 1048576.0, dcd_mode == 2 ? " (=2: the rest stays until the game maps it)" : "");
 }
 
 /* ---- thread lifetime ---------------------------------------------------------------
@@ -1255,7 +1255,7 @@ static u32 dropped_n;
 u32 kernel_rb_dropped(void) { return dropped_n; }   /* (how many so far) */
 static KThread *new_thread(u64 entry, u64 arg, u64 stack_top, i32 priority, i32 core) {
     if (nthreads >= thread_limit) {
-        fprintf(stderr, "[kernel] %llu guest threads made, %u in the table, which holds %u\n", (unsigned long long)next_thread_id - 1, nthreads, thread_limit);
+        LOG_I(kernel, "%llu guest threads made, %u in the table, which holds %u", (unsigned long long)next_thread_id - 1, nthreads, thread_limit);
         rt_fatal("kernel: too many threads: this session has made %u, the most there is room for. Start the game again to go on", nthreads);
     }
     KThread *t = dropped;   /* (one a load dropped before it had run) */
@@ -1263,7 +1263,7 @@ static KThread *new_thread(u64 entry, u64 arg, u64 stack_top, i32 priority, i32 
     if (t) { dropped = t->next_dead; memset(t, 0, sizeof *t); }
     else t = calloc(1, sizeof *t);
     if (nthreads == thread_limit / 4 * 3)
-        fprintf(stderr, "[kernel] %u guest threads made in this session: %u more and the game has to be started again\n", nthreads, thread_limit - nthreads);
+        LOG_I(kernel, "%u guest threads made in this session: %u more and the game has to be started again", nthreads, thread_limit - nthreads);
     t->place = nthreads;
     ended[nthreads] = 0;   /* (before the count: the census reads without the lock) */
     threads[nthreads] = t;
@@ -1278,8 +1278,8 @@ static KThread *new_thread(u64 entry, u64 arg, u64 stack_top, i32 priority, i32 
          * refused: another number of guest threads than at the save"; hle_fs.c traces the files) */
         static int trace = -1;
         if (trace < 0) trace = setting_on(SSBU_RB_IO_TRACE);
-        if (trace) fprintf(stderr, "[rb-io] guest thread %u made: entry %#llx, priority %d, core %d (%u threads)\n", (unsigned)t->id,
-                           (unsigned long long)entry, (int)priority, (int)core, (unsigned)nthreads);
+        if (trace) LOG_I(rb_io, "guest thread %u made: entry %#llx, priority %d, core %d (%u threads)", (unsigned)t->id,
+                         (unsigned long long)entry, (int)priority, (int)core, (unsigned)nthreads);
     }
     if (recycle) reap();
     if (nspare_tlrs) {
@@ -1324,12 +1324,12 @@ static void thread_test(void) {
         m->started = 1;
         m->host = CreateThread(NULL, HOST_STACK, thread_main, m, STACK_SIZE_PARAM_IS_A_RESERVATION, NULL);
         LeaveCriticalSection(&klock);
-        fprintf(stderr, "[kernel] SSBU_THREAD_TEST_EVERY=%s: guest threads made and ended all along (a test)\n", e);
+        LOG_I(kernel, "SSBU_THREAD_TEST_EVERY=%s: guest threads made and ended all along (a test)", e);
     }
     e = setting(SSBU_THREAD_TEST);
     int n = e ? atoi(e) : 0;
     if (n <= 0) return;
-    fprintf(stderr, "[kernel] SSBU_THREAD_TEST=%d: that many guest threads made and ended now (a test)\n", n);
+    LOG_I(kernel, "SSBU_THREAD_TEST=%d: that many guest threads made and ended now (a test)", n);
     for (int left = n; left > 0;) {
         KThread *t[32];
         int k = left < 32 ? left : 32;
@@ -1344,7 +1344,7 @@ static void thread_test(void) {
         for (int i = 0; i < k; i++) WaitForSingleObject(t[i]->host, INFINITE);
         left -= k;
     }
-    fprintf(stderr, "[kernel] SSBU_THREAD_TEST: done, %u places of the table taken\n", nthreads);
+    LOG_I(kernel, "SSBU_THREAD_TEST: done, %u places of the table taken", nthreads);
 }
 
 #ifndef _WIN32
@@ -1399,7 +1399,7 @@ static _Noreturn void exit_thread(KThread *t) {
     int io = !late && kernel_rb_io_enter ? kernel_rb_io_enter(t, "a guest thread ending") : 0;   /* (SSBU_RB_IO_BARRIER) */
     {   static int trace = -1;   /* (SSBU_RB_IO_TRACE=1: see new_thread) */
         if (trace < 0) trace = setting_on(SSBU_RB_IO_TRACE);
-        if (trace) fprintf(stderr, "[rb-io] guest thread %u ends (entry %#llx)\n", (unsigned)t->id, (unsigned long long)t->entry);
+        if (trace) LOG_I(rb_io, "guest thread %u ends (entry %#llx)", (unsigned)t->id, (unsigned long long)t->entry);
     }
     void *scratch = late ? NULL : rb_thread_ended();
     EnterCriticalSection(&klock);
@@ -1569,7 +1569,7 @@ static u32 get_info(Cpu *c, u32 id, u64 sub, u64 *out) {
     case 20: *out = 0; break;
     case 23: *out = 1; break;                           /* is an application */
     default:
-        fprintf(stderr, "[kernel] svcGetInfo: unknown id %u (sub %llu)\n", id, sub);
+        LOG_I(kernel, "svcGetInfo: unknown id %u (sub %llu)", id, sub);
         return R_INVALID_ENUM;
     }
     return R_OK;
@@ -1712,7 +1712,7 @@ static void system_call(Cpu *c, u32 n) {
     KThread *me = c->thread;
     KObject *o;
     u64 *x = c->x;
-    if (rt_trace) fprintf(stderr, "[svc %#04x] thread %llu x0=%#llx x1=%#llx x2=%#llx x3=%#llx\n", n, me->id, x[0], x[1], x[2], x[3]);
+    if (rt_trace) LOG_BARE(kernel, "[svc %#04x] thread %llu x0=%#llx x1=%#llx x2=%#llx x3=%#llx\n", n, me->id, x[0], x[1], x[2], x[3]);
 
     void skyline_note_sleep(unsigned long long ns);
     /* calls that never touch shared kernel state */
@@ -1737,14 +1737,14 @@ static void system_call(Cpu *c, u32 n) {
         return;
     case 0x1E: x[0] = rt_ticks(); return;                /* GetSystemTick */
     case 0x27:                                           /* OutputDebugString(ptr, len) */
-        fprintf(stderr, "[guest] %.*s%s", (int)x[1], P(const char, x[0]), x[1] && P(const char, x[0])[x[1] - 1] == '\n' ? "" : "\n");
+        LOG_PART(guest, "%.*s%s", (int)x[1], P(const char, x[0]), x[1] && P(const char, x[0])[x[1] - 1] == '\n' ? "" : "\n");
         x[0] = R_OK;
         return;
     case 0x26:                                           /* Break(reason, address, size) */
         if (x[2] == 4 && x[1])   /* the info is a failed result */
             rt_fatal("the guest aborted on result %#x (module %u, description %u)", ld32(x[1]), ld32(x[1]) & 0x1FF, (ld32(x[1]) >> 9) & 0x1FFF);
         rt_fatal("the guest called svcBreak (reason %#llx, info %#llx, size %#llx)", x[0], x[1], x[2]);
-    case 0x07: fprintf(stderr, "guest process exited\n"); rt_exit(RT_EXIT_OK, "the game ended itself");
+    case 0x07: LOG_BARE(kernel, "guest process exited\n"); rt_exit(RT_EXIT_OK, "the game ended itself");
     case 0x0A: exit_thread(me);
     case 0x1F: {   /* ConnectToNamedPort(name) -> session handle */
         void *s = ipc_connect(P(const char, x[1]));
@@ -1968,7 +1968,7 @@ static void system_call(Cpu *c, u32 n) {
         rt_fatal("system call %#x is not implemented by the native kernel", n);
     }
     LeaveCriticalSection(&klock);
-    if (rt_trace) fprintf(stderr, "[svc %#04x] -> %#llx (x1=%#llx)\n", n, x[0], x[1]);
+    if (rt_trace) LOG_BARE(kernel, "[svc %#04x] -> %#llx (x1=%#llx)\n", n, x[0], x[1]);
 }
 
 /* (rollback: hle_rb_core.c's barrier) A guest thread waiting for the barrier's window naps as SleepThread does under
@@ -2005,9 +2005,9 @@ void fp_look(void *kthread, const char *where, u32 n) {
     LONG k = InterlockedIncrement(&fp_odd_n);
     if (k == 1) { fp_odd_id = t ? t->id : 0; fp_odd_mode = v & ~FP_MODE_ODD; snprintf(fp_odd_where, sizeof fp_odd_where, "%s %x", where, n); }
     if (k <= 8 || !(k & (k - 1)))
-        fprintf(stderr, "[kernel] floating point mode %08x, not %08x, on guest thread %llu (entry %llx) at %s %x, %s: a library in this process left it (%ld times so far)\n",
-                v & ~FP_MODE_ODD, FP_MODE_USUAL, (unsigned long long)(t ? t->id : 0), (unsigned long long)(t ? t->entry : 0), where, n,
-                fp_repair ? "put back" : "left as it is (SSBU_FP_GUARD=0)", (long)k);
+        LOG_I(kernel, "floating point mode %08x, not %08x, on guest thread %llu (entry %llx) at %s %x, %s: a library in this process left it (%ld times so far)",
+              v & ~FP_MODE_ODD, FP_MODE_USUAL, (unsigned long long)(t ? t->id : 0), (unsigned long long)(t ? t->entry : 0), where, n,
+              fp_repair ? "put back" : "left as it is (SSBU_FP_GUARD=0)", (long)k);
 }
 int fp_odd_text(char *out, size_t cap) {   /* (for a desync's report) how many times another mode was met, and the first */
     LONG n = fp_odd_n;
@@ -2204,7 +2204,7 @@ void *kernel_rb_save(void) {
     if (kpool_want < 0) {
         const char *e = setting(SSBU_RB_KPOOL);
         kpool_want = !(e && *e == '0');   /* (test/os-opt: SSBU_RB_KPOOL on by default; =0 off) */
-        fprintf(stderr, "[rb] kernel snapshot: %llu KB a state%s\n", (unsigned long long)(sizeof(KSnap) >> 10), kpool_want ? " (SSBU_RB_KPOOL: reused)" : "");
+        LOG_I(rb, "kernel snapshot: %llu KB a state%s", (unsigned long long)(sizeof(KSnap) >> 10), kpool_want ? " (SSBU_RB_KPOOL: reused)" : "");
     }
     KSnap *s = NULL;
     if (kpool_want) { EnterCriticalSection(&klock); if (kpool_n) s = kpool[--kpool_n]; LeaveCriticalSection(&klock); }
@@ -2345,7 +2345,7 @@ void kernel_rb_load(const void *p) {
     if (rb_sig_defer < 0) {
         const char *e = setting(SSBU_RB_LOAD_SIGNALS);
         rb_sig_defer = !(e && *e == '0');
-        if (!rb_sig_defer) fprintf(stderr, "[kernel] SSBU_RB_LOAD_SIGNALS=0: a signal in the middle of a load wakes its waiters at once, as before\n");
+        if (!rb_sig_defer) LOG_I(kernel, "SSBU_RB_LOAD_SIGNALS=0: a signal in the middle of a load wakes its waiters at once, as before");
     }
     rb_sig_window = 1; rb_sig_n = 0; rb_sig_stale0 = rb_sig_stale;   /* (switched off: only looked at, notify walks at once) */
     LeaveCriticalSection(&klock);
@@ -2387,8 +2387,8 @@ void kernel_rb_load_done(void) {
     rb_sig_n = 0;
     LeaveCriticalSection(&klock);
     if (say)
-        fprintf(stderr, "[kernel] a load: %u object(s) signalled during it, their waiters woken at its end (so far %lld loads; %lld signals found waiters, "
-                "%lld of them a queue that disagreed with the stacks not yet put back - what crashed before; %lld disagreed still at its end)\n", n, rb_sig_loads, rb_sig_deferred, rb_sig_stale, rb_sig_bad_after);
+        LOG_I(kernel, "a load: %u object(s) signalled during it, their waiters woken at its end (so far %lld loads; %lld signals found waiters, "
+              "%lld of them a queue that disagreed with the stacks not yet put back - what crashed before; %lld disagreed still at its end)", n, rb_sig_loads, rb_sig_deferred, rb_sig_stale, rb_sig_bad_after);
 }
 
 /* The guest threads so far, for the log ([status] and the window's close): a session that comes near the table's end shows.
@@ -2400,7 +2400,7 @@ void kernel_thread_line(const char *tag) {
     unsigned long long made = next_thread_id - 1;
     u32 kept = nthreads, most = threads_most;
     LeaveCriticalSection(&klock);
-    fprintf(stderr, "[%s] guest threads: %llu made, %u running, %u of %u places taken (at most %u)\n", tag, made, alive, kept, thread_limit, most);
+    LOG_BARE(kernel, "[%s] guest threads: %llu made, %u running, %u of %u places taken (at most %u)\n", tag, made, alive, kept, thread_limit, most);
 }
 
 void kernel_dump_threads(void) {
@@ -2408,7 +2408,7 @@ void kernel_dump_threads(void) {
     for (u32 i = 1; i < objects_top; i++) {
         KThread *t = objects[i].type == OBJ_THREAD ? objects[i].thread : NULL;
         if (!t || !t->started || t->exited || !t->host) continue;
-        fprintf(stderr, "  thread %llu (priority %d): %s\n", t->id, t->priority, wait_state(t));
+        LOG_MORE("  thread %llu (priority %d): %s\n", t->id, t->priority, wait_state(t));
         rt_backtrace_thread(t->host, 6);
     }
     LeaveCriticalSection(&klock);
@@ -2463,12 +2463,12 @@ u32 rt_attach_system_event(Cpu *c, u64 system_event, int auto_clear) {
 void kernel_init(void) {
     InitializeCriticalSection(&klock);
     recycle = setting(SSBU_THREAD_RECYCLING) && !strcmp(setting(SSBU_THREAD_RECYCLING), "1");
-    if (recycle) fprintf(stderr, "[kernel] exited threads and their handles recycled (SSBU_THREAD_RECYCLING=1)\n");
+    if (recycle) LOG_I(kernel, "exited threads and their handles recycled (SSBU_THREAD_RECYCLING=1)");
     {   const char *e = setting(SSBU_THREAD_LIMIT);
         int n = e ? atoi(e) : 0;
         if (n > 0 && n < (int)(sizeof threads / sizeof *threads)) {
             thread_limit = (u32)n;
-            fprintf(stderr, "[kernel] SSBU_THREAD_LIMIT=%d: a table of %d guest threads (a test)\n", n, n);
+            LOG_I(kernel, "SSBU_THREAD_LIMIT=%d: a table of %d guest threads (a test)", n, n);
         }
     }
     rt_clock_ns();   /* (the clock set up - and its line logged - before the game asks it) */
@@ -2487,7 +2487,7 @@ void kernel_init(void) {
     rt_query_exact = rb_switch;   /* (the savestates ask VirtualQuery which pages are there, and which are read-only: macos/memory.c) */
 #endif
     if (rb_switch && setting(SSBU_ROLLBACK_RING) && *setting(SSBU_ROLLBACK_RING))
-        fprintf(stderr, "[kernel] SSBU_ROLLBACK_RING left off: SSBU_RB's savestates use the write watch\n");
+        LOG_I(kernel, "SSBU_ROLLBACK_RING left off: SSBU_RB's savestates use the write watch");
     for (u32 i = 0; i < sizeof areas / sizeof *areas; i++) {
         DWORD watch = areas[i].renderer || ring || rb_switch ? MEM_WRITE_WATCH : 0;
         if (VirtualAlloc(G2V(areas[i].base), areas[i].size, MEM_RESERVE | watch, PAGE_READWRITE) != G2H(areas[i].base))
@@ -2495,27 +2495,27 @@ void kernel_init(void) {
         if (ring) watch_add(areas[i].base, areas[i].size, (areas[i].renderer ? 1u << WATCH_RENDERER : 0) | 1u << WATCH_RING);
     }
     if (ring)
-        fprintf(stderr, "[kernel] the heap, stack and thread-local areas' writes watched too, and the write watch shared by the renderer and the rollback ring (SSBU_ROLLBACK_RING)\n");
+        LOG_I(kernel, "the heap, stack and thread-local areas' writes watched too, and the write watch shared by the renderer and the rollback ring (SSBU_ROLLBACK_RING)");
     map_guard = setting(SSBU_MAP_GUARD) && !strcmp(setting(SSBU_MAP_GUARD), "1");
     if (map_guard && rb_switch) {   /* (a savestate copies every mapped page, and puts the memory map back as it was) */
         map_guard = 0;
-        fprintf(stderr, "[kernel] SSBU_MAP_GUARD=1 left off: rollback's savestates read every mapped page (SSBU_RB)\n");
+        LOG_I(kernel, "SSBU_MAP_GUARD=1 left off: rollback's savestates read every mapped page (SSBU_RB)");
     }
     if (map_guard && ring) {   /* (the ring reads every page the memory map has; and the watch protects the heap's pages itself, on macOS and older Linux) */
         map_guard = 0;
-        fprintf(stderr, "[kernel] SSBU_MAP_GUARD=1 left off: the rollback ring reads every mapped page (SSBU_ROLLBACK_RING)\n");
+        LOG_I(kernel, "SSBU_MAP_GUARD=1 left off: the rollback ring reads every mapped page (SSBU_ROLLBACK_RING)");
     }
-    if (map_guard) fprintf(stderr, "[kernel] a memory mapping's source is inaccessible while it is mapped (SSBU_MAP_GUARD=1)\n");
+    if (map_guard) LOG_I(kernel, "a memory mapping's source is inaccessible while it is mapped (SSBU_MAP_GUARD=1)");
     priority_queues = setting(SSBU_PRIORITY_QUEUES) && !strcmp(setting(SSBU_PRIORITY_QUEUES), "1");
-    if (priority_queues) fprintf(stderr, "[kernel] mutex, condition variable and address waiters queued by priority, then arrival (SSBU_PRIORITY_QUEUES=1)\n");
+    if (priority_queues) LOG_I(kernel, "mutex, condition variable and address waiters queued by priority, then arrival (SSBU_PRIORITY_QUEUES=1)");
     core_masks = setting(SSBU_CORE_MASKS) && !strcmp(setting(SSBU_CORE_MASKS), "1");
-    if (core_masks) fprintf(stderr, "[kernel] thread priorities and core masks checked and kept as on the console (SSBU_CORE_MASKS=1)\n");
+    if (core_masks) LOG_I(kernel, "thread priorities and core masks checked and kept as on the console (SSBU_CORE_MASKS=1)");
     host_priorities = setting(SSBU_HOST_PRIORITIES) && !strcmp(setting(SSBU_HOST_PRIORITIES), "1");
     if (host_priorities && !nice_reversible()) {
         host_priorities = 0;
-        fprintf(stderr, "[kernel] SSBU_HOST_PRIORITIES=1 left off: a thread lowered could not be raised again (RLIMIT_NICE below 20)\n");
+        LOG_I(kernel, "SSBU_HOST_PRIORITIES=1 left off: a thread lowered could not be raised again (RLIMIT_NICE below 20)");
     }
-    if (host_priorities) fprintf(stderr, "[kernel] host thread priorities follow the guest's, in four bands (SSBU_HOST_PRIORITIES=1)\n");
+    if (host_priorities) LOG_I(kernel, "host thread priorities follow the guest's, in four bands (SSBU_HOST_PRIORITIES=1)");
 }
 
 /* ---- rollback: the fixed clock ------------------------------------------------------
@@ -2587,8 +2587,8 @@ static void movie_begin(void) {   /* (the other threads on real time from now on
     MemoryBarrier();
     rb_movie_on = 1; rb_movies++;
     if (rb_movies <= 3 || !(rb_movies & (rb_movies - 1)))
-        fprintf(stderr, "[rb] fixed clock: a movie plays (the video engines have work): the other threads read real time from here, the main "
-                        "thread the fixed clock (SSBU_RB_CLOCK_MOVIE_REAL; %lld movies)\n", rb_movies);
+        LOG_I(rb, "fixed clock: a movie plays (the video engines have work): the other threads read real time from here, the main "
+                  "thread the fixed clock (SSBU_RB_CLOCK_MOVIE_REAL; %lld movies)", rb_movies);
 }
 static volatile LONG64 rb_stall_inframe;       /* (SYNC: ticks, the most handed out in this frame's stall, not kept) */
 static long long rb_stalls_inframe, rb_stall_inframe_all;
@@ -2663,18 +2663,18 @@ void rb_clock_frame(int fight, u64 gpu_now) {
     if (lead > 0) {
         rb_stall_add += (u64)lead; rb_stalls++; rb_stall_ticks_all += lead;
         if (rb_stalls <= 5 || !(rb_stalls & (rb_stalls - 1)))
-            fprintf(stderr, "[rb] fixed clock: the main thread stood in a kernel wait mid-frame past %d ms (%d while a movie plays); the clock ran "
-                            "%.0f ms more for the other threads (SSBU_RB_CLOCK_STALL; %lld stalls, %.1f s in all)%s\n", clock_stall_ms, clock_stall_movie_ms, lead * 625.0 / 12 / 1e6, rb_stalls,
-                    rb_stall_ticks_all * 625.0 / 12 / 1e9,
-                    clock_stall_sync ? " - SSBU_RB_CLOCK_STALL_SYNC: still waiting past the frame's share and the bound, kept so it never freezes: the games of a pair can go apart" : "");
+            LOG_I(rb, "fixed clock: the main thread stood in a kernel wait mid-frame past %d ms (%d while a movie plays); the clock ran "
+                      "%.0f ms more for the other threads (SSBU_RB_CLOCK_STALL; %lld stalls, %.1f s in all)%s", clock_stall_ms, clock_stall_movie_ms, lead * 625.0 / 12 / 1e6, rb_stalls,
+                  rb_stall_ticks_all * 625.0 / 12 / 1e9,
+                  clock_stall_sync ? " - SSBU_RB_CLOCK_STALL_SYNC: still waiting past the frame's share and the bound, kept so it never freezes: the games of a pair can go apart" : "");
     }
     LONG64 inf = InterlockedExchange64(&rb_stall_inframe, 0);   /* (SSBU_RB_CLOCK_STALL_SYNC: handed out in the frame, not kept) */
     if (inf > 0) {
         rb_stalls_inframe++; rb_stall_inframe_all += inf;
         if (rb_stalls_inframe <= 3 || !(rb_stalls_inframe & (rb_stalls_inframe - 1)))
-            fprintf(stderr, "[rb] fixed clock: the main thread stood in a kernel wait mid-frame past %d ms (%d while a movie plays); the other threads' "
-                            "clock ran %.1f ms on in it, not kept: the next frame's clock is as always (SSBU_RB_CLOCK_STALL_SYNC; %lld such frames, %.1f s in all)\n",
-                    clock_stall_ms, clock_stall_movie_ms, inf * 625.0 / 12 / 1e6, rb_stalls_inframe, rb_stall_inframe_all * 625.0 / 12 / 1e9);
+            LOG_I(rb, "fixed clock: the main thread stood in a kernel wait mid-frame past %d ms (%d while a movie plays); the other threads' "
+                      "clock ran %.1f ms on in it, not kept: the next frame's clock is as always (SSBU_RB_CLOCK_STALL_SYNC; %lld such frames, %.1f s in all)",
+                  clock_stall_ms, clock_stall_movie_ms, inf * 625.0 / 12 / 1e6, rb_stalls_inframe, rb_stall_inframe_all * 625.0 / 12 / 1e9);
     }
     rb_sp_ns = now_ns(); rb_sp_tid = GetCurrentThreadId();
     if (clock_stall_now() && clock_movie_real) {   /* (SSBU_RB_CLOCK_MOVIE_REAL: a movie plays in a fight with the fixed clock) */
@@ -2685,8 +2685,8 @@ void rb_clock_frame(int fight, u64 gpu_now) {
         if (on && !rb_movie_on) movie_begin();
         else if (!on && rb_movie_on) {
             rb_movie_on = 0;
-            fprintf(stderr, "[rb] fixed clock: the movie is over: the other threads back on the fixed clock, %.0f ms ahead of it until it gets there\n",
-                    (double)((i64)rb_movie_hi - (i64)(rb_vtick + rb_stall_add)) * 625.0 / 12 / 1e6);
+            LOG_I(rb, "fixed clock: the movie is over: the other threads back on the fixed clock, %.0f ms ahead of it until it gets there",
+                  (double)((i64)rb_movie_hi - (i64)(rb_vtick + rb_stall_add)) * 625.0 / 12 / 1e6);
         }
         if (!fight || !rb_clock_fixed) rb_movie_hi = 0;   /* (out of the fight: as before) */
     }

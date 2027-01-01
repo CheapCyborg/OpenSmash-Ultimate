@@ -30,6 +30,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "services/ipc.h"
 #include "audio/audio.h"
@@ -83,7 +84,7 @@ int audio_master_volume(void) {
     m = v[0] && strspn(v, "0123456789") == strlen(v) ? atoi(v) : 100;
     m = m > 100 ? 100 : m;
     InterlockedCompareExchange(&master, m, -1);
-    if (m != 100) fprintf(stderr, "[audio] master volume %ld%%\n", (long)m);
+    if (m != 100) LOG_I(audio, "master volume %ld%%", (long)m);
     return (int)m;
 }
 
@@ -127,8 +128,8 @@ static void feed(u8 *out, u32 len) {
     LeaveCriticalSection(&audio.lock);
     if (any) SetEvent(played_event);
     if (dry && (dry <= 10 || dry % 100 == 0 || audio_log))
-        fprintf(stderr, "[audio] the game's sound ran out at %.3f s (%llu times so far): waiting for %u ms of it\n",
-                rt_now_ns() / 1e9, (unsigned long long)dry, audio.lead / (RATE / 1000 * FRAME) / 2);
+        LOG_I(audio, "the game's sound ran out at %.3f s (%llu times so far): waiting for %u ms of it",
+              rt_now_ns() / 1e9, (unsigned long long)dry, audio.lead / (RATE / 1000 * FRAME) / 2);
 }
 
 /* TEST ONLY, SSBU_AUDIO_TEST_DROP=<from>,<to>: whether the device is "unplugged" now */
@@ -216,15 +217,15 @@ static int wasapi_open(Wasapi *w) {
     if (SUCCEEDED(hr)) hr = IAudioClient_GetService(w->client, &IID_IAudioRenderClient_, (void **)&w->render);
     if (SUCCEEDED(hr)) hr = IAudioClient_Start(w->client);
     if (FAILED(hr)) {
-        if (hr != w->failed) fprintf(stderr, "[audio] WASAPI could not start (error %08lx)\n", (unsigned long)hr);
+        if (hr != w->failed) LOG_W(audio, "WASAPI could not start (error %08lx)", (unsigned long)hr);
         w->failed = hr;
         wasapi_close(w);
         return 0;
     }
     w->failed = 0;
     if (FAILED(IAudioClient_GetMixFormat(w->client, &mix))) mix = NULL;
-    fprintf(stderr, "[audio] WASAPI output: the device mixes at %lu Hz, %u-frame buffer, the game %u ms ahead\n",
-            mix ? (unsigned long)mix->nSamplesPerSec : 0ul, w->frames, audio.lead / (RATE / 1000 * FRAME));
+    LOG_I(audio, "WASAPI output: the device mixes at %lu Hz, %u-frame buffer, the game %u ms ahead",
+          mix ? (unsigned long)mix->nSamplesPerSec : 0ul, w->frames, audio.lead / (RATE / 1000 * FRAME));
     CoTaskMemFree(mix);
     return 1;
 }
@@ -289,13 +290,13 @@ static DWORD WINAPI wasapi_thread(void *arg) {
         }
         now = rt_now_ns();
         if (FAILED(hr)) {   /* unplugged, or taken over */
-            fprintf(stderr, "[audio] the output device stopped (error %08lx): the sound is dropped until there is one again\n", (unsigned long)hr);
+            LOG_W(audio, "the output device stopped (error %08lx): the sound is dropped until there is one again", (unsigned long)hr);
             wasapi_close(&w);
             checked = last = now;
         } else if (now - checked >= 1000000000ull) {   /* headphones plugged in, another output chosen */
             checked = now;
             if (wasapi_default_changed(&w)) {
-                fprintf(stderr, "[audio] Windows' default output changed\n");
+                LOG_I(audio, "Windows' default output changed");
                 wasapi_close(&w);
                 if (!wasapi_open(&w)) last = now;
             }
@@ -315,7 +316,7 @@ static DWORD WINAPI waveout_thread(void *arg) {
     InterlockedExchange(&wasapi_ok, r == MMSYSERR_NOERROR);
     SetEvent(opened);
     if (r != MMSYSERR_NOERROR) { CloseHandle(done); return 0; }
-    fprintf(stderr, "[audio] waveOut output, the game %u ms ahead\n", audio.lead / (RATE / 1000 * FRAME));
+    LOG_I(audio, "waveOut output, the game %u ms ahead", audio.lead / (RATE / 1000 * FRAME));
     static WAVEHDR hdr[4];
     static u8 data[4][RATE / 100 * FRAME];
     for (int i = 0; i < 4; i++) {
@@ -363,7 +364,7 @@ static int start_output(void) {
             HANDLE thread = CreateThread(NULL, 0, null_thread, NULL, 0, NULL);
             if (thread) { CloseHandle(thread); ok = 1; }
         }
-        if (ok) fprintf(stderr, "[audio] no audio device: the sound is dropped at the device's pace%s\n", none ? "" : " until there is one");
+        if (ok) LOG_I(audio, "no audio device: the sound is dropped at the device's pace%s", none ? "" : " until there is one");
     }
     CloseHandle(opened);
     return ok;
@@ -397,7 +398,7 @@ static SDL_AudioDeviceID sdl_out;
 /* Opens the default output, not playing yet (sdl_play); quiet: a later try, a failure is not said again. */
 static int sdl_open(int quiet) {
     if (test_dropped()) {
-        if (!quiet) fprintf(stderr, "[audio] no audio device (SSBU_AUDIO_TEST_DROP); sound is dropped\n");
+        if (!quiet) LOG_I(audio, "no audio device (SSBU_AUDIO_TEST_DROP); sound is dropped");
         return 0;
     }
 #ifdef __APPLE__
@@ -408,11 +409,11 @@ static int sdl_open(int quiet) {
     int frames = 0;
     sdl_out = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &want, pull, NULL);
     if (!sdl_out) {
-        if (!quiet) fprintf(stderr, "[audio] no audio device (%s); sound is dropped\n", SDL_GetError());
+        if (!quiet) LOG_I(audio, "no audio device (%s); sound is dropped", SDL_GetError());
         return 0;
     }
     if (!SDL_GetAudioDeviceFormat(SDL_GetAudioStreamDevice(sdl_out), &got, &frames)) got.freq = 0;
-    fprintf(stderr, "[audio] SDL %s output, %d Hz, %d-sample periods\n", SDL_GetCurrentAudioDriver() ? SDL_GetCurrentAudioDriver() : "?", got.freq, frames);
+    LOG_I(audio, "SDL %s output, %d Hz, %d-sample periods", SDL_GetCurrentAudioDriver() ? SDL_GetCurrentAudioDriver() : "?", got.freq, frames);
 #else
     SDL_AudioSpec want, got;
     memset(&want, 0, sizeof want);
@@ -424,10 +425,10 @@ static int sdl_open(int quiet) {
     if (!SDL_WasInit(SDL_INIT_AUDIO)) SDL_InitSubSystem(SDL_INIT_AUDIO);
     sdl_out = SDL_OpenAudioDevice(NULL, 0, &want, &got, 0);
     if (!sdl_out) {
-        if (!quiet) fprintf(stderr, "[audio] no audio device (%s); sound is dropped\n", SDL_GetError());
+        if (!quiet) LOG_I(audio, "no audio device (%s); sound is dropped", SDL_GetError());
         return 0;
     }
-    fprintf(stderr, "[audio] SDL %s output, %d Hz, %d-sample periods\n", SDL_GetCurrentAudioDriver() ? SDL_GetCurrentAudioDriver() : "?", got.freq, got.samples);
+    LOG_I(audio, "SDL %s output, %d Hz, %d-sample periods", SDL_GetCurrentAudioDriver() ? SDL_GetCurrentAudioDriver() : "?", got.freq, got.samples);
 #endif
     return 1;
 }
@@ -464,7 +465,7 @@ static DWORD WINAPI late_thread(void *arg) {
     WaitForSingleObject(arg, INFINITE);   /* (one of the two at a time takes the sound) */
     CloseHandle(arg);
     sdl_play();
-    fprintf(stderr, "[audio] an audio device turned up at %.1f s: the sound plays\n", rt_now_ns() / 1e9);
+    LOG_I(audio, "an audio device turned up at %.1f s: the sound plays", rt_now_ns() / 1e9);
     return 0;
 }
 #endif
@@ -485,7 +486,7 @@ static void open_device(void) {
      * sets SSBU_SKYLINE_PROBE. Windows plays through WASAPI, so SDL_AUDIO_DRIVER=dummy never
      * reaches it: leave the device closed and the buffers go straight back. */
     if (setting(SSBU_SKYLINE_PROBE)) {
-        fprintf(stderr, "[audio] plugin probe: sound is off\n");
+        LOG_I(audio, "plugin probe: sound is off");
         return;
     }
     played_event = CreateEventA(NULL, FALSE, FALSE, NULL);
@@ -493,7 +494,7 @@ static void open_device(void) {
     if (!thread) {
         if (played_event) CloseHandle(played_event);
         played_event = NULL;
-        fprintf(stderr, "[audio] could not start buffer notifications; sound is dropped\n");
+        LOG_W(audio, "could not start buffer notifications; sound is dropped");
         return;   /* without a reaper the game's mixer would never get its buffers back */
     }
     CloseHandle(thread);
@@ -503,7 +504,7 @@ static void open_device(void) {
         HANDLE null_t = CreateThread(NULL, 0, null_thread, NULL, 0, NULL);
         if (null_t) {
             audio.output = 1;
-            fprintf(stderr, "[audio] no audio device: the sound is dropped at the device's pace until there is one\n");
+            LOG_I(audio, "no audio device: the sound is dropped at the device's pace until there is one");
             HANDLE late = CreateThread(NULL, 0, late_thread, null_t, 0, NULL);
             if (late) {
                 CloseHandle(late);
@@ -514,7 +515,7 @@ static void open_device(void) {
         }
     }
 #endif
-    if (!audio.output) fprintf(stderr, "[audio] no audio device; sound is dropped\n");
+    if (!audio.output) LOG_I(audio, "no audio device; sound is dropped");
 }
 
 /* TEST ONLY (ported from ssbu-recomp's nnaudio.c), nothing without the variables; both see the game's
@@ -562,7 +563,7 @@ static void test_tap(const u8 *pcm, u64 size) {
             fseek(wav, at, SEEK_SET);
             fflush(wav);
         }
-        if (last) { fclose(wav); wav = NULL; fprintf(stderr, "[audio] SSBU_WAV: %d s written\n", WAV_SECONDS); }
+        if (last) { fclose(wav); wav = NULL; LOG_I(audio, "SSBU_WAV: %d s written", WAV_SECONDS); }
     }
 }
 
@@ -612,8 +613,8 @@ static void append(u64 desc, u64 tag) {
     LeaveCriticalSection(&audio.lock);
     if (any) kernel_signal_event(audio.event);
     if (audio_log)
-        fprintf(stderr, "[audio] %.4f s: appended %llu bytes (%.2f ms); queued %.2f ms, %u held\n", rt_now_ns() / 1e9,
-                (unsigned long long)size, size / (double)(RATE / 1000 * FRAME), queued / (double)(RATE / 1000 * FRAME), held);
+        LOG_I(audio, "%.4f s: appended %llu bytes (%.2f ms); queued %.2f ms, %u held", rt_now_ns() / 1e9,
+              (unsigned long long)size, size / (double)(RATE / 1000 * FRAME), queued / (double)(RATE / 1000 * FRAME), held);
 }
 
 static void audio_out(IpcObject *self, Ipc *ipc) {
@@ -625,11 +626,11 @@ static void audio_out(IpcObject *self, Ipc *ipc) {
     case 3: case 7:                                                /* AppendAudioOutBuffer(Auto)(tag) */
         b = ipc_in_buffer(ipc, 0, &size);
         if (rt_trace) {
-            fprintf(stderr, "[audio] append: %u raw bytes:", ipc->in_size);
-            for (u32 i = 0; i < ipc->in_size && i < 32; i += 4) fprintf(stderr, " %08x", ipc_u32(ipc, i));
-            fprintf(stderr, "; buffer %#llx (%llu bytes):", b, size);
-            for (u64 i = 0; b && i < size && i < 40; i += 8) fprintf(stderr, " %llx", ld64(b + i));
-            fprintf(stderr, " (a %u, x %u)\n", ipc->na, ipc->nx);
+            LOG_PART(audio, "append: %u raw bytes:", ipc->in_size);
+            for (u32 i = 0; i < ipc->in_size && i < 32; i += 4) LOG_MORE(" %08x", ipc_u32(ipc, i));
+            LOG_MORE("; buffer %#llx (%llu bytes):", b, size);
+            for (u64 i = 0; b && i < size && i < 40; i += 8) LOG_MORE(" %llx", ld64(b + i));
+            LOG_MORE(" (a %u, x %u)\n", ipc->na, ipc->nx);
         }
         if (b && size >= 40) append(b, ipc_u64(ipc, 0));
         return;
@@ -644,8 +645,8 @@ static void audio_out(IpcObject *self, Ipc *ipc) {
         audio.nreleased -= n;
         LeaveCriticalSection(&audio.lock);
         if (rt_trace)
-            fprintf(stderr, "[audio] released %u (buffer %#llx, %llu bytes; b %u (%#llx), c %u (%#llx))\n", n, b, size,
-                    ipc->nb, ipc->nb ? ipc->b[0].addr : 0, ipc->nc, ipc->nc ? ipc->c[0].addr : 0);
+            LOG_I(audio, "released %u (buffer %#llx, %llu bytes; b %u (%#llx), c %u (%#llx))", n, b, size,
+                  ipc->nb, ipc->nb ? ipc->b[0].addr : 0, ipc->nc, ipc->nc ? ipc->c[0].addr : 0);
         ipc_wrote(ipc, 0, size);
         IPC_PUSH(ipc, n);
         return;
@@ -782,8 +783,8 @@ void audio_rb_load(const void *p) {
     }
     LeaveCriticalSection(&audio.lock);
     if (splice_loads && (splice_loads <= 3 || splice_loads % 200 == 0))
-        fprintf(stderr, "[audio] rollback %lld: %.1f ms of sound queued since the save mixed again, %.1f ms already heard left out "
-                "(so far: %.1f s mixed again, %.1f s left out)\n", splice_loads, dropped / (double)(RATE / 1000 * FRAME), skip / (double)(RATE / 1000 * FRAME),
-                splice_dropped / (double)(RATE * FRAME), splice_skipped / (double)(RATE * FRAME));
+        LOG_I(audio, "rollback %lld: %.1f ms of sound queued since the save mixed again, %.1f ms already heard left out "
+              "(so far: %.1f s mixed again, %.1f s left out)", splice_loads, dropped / (double)(RATE / 1000 * FRAME), skip / (double)(RATE / 1000 * FRAME),
+              splice_dropped / (double)(RATE * FRAME), splice_skipped / (double)(RATE * FRAME));
     if (audio.event) kernel_signal_event(audio.event);
 }

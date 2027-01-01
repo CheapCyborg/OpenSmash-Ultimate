@@ -15,6 +15,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_rb_shadow_drop as base  # noqa: E402
 from test_rb_shadow_drop import HAVE, body  # noqa: E402
+from log_h import LOG_H  # noqa: E402
 
 if HAVE:
     import cc  # noqa: E402
@@ -114,7 +115,7 @@ int main(void) {
 @unittest.skipUnless(HAVE, 'made-up chunks of real memory: Windows with the compiler')
 class Kept(unittest.TestCase):
     def test_pages_given_back_but_kept(self):
-        code = base.BEFORE + HARNESS + ''.join(body(STATE, h) for h in (
+        code = LOG_H + base.BEFORE + HARNESS + ''.join(body(STATE, h) for h in (
             'static void sm_protect(void *at, u64 len, DWORD prot) {', 'static void lazy_fill_locked(u64 a) {',
             'static void shadow_ensure(Chunk *c, const u8 *p) {', 'static u8 *shadow_page(Chunk *c, const u8 *p) {',
             'static u64 sm_open_locked(u64 i, u64 e) {', 'static void settle_page(u8 *p, int now, int to_shadow) {',

@@ -24,7 +24,7 @@ class SettingsFileTests(unittest.TestCase):
         d = tempfile.mkdtemp()
         try:
             exe = os.path.join(d, name + '.exe')
-            r = subprocess.run([cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, str(ROOT / 'tools' / 'dev' / (name + '.c')),
+            r = subprocess.run([cc.CLANG, '/nologo', '-DLOG_ALONE', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, str(ROOT / 'tools' / 'dev' / (name + '.c')),
                                 '/Fe' + exe, '/Fo' + os.path.join(d, name + '.obj'), '/link', *cc.LINK_OPTIONS],
                                capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, name + '.c did not build:\n' + r.stdout + r.stderr)

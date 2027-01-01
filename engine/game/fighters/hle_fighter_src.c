@@ -21,6 +21,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/play_state.h"
 #include "core/events.h"
@@ -50,13 +51,13 @@ static FsRun *running(void) { return fls == FLS_OUT_OF_INDEXES ? NULL : (FsRun *
 static void fs_call(Cpu *c, int slot) {
     FsRun *r = running();
     if (!r || !r->mod || slot < 0 || slot >= r->mod->t.sym_count || !r->mod->t.addr[slot]) {
-        fprintf(stderr, "[fighter] a source script called symbol slot %d, which is not bound\n", slot);
+        LOG_I(fighter, "a source script called symbol slot %d, which is not bound", slot);
         return;
     }
     c->x[30] = r->lr;   /* (not rt_call, which sets it to 0: the game's unwinder walks frames by it) */
     rt_lookup(r->mod->t.addr[slot])(c);
 }
-static void fs_log(const char *s) { fprintf(stderr, "[fighter] %s\n", s ? s : ""); }
+static void fs_log(const char *s) { LOG_I(fighter, "%s", s ? s : ""); }
 static Cpu *fs_ctx(void) { FsRun *r = running(); return r ? r->ctx : NULL; }
 static void fs_call_addr(Cpu *c, u64 addr) { FsRun *r = running(); c->x[30] = r ? r->lr : 0; rt_lookup(addr)(c); }
 static const FsHost host = {fs_call, fs_log, fs_ctx, fs_call_addr};
@@ -67,7 +68,7 @@ static void dispatch(Cpu *c, u64 which) {
     const FsOverride *o = &m->t.ovr[which & 0xFFFF];
     FsRun *outer = running(), here = {m, c, c->x[30]};
     LONG n = InterlockedIncrement(&m->calls);   /* (the first, and every 100,000th: the source is reached) */
-    if (n == 1 || n % 100000 == 0) fprintf(stderr, "[fighter] %s: source script call %ld (%s)\n", m->name, (long)n, o->name);
+    if (n == 1 || n % 100000 == 0) LOG_I(fighter, "%s: source script call %ld (%s)", m->name, (long)n, o->name);
     FlsSetValue(fls, &here);
     o->fn(c);
     FlsSetValue(fls, outer);
@@ -102,19 +103,19 @@ static void fighter_src_module_loaded(const char *module, u64 base) {
     const char *name = module + 8;
     for (int i = 0; i < nmods; i++)
         if (!strcmp(mods[i]->name, name)) {   /* loaded again: the hooks stand (same addresses) */
-            if (mods[i]->base != base) fprintf(stderr, "[fighter] %s loaded again at %#llx, not %#llx: its source is not reached\n", name,
-                                               (unsigned long long)base, (unsigned long long)mods[i]->base);
+            if (mods[i]->base != base) LOG_I(fighter, "%s loaded again at %#llx, not %#llx: its source is not reached", name,
+                                             (unsigned long long)base, (unsigned long long)mods[i]->base);
             return;
         }
     char dir[900], path[1100];
     snprintf(path, sizeof path, "%s\\%s.dll", folder(dir, sizeof dir), name);
     if (GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) return;
-    if (nmods == MODS) { fprintf(stderr, "[fighter] more than %d fighter libraries: %s left out\n", MODS, path); return; }
+    if (nmods == MODS) { LOG_I(fighter, "more than %d fighter libraries: %s left out", MODS, path); return; }
     if (fls == FLS_OUT_OF_INDEXES) fls = FlsAlloc(NULL);
     rt_marks_refuse("a fighter's own library, which writes the game's memory unseen", path);   /* (rt_marks.h) */
     HMODULE dll = LoadLibraryA(path);
     FsBindFn bind = dll ? (FsBindFn)(void *)GetProcAddress(dll, "fighter_bind") : NULL;
-    if (!bind) { fprintf(stderr, "[fighter] %s is not a fighter library (no fighter_bind)\n", path); return; }
+    if (!bind) { LOG_I(fighter, "%s is not a fighter library (no fighter_bind)", path); return; }
     FsMod *m = calloc(1, sizeof *m);
     snprintf(m->name, sizeof m->name, "%s", name);
     m->base = base;
@@ -139,8 +140,8 @@ static void fighter_src_module_loaded(const char *module, u64 base) {
         else refused++;
     }
     FlushInstructionCache(GetCurrentProcess(), m->stubs, (size_t)m->t.ovr_count * 32);
-    fprintf(stderr, "[fighter] %s: %d scripts run as C++ source (%d not functions of the module), %d game symbols bound (%d missing)\n", name,
-            hooked, refused, m->t.sym_count - missing, missing);
+    LOG_I(fighter, "%s: %d scripts run as C++ source (%d not functions of the module), %d game symbols bound (%d missing)", name,
+          hooked, refused, m->t.sym_count - missing, missing);
 }
 
 /* (hle_fighter_registry.c) The library of a script module that has no NRO (a new fighter's lua2cpp_<name>,
@@ -155,12 +156,12 @@ int fighter_src_attach_clone(const char *name, const char *path, u64 base, u64 d
     const char *off = setting(SSBU_FIGHTER_SRC);
     if ((off && off[0] == '0') || game_alone()) return -1;
     for (int i = 0; i < nmods; i++) if (!strcmp(mods[i]->name, name) && mods[i]->base == base) return i;
-    if (nmods == MODS) { fprintf(stderr, "[fighter] more than %d fighter libraries: %s left out\n", MODS, path); return -1; }
+    if (nmods == MODS) { LOG_I(fighter, "more than %d fighter libraries: %s left out", MODS, path); return -1; }
     if (fls == FLS_OUT_OF_INDEXES) fls = FlsAlloc(NULL);
     rt_marks_refuse("a fighter's own library, which writes the game's memory unseen", path);   /* (rt_marks.h) */
     HMODULE dll = LoadLibraryA(path);
     FsBindFn bind = dll ? (FsBindFn)(void *)GetProcAddress(dll, "fighter_bind") : NULL;
-    if (!bind) { fprintf(stderr, "[fighter] %s is not a fighter library (no fighter_bind, error %lu)\n", path, (unsigned long)GetLastError()); return -1; }
+    if (!bind) { LOG_W(fighter, "%s is not a fighter library (no fighter_bind, error %lu)", path, (unsigned long)GetLastError()); return -1; }
     FsMod *m = calloc(1, sizeof *m);
     snprintf(m->name, sizeof m->name, "%s", name);
     m->base = base;
@@ -185,9 +186,9 @@ int fighter_src_attach_clone(const char *name, const char *path, u64 base, u64 d
         else { __atomic_store_n(&code[o >> 2], stub, __ATOMIC_RELEASE); placed++; }
     }
     FlushInstructionCache(GetCurrentProcess(), m->stubs, (size_t)m->t.ovr_count * 32);
-    fprintf(stderr, "[fighter] %s (module of its own at %#llx): %d scripts as C++ source in place of the donor's, %d functions only in the source, "
-            "%d not places of the module; %d game symbols bound (%d moved to the module's own range, %d missing)\n", name, (unsigned long long)base,
-            placed, own, refused, m->t.sym_count - missing, moved, missing);
+    LOG_I(fighter, "%s (module of its own at %#llx): %d scripts as C++ source in place of the donor's, %d functions only in the source, "
+          "%d not places of the module; %d game symbols bound (%d moved to the module's own range, %d missing)", name, (unsigned long long)base,
+          placed, own, refused, m->t.sym_count - missing, moved, missing);
     return idx;
 }
 /* A library's functions: name and offset of number i, NULL past the last. */

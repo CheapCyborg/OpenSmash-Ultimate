@@ -12,6 +12,7 @@ import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from unittest import mock
+from log_h import spoken  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(ROOT, "tools"), os.path.join(ROOT, "tests")]
@@ -550,7 +551,7 @@ class Starts(Base):
 
     def test_the_line_is_the_games(self):
         with open(os.path.join(ROOT, "engine", "sdk", "hle_fs.c"), encoding="utf-8") as f:
-            self.assertIn('"[fs] RomFS: %u encrypted region%s of the game\'s own file read in place', f.read())
+            self.assertIn('"[fs] RomFS: %u encrypted region%s of the game\'s own file read in place', spoken(f.read()))
 
 
 class Drives(unittest.TestCase):

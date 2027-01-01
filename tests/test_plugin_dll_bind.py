@@ -95,7 +95,7 @@ class PluginBindTests(unittest.TestCase):
     def run_host(self):
         exe = self.dir / "host.exe"
         if os.name == "nt":
-            build = [cc.CLANG, "/nologo", "/O1", *cc.LINK_FLAGS, *cc.BASE_CFLAGS, "/I", cc.INTERFACE,
+            build = [cc.CLANG, "/nologo", "-DLOG_ALONE", "/O1", *cc.LINK_FLAGS, *cc.BASE_CFLAGS, "/I", cc.INTERFACE,
                      str(self.dir / "host.c"), "/Fe" + str(exe), "/Fo" + str(self.dir) + os.sep, "/link", *cc.LINK_OPTIONS]
             run, env = [str(exe)], None
         else:

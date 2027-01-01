@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/log.h"
 #include "services/ipc.h"
 
 #define SOURCE_DATABASE 1               /* (SourceFlag: which Miis a Get asks for) */
@@ -136,18 +137,18 @@ static void load_database(void) {
         int extra = f && fgetc(f) != EOF;
         if (f) fclose(f);
         if (got != sizeof m || extra || !valid(&m)) {
-            fprintf(stderr, "[mii] %s/%s is not a Mii OpenSmash can use: skipped\n", MIIS_DIR, names[i]);
+            LOG_I(mii, "%s/%s is not a Mii OpenSmash can use: skipped", MIIS_DIR, names[i]);
             continue;
         }
         int dup = 0;
         for (u32 k = 0; k < database_count; k++) dup |= !memcmp(database_miis[k].create_id, m.create_id, 16);
         if (dup) {
-            fprintf(stderr, "[mii] %s/%s is a Mii already loaded (the same id): skipped\n", MIIS_DIR, names[i]);
+            LOG_I(mii, "%s/%s is a Mii already loaded (the same id): skipped", MIIS_DIR, names[i]);
             continue;
         }
         database_miis[database_count++] = m;
     }
-    if (database_count) fprintf(stderr, "[mii] %u of your Miis, from %s/\n", database_count, MIIS_DIR);
+    if (database_count) LOG_I(mii, "%u of your Miis, from %s/", database_count, MIIS_DIR);
 }
 
 static i32 database_index(const u8 *create_id) {

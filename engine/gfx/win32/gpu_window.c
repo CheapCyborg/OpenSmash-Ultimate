@@ -7,6 +7,7 @@
  * (display_message). Linux: the window is SDL's, made and run by the main thread
  * (linux/window.c), which passes the debug keys on here; DXVK takes the SDL_Window as the swap
  * chain's HWND. */
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #ifndef __APPLE__
 #include <stdio.h>
@@ -97,7 +98,7 @@ void gfx_set_status(const char *text) {
 static LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     LRESULT result;
     if (display_message(h, msg, w, l, &result)) return result;   /* size, full screen, pointer (gpu_display.c) */
-    if (msg == WM_CLOSE) { fprintf(stderr, "[gfx] window closed\n"); rt_exit(RT_EXIT_OK, "the window was closed"); }
+    if (msg == WM_CLOSE) { LOG_I(gfx, "window closed"); rt_exit(RT_EXIT_OK, "the window was closed"); }
     if (msg == WM_KEYDOWN && ((w >= VK_F1 && w <= VK_F6) || w == VK_F9) && !(l & (1 << 30))) InterlockedOr(&hotkeys, 1 << (w - VK_F1));
     if (menu_keys(msg, w, l)) return 0;
     if (msg == WM_MOUSEACTIVATE && LOWORD(l) == HTCLIENT && menu_is_open()) return MA_ACTIVATEANDEAT;   /* (the click that brings the window back isn't a press in the menu) */

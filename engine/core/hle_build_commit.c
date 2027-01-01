@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #ifdef _WIN32
 #include <windows.h>
@@ -148,22 +149,22 @@ void rt_build_commit_boot(void) {
     if (game) snprintf(library, sizeof library, " (game library %.10s)", lib[0] ? lib : "not recorded");
 #endif
     if (!exe[0]) {
-        fprintf(stderr, "[boot] build commit: not recorded%s; the sources are at %.10s\n", library, have_src ? src : "an unknown commit");
+        LOG_I(boot, "build commit: not recorded%s; the sources are at %.10s", library, have_src ? src : "an unknown commit");
         return;
     }
     if (!have_src) {
-        fprintf(stderr, "[boot] build commit %s%s; the sources do not say their commit\n", exe, library);
+        LOG_I(boot, "build commit %s%s; the sources do not say their commit", exe, library);
         return;
     }
     if (!strcmp(exe, src)) {
-        fprintf(stderr, "[boot] build commit %s%s, the sources' too\n", exe, library);
+        LOG_I(boot, "build commit %s%s, the sources' too", exe, library);
         return;
     }
     if (listed_current(src)) {
-        fprintf(stderr, "[boot] build commit %s%s; the sources are at %.10s, with the same files to build\n", exe, library, src);
+        LOG_I(boot, "build commit %s%s; the sources are at %.10s, with the same files to build", exe, library, src);
         return;
     }
-    fprintf(stderr, "[boot] build commit %s%s\n", exe, library);
-    fprintf(stderr, "[boot] WARNING: this build is commit %.10s but the sources are at %.10s: the game was not built again after "
-                    "an update (the launcher's Update builds it; tools\\skyline.py uptodate says why)\n", exe, src);
+    LOG_I(boot, "build commit %s%s", exe, library);
+    LOG_I(boot, "WARNING: this build is commit %.10s but the sources are at %.10s: the game was not built again after "
+                "an update (the launcher's Update builds it; tools\\skyline.py uptodate says why)", exe, src);
 }

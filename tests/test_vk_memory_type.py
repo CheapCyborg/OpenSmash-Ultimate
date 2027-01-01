@@ -58,7 +58,7 @@ class MemoryTypeTests(unittest.TestCase):
             path, exe = pathlib.Path(tmp) / 'memory.c', pathlib.Path(tmp) / ('memory.exe' if os.name == 'nt' else 'memory')
             path.write_text(SETTING_H + STUBS + code + CASES, encoding='utf-8')
             if os.name == 'nt':
-                command = [cc.CLANG, '/nologo', '/w', str(path), '/Fe' + str(exe), '/Fo' + str(exe) + '.obj']
+                command = [cc.CLANG, '/nologo', '-DLOG_ALONE', '/w', str(path), '/Fe' + str(exe), '/Fo' + str(exe) + '.obj']
             else:
                 command = ['cc', '-w', '-o', str(exe), str(path)]
             built = subprocess.run(command, capture_output=True, text=True)

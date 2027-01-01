@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/events.h"
 #include "game/competitive/net_ranked.h"
@@ -80,7 +81,7 @@ static DWORD WINAPI report_thread(LPVOID arg) {
                                     player, j->have_rule ? j->rule : 0, j->stage, j->desyncs, j->resyncs, data);
         for (int i = 0; i < j->n && b < sizeof body - 32; i++) b += (size_t)snprintf(body + b, sizeof body - b, "%s%u", i ? "," : "", j->check[i]);
         snprintf(body + b, sizeof body - b, "]}");
-        fprintf(stderr, "[ranked] result: %s\n", body);
+        LOG_I(ranked, "result: %s", body);
         ULONGLONG t0 = GetTickCount64();
         DWORD status = 0;
         for (;;) {
@@ -91,10 +92,10 @@ static DWORD WINAPI report_thread(LPVOID arg) {
         char *text = strchr(answer, '\n');
         if (status == 200 && text && strncmp(answer, "wait", 4)) {
             *text++ = 0;
-            fprintf(stderr, "[ranked] verdict: %s: %s\n", answer, text);
+            LOG_I(ranked, "verdict: %s: %s", answer, text);
             menu_toast_for(text, 15000);
         } else {
-            fprintf(stderr, "[ranked] no verdict (HTTP %lu: %s)\n", status, answer);
+            LOG_I(ranked, "no verdict (HTTP %lu: %s)", status, answer);
             menu_toast_for("Ranked: the referee did not answer, this match is not rated", 10000);
         }
     }
@@ -122,7 +123,7 @@ static DWORD WINAPI hello_thread(LPVOID arg) {
     me(player);
     swprintf(path, 64, L"/ranked/me?player=%hs", player);
     DWORD status = ask(L"GET", path, NULL, answer, sizeof answer);
-    fprintf(stderr, "[ranked] the referee at 127.0.0.1:%d: HTTP %lu: %s\n", port, status, answer);
+    LOG_I(ranked, "the referee at 127.0.0.1:%d: HTTP %lu: %s", port, status, answer);
     menu_toast_for(status == 200 ? answer : "Ranked: no referee, matches are not rated", 8000);
     return 0;
 }
@@ -130,12 +131,12 @@ static void ranked_start(const void *none) {
     (void)none;
     if (!competitive_on()) return;
     const char *e = setting(SSBU_RANKED_REFEREE);
-    if (!e || !*e) { fprintf(stderr, "[ranked] no referee (SSBU_RANKED_REFEREE): matches are played, not rated\n"); return; }
-    if (!(port = ranked_referee_port(e))) { fprintf(stderr, "[ranked] SSBU_RANKED_REFEREE=%s refused: only a referee on this PC, 127.0.0.1:<port>\n", e); return; }
+    if (!e || !*e) { LOG_I(ranked, "no referee (SSBU_RANKED_REFEREE): matches are played, not rated"); return; }
+    if (!(port = ranked_referee_port(e))) { LOG_I(ranked, "SSBU_RANKED_REFEREE=%s refused: only a referee on this PC, 127.0.0.1:<port>", e); return; }
     HANDLE th = CreateThread(NULL, 0, hello_thread, NULL, 0, NULL);
     if (th) CloseHandle(th);
 }
 #else
-static void ranked_start(const void *none) { (void)none; if (competitive_on()) fprintf(stderr, "[ranked] results are reported on Windows only so far\n"); }
+static void ranked_start(const void *none) { (void)none; if (competitive_on()) LOG_I(ranked, "results are reported on Windows only so far"); }
 #endif
 ON_EVENT(EV_MODULES, 60, ranked_start)

@@ -36,6 +36,7 @@
 #else
 #include <time.h>
 #endif
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/host.h"
 
@@ -99,12 +100,12 @@ static int64_t zn_now(void) {
 #define ZN_ADD(v, n) __atomic_add_fetch(&(v), (int64_t)(n), __ATOMIC_RELAXED)
 
 static void zn_report(int64_t k) {
-    fprintf(stderr, "[zstd] native: %lld block calls, %.1f MB out, %lld errors, native %.1f ms", (long long)k, (double)g_zn_out / 1048576.0,
-            (long long)g_zn_err, (double)g_zn_ns / 1e6);
+    LOG_PART(zstd, "native: %lld block calls, %.1f MB out, %lld errors, native %.1f ms", (long long)k, (double)g_zn_out / 1048576.0,
+             (long long)g_zn_err, (double)g_zn_ns / 1e6);
     if (g_zn_check)
-        fprintf(stderr, "; CHECK: %.1f MB compared, %lld MISMATCHES, %lld writes past the reach, lifted %.1f ms", (double)g_zc_bytes / 1048576.0,
-                (long long)g_zc_mism, (long long)g_zc_past, (double)g_zc_lifted_ns / 1e6);
-    fprintf(stderr, "\n");
+        LOG_MORE("; CHECK: %.1f MB compared, %lld MISMATCHES, %lld writes past the reach, lifted %.1f ms", (double)g_zc_bytes / 1048576.0,
+                 (long long)g_zc_mism, (long long)g_zc_past, (double)g_zc_lifted_ns / 1e6);
+    LOG_MORE("\n");
 }
 static size_t zn_native(u64 dctx, u64 dst, u64 cap, u64 src, u64 n, u64 frame) {
     return ZSTD_decompressBlock_internal((ZSTD_DCtx *)RT_HOST(dctx), dst ? RT_HOST(dst) : NULL, (size_t)cap, RT_HOST(src), (size_t)n, (int)frame);
@@ -121,8 +122,8 @@ static void zn_diff_log(const char *what, const u8 *a, const u8 *b, u64 n, u64 b
     u64 first = n, last = 0, cnt = 0;
     for (u64 i = 0; i < n; i++) if (a[i] != b[i]) { if (first == n) first = i; last = i; cnt++; }
     if (!cnt) return;
-    fprintf(stderr, "[zstd] CHECK MISMATCH in %s %llx: %llu bytes differ, offsets 0x%llx..0x%llx (lifted %02x native %02x at the first)\n", what,
-            (unsigned long long)base, (unsigned long long)cnt, (unsigned long long)first, (unsigned long long)last, a[first], b[first]);
+    LOG_I(zstd, "CHECK MISMATCH in %s %llx: %llu bytes differ, offsets 0x%llx..0x%llx (lifted %02x native %02x at the first)", what,
+          (unsigned long long)base, (unsigned long long)cnt, (unsigned long long)first, (unsigned long long)last, a[first], b[first]);
 }
 static void zn_check(Cpu *c, u64 dctx, u64 dst, u64 cap, u64 src, u64 n, u64 frame) {
     u64 win = dst ? (cap < ZN_CHECK_WIN ? cap : ZN_CHECK_WIN) : 0, reach = cap < ZN_DST_REACH ? cap : ZN_DST_REACH;
@@ -143,12 +144,12 @@ static void zn_check(Cpu *c, u64 dctx, u64 dst, u64 cap, u64 src, u64 n, u64 fra
     int bad = rn != rl || memcmp(sl, pd, (size_t)ZN_DCTX_SIZE) || (win && memcmp(sl + ZN_DCTX_SIZE, pw, (size_t)win));
     if (win > reach && memcmp(s0 + ZN_DCTX_SIZE + reach, pw + reach, (size_t)(win - reach))) {
         if (ZN_ADD(g_zc_past, 1) <= 10)
-            fprintf(stderr, "[zstd] CHECK: the native decoder wrote past the block's reach (dst %llx cap %llu)\n", (unsigned long long)dst, (unsigned long long)cap);
+            LOG_I(zstd, "CHECK: the native decoder wrote past the block's reach (dst %llx cap %llu)", (unsigned long long)dst, (unsigned long long)cap);
     }
     if (bad) {
         if (ZN_ADD(g_zc_mism, 1) <= 40) {
-            fprintf(stderr, "[zstd] CHECK MISMATCH: return lifted %llx native %llx, src %llu bytes, cap %llu, frame %d\n", (unsigned long long)rl,
-                    (unsigned long long)rn, (unsigned long long)n, (unsigned long long)cap, (int)frame);
+            LOG_I(zstd, "CHECK MISMATCH: return lifted %llx native %llx, src %llu bytes, cap %llu, frame %d", (unsigned long long)rl,
+                  (unsigned long long)rn, (unsigned long long)n, (unsigned long long)cap, (int)frame);
             zn_diff_log("DCtx", sl, pd, ZN_DCTX_SIZE, dctx);
             if (win) zn_diff_log("dst", sl + ZN_DCTX_SIZE, pw, win, dst);
         }
@@ -180,24 +181,24 @@ void zstd_native_install(void) {
     done = 1;
     const char *e = setting(SSBU_ZSTD_NATIVE);
     if (!e || atoi(e) != 1) return;
-    if (RT_MEMBASE) { fprintf(stderr, "[zstd] SSBU_ZSTD_NATIVE: the DCtx's pointers are guest addresses, not this system's: off\n"); return; }
+    if (RT_MEMBASE) { LOG_I(zstd, "SSBU_ZSTD_NATIVE: the DCtx's pointers are guest addresses, not this system's: off"); return; }
     u64 base = rt_module_main.base, fn = base + ZN_FN_OFF;
-    if (rt_module_main.text_size <= ZN_FN_OFF + 0x100) { fprintf(stderr, "[zstd] SSBU_ZSTD_NATIVE: main is too small: off\n"); return; }
+    if (rt_module_main.text_size <= ZN_FN_OFF + 0x100) { LOG_I(zstd, "SSBU_ZSTD_NATIVE: main is too small: off"); return; }
     u64 h = zn_fnv(0xcbf29ce484222325ull, (const u8 *)RT_HOST(fn), 32);
     h = zn_fnv(h, (const u8 *)RT_HOST(fn + 0x64), 32);
-    if (h != ZN_SIG) { fprintf(stderr, "[zstd] SSBU_ZSTD_NATIVE: not 13.0.5's zstd 1.3.5 block decoder at %llx: off\n", (unsigned long long)fn); return; }
+    if (h != ZN_SIG) { LOG_I(zstd, "SSBU_ZSTD_NATIVE: not 13.0.5's zstd 1.3.5 block decoder at %llx: off", (unsigned long long)fn); return; }
     const void *ours[3] = {LL_defaultDTable, OF_defaultDTable, ML_defaultDTable};
     const size_t tsz[3] = {sizeof LL_defaultDTable, sizeof OF_defaultDTable, sizeof ML_defaultDTable};
     for (int i = 0; i < 3; i++)
         if (memcmp(RT_HOST(base + ZN_TABLES[i]), ours[i], tsz[i])) {
-            fprintf(stderr, "[zstd] SSBU_ZSTD_NATIVE: main's default table %d is not zstd 1.3.5's: off\n", i);
+            LOG_I(zstd, "SSBU_ZSTD_NATIVE: main's default table %d is not zstd 1.3.5's: off", i);
             return;
         }
     for (int i = 0; i < 3; i++) g_zn_guest_tab[i] = (u64)(uintptr_t)RT_HOST(base + ZN_TABLES[i]);
     const char *ck = setting(SSBU_ZSTD_CHECK);
     g_zn_check = ck && atoi(ck) == 1;
     g_zn_orig = rt_hook_function(fn, rt_native(zn_hook, "zstd 1.3.5 block decoder (native, SSBU_ZSTD_NATIVE)"));
-    if (!g_zn_orig) { fprintf(stderr, "[zstd] SSBU_ZSTD_NATIVE: the hook could not be placed: off\n"); return; }
-    fprintf(stderr, "[zstd] SSBU_ZSTD_NATIVE: the zstd block decoder main+%#llx runs as native zstd 1.3.5 code%s\n", (unsigned long long)ZN_FN_OFF,
-            g_zn_check ? " (SSBU_ZSTD_CHECK=1: every call also runs the lifted decoder on the same snapshot and compares)" : "");
+    if (!g_zn_orig) { LOG_I(zstd, "SSBU_ZSTD_NATIVE: the hook could not be placed: off"); return; }
+    LOG_I(zstd, "SSBU_ZSTD_NATIVE: the zstd block decoder main+%#llx runs as native zstd 1.3.5 code%s", (unsigned long long)ZN_FN_OFF,
+          g_zn_check ? " (SSBU_ZSTD_CHECK=1: every call also runs the lifted decoder on the same snapshot and compares)" : "");
 }

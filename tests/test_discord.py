@@ -34,7 +34,7 @@ class DiscordCore(unittest.TestCase):
         out = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, out, ignore_errors=True)
         exe = os.path.join(out, 'discordtest.exe')
-        r = subprocess.run([cc.CLANG, '/nologo', '/O1', *cc.BASE_CFLAGS, '/I', str(ROOT / 'engine'),
+        r = subprocess.run([cc.CLANG, '/nologo', '-DLOG_ALONE', '/O1', *cc.BASE_CFLAGS, '/I', str(ROOT / 'engine'),
                             *[str(ROOT / s) for s in SOURCES], '/Fe' + exe, '/Fo' + out + os.sep],
                            capture_output=True, text=True, cwd=out)
         self.assertEqual(r.returncode, 0, 'discordtest.c did not build:\n' + r.stdout + r.stderr)

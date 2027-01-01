@@ -60,7 +60,7 @@ class ExactF16Tests(unittest.TestCase):
             c_file = Path(directory) / 'harness.c'
             exe = Path(directory) / 'harness.exe'
             c_file.write_text(src, encoding='utf-8')
-            built = subprocess.run([cc.CLANG, '/nologo', '/O2', *cc.LINK_FLAGS, *cc.CFLAGS, str(c_file),
+            built = subprocess.run([cc.CLANG, '/nologo', '-DLOG_ALONE', '/O2', *cc.LINK_FLAGS, *cc.CFLAGS, str(c_file),
                                     '/Fo' + directory + os.sep, '/Fe' + str(exe), '/link', *cc.LINK_OPTIONS],
                                    cwd=ROOT, capture_output=True, text=True)
             self.assertEqual(built.returncode, 0, built.stdout + built.stderr)

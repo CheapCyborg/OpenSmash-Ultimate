@@ -26,7 +26,7 @@ class RendererOption(unittest.TestCase):
     def setUpClass(cls):
         cls.folder = tempfile.mkdtemp(prefix='renderertest ')
         cls.exe = os.path.join(cls.folder, 'renderertest.exe')
-        cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, 'tools/dev/renderertest.c', 'engine/core/saved.c', 'engine/sdk/hle_settings.c', '/Fe' + cls.exe,
+        cmd = [cc.CLANG, '/nologo', '-DLOG_ALONE', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, 'tools/dev/renderertest.c', 'engine/core/saved.c', 'engine/sdk/hle_settings.c', '/Fe' + cls.exe,
                '/Fo' + cls.folder + os.sep, '/link', *cc.LINK_OPTIONS]
         r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
         if r.returncode:
@@ -151,7 +151,7 @@ class VulkanProbe(unittest.TestCase):
     def setUpClass(cls):
         cls.folder = tempfile.mkdtemp(prefix='vkprobetest ')
         cls.exe = os.path.join(cls.folder, 'vkprobetest.exe')
-        cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, 'tools/dev/vkprobetest.c', '/Fe' + cls.exe,
+        cmd = [cc.CLANG, '/nologo', '-DLOG_ALONE', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, 'tools/dev/vkprobetest.c', '/Fe' + cls.exe,
                '/Fo' + cls.folder + os.sep, '/link', *cc.LINK_OPTIONS]
         r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
         if r.returncode:

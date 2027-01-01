@@ -32,6 +32,7 @@ typedef int SOCKET;
 #include <string.h>
 #include <time.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/host.h"
 #include "net/net.h"
@@ -248,7 +249,7 @@ static DWORD WINAPI region_remeasure_thread(LPVOID unused) {
         if (region_auto < 0 || region_auto == pick) { region_auto = pick; region_auto_ms = ms[pick]; }   /* (this start stays where it is) */
         ReleaseSRWLockExclusive(&region_lock);
         if (was >= 0 && was != pick)
-            fprintf(stderr, "[net] server region: %s answers sooner now (%d ms): the next start plays there\n", NET_REGIONS[pick].label, ms[pick]);
+            LOG_I(net, "server region: %s answers sooner now (%d ms): the next start plays there", NET_REGIONS[pick].label, ms[pick]);
     }
     InterlockedExchange(&region_remeasuring, 0);
     return 0;
@@ -282,16 +283,16 @@ const char *net_region_lobby(void) {
         int region = -1;
         if (net_region_override(region_lobby_now, sizeof region_lobby_now)) {   /* (2124-0300: a server set by hand, said) */
             region_overridden = 1;
-            fprintf(stderr, "[net] lobby server set by hand: %s (SSBU_OFFICIAL_LOBBY or settings.ini's official_lobby; no server region)\n", region_lobby_now);
+            LOG_I(net, "lobby server set by hand: %s (SSBU_OFFICIAL_LOBBY or settings.ini's official_lobby; no server region)", region_lobby_now);
         }
         else if ((region = region_setting_read()) >= 0)
-            fprintf(stderr, "[net] server region: %s (%s)\n", NET_REGIONS[region].label, NET_REGIONS[region].lobby);
+            LOG_I(net, "server region: %s (%s)", NET_REGIONS[region].label, NET_REGIONS[region].lobby);
         else {
             char line[64];
             int kept = settings_line_read(NET_REGION_AUTO_FILE, line, sizeof line) ? net_region_auto_parse(line, &region_auto_ms) : -1;
             if (kept >= 0) {
                 region = region_auto = kept;
-                fprintf(stderr, "[net] server region: Auto (%s, as the last time; measuring again for the next start)\n", NET_REGIONS[region].label);
+                LOG_I(net, "server region: Auto (%s, as the last time; measuring again for the next start)", NET_REGIONS[region].label);
                 region_remeasure();
             } else {
                 int ms[NET_REGION_COUNT];
@@ -301,11 +302,11 @@ const char *net_region_lobby(void) {
                     region_auto = region;
                     region_auto_ms = ms[region];
                     region_auto_keep(region, ms[region]);
-                    fprintf(stderr, "[net] server region: Auto (%s, %d ms)\n", NET_REGIONS[region].label, ms[region]);
+                    LOG_I(net, "server region: Auto (%s, %d ms)", NET_REGIONS[region].label, ms[region]);
                 } else {
                     region = 0;
                     region_auto_ms = -1;
-                    fprintf(stderr, "[net] server region: Auto: no lobby answered, %s\n", NET_REGIONS[0].label);
+                    LOG_I(net, "server region: Auto: no lobby answered, %s", NET_REGIONS[0].label);
                 }
             }
         }

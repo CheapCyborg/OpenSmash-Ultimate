@@ -103,7 +103,7 @@ class AudioSplice(unittest.TestCase):
         cls.temp = tempfile.TemporaryDirectory()
         src, cls.exe = Path(cls.temp.name) / 'splice.c', Path(cls.temp.name) / 'splice.exe'
         src.write_text(MAIN, encoding='utf-8')
-        r = subprocess.run([cc.CLANG, '/nologo', *cc.CFLAGS, str(src), '/Fo' + cls.temp.name + os.sep, '/Fe' + str(cls.exe),
+        r = subprocess.run([cc.CLANG, '/nologo', '-DLOG_ALONE', *cc.CFLAGS, str(src), '/Fo' + cls.temp.name + os.sep, '/Fe' + str(cls.exe),
                             '/link', *cc.LINK_OPTIONS, 'ole32.lib', 'winmm.lib', 'user32.lib'], capture_output=True, text=True)
         if r.returncode:
             raise AssertionError(r.stdout + r.stderr)

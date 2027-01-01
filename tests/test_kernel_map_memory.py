@@ -36,7 +36,7 @@ def build(folder):
         exe = os.path.join(folder, 'maptest.exe')
         # (as cc.link links the game: kernel_init reserves the guest's areas at fixed addresses, and with
         # high-entropy ASLR Windows can put a heap or a thread stack there first)
-        cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, src, '/Fe' + exe, '/Fo' + os.path.join(folder, 'maptest.obj'),
+        cmd = [cc.CLANG, '/nologo', '-DLOG_ALONE', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, src, '/Fe' + exe, '/Fo' + os.path.join(folder, 'maptest.obj'),
                '/link', *cc.LINK_OPTIONS, '/HIGHENTROPYVA:NO']
     else:
         exe = os.path.join(folder, 'maptest')
@@ -45,7 +45,7 @@ def build(folder):
             layer += ['engine/platform/macos/memory.c', 'engine/platform/macos/platform.c']
         else:
             layer += ['-lpthread']
-        cmd = ['clang', '-O1', '-w', *MAC_TYPES, '-I', 'engine/platform/posix/include', '-I', 'engine', src, *layer, '-o', exe]
+        cmd = ['clang', '-DLOG_ALONE', '-O1', '-w', *MAC_TYPES, '-I', 'engine/platform/posix/include', '-I', 'engine', src, *layer, '-o', exe]
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     if r.returncode:
         raise AssertionError('maptest.c did not build:\n' + r.stdout + r.stderr)

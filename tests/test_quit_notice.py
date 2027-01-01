@@ -204,11 +204,11 @@ class QuitNoticeRules(unittest.TestCase):
             Path(src).write_text(SOURCE.replace('@@QUIT_NOTICE_062@@', block_062()).replace('@@QUIT_NOTICE_063@@', block_063()))
             if os.name == 'nt':
                 exe = os.path.join(tmp, 'quitnotice.exe')
-                cmd = [cc.CLANG, '/nologo', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src, '/Fe' + exe, '/Fo' + tmp + os.sep,
+                cmd = [cc.CLANG, '/nologo', '-DLOG_ALONE', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src, '/Fe' + exe, '/Fo' + tmp + os.sep,
                        '/link', *cc.LINK_OPTIONS]
             else:
                 exe = os.path.join(tmp, 'quitnotice')
-                cmd = ['clang', '-O1', '-w', '-I', str(ROOT / 'engine'), src, '-o', exe]
+                cmd = ['clang', '-DLOG_ALONE', '-O1', '-w', '-I', str(ROOT / 'engine'), src, '-o', exe]
             r = subprocess.run(cmd, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             r = subprocess.run([exe], capture_output=True, text=True, timeout=30)

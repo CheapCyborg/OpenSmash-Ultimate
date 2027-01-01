@@ -26,6 +26,7 @@
  *
  * Host state left out (M2 watches what that costs): GPU objects (caches follow the guest memory
  * through write-watch), audio queues, open files, nvmap handles, IPC sessions, the clock. */
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 /* macOS (arm64, 16 KB pages): the registers are macos/fiber_arm64.S's, guest addresses are RT_MEMBASE below the host's
  * (G2H, H2G), and memory is protected a host page - four guest pages - at a time (SM_HP, below). */
@@ -387,7 +388,7 @@ static void release(void) {
 /* A hold that failed (the first few of a run): which guest threads did not park, and where each one is. The hold is
  * still on: a thread that parks meanwhile shows rb_park_thread in its stack. (r16_3: one thread of 22 did not park in
  * 500 ms at the set-up and through a fight's first 70 frames, each of those a 500 ms wait: which one was not known.) */
-static void hold_line(const char *text) { fprintf(stderr, "[rb]   %s", text); }
+static void hold_line(const char *text) { LOG_PART(rb, "  %s", text); }
 static LONG hold_reports_max = 3;   /* (SSBU_RB_HOLD_REPORT=<n>: n reports, and of the short holds before a fight too) */
 static int hold_report_short;
 static double hold_slow_ms;             /* (SSBU_RB_HOLD_SLOW=<ms>, a test: who is not parked yet after that long, though the hold goes on) */
@@ -402,7 +403,7 @@ static void hold_report(void *self) {
         int parked = 0;
         for (LONG r = 0, nr = rec_count(); r < nr; r++) if (!rec_gone[r] && recs[r]->kthread == kt[i] && in_park_of(recs[r]) == hold_no) { parked = 1; break; }
         if (parked) continue;
-        fprintf(stderr, "[rb] hold: guest thread %llu (host thread %lu, entry %s) not parked\n", id[i], tid[i], rt_describe(entry[i], name, sizeof name));
+        LOG_I(rb, "hold: guest thread %llu (host thread %lu, entry %s) not parked", id[i], tid[i], rt_describe(entry[i], name, sizeof name));
         busy[nbusy++] = tid[i];
     }
     profile_dump_some(busy, nbusy, hold_line);
@@ -457,7 +458,7 @@ static int hold(void *self, u32 *n) {
             *n = now; counted = now_ms();
         }
         if (now_ms() - t0 > limit) {
-            if (rb_park_quick_ms <= 0) fprintf(stderr, "[rb] hold: %u of %u threads parked within %.0f ms: not now\n", parked_now(self), *n, limit);
+            if (rb_park_quick_ms <= 0) LOG_I(rb, "hold: %u of %u threads parked within %.0f ms: not now", parked_now(self), *n, limit);
             if (limit >= 50 || hold_report_short) hold_report(self);
             release();
             return 0;
@@ -468,7 +469,7 @@ static int hold(void *self, u32 *n) {
         if (!slow_said && now_ms() - t0 > hold_slow_ms) { slow_said = 1; hold_report(self); }
         spin_look(&looks);
     }
-    if (hold_slow_ms > 0 && now_ms() - t0 > hold_slow_ms) fprintf(stderr, "[rb] hold: SLOW, %.1f ms\n", now_ms() - t0);
+    if (hold_slow_ms > 0 && now_ms() - t0 > hold_slow_ms) LOG_I(rb, "hold: SLOW, %.1f ms", now_ms() - t0);
     return 1;
 }
 
@@ -1564,8 +1565,8 @@ static void jobs_together(int helpers) { jobs_call(helpers); jobs_finish(helpers
 void rb_copy_wait_report(void) {   /* (at the fight's end, and with hle_rb_core.c's cost lines) */
 #ifdef COPY_GATE
     for (int k = 0; k < 2; k++) if (jobs_waits[k])
-        fprintf(stderr, "[rb] copy threads: waited for %lld times (%s): %.1f ms in all, %lld over 2 ms, worst %.1f ms\n", jobs_waits[k],
-                k ? "every thread, as before" : "only those with work, SSBU_RB_COPY_GATE", jobs_wait_sum[k], jobs_waits_long[k], jobs_wait_max[k]);
+        LOG_I(rb, "copy threads: waited for %lld times (%s): %.1f ms in all, %lld over 2 ms, worst %.1f ms", jobs_waits[k],
+              k ? "every thread, as before" : "only those with work, SSBU_RB_COPY_GATE", jobs_wait_sum[k], jobs_waits_long[k], jobs_wait_max[k]);
 #endif
 }
 /* How many copy threads a computer with n logical processors gets, without SSBU_RB_COPY_THREADS.
@@ -1910,7 +1911,7 @@ static void settle_kept(Chunk *c, u64 (*guest)[2], u32 ng) {
                 AcquireSRWLockExclusive(&sm_lock);
                 sm_open_locked(sm_ap(p), sm_ap(p) + ((u64)(re - p) >> 12));
                 ReleaseSRWLockExclusive(&sm_lock);
-                if (!told++) fprintf(stderr, "[rb] shared pages the game gave back, kept in memory: writable again, with their copies (first %#llx, %llu pages; said once)\n", H2G(p), (u64)(re - p) >> 12);
+                if (!told++) LOG_I(rb, "shared pages the game gave back, kept in memory: writable again, with their copies (first %#llx, %llu pages; said once)", H2G(p), (u64)(re - p) >> 12);
             }
             p = re;
         }
@@ -1990,8 +1991,8 @@ static u64 SM_QGAP = 256;   /* (was 1 << 20, so a load merged runs as a save doe
 void rb_stamp_report(void) {
     for (int m = 0; m < 4; m++)
         if (stamp_n[m])
-            fprintf(stderr, "[rb] alias stamps, %s: %.3f ms a save over %lld saves, %.1f calls a save\n", m == 3 ? "the state map's hot pages" : m == 2 ? "runs on the copy threads too" : m ? "one call over all of it" : "a call per run of chunks",
-                    stamp_ms[m] / stamp_n[m], stamp_n[m], (double)stamp_calls[m] / stamp_n[m]);
+            LOG_I(rb, "alias stamps, %s: %.3f ms a save over %lld saves, %.1f calls a save", m == 3 ? "the state map's hot pages" : m == 2 ? "runs on the copy threads too" : m ? "one call over all of it" : "a call per run of chunks",
+                  stamp_ms[m] / stamp_n[m], stamp_n[m], (double)stamp_calls[m] / stamp_n[m]);
 }
 
 /* COOLING (SSBU_RB_SM_COOL=<n>, default 30; 0 off). A page a fight writes once is hot for the rest of the fight, and so
@@ -2039,7 +2040,7 @@ static void sm_cool_verify(void) {
                 u8 *p = c->base + ((u64)(w * 64 + z) << 12);
                 if (!is_present(c, w * 64 + z) || sm_ap_lazy(p)) continue;
                 seen++;
-                if (memcmp(p, c->copy + (p - c->base), 0x1000)) { if (bad++ < 3) fprintf(stderr, "[rb] cooling check: cold page %p differs from the shadow\n", (void *)p); }
+                if (memcmp(p, c->copy + (p - c->base), 0x1000)) { if (bad++ < 3) LOG_I(rb, "cooling check: cold page %p differs from the shadow", (void *)p); }
             }
     }
     cool_checks++; cool_checked += seen; cool_bad += bad;
@@ -2248,8 +2249,8 @@ static void gpu_set_refresh(int to_shadow) {
             }
         }
     static int told;
-    if (!told && rb_map_active()) fprintf(stderr, "[rb] state map: left out: the presentation sites' allocations (%llu pages now)\n", (unsigned long long)map_pages);
-    if (!told++ && (skip_gpu > 0 || setting(SSBU_RB_SKIP))) fprintf(stderr, "[rb] state map: left out: %s%s%s\n", skip_gpu > 0 ? "GPU memory (nvmap allocations) " : "",
+    if (!told && rb_map_active()) LOG_I(rb, "state map: left out: the presentation sites' allocations (%llu pages now)", (unsigned long long)map_pages);
+    if (!told++ && (skip_gpu > 0 || setting(SSBU_RB_SKIP))) LOG_I(rb, "state map: left out: %s%s%s", skip_gpu > 0 ? "GPU memory (nvmap allocations) " : "",
                                                                  setting(SSBU_RB_SKIP) ? "ranges " : "", setting(SSBU_RB_SKIP) ? setting(SSBU_RB_SKIP) : "");
 }
 static int is_gpu_page(const void *p) {
@@ -2587,7 +2588,7 @@ static void mk_verify(void) {
             if (watch_wrote(p) <= mk_seen) { mk_chk_told++; continue; }   /* (only counted as written, for the renderer: linux/gpu_apart.inc's end) */
 #endif
             mk_chk_unmarked++;
-            if (told++ < 60) fprintf(stderr, "[rb] marks check: page %#llx written without a mark%s\n", p, sm_gpu && sm_bit(sm_gpu, a) ? " (the GPU's memory)" : "");
+            if (told++ < 60) LOG_I(rb, "marks check: page %#llx written without a mark%s", p, sm_gpu && sm_bit(sm_gpu, a) ? " (the GPU's memory)" : "");
         }
     for (u32 i = 0; i < nchunks; i++) {
         Chunk *c = chunk_map[chunk_ids[i]];
@@ -2604,8 +2605,8 @@ static void mk_verify(void) {
                 mk_chk_bad++;
                 if (told2++ < 60) {
                     u32 o = 0; while (o < 0x1000 && *(u64 *)(cur + o) == *(u64 *)(sh + o)) o += 8;
-                    fprintf(stderr, "[rb] marks check: %#llx is not the shadow's (%016llx, there %016llx)%s\n", H2G(cur) + o, *(u64 *)(cur + (o & 0xFF8)), *(u64 *)(sh + (o & 0xFF8)),
-                            sm_gpu && sm_bit(sm_gpu, b + k) ? " (the GPU's memory)" : "");
+                    LOG_I(rb, "marks check: %#llx is not the shadow's (%016llx, there %016llx)%s", H2G(cur) + o, *(u64 *)(cur + (o & 0xFF8)), *(u64 *)(sh + (o & 0xFF8)),
+                          sm_gpu && sm_bit(sm_gpu, b + k) ? " (the GPU's memory)" : "");
                 }
                 memcpy(sh, cur, 0x1000);   /* (told once) */
             }
@@ -2623,12 +2624,12 @@ static void lk_say(void), wk_say(void);
 static void mk_say(void) {   /* (since the fight's start; every 500 saves, 100 with the check, and at its end) */
     if (!mk_saves) return;
     double n = (double)mk_saves;
-    fprintf(stderr, "[rb] store marks: %lld saves; a save: %.0f pages with marks, %.0f blocks looked at, %.0f changed\n", mk_saves, (double)mk_pages / n, (double)mk_blocks / n, (double)mk_changed / n);
-    if (rt_fiber_no_stack) fprintf(stderr, "[rb] store marks: %ld fibers' stacks not found: their pages go by the marks, which stores to a stack do not set\n", rt_fiber_no_stack);
-    if (mk_chk_saves) fprintf(stderr, "[rb] marks check: %lld saves, %lld written pages seen by the write watch (%lld of them fiber stacks), %lld without a mark; %lld pages not the shadow's\n",
-                              mk_chk_saves, mk_chk_written, mk_chk_stack, mk_chk_unmarked, mk_chk_bad);
+    LOG_I(rb, "store marks: %lld saves; a save: %.0f pages with marks, %.0f blocks looked at, %.0f changed", mk_saves, (double)mk_pages / n, (double)mk_blocks / n, (double)mk_changed / n);
+    if (rt_fiber_no_stack) LOG_I(rb, "store marks: %ld fibers' stacks not found: their pages go by the marks, which stores to a stack do not set", rt_fiber_no_stack);
+    if (mk_chk_saves) LOG_I(rb, "marks check: %lld saves, %lld written pages seen by the write watch (%lld of them fiber stacks), %lld without a mark; %lld pages not the shadow's",
+                            mk_chk_saves, mk_chk_written, mk_chk_stack, mk_chk_unmarked, mk_chk_bad);
 #ifdef __linux__
-    if (mk_chk_told) fprintf(stderr, "[rb] marks check: %lld of those pages had no mark and no write either: counted as written when a frame drawn apart ended\n", mk_chk_told);
+    if (mk_chk_told) LOG_I(rb, "marks check: %lld of those pages had no mark and no write either: counted as written when a frame drawn apart ended", mk_chk_told);
 #endif
     lk_say();
     wk_say();
@@ -3038,7 +3039,7 @@ static u64 shadow_mismatches(u64 *first, u64 *layout_bad) {
             if (was != (there && in_guest(H2G(p), guest, ng))) {
                 static u8 *run_end; static u32 told;   /* (diagnostic: the first runs of them, once) */
                 if (told < 24 && p != run_end) { told++; extern int kernel_rb_region_at(u64, u64 *, u64 *); u64 rb_ = 0, rs_ = 0; int st_ = kernel_rb_region_at(H2G(p), &rb_, &rs_);
-                    fprintf(stderr, "[rb] presence differs at %p: in the layout %d, committed rw %d, protect %#lx, in the guest map %d, cold %d; kernel region: state %d, %#llx + %#llx\n", (void *)p, was, now, (unsigned long)m.Protect, in_guest(H2G(p), guest, ng), sm_on ? sm_is_cold(p) : -1, st_, (unsigned long long)rb_, (unsigned long long)rs_); }
+                    LOG_I(rb, "presence differs at %p: in the layout %d, committed rw %d, protect %#lx, in the guest map %d, cold %d; kernel region: state %d, %#llx + %#llx", (void *)p, was, now, (unsigned long)m.Protect, in_guest(H2G(p), guest, ng), sm_on ? sm_is_cold(p) : -1, st_, (unsigned long long)rb_, (unsigned long long)rs_); }
                 run_end = p + 0x1000;
                 (*layout_bad)++; continue;
             }
@@ -3205,16 +3206,16 @@ static void sm_begin(u64 before) {
     sm_cold_pages = (long long)cold;
     sm_fights++;
     sm_on_ms = now_ms() - t0;
-    fprintf(stderr, "[rb] state map: on for this fight: %llu alias pages cold (read-only, %llu MB), %llu hot, %llu written meanwhile, in %.1f ms; "
-            "the shadow shares %llu MB with memory (%llu MB more this fight); since the last fight %lld shared pages got their copy back, %llu cold marks were left over\n",
-            cold, cold >> 8, hot, late, sm_on_ms, (unsigned long long)lazy_pages >> 8, lazied >> 8, lazy_between, stale);
+    LOG_I(rb, "state map: on for this fight: %llu alias pages cold (read-only, %llu MB), %llu hot, %llu written meanwhile, in %.1f ms; "
+          "the shadow shares %llu MB with memory (%llu MB more this fight); since the last fight %lld shared pages got their copy back, %llu cold marks were left over",
+          cold, cold >> 8, hot, late, sm_on_ms, (unsigned long long)lazy_pages >> 8, lazied >> 8, lazy_between, stale);
     lazy_between = 0;
 }
 /* Every cold page writable again (any time: nothing is written while it is cold). */
 static void sm_end(void) {
     gdef_settle();
     if (!sm_on) return;
-    if (sm_hash_want > 0) fprintf(stderr, "[rb] state map: the steady pages by hash: %lld times by the hash alone, %lld compared (no hash yet, or a load since)\n", sm_hash_used, sm_hash_cmp);
+    if (sm_hash_want > 0) LOG_I(rb, "state map: the steady pages by hash: %lld times by the hash alone, %lld compared (no hash yet, or a load since)", sm_hash_used, sm_hash_cmp);
     sm_hash_used = sm_hash_cmp = 0;
     sm_hash_forget_all();
     double t0 = now_ms();
@@ -3253,9 +3254,9 @@ static void sm_end(void) {
     }
     ReleaseSRWLockExclusive(&sm_lock);
     sm_off_ms = now_ms() - t0;
-    fprintf(stderr, "[rb] state map: off (the fight is over): %llu pages were hot at the end (%llu MB), %lld faults opened %lld pages, %lld opened for the system; "
-            "%lld pages became steady, %lld steady again asked about; on in %.1f ms, off in %.1f ms\n", hot, hot >> 8, (long long)sm_faults, (long long)sm_opened, (long long)sm_sys_opened, sm_promoted, sm_demoted, sm_on_ms, sm_off_ms);
-    if (SM_COOL > 0) fprintf(stderr, "[rb] state map: cooling after %d saves unwritten: %lld pages made cold again, %lld of them opened again at once (written meanwhile)\n", SM_COOL, sm_cooled_wr, sm_cool_back);
+    LOG_I(rb, "state map: off (the fight is over): %llu pages were hot at the end (%llu MB), %lld faults opened %lld pages, %lld opened for the system; "
+          "%lld pages became steady, %lld steady again asked about; on in %.1f ms, off in %.1f ms", hot, hot >> 8, (long long)sm_faults, (long long)sm_opened, (long long)sm_sys_opened, sm_promoted, sm_demoted, sm_on_ms, sm_off_ms);
+    if (SM_COOL > 0) LOG_I(rb, "state map: cooling after %d saves unwritten: %lld pages made cold again, %lld of them opened again at once (written meanwhile)", SM_COOL, sm_cooled_wr, sm_cool_back);
 #ifdef SSBU_STORE_MARKS
     mk_report();
 #endif
@@ -3264,7 +3265,7 @@ static void sm_end(void) {
     memset(jobs_waits, 0, sizeof jobs_waits); memset(jobs_waits_long, 0, sizeof jobs_waits_long);
     memset(jobs_wait_sum, 0, sizeof jobs_wait_sum); memset(jobs_wait_max, 0, sizeof jobs_wait_max);
 #endif
-    if (cool_checks) fprintf(stderr, "[rb] state map: cooling check: %lld checks, %lld cold pages compared, %lld differed from the shadow\n", cool_checks, cool_checked, cool_bad);
+    if (cool_checks) LOG_I(rb, "state map: cooling check: %lld checks, %lld cold pages compared, %lld differed from the shadow", cool_checks, cool_checked, cool_bad);
     if (sm_cmap) memset(sm_cmap, 0, SM_PAGES / 8);
     sm_faults = sm_opened = sm_sys_opened = 0; sm_promoted = sm_demoted = 0; sm_cooled_wr = sm_cool_back = 0;
     rb_map_report();
@@ -3297,7 +3298,7 @@ static int lazy_first(u64 *clock) {
     if (!lazy1_on()) return 0;
     lazy1_vp_ms = lazy1_ch_ms = 0; lazy1_vp_calls = 0;
     if (sm_want < 0) sm_want = setting_on(SSBU_RB_SM);
-    if (!sm_want || !lazy_on() || !sm_alloc() || !sm_lazy || !sm_unc) { lazy1_want = 0; fprintf(stderr, "[rb] SSBU_RB_LAZY_FIRST: off (needs the state map and the lazy shadow)\n"); return 0; }
+    if (!sm_want || !lazy_on() || !sm_alloc() || !sm_lazy || !sm_unc) { lazy1_want = 0; LOG_I(rb, "SSBU_RB_LAZY_FIRST: off (needs the state map and the lazy shadow)"); return 0; }
     double t0 = now_ms();
     static u64 guest[16384][2];
     u32 ng;
@@ -3377,9 +3378,9 @@ static int lazy_first(u64 *clock) {
     ReleaseSRWLockExclusive(&sm_lock);
     lazy1_pages += (long long)made; lazy1_copied += (long long)left;
     lazy1_ms = now_ms() - t0;
-    fprintf(stderr, "[rb] SAVE 1 lazy (SSBU_RB_LAZY_FIRST): %llu alias pages (%llu MB) shared with memory, read-only, in %.1f ms (write watch taken "
-            "%.1f ms, %d protect calls %.1f ms, chunks found or made %.1f ms); %llu pages left to be copied; %llu MB more shared still since the last match\n", made, made >> 8, lazy1_ms, lazy1_take_ms,
-            lazy1_vp_calls, lazy1_vp_ms, lazy1_ch_ms, left, kept >> 8);
+    LOG_I(rb, "SAVE 1 lazy (SSBU_RB_LAZY_FIRST): %llu alias pages (%llu MB) shared with memory, read-only, in %.1f ms (write watch taken "
+          "%.1f ms, %d protect calls %.1f ms, chunks found or made %.1f ms); %llu pages left to be copied; %llu MB more shared still since the last match", made, made >> 8, lazy1_ms, lazy1_take_ms,
+          lazy1_vp_calls, lazy1_vp_ms, lazy1_ch_ms, left, kept >> 8);
     return 1;
 }
 
@@ -3428,11 +3429,11 @@ static void prof_gpu_line(int report) {
     if (report) {
         double f = gfx_stat_presented > f0 ? (double)(gfx_stat_presented - f0) : 1;
         extern long long watch_cold_left, watch_cold_missed; static long long l0;
-        fprintf(stderr, "[rb] PROF the write watch: %.1f questions a picture left out (cold pages), %lld news missed\n", (double)(watch_cold_left - l0) / f, watch_cold_missed);
+        LOG_I(rb, "PROF the write watch: %.1f questions a picture left out (cold pages), %lld news missed", (double)(watch_cold_left - l0) / f, watch_cold_missed);
         l0 = watch_cold_left;
-        fprintf(stderr, "[rb] PROF the GPU thread, a picture shown: busy %.3f ms (hidden frames %.3f); in it the write watch asked %.1f times %.3f ms, reset %.1f times %.3f ms (%.0f pages)\n",
-                (gpu_q_busy_ms[0] - b0[0] + gpu_q_busy_ms[1] - b0[1]) / f, (gpu_q_busy_ms[1] - b0[1]) / f, (double)(watch_prof_n[0][0] - n0[0]) / f,
-                (watch_prof_ms[0][0] - w0[0]) / f, (double)(watch_prof_n[0][1] - n0[1]) / f, (watch_prof_ms[0][1] - w0[1]) / f, (double)(watch_prof_n[0][2] - n0[2]) / f);
+        LOG_I(rb, "PROF the GPU thread, a picture shown: busy %.3f ms (hidden frames %.3f); in it the write watch asked %.1f times %.3f ms, reset %.1f times %.3f ms (%.0f pages)",
+              (gpu_q_busy_ms[0] - b0[0] + gpu_q_busy_ms[1] - b0[1]) / f, (gpu_q_busy_ms[1] - b0[1]) / f, (double)(watch_prof_n[0][0] - n0[0]) / f,
+              (watch_prof_ms[0][0] - w0[0]) / f, (double)(watch_prof_n[0][1] - n0[1]) / f, (watch_prof_ms[0][1] - w0[1]) / f, (double)(watch_prof_n[0][2] - n0[2]) / f);
     }
     memcpy(b0, gpu_q_busy_ms, sizeof b0); memcpy(w0, watch_prof_ms[0], sizeof w0); memcpy(n0, watch_prof_n[0], sizeof n0); f0 = gfx_stat_presented;
 }
@@ -3454,13 +3455,13 @@ void rb_prof_report(const char *when) {
         for (int i = 0; i < PS_ALL && k < sizeof b - 40; i++) { k += (size_t)snprintf(b + k, sizeof b - k, " %s %.3f", ps_name[i], psv.ms[i] / n); sum += psv.ms[i]; }
         snprintf(b + k, sizeof b - k, " | unaccounted %.3f | pages a save: hot %.0f copied %.0f undo %.0f cooled %.1f cool_cmp %.1f cool_protects %.1f\n", (psv.ms[PS_ALL] - sum) / n,
                  psv.cnt[PC_HOT] / n, psv.cnt[PC_COPIED] / n, psv.cnt[PC_UNDO] / n, psv.cnt[PC_COOLED] / n, psv.cnt[PC_COOLCMP] / n, psv.cnt[PC_COOLPROT] / n);
-        fputs(b, stderr);
-        fprintf(stderr, "[rb] PROF saves' other host state %s: setjmp %.3f display %.3f audio %.3f sockets %.3f ipc %.3f map %.3f files %.3f\n", when,
-                psx[0] / n, psx[1] / n, psx[2] / n, psx[3] / n, psx[4] / n, psx[5] / n, psx[6] / n);
+        LOG_BARE(rb, "%s", b);
+        LOG_I(rb, "PROF saves' other host state %s: setjmp %.3f display %.3f audio %.3f sockets %.3f ipc %.3f map %.3f files %.3f", when,
+              psx[0] / n, psx[1] / n, psx[2] / n, psx[3] / n, psx[4] / n, psx[5] / n, psx[6] / n);
         LARGE_INTEGER f; QueryPerformanceFrequency(&f);
-        fprintf(stderr, "[rb] PROF faults %s: %.2f a save (%.1f pages opened a save), %.3f ms a save inside the handler (%.2f us each; the system's dispatch not counted); cold-near %d\n", when,
-                (sm_faults - prof_faults0) / n, (sm_opened - prof_opened0) / n, (sm_fault_ticks - prof_ticks0) * 1000.0 / (double)f.QuadPart / n,
-                sm_faults > prof_faults0 ? (sm_fault_ticks - prof_ticks0) * 1e6 / (double)f.QuadPart / (double)(sm_faults - prof_faults0) : 0.0, sm_cold_near);
+        LOG_I(rb, "PROF faults %s: %.2f a save (%.1f pages opened a save), %.3f ms a save inside the handler (%.2f us each; the system's dispatch not counted); cold-near %d", when,
+              (sm_faults - prof_faults0) / n, (sm_opened - prof_opened0) / n, (sm_fault_ticks - prof_ticks0) * 1000.0 / (double)f.QuadPart / n,
+              sm_faults > prof_faults0 ? (sm_fault_ticks - prof_ticks0) * 1e6 / (double)f.QuadPart / (double)(sm_faults - prof_faults0) : 0.0, sm_cold_near);
     }
     if (pld.n) {
         double n = (double)pld.n, sum = 0;
@@ -3469,7 +3470,7 @@ void rb_prof_report(const char *when) {
         for (int i = 0; i < PL_ALL && k < sizeof b - 40; i++) { k += (size_t)snprintf(b + k, sizeof b - k, " %s %.3f", pl_name[i], pld.ms[i] / n); sum += pld.ms[i]; }
         snprintf(b + k, sizeof b - k, " | unaccounted %.3f | pages a load: hot %.0f copied %.0f undo %.0f (cold ones opened alone %.1f)\n", (pld.ms[PL_ALL] - sum) / n,
                  pld.cnt[PC_HOT] / n, pld.cnt[PC_COPIED] / n, pld.cnt[PC_UNDO] / n, pld.cnt[PC_UOPEN] / n);
-        fputs(b, stderr);
+        LOG_BARE(rb, "%s", b);
     }
     for (int w = 0; w < 4; w++) {
         int side = w & 1, load = w >> 1, all = load ? PL_ALL : PS_ALL; double n = (double)(load ? pld_side : psv_side)[side].n;
@@ -3479,7 +3480,7 @@ void rb_prof_report(const char *when) {
         for (int i = 0; i < all && k < sizeof b - 40; i++) if (ms[i] / n >= 0.01) k += (size_t)snprintf(b + k, sizeof b - k, " %s %.3f", (load ? pl_name : ps_name)[i], ms[i] / n);
         if (load) snprintf(b + k, sizeof b - k, " | undo entries a load %.0f, pages put back once each %.0f\n", pld_side[side].cnt[PC_UNDO] / n, pld_side[side].cnt[PC_COPIED] / n);
         else snprintf(b + k, sizeof b - k, "\n");
-        fputs(b, stderr);
+        LOG_BARE(rb, "%s", b);
     }
 }
 
@@ -3623,15 +3624,15 @@ static void memory_check_after_save(void) {
         gdef_settle();
         mism_gpu = 0;
         bad2 = shadow_mismatches(&first2, &lay2);
-        fprintf(stderr, "[rb] check after the save, GPU bytes %s: before them %llu pages differ (%llu the GPU's; first %#llx, presence %llu), with them %llu (%llu the GPU's; first %#llx, presence %llu)\n",
-                late ? "later" : "not later", (unsigned long long)bad, (unsigned long long)g, (unsigned long long)first, (unsigned long long)lay,
-                (unsigned long long)bad2, (unsigned long long)mism_gpu, (unsigned long long)first2, (unsigned long long)lay2);
+        LOG_I(rb, "check after the save, GPU bytes %s: before them %llu pages differ (%llu the GPU's; first %#llx, presence %llu), with them %llu (%llu the GPU's; first %#llx, presence %llu)",
+              late ? "later" : "not later", (unsigned long long)bad, (unsigned long long)g, (unsigned long long)first, (unsigned long long)lay,
+              (unsigned long long)bad2, (unsigned long long)mism_gpu, (unsigned long long)first2, (unsigned long long)lay2);
         return;
     }
 #endif
     if (check_after == 1) {
         u64 first, lay, bad = shadow_mismatches(&first, &lay);
-        fprintf(stderr, "[rb] check after the save: %llu pages differ from the shadow (first %#llx), %llu pages' presence differs\n", bad, first, lay);
+        LOG_I(rb, "check after the save: %llu pages differ from the shadow (first %#llx), %llu pages' presence differs", bad, first, lay);
     }
 }
 
@@ -3719,7 +3720,7 @@ static void memory_load(int beside, u64 gmark, u64 glog, int age) {
         memory_untouched = 0;
         if (check_after) {
             u64 first, lay, bad = shadow_mismatches(&first, &lay);
-            fprintf(stderr, "[rb] check after the load (straight after its save): %llu pages differ from the shadow (first %#llx), %llu pages' presence differs\n", bad, first, lay);
+            LOG_I(rb, "check after the load (straight after its save): %llu pages differ from the shadow (first %#llx), %llu pages' presence differs", bad, first, lay);
         }
         return;
     }
@@ -3836,8 +3837,8 @@ static void memory_load(int beside, u64 gmark, u64 glog, int age) {
     mstat.ms = now_ms() - t0 - ld_gpu_wait_ms - ld_undo_ms;
     if (check_after && ld_host != 2) {   /* (2: the kernel's map is the state's already; rb_load_age checks) */
         u64 first, lay, bad = shadow_mismatches(&first, &lay);
-        fprintf(stderr, "[rb] check after the load%s: %llu pages differ from the shadow (first %#llx), %llu pages' presence differs\n",
-                beside ? " (beside the GPU's queue)" : "", bad, first, lay);
+        LOG_I(rb, "check after the load%s: %llu pages differ from the shadow (first %#llx), %llu pages' presence differs",
+              beside ? " (beside the GPU's queue)" : "", bad, first, lay);
     }
 }
 
@@ -3947,7 +3948,7 @@ typedef struct StkSeen { u64 rsp, base; } StkSeen;
 static StkSeen stk_seen[sizeof recs / sizeof *recs];   /* (rsp 0: not counted) */
 static long long stk_moved, stk_full;   /* (threads left out: moved since they were counted; no room left - never, by the sizing) */
 static void stk_left_out(long long *n, u32 i, const char *why) {
-    if (++*n <= 10 || !(*n % 100)) fprintf(stderr, "[rb] save %lld: thread %u left out of the state: %s (%lld times so far)\n", saves + 1, i, why, *n);
+    if (++*n <= 10 || !(*n % 100)) LOG_I(rb, "save %lld: thread %u left out of the state: %s (%lld times so far)", saves + 1, i, why, *n);
 }
 
 static void slot_free(Slot *s) {
@@ -3955,8 +3956,8 @@ static void slot_free(Slot *s) {
     rb_look_end();
     if (lk_undo == &s->undo) lk_undo = NULL;
 #endif
-    if (s->freed) fprintf(stderr, "[rb] DOUBLE slot_free: slot %d, have %d, head %d, count %d, size %d, net %p\n",
-                          (int)(s - ring), s->have, ring_head, ring_count, ring_size, s->net);
+    if (s->freed) LOG_I(rb, "DOUBLE slot_free: slot %d, have %d, head %d, count %d, size %d, net %p",
+                        (int)(s - ring), s->have, ring_head, ring_count, ring_size, s->net);
     s->freed = 1;
     gdef_settle();
     if (!s->stk) { for (u32 i = 0; i < s->nthr; i++) free(s->thr[i].stack); free(s->thr); }
@@ -4081,7 +4082,7 @@ static void gdef_settle(void) {
         /* (an undo entry it could not make, or its log ran over: the newest state may lack some of the GPU's bytes and
          * the older ones their undo entries - all dropped, as when memory runs out for an undo record) */
         rb_gdef_lost++;
-        if (rb_gdef_lost <= 5) fprintf(stderr, "[rb] save: the GPU's bytes after the save %s: the states kept are dropped\n", gdef.overrun ? "ran over their log" : "lacked undo room");
+        if (rb_gdef_lost <= 5) LOG_I(rb, "save: the GPU's bytes after the save %s: the states kept are dropped", gdef.overrun ? "ran over their log" : "lacked undo room");
         while (ring_count) { Slot *z = slot_at(ring_count - 1); ring_count--; slot_free(z); }
     }
 }
@@ -4161,8 +4162,8 @@ static void sdrop_chunks(u32 n) {
 }
 static void sdrop_over(const char *how) {
     sdrop_run = 0;
-    fprintf(stderr, "[rb] the match is over, its copy of memory given up%s: %llu MB of copies and %lld MB of undo records given back, %llu MB writable again, in %d steps: %.1f ms, the longest %.1f ms\n",
-            how, sdrop.copies >> 8, sdrop.undo >> 8, sdrop.opened >> 8, sdrop.steps, sdrop.ms, sdrop.worst);
+    LOG_I(rb, "the match is over, its copy of memory given up%s: %llu MB of copies and %lld MB of undo records given back, %llu MB writable again, in %d steps: %.1f ms, the longest %.1f ms",
+          how, sdrop.copies >> 8, sdrop.undo >> 8, sdrop.opened >> 8, sdrop.steps, sdrop.ms, sdrop.worst);
 }
 /* (hle_rb_core.c, each safe point outside a fight) The undo records' blocks, then chunks, 2 MB at a time until 1.5 ms are gone: some
  * 100 safe points in all. The results are loaded some 110 after the fight's end, and both are the system's again by then: with them
@@ -4249,8 +4250,7 @@ static u32 live_stacks(void *self, u64 *live) {
 
 static void step(const char *what) {   /* (a load's progress, for a crash in the middle of one) */
     if (quiet) return;
-    fprintf(stderr, "[rb] load: %s (%.0f ms)\n", what, now_ms() - load_t0);
-    fflush(stderr);
+    LOG_I(rb, "load: %s (%.0f ms)", what, now_ms() - load_t0);
 }
 
 /* A save at the safe point: 1 saved, 0 not (no hold), 2 a load came back here (to the state this
@@ -4293,7 +4293,7 @@ __declspec(noinline) int rb_save(Cpu *c, u64 frame) {
 #endif
     rb_park_quick_ms = quick;
     if (!held) {
-        if (quick <= 0 && ++save_fails % 60 == 0) fprintf(stderr, "[rb] hold: %u saves in a row the threads didn't stop for\n", save_fails);
+        if (quick <= 0 && ++save_fails % 60 == 0) LOG_I(rb, "hold: %u saves in a row the threads didn't stop for", save_fails);
         refused++;
         return 0;
     }
@@ -4489,16 +4489,16 @@ __declspec(noinline) int rb_save(Cpu *c, u64 frame) {
     if (slow) slow_logged = saves;
     if (!quiet || slow || barrier || !(saves % 600)) {
         present_runs();
-        fprintf(stderr, "[rb] SAVE %lld: memory: %llu pages copied (%llu MB; layout walk %u, %llu pages committed or decommitted; undo %u pages) in %.1f ms "
-                "[layout %.1f, alias stamps %.1f, alias pages %.1f, watched %.1f, (de)commits %.1f, compared %.1f, steady compared %.1f, streaks %.1f]%s; state map %llu hot pages (%llu steady; %lld became steady, %lld no longer), %llu calls; GPU memory: %llu hot asked, %llu steady, %llu copied%s; %lld pages made cold again (%lld changed meanwhile, left hot); GPU allocations %u, %lld found written by the CPU, %lld pages made read-only again, %lld left the left-out set\n", saves,
-                mstat.pages, mstat.pages >> 8, mstat.whole, mstat.whole_pages, prev && !barrier ? prev->undo.n : 0, mstat.ms,
-                mstat.t[0], mstat.t[1], mstat.t[2], mstat.t[3], mstat.t[4], mstat.t[5], mstat.t[6], mstat.t[7], barrier ? " (new memory runs: older states dropped)" : "", mstat.hot, mstat.steady, sm_promoted, sm_demoted, mstat.calls, mstat.g_hot, mstat.g_steady, mstat.g_copied, skip_gpu > 0 ? " (left out)" : "", sm_cooled, sm_cool_back, nal, al_found, gpu_reprotected, skip_left);
-        if (ph_on > 0) fprintf(stderr, "[rb] SAVE %lld: steady pages by their hash so far: %lld equal, %lld different, %lld compared byte for byte, %lld hashes set\n", saves, (long long)ph_n[0], (long long)ph_n[1], (long long)ph_n[2], (long long)ph_n[3]);
-        fprintf(stderr, "[rb] SAVE %lld: %.1f ms (hold %.1f ms): guest memory %llu MB in %u regions; %u other threads (%llu KB of host stack), "
-                "main stack %llu KB (%#llx..%#llx, host thread %lu); %u switched-away fibers (%llu KB), %u more on stacks in use; %u setjmp records; "
-                "%d of %d states kept\n",
-                saves, total, t1 - t0, mem_bytes >> 20, nregions, s->threads, thread_bytes >> 10, s->main_n >> 10,
-                s->main.Rsp, s->main_base, GetCurrentThreadId(), suspended, fib_bytes >> 10, in_use, jmps, ring_count, ring_size);
+        LOG_I(rb, "SAVE %lld: memory: %llu pages copied (%llu MB; layout walk %u, %llu pages committed or decommitted; undo %u pages) in %.1f ms "
+              "[layout %.1f, alias stamps %.1f, alias pages %.1f, watched %.1f, (de)commits %.1f, compared %.1f, steady compared %.1f, streaks %.1f]%s; state map %llu hot pages (%llu steady; %lld became steady, %lld no longer), %llu calls; GPU memory: %llu hot asked, %llu steady, %llu copied%s; %lld pages made cold again (%lld changed meanwhile, left hot); GPU allocations %u, %lld found written by the CPU, %lld pages made read-only again, %lld left the left-out set", saves,
+              mstat.pages, mstat.pages >> 8, mstat.whole, mstat.whole_pages, prev && !barrier ? prev->undo.n : 0, mstat.ms,
+              mstat.t[0], mstat.t[1], mstat.t[2], mstat.t[3], mstat.t[4], mstat.t[5], mstat.t[6], mstat.t[7], barrier ? " (new memory runs: older states dropped)" : "", mstat.hot, mstat.steady, sm_promoted, sm_demoted, mstat.calls, mstat.g_hot, mstat.g_steady, mstat.g_copied, skip_gpu > 0 ? " (left out)" : "", sm_cooled, sm_cool_back, nal, al_found, gpu_reprotected, skip_left);
+        if (ph_on > 0) LOG_I(rb, "SAVE %lld: steady pages by their hash so far: %lld equal, %lld different, %lld compared byte for byte, %lld hashes set", saves, (long long)ph_n[0], (long long)ph_n[1], (long long)ph_n[2], (long long)ph_n[3]);
+        LOG_I(rb, "SAVE %lld: %.1f ms (hold %.1f ms): guest memory %llu MB in %u regions; %u other threads (%llu KB of host stack), "
+              "main stack %llu KB (%#llx..%#llx, host thread %lu); %u switched-away fibers (%llu KB), %u more on stacks in use; %u setjmp records; "
+              "%d of %d states kept",
+              saves, total, t1 - t0, mem_bytes >> 20, nregions, s->threads, thread_bytes >> 10, s->main_n >> 10,
+              s->main.Rsp, s->main_base, GetCurrentThreadId(), suspended, fib_bytes >> 10, in_use, jmps, ring_count, ring_size);
     }
     return 1;
 }
@@ -4546,7 +4546,7 @@ static const char *check(Cpu *c, u64 frame, u32 n, const Slot *s) {
         if (loose < 0) loose = setting_on(SSBU_RB_FS_LOAD);
         ++rb_fs_closed_loads;
         if (kernel_rb_strict() || !loose) return "a game file open at the save was closed since";
-        if (rb_fs_closed_loads <= 10) fprintf(stderr, "[rb] load: a game file open at the save was closed since; loading anyway (SSBU_RB_FS_LOAD=1)\n");
+        if (rb_fs_closed_loads <= 10) LOG_I(rb, "load: a game file open at the save was closed since; loading anyway (SSBU_RB_FS_LOAD=1)");
     }
     return NULL;
 }
@@ -4580,7 +4580,7 @@ static void host_load(HostLoad *h) {   /* (this order: the signals of what comes
 /* Back to the state saved `age` saves ago (0: the newest). Returns only if refused; otherwise the
  * game goes on from that save's rb_save call. */
 void rb_load_age(Cpu *c, u64 frame, int age) {
-    if (age < 0 || age >= ring_count) { fprintf(stderr, "[rb] load: no state %d saves back (%d kept)\n", age, ring_count); return; }
+    if (age < 0 || age >= ring_count) { LOG_I(rb, "load: no state %d saves back (%d kept)", age, ring_count); return; }
     Slot *s = slot_at(age);
     u32 n;
     load_t0 = now_ms();
@@ -4602,7 +4602,7 @@ void rb_load_age(Cpu *c, u64 frame, int age) {
      * the core then takes an older state at once. */
     if (why == FIBER_MISMATCH && !fiber_now_in_job) {
         rb_fiber_refused++;
-        if (rb_fiber_refused <= 10) fprintf(stderr, "[rb] LOAD refused: %s (%s: an older state is tried)\n", why, fiber_why);
+        if (rb_fiber_refused <= 10) LOG_I(rb, "LOAD refused: %s (%s: an older state is tried)", why, fiber_why);
         refused++; release(); return;
     }
     if (why == FIBER_MISMATCH) {
@@ -4621,14 +4621,14 @@ void rb_load_age(Cpu *c, u64 frame, int age) {
         }
         if (!why) {
             rb_fiber_retried_ok++;
-            if (rb_fiber_retried_ok <= 5) fprintf(stderr, "[rb] load: %s; let go and held again, it went ahead after %.1f ms\n", first, now_ms() - tr);
+            if (rb_fiber_retried_ok <= 5) LOG_I(rb, "load: %s; let go and held again, it went ahead after %.1f ms", first, now_ms() - tr);
         } else if (why == FIBER_MISMATCH) {
             rb_fiber_refused++;
-            if (rb_fiber_refused <= 10) fprintf(stderr, "[rb] LOAD refused: %s (still after %.0f ms; %s)\n", why, retry_ms, fiber_why);
+            if (rb_fiber_refused <= 10) LOG_I(rb, "LOAD refused: %s (still after %.0f ms; %s)", why, retry_ms, fiber_why);
             refused++; release(); return;
         }
     }
-    if (why) { refused++; fprintf(stderr, "[rb] LOAD refused: %s\n", why); release(); return; }
+    if (why) { refused++; LOG_I(rb, "LOAD refused: %s", why); release(); return; }
     /* (the load goes ahead: the newest save's part the GPU thread still owes is waited for now - the load waits for that
      * work anyway, see below. Not in its hold: a save that kept the threads held comes straight here.) */
     if (gdef.on) { gdef_settle(); if (age >= ring_count) { refused++; release(); return; } }   /* (settling may drop the states) */
@@ -4691,7 +4691,7 @@ void rb_load_age(Cpu *c, u64 frame, int age) {
     if (check_after) {   /* (memory and the shadow, after the undo records: contents and presence; after the kernel's map is that state's: the check in
                             * memory_load is before that, and calls pages it committed again present in one of them only) */
         u64 first, lay, bad = shadow_mismatches(&first, &lay);
-        fprintf(stderr, "[rb] check after the undo records: %llu pages differ from the shadow (first %#llx), %llu pages' presence differs\n", bad, first, lay);
+        LOG_I(rb, "check after the undo records: %llu pages differ from the shadow (first %#llx), %llu pages' presence differs", bad, first, lay);
     }
     step("threads' stacks, then this thread's");
     double lt_host = now_ms();
@@ -4719,7 +4719,7 @@ void rb_load_age(Cpu *c, u64 frame, int age) {
 }
 
 void rb_load(Cpu *c, u64 frame) {
-    if (!ring_count) { fprintf(stderr, "[rb] load: no savestate yet (F7 saves)\n"); return; }
+    if (!ring_count) { LOG_I(rb, "load: no savestate yet (F7 saves)"); return; }
     rb_load_age(c, frame, 0);
 }
 
@@ -4763,15 +4763,15 @@ static void finish_load(void) {
         load_prof = 0;
     }
 #ifdef __linux__
-    if (!(loads % 100)) { char b[600]; gpu_apart_counts(b, sizeof b); fprintf(stderr, "[rb] apart: %s\n", b); }
+    if (!(loads % 100)) { char b[600]; gpu_apart_counts(b, sizeof b); LOG_I(rb, "apart: %s", b); }
 #endif
     if (!quiet || total > 12 || !(loads % 100))
-        fprintf(stderr, "[rb] LOAD %lld: %.1f ms (save %lld, %d back); memory: %llu pages copied back (%llu MB; layout walk %u, %llu pages committed or decommitted) in %.1f ms "
-                "[layout %.1f, alias stamps %.1f, alias pages %.1f, watched %.1f, (de)commits %.1f, compared %.1f], undo %llu pages in %.1f ms; state map %llu hot pages (%llu steady), %llu calls over %llu pages; "
-                "hold %.1f, scratch stacks %.1f, GPU drain %.1f, host state %.1f, stacks back %.1f ms; %lld loads beside the GPU's queue (%lld pages it wrote copied again, %lld log overruns)\n",
-                loads, total, loading->seq, mstat.age, mstat.pages, mstat.pages >> 8, mstat.whole, mstat.whole_pages, mstat.ms,
-                mstat.t[0], mstat.t[1], mstat.t[2], mstat.t[3], mstat.t[4], mstat.t[5], mstat.undo_pages, mstat.undo_ms, mstat.hot, mstat.steady, mstat.calls, mstat.span,
-                load_last[0], load_last[1], load_last[2], load_last[3], now_ms() - load_last[4], ld_beside, ld_beside_again, ld_beside_overrun);
+        LOG_I(rb, "LOAD %lld: %.1f ms (save %lld, %d back); memory: %llu pages copied back (%llu MB; layout walk %u, %llu pages committed or decommitted) in %.1f ms "
+              "[layout %.1f, alias stamps %.1f, alias pages %.1f, watched %.1f, (de)commits %.1f, compared %.1f], undo %llu pages in %.1f ms; state map %llu hot pages (%llu steady), %llu calls over %llu pages; "
+              "hold %.1f, scratch stacks %.1f, GPU drain %.1f, host state %.1f, stacks back %.1f ms; %lld loads beside the GPU's queue (%lld pages it wrote copied again, %lld log overruns)",
+              loads, total, loading->seq, mstat.age, mstat.pages, mstat.pages >> 8, mstat.whole, mstat.whole_pages, mstat.ms,
+              mstat.t[0], mstat.t[1], mstat.t[2], mstat.t[3], mstat.t[4], mstat.t[5], mstat.undo_pages, mstat.undo_ms, mstat.hot, mstat.steady, mstat.calls, mstat.span,
+              load_last[0], load_last[1], load_last[2], load_last[3], now_ms() - load_last[4], ld_beside, ld_beside_again, ld_beside_overrun);
 }
 
 /* ---------------------------------------------------------------- the replay check (M2: determinism)
@@ -4830,8 +4830,8 @@ void rb_ref_capture(Cpu *c) {
         }
     }
     release();
-    if (absent) fprintf(stderr, "[rb] verify: %llu pages of the save's regions are not committed now\n", absent);
-    fprintf(stderr, "[rb] verify: reference taken (%llu MB)\n", mem_bytes >> 20);
+    if (absent) LOG_I(rb, "verify: %llu pages of the save's regions are not committed now", absent);
+    LOG_I(rb, "verify: reference taken (%llu MB)", mem_bytes >> 20);
 }
 
 void rb_ref_compare(Cpu *c, long long round) {
@@ -4888,16 +4888,16 @@ void rb_ref_compare(Cpu *c, long long round) {
     if (f) fclose(f);
     u64 total = 0, total_prev = 0;
     for (int k = 0; k < 6; k++) { total += diff[k]; total_prev += diff_prev[k]; }
-    fprintf(stderr, "[rb] verify round %lld: %llu pages differ from the reference", round, total);
-    if (have_prev) fprintf(stderr, ", %llu from the previous replay", total_prev);
-    fprintf(stderr, " (each page: %s)\n", path);
+    LOG_PART(rb, "verify round %lld: %llu pages differ from the reference", round, total);
+    if (have_prev) LOG_MORE(", %llu from the previous replay", total_prev);
+    LOG_MORE(" (each page: %s)\n", path);
     for (int k = 0; k < 6; k++)
-        if (pages[k]) fprintf(stderr, "[rb]   %-24s %7llu of %7llu pages differ (%llu bytes)%s%s%s\n", names[k], diff[k], pages[k], bytes[k],
-                              have_prev ? "" : "", diff[k] ? ", first: " : "", first[k]);
-    if (left_out) fprintf(stderr, "[rb]   left out of the states (the state map): %llu of %llu pages differ (not counted above)\n", left_out_diff, left_out);
+        if (pages[k]) LOG_I(rb, "  %-24s %7llu of %7llu pages differ (%llu bytes)%s%s%s", names[k], diff[k], pages[k], bytes[k],
+                            have_prev ? "" : "", diff[k] ? ", first: " : "", first[k]);
+    if (left_out) LOG_I(rb, "  left out of the states (the state map): %llu of %llu pages differ (not counted above)", left_out_diff, left_out);
     if (have_prev)
         for (int k = 0; k < 6; k++)
-            if (diff_prev[k]) fprintf(stderr, "[rb]   vs the previous replay: %-24s %7llu pages\n", names[k], diff_prev[k]);
+            if (diff_prev[k]) LOG_I(rb, "  vs the previous replay: %-24s %7llu pages", names[k], diff_prev[k]);
     have_prev = 1;
 }
 

@@ -35,6 +35,7 @@
 #include <stdlib.h>
 #include <time.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "gfx/common/display.h"
 #include "ui/gpu_menu.h"
@@ -88,7 +89,7 @@ static void note_refresh(void) {
  * say when it is done - also when the menu or the green button switched) */
 static void set_full(int on) {
     if (on == full) return;
-    if (!SDL_SetWindowFullscreen(window, on)) fprintf(stderr, "[display] cannot switch to %s: %s\n", on ? "full screen" : "the window", SDL_GetError());
+    if (!SDL_SetWindowFullscreen(window, on)) LOG_W(display, "cannot switch to %s: %s", on ? "full screen" : "the window", SDL_GetError());
     else { full = on; display_note_mode(on ? display_window_mode() : DISPLAY_WINDOWED); }
 }
 
@@ -213,7 +214,7 @@ static void menu_text_input(void) {
 
 /* ---- start-up and the event loop ------------------------------------------------------------ */
 int rt_window_init(void) {
-    if (!pthread_main_np()) { fprintf(stderr, "[gfx] the window must be made on the main thread\n"); return 0; }
+    if (!pthread_main_np()) { LOG_I(gfx, "the window must be made on the main thread"); return 0; }
     activity = [[NSProcessInfo processInfo] beginActivityWithOptions:NSActivityLatencyCritical | NSActivityUserInitiated
                                                               reason:@"Super Smash Bros. Ultimate runs in real time"];
     SDL_SetHint(SDL_HINT_APP_NAME, "Super Smash Bros. Ultimate");
@@ -221,17 +222,17 @@ int rt_window_init(void) {
     SDL_SetHint(SDL_HINT_AUTO_UPDATE_JOYSTICKS, "0");              /* hle_pad.c's input thread starts and reads the pads */
     SDL_SetHint(SDL_HINT_VIDEO_MAC_FULLSCREEN_SPACES, "1");        /* full screen in a space of its own: macOS's */
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
-        fprintf(stderr, "[gfx] SDL could not start the video system: %s\n", SDL_GetError());
+        LOG_I(gfx, "SDL could not start the video system: %s", SDL_GetError());
         return 0;
     }
-    if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) fprintf(stderr, "[audio] SDL could not start audio: %s\n", SDL_GetError());
+    if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) LOG_I(audio, "SDL could not start audio: %s", SDL_GetError());
     int width, height;
     display_window_size(&width, &height);
     SDL_Rect usable;   /* (the whole window on the screen it opens on, title bar and all) */
     if (SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &usable) && usable.w > 640 && usable.h > 400) {
         double fit = fmin((usable.w - 16.0) / width, (usable.h - 48.0) / height);
         if (fit < 1) {
-            fprintf(stderr, "[display] a %dx%d window is too big for the screen: %dx%d\n", width, height, (int)(width * fit), (int)(height * fit));
+            LOG_I(display, "a %dx%d window is too big for the screen: %dx%d", width, height, (int)(width * fit), (int)(height * fit));
             width = (int)(width * fit);
             height = (int)(height * fit);
         }
@@ -239,13 +240,13 @@ int rt_window_init(void) {
     window = SDL_CreateWindow("Super Smash Bros. Ultimate", width, height,
                               SDL_WINDOW_METAL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN);
     if (!window) {
-        fprintf(stderr, "[gfx] cannot create the window: %s\n", SDL_GetError());
+        LOG_W(gfx, "cannot create the window: %s", SDL_GetError());
         return 0;
     }
     view = SDL_Metal_CreateView(window);
     layer = view ? (__bridge CAMetalLayer *)SDL_Metal_GetLayer(view) : nil;
     if (!layer) {
-        fprintf(stderr, "[gfx] cannot give the window a Metal layer: %s\n", SDL_GetError());
+        LOG_W(gfx, "cannot give the window a Metal layer: %s", SDL_GetError());
         SDL_DestroyWindow(window);
         window = NULL;
         return 0;
@@ -273,8 +274,8 @@ int rt_window_init(void) {
     menu_full_screen = menu_toggles_full_screen(NSApp.mainMenu);
     int pw = 0, ph = 0;
     SDL_GetWindowSizeInPixels(window, &pw, &ph);
-    fprintf(stderr, "[gfx] window ready (SDL %s video driver, %dx%d points, %dx%d pixels)\n",
-            SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "?", width, height, pw, ph);
+    LOG_I(gfx, "window ready (SDL %s video driver, %dx%d points, %dx%d pixels)",
+          SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "?", width, height, pw, ph);
     return 1;
 }
 
@@ -289,7 +290,7 @@ void rt_window_loop(int every, void (*status)(void)) {
         while (got) {
             switch (e.type) {
             case SDL_EVENT_QUIT:   /* (the close button, Cmd+Q) */
-                fprintf(stderr, "[gfx] window closed\n");
+                LOG_I(gfx, "window closed");
                 return;
             case SDL_EVENT_WINDOW_FOCUS_GAINED: focused = 1; break;
             case SDL_EVENT_WINDOW_FOCUS_LOST: focused = 0; show_pointer(); break;
@@ -298,8 +299,8 @@ void rt_window_loop(int every, void (*status)(void)) {
             case SDL_EVENT_WINDOW_MOVED:
             case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
             case SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED: note_refresh(); break;
-            case SDL_EVENT_WINDOW_ENTER_FULLSCREEN: full = 1; fprintf(stderr, "[display] full screen\n"); break;
-            case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN: full = 0; fprintf(stderr, "[display] windowed\n"); break;
+            case SDL_EVENT_WINDOW_ENTER_FULLSCREEN: full = 1; LOG_I(display, "full screen"); break;
+            case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN: full = 0; LOG_I(display, "windowed"); break;
             case SDL_EVENT_WINDOW_MOUSE_LEAVE: show_pointer(); break;
             case SDL_EVENT_MOUSE_MOTION:
                 mouse_moved_at = SDL_GetTicks();
@@ -376,7 +377,7 @@ int rt_window_wait_vblank(int n, int timeout_ms) {
     if (!link) {
         if (CVDisplayLinkCreateWithCGDisplay(d, &link) != kCVReturnSuccess || CVDisplayLinkSetOutputCallback(link, on_vblank, NULL) != kCVReturnSuccess ||
             CVDisplayLinkStart(link) != kCVReturnSuccess) {
-            fprintf(stderr, "[display] no display link for display %u: clock pacing\n", (unsigned)d);
+            LOG_I(display, "no display link for display %u: clock pacing", (unsigned)d);
             failed = 1;
             return 0;
         }
@@ -428,7 +429,7 @@ int rt_window_ask_text(const char *prompt, const char *initial, char *text, size
         [nswindow makeKeyAndOrderFront:nil];   /* (the keyboard back to the game: AppKit leaves no window key) */
     };
     if (!SDL_RunOnMainThread(run_block, (__bridge void *)ask, true)) {
-        fprintf(stderr, "[keyboard] cannot ask on the main thread: %s\n", SDL_GetError());
+        LOG_W(keyboard, "cannot ask on the main thread: %s", SDL_GetError());
         return -1;
     }
     if (ok) snprintf(text, cap, "%s", answer.UTF8String ? answer.UTF8String : "");

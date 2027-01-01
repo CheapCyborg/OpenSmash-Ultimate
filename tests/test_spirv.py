@@ -22,7 +22,7 @@ HAVE_CLANG = os.name == 'nt' and (os.path.exists(cc.CLANG) or shutil.which(cc.CL
 
 def build(folder, flags, libs):
     exe = os.path.join(folder, 'spirvtest.exe')
-    cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *flags, 'tools/dev/spirvtest.c', '/Fe' + exe,
+    cmd = [cc.CLANG, '/nologo', '-DLOG_ALONE', '/O1', *cc.LINK_FLAGS, *flags, 'tools/dev/spirvtest.c', '/Fe' + exe,
            '/Fo' + folder + os.sep, '/link', *cc.LINK_OPTIONS, *libs]
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     if r.returncode:

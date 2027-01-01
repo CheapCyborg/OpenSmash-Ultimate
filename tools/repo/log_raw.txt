@@ -1,0 +1,11 @@
+# The files of the engine that print without the log (tools/repo/log.py), each with its reason. The list may only get shorter.
+
+core/log.c: 1                           # the log itself
+core/host.c: 1                          # ssbu --yuzu-client-check: its answer, for the launcher
+gfx/vk/gpu_vk_card.c: 5                 # ssbu --drawing-card: its answer is one line of JSON, for a script
+gfx/metal/gpu_metal_ready.h: 20         # ssbu --warm-shaders (macOS): its progress is for the script that started it
+mods/hle_detour.c: 13                   # the hooks' own test, a program of its own
+diag/linux/profile.c: 2                 # the profiler's report: into its file, or the log when that cannot be written
+diag/macos/profile.c: 2                 # the same
+diag/windows/debug_profile.c: 2         # the same
+game/fight_test/hle_fight_test.c: 2     # SSBU_FIGHT_HASH=1: the hashes on standard output, for a test

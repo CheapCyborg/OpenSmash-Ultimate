@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "include/engine/log.h"
 #include "core/host.h"
 
 u32 rt_module_count(void);                     /* (host.c) */
@@ -116,7 +117,7 @@ void rtld_init(void) {
     if (m) *PW(u64, m) = manual_list;
     u64 internal = rt_symbol("_ZN2nn2ro18LoadModuleInternalEPNS0_6ModuleEPKvPvmib");
     if (internal) load_internal_original = rt_hook_function(internal, rt_native(load_internal, "nn::ro::LoadModuleInternal"));
-    fprintf(stderr, "[rtld] %u modules on nn::ro's lists; LoadModuleInternal %s\n", n, load_internal_original ? "native" : "not found");
+    LOG_I(rtld, "%u modules on nn::ro's lists; LoadModuleInternal %s", n, load_internal_original ? "native" : "not found");
 }
 
 /* The game's LoadModule (hle_ro.c): through LoadModuleInternal's dispatch entry once the lists exist. */

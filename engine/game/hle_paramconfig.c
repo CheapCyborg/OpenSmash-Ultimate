@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/log.h"
 #include "game/fight_test/fight_test.h"
 #include "core/events.h"
 #include "core/host.h"
@@ -312,7 +313,7 @@ static void load_dump(void) {
     free(js);
     entries = list;
     entry_n = n;
-    if (n) fprintf(stderr, "[paramconfig] %u override(s) from dump/skyline/paramconfig.json\n", n);
+    if (n) LOG_I(paramconfig, "%u override(s) from dump/skyline/paramconfig.json", n);
 }
 
 /* Toml param overrides (config_param.toml) before the plugins, so that a moveset which links lib_paramconfig can wrap these hooks and
@@ -325,9 +326,9 @@ static void paramconfig_install(const void *guest) {
     orig_int64 = rt_hook_function(MAIN_BASE + GET_PARAM_INT64, rt_native(hook_int64, "paramconfig get_param_int64"));
     orig_float = rt_hook_function(MAIN_BASE + GET_PARAM_FLOAT, rt_native(hook_float, "paramconfig get_param_float"));
     if (!orig_int || !orig_int64 || !orig_float)
-        fprintf(stderr, "[paramconfig] get_param hook missed (int=%s int64=%s float=%s): overrides inactive\n",
-                orig_int ? "ok" : "no", orig_int64 ? "ok" : "no", orig_float ? "ok" : "no");
+        LOG_I(paramconfig, "get_param hook missed (int=%s int64=%s float=%s): overrides inactive",
+              orig_int ? "ok" : "no", orig_int64 ? "ok" : "no", orig_float ? "ok" : "no");
     else if (entry_n)
-        fprintf(stderr, "[paramconfig] get_param hooks installed\n");
+        LOG_I(paramconfig, "get_param hooks installed");
 }
 ON_EVENT(EV_PLUGINS_LOADING, 10, paramconfig_install)

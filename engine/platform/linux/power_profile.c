@@ -20,6 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 
 typedef struct DBusConnection DBusConnection;
@@ -130,14 +131,14 @@ static void *hold(void *forced) {
     static const char *const at[2][2] = {{"org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles"},
                                          {"net.hadess.PowerProfiles", "/net/hadess/PowerProfiles"}};
     char now[64] = "";
-    if (!forced && on_battery()) { fprintf(stderr, "[power] on battery: the power profile stays as it is\n"); return NULL; }
+    if (!forced && on_battery()) { LOG_I(power, "on battery: the power profile stays as it is"); return NULL; }
     DBusConnection *c = load() ? connect_bus() : NULL;
     int k = 0;
     while (c && k < 2 && !active_profile(c, at[k][0], at[k][1], now, sizeof now)) k++;
     if (!c || k == 2) {
-        fprintf(stderr, "[power] no power profile service here (%s): the profile stays as it is\n", !d.call ? "no libdbus" : !c ? "no system bus" : "not on the bus");
+        LOG_I(power, "no power profile service here (%s): the profile stays as it is", !d.call ? "no libdbus" : !c ? "no system bus" : "not on the bus");
     } else if (!forced && !strcmp(now, "power-saver")) {
-        fprintf(stderr, "[power] the power saver profile is on: it stays (SSBU_POWER_PROFILE=1: performance while the game is open)\n");
+        LOG_I(power, "the power saver profile is on: it stays (SSBU_POWER_PROFILE=1: performance while the game is open)");
     } else {
         const char *profile = "performance", *why = "Super Smash Bros. Ultimate is open", *app = "opensmash";
         DBusError e;
@@ -146,11 +147,11 @@ static void *hold(void *forced) {
         if (m && d.append_args(m, 's', &profile, 's', &why, 's', &app, 0)) r = d.call(c, m, 5000, &e);
         if (m) d.msg_unref(m);
         if (r) {
-            fprintf(stderr, "[power] performance profile held while the game is open (it was %s; SSBU_POWER_PROFILE=0: not asked for)\n", now);
+            LOG_I(power, "performance profile held while the game is open (it was %s; SSBU_POWER_PROFILE=0: not asked for)", now);
             d.msg_unref(r);
             return NULL;   /* (the connection stays open: the hold ends with it) */
         }
-        fprintf(stderr, "[power] the performance profile was refused (%s): %s stays\n", e.message ? e.message : "no answer", now);
+        LOG_I(power, "the performance profile was refused (%s): %s stays", e.message ? e.message : "no answer", now);
         d.error_free(&e);
     }
     if (c) { d.conn_close(c); d.conn_unref(c); }

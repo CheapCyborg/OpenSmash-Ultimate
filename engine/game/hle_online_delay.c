@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/match.h"
 #include "core/events.h"
@@ -37,8 +38,8 @@ HLE_WRAP(71016cc940) {
     calls++;
     if (game != logged_game || want != logged_want) {
         logged_game = game; logged_want = want;
-        if (want < 0) fprintf(stderr, "[net] online input delay: %u frame%s, the game's choice (auto; call %ld)\n", game, game == 1 ? "" : "s", calls);
-        else fprintf(stderr, "[net] online input delay: %d frame%s, the setting (the game chose %u; call %ld)\n", want, want == 1 ? "" : "s", game, calls);
+        if (want < 0) LOG_I(net, "online input delay: %u frame%s, the game's choice (auto; call %ld)", game, game == 1 ? "" : "s", calls);
+        else LOG_I(net, "online input delay: %d frame%s, the setting (the game chose %u; call %ld)", want, want == 1 ? "" : "s", game, calls);
     }
 }
 
@@ -79,7 +80,7 @@ static void online_pads_local(u64 self, int after) {
     }
     if (switched && (n <= 0 || fc != fc_was)) {
         switched = 0; online_step_pads_off = 0;
-        fprintf(stderr, "[net] rollback's Online match over: the game's pad lockstep back (online mode %u)\n", mode_was);
+        LOG_I(net, "rollback's Online match over: the game's pad lockstep back (online mode %u)", mode_was);
         return;
     }
     if (!after || n <= 0 || !fc || ld8(self + 0x62) != 4) return;   /* (from the step's match state on, after the step) */
@@ -89,8 +90,8 @@ static void online_pads_local(u64 self, int after) {
         char m[120]; size_t k = 0;
         for (u32 i = 0; i < 8; i++) { map_was[i] = ld32(fc + 0x298 + 4 * i); k += snprintf(m + k, sizeof m - k, " %d", (int)map_was[i]); }
         switched = 1; online_step_pads_off = 1;
-        fprintf(stderr, "[net] rollback's Online match: the game's pad lockstep off (online mode 1 -> local 0, mask %02x), "
-                        "players 1-%d on controllers 1-%d (were%s)\n", ld8(fc + 0xD), n, n, m);
+        LOG_I(net, "rollback's Online match: the game's pad lockstep off (online mode 1 -> local 0, mask %02x), "
+                   "players 1-%d on controllers 1-%d (were%s)", ld8(fc + 0xD), n, n, m);
     }
     st32(fc + 8, 0);
     for (int i = 0; i < n && i < 8; i++) st32(fc + 0x298 + 4ull * i, (u32)i);
@@ -125,7 +126,7 @@ static void arena_scene_end(Cpu *c, u64 self) {
     if (on < 0) on = setting_on(SSBU_RB_ARENA_END);
     if (ld8(0x71052C51B0ull) != 20) return;
     if (!on || !rb_online_arena_decided()) {
-        fprintf(stderr, "[net] online step: a Battle Arena's match: its end stays \"over\" (%s)\n", on ? "the fight did not decide it" : "SSBU_RB_ARENA_END=0");
+        LOG_I(net, "online step: a Battle Arena's match: its end stays \"over\" (%s)", on ? "the fight did not decide it" : "SSBU_RB_ARENA_END=0");
         return;
     }
     u8 state = ld8(self + 0x62);
@@ -141,14 +142,14 @@ static void arena_scene_end(Cpu *c, u64 self) {
     rt_call(c, SCENE_END);
     *c = keep_c;
     if (ld8(self + 0x63) != 2 || ld16(self + 0x64) != code) {
-        fprintf(stderr, "[net] online step: a Battle Arena's match: the scene's end was not taken (end %u/%u, state %u): \"over\" as before\n",
-                ld8(self + 0x63), ld16(self + 0x64), ld8(self + 0x62));
+        LOG_I(net, "online step: a Battle Arena's match: the scene's end was not taken (end %u/%u, state %u): \"over\" as before",
+              ld8(self + 0x63), ld16(self + 0x64), ld8(self + 0x62));
         st16(self + 0x64, 0); st16(self + 0x66, 0x1E); st8(self + 0x63, 1);
         return;
     }
     rb_online_match_reported();   /* (reported at the fight's end; "over" took this, online_match_over) */
-    fprintf(stderr, "[net] online step: a Battle Arena's match: ended as the game's scene ends it (kind 2, code %u; state %u, logic frame %u)\n",
-            code, state, ld32(0x71052c5184ull));
+    LOG_I(net, "online step: a Battle Arena's match: ended as the game's scene ends it (kind 2, code %u; state %u, logic frame %u)",
+          code, state, ld32(0x71052c5184ull));
 }
 static int rb_sd_end_let(u64 self) {
     int rb_sd_hold_now(void);
@@ -184,7 +185,7 @@ static void online_match_over(void) {
         rb_match_take(&m.seen, -1);
     }
     event_raise(EV_MATCH_END, &m);
-    fprintf(stderr, "[net] online step: the match goes to the lobby's count of matches played (%d players, the game's own netcode)\n", n + 1);
+    LOG_I(net, "online step: the match goes to the lobby's count of matches played (%d players, the game's own netcode)", n + 1);
 }
 
 /* (#686) The end of a match the game's own netcode played. In the game, the Online melee scene ends its step itself when
@@ -219,13 +220,13 @@ static void gn_match_end(u64 self, u8 state) {
     if (code == 1 && !no && heard <= 0) no = "no other game heard in the last 5 s";
     if (code != 1) return;
     if (no) {
-        fprintf(stderr, "[net] online step: the scene's end of the match (code 1) not counted as over: %s\n", no);
+        LOG_I(net, "online step: the scene's end of the match (code 1) not counted as over: %s", no);
         return;
     }
     int fight = rb_gn_fight_over();
-    fprintf(stderr, "[net] online step: the game's own netcode's match ended by its scene (code 1: the match done; %d other game%s heard, "
-                    "the fight %s): counted as over\n", heard, heard == 1 ? "" : "s",
-            fight < 0 ? "not read here" : fight ? "decided or timed out" : "read, not decided");
+    LOG_I(net, "online step: the game's own netcode's match ended by its scene (code 1: the match done; %d other game%s heard, "
+               "the fight %s): counted as over", heard, heard == 1 ? "" : "s",
+          fight < 0 ? "not read here" : fight ? "decided or timed out" : "read, not decided");
     online_match_over();
 }
 
@@ -280,9 +281,9 @@ static int penalty_game(void) {
     if (game < 0) {
         const char *e = setting(SSBU_NET_PENALTY);
         game = e && !strcmp(e, "game");
-        fprintf(stderr, game ? "[net] penalty: the game's own online penalty and its temporary bans (SSBU_NET_PENALTY=game)\n"
-                             : "[net] penalty: the game's online ban is off: no player is ever banned, its records are dropped "
-                               "(SSBU_NET_PENALTY=game: the game's own)\n");
+        LOG_I(net, game ? "penalty: the game's own online penalty and its temporary bans (SSBU_NET_PENALTY=game)"
+                        : "penalty: the game's online ban is off: no player is ever banned, its records are dropped "
+                          "(SSBU_NET_PENALTY=game: the game's own)");
     }
     return game;
 }
@@ -302,7 +303,7 @@ static int penalty_clear(u64 p, const char *where) {
         char s[160]; size_t m = 0;
         s[0] = 0;
         for (int i = 1; i < 16 && m < sizeof s; i++) if (by[i]) m += (size_t)snprintf(s + m, sizeof s - m, " kind %d x%d", i, by[i]);
-        fprintf(stderr, "[net] penalty: %d record%s dropped (%s):%s - the online ban is off, no ban\n", n, n == 1 ? "" : "s", where, s);
+        LOG_I(net, "penalty: %d record%s dropped (%s):%s - the online ban is off, no ban", n, n == 1 ? "" : "s", where, s);
     }
     return n;
 }
@@ -331,7 +332,7 @@ HLE_WRAP(7101686850) {
         u32 who = ld32(m + 0xa000);
         if (who && !(who & (who - 1)) && !ld64(m + 0x30) && !ld64(m + 0x60) && !ld32(m + 0x70)) {
             net_search_again(1);
-            fprintf(stderr, "[net] search: alone in the waiting room (state %u, the game's own time %u s%s): searching again\n", ld32(m + 0x269c0), ld32(m + 0x26a50), search_met ? "; the opponent left after the match" : "");
+            LOG_I(net, "search: alone in the waiting room (state %u, the game's own time %u s%s): searching again", ld32(m + 0x269c0), ld32(m + 0x26a50), search_met ? "; the opponent left after the match" : "");
             if (search_met) menu_toast_for(menu_text("Your opponent left. Searching for a new one..."), 10000);
             search_met = 0;
             st32(m + 0x26a50, 1);
@@ -356,7 +357,7 @@ static void online_penalty_watch(const char *where) {
     int st = penalty_session_state();
     {   /* (the session state the match's end checks before it settles the record: main+0x16acbe0 needs 2) */
         static int st_was = -1;
-        if (on && st != st_was) fprintf(stderr, "[net] penalty: the online session's state %d (was %d; %s)\n", st, st_was, where);
+        if (on && st != st_was) LOG_I(net, "penalty: the online session's state %d (was %d; %s)", st, st_was, where);
         st_was = st;
     }
     u64 p = penalty_obj();
@@ -387,8 +388,8 @@ static void online_penalty_watch(const char *where) {
         char s[160]; size_t m = 0;
         s[0] = 0;
         for (int i = 1; i < 16 && m < sizeof s; i++) if (by[i]) m += (size_t)snprintf(s + m, sizeof s - m, " kind %d x%d", i, by[i]);
-        fprintf(stderr, "[net] penalty: %d records in the list%s; newest kind %u at %llu (%s)\n", n, s, newest_k,
-                (unsigned long long)newest, where);
+        LOG_I(net, "penalty: %d records in the list%s; newest kind %u at %llu (%s)", n, s, newest_k,
+              (unsigned long long)newest, where);
         n_was = n; newest_was = newest;
     }
 }
@@ -419,9 +420,9 @@ static void penalty_settle(Cpu *c) {
     u8 k0 = ld8(p + 0xd38);
     int st = penalty_session_state();
     if (!k6 || k0 != 6 || t0 != k6 || !o || rb_online_self_cut()) {
-        fprintf(stderr, "[net] penalty: the match's record left as it is (newest kind %u at %llu, this match's kind 6 at %llu%s%s; "
-                        "the session's state %d)\n", k0, (unsigned long long)t0, (unsigned long long)k6, o ? "" : ", no evaluator",
-                rb_online_self_cut() ? ", this game cut off in the fight" : "", st);
+        LOG_I(net, "penalty: the match's record left as it is (newest kind %u at %llu, this match's kind 6 at %llu%s%s; "
+                   "the session's state %d)", k0, (unsigned long long)t0, (unsigned long long)k6, o ? "" : ", no evaluator",
+              rb_online_self_cut() ? ", this game cut off in the fight" : "", st);
         return;
     }
     Cpu keep = *c;
@@ -432,8 +433,8 @@ static void penalty_settle(Cpu *c) {
     rt_call(c, PENALTY_ADD);
     u32 ok = (u32)(c->x[0] & 1);
     *c = keep;
-    fprintf(stderr, "[net] penalty: the match's record %s at its end: kind %u%s (the session's state %d)\n", ok ? "settled" : "NOT settled",
-            kind, kind ? "" : " (clean: the provisional record dropped)", st);
+    LOG_I(net, "penalty: the match's record %s at its end: kind %u%s (the session's state %d)", ok ? "settled" : "NOT settled",
+          kind, kind ? "" : " (clean: the provisional record dropped)", st);
     online_penalty_watch("settled");
 }
 
@@ -445,7 +446,7 @@ HLE_WRAP(7101705be0) {
         f_7101705be0_orig(c);
         static u64 was = 2;
         if ((c->x[0] & 1) != was && penalty_log_on())
-            fprintf(stderr, "[net] penalty: the game's ban check says %s (SSBU_NET_PENALTY=game)\n", c->x[0] & 1 ? "BANNED" : "not banned");
+            LOG_I(net, "penalty: the game's ban check says %s (SSBU_NET_PENALTY=game)", c->x[0] & 1 ? "BANNED" : "not banned");
         was = c->x[0] & 1;
         return;
     }
@@ -453,7 +454,7 @@ HLE_WRAP(7101705be0) {
     if (p) penalty_clear(p, "the game's ban check");
     static long asked;
     if (++asked <= 3 && penalty_log_on())
-        fprintf(stderr, "[net] penalty: the game asked whether this player is banned: no (the online ban is off; %ld so far)\n", asked);
+        LOG_I(net, "penalty: the game asked whether this player is banned: no (the online ban is off; %ld so far)", asked);
     c->x[0] = 0;
 }
 /* The ban's end (network time; the popup's minutes are it minus now): 0, as for an empty list, with the ban off. */
@@ -503,9 +504,9 @@ static void online_penalty_test(Cpu *c) {
     f_7101705d60_orig(c);
     i64 game_end = (i64)c->x[0];
     *c = keep;
-    fprintf(stderr, "[net] penalty test: %d kind %u records added (%d said done), %d in the list; the game's own check (its code, with the ban's end of this mode): %s, ban's end %lld "
-                    "(%lld minutes after the newest record, at %llu)\n", want, kind, added, in_list, game_banned ? "BANNED" : "not banned",
-            (long long)game_end, t0 ? ((long long)game_end - (long long)t0) / 60 : 0, (unsigned long long)t0);
+    LOG_I(net, "penalty test: %d kind %u records added (%d said done), %d in the list; the game's own check (its code, with the ban's end of this mode): %s, ban's end %lld "
+               "(%lld minutes after the newest record, at %llu)", want, kind, added, in_list, game_banned ? "BANNED" : "not banned",
+          (long long)game_end, t0 ? ((long long)game_end - (long long)t0) / 60 : 0, (unsigned long long)t0);
     c->x[0] = x + 0xa0;
     rt_call(c, 0x7101705be0ull);   /* (as the game's callers reach it) */
     u32 banned = (u32)(c->x[0] & 1);
@@ -516,8 +517,8 @@ static void online_penalty_test(Cpu *c) {
     *c = keep;
     in_list = 0;
     for (int i = 0; i < PENALTY_RECORDS; i++) in_list += ld64(p + PENALTY_LIST + 16ull * i) && ld8(p + PENALTY_LIST + 8 + 16ull * i);
-    fprintf(stderr, "[net] penalty test: OpenSmash's check (%s): %s, ban's end %lld, %d records left in the list\n",
-            penalty_game() ? "SSBU_NET_PENALTY=game" : "the ban off", banned ? "BANNED" : "not banned", (long long)end, in_list);
+    LOG_I(net, "penalty test: OpenSmash's check (%s): %s, ban's end %lld, %d records left in the list",
+          penalty_game() ? "SSBU_NET_PENALTY=game" : "the ban off", banned ? "BANNED" : "not banned", (long long)end, in_list);
 }
 static void online_menus(const void *what) {
     const EvGuest *g = what;
@@ -529,10 +530,10 @@ ON_EVENT(EV_ONLINE_MENUS, 10, online_menus)
 static void penalty_eval_log(const char *where) {
     u64 e = ld64(PENALTY_EVAL), o = e ? ld64(e) : 0;
     if (!o) return;
-    fprintf(stderr, "[net] penalty evaluator (%s): flags %03llx, +0x18 %u; idle %u, +0x20 %u, +0x24 %u, +0x28 %u, +0x2c %u, +0x30 %u, "
-                    "+0x34 %u, +0x38 %u, +0x3c %u; players %02x\n", where, (unsigned long long)(ld64(o) & 0x3ff), ld32(o + 0x18),
-            ld32(o + 0x1c), ld32(o + 0x20), ld32(o + 0x24), ld32(o + 0x28), ld32(o + 0x2c), ld32(o + 0x30), ld32(o + 0x34),
-            ld32(o + 0x38), ld32(o + 0x3c), ld8(o + 0xc));
+    LOG_I(net, "penalty evaluator (%s): flags %03llx, +0x18 %u; idle %u, +0x20 %u, +0x24 %u, +0x28 %u, +0x2c %u, +0x30 %u, "
+               "+0x34 %u, +0x38 %u, +0x3c %u; players %02x", where, (unsigned long long)(ld64(o) & 0x3ff), ld32(o + 0x18),
+          ld32(o + 0x1c), ld32(o + 0x20), ld32(o + 0x24), ld32(o + 0x28), ld32(o + 0x2c), ld32(o + 0x30), ld32(o + 0x34),
+          ld32(o + 0x38), ld32(o + 0x3c), ld8(o + 0xc));
 }
 
 /* FUN 0x71016d7730: the per-frame step of the same object (a state machine at this+0x62, 0..5;
@@ -552,10 +553,10 @@ HLE_WRAP(71016d7730) {
     calls++;
     if (state != logged_state || game != logged_delay || (verbose && calls % 600 == 0)) {
         logged_state = state; logged_delay = game;
-        fprintf(stderr, "[net] online step: state %u, delay %u (base %u, flag %u), setting %d, call %ld; relay role %u (mode %u, flag %u), "
-                        "station %u, result %u, end %u/%u\n",
-                state, game, ld8(self + 0x43), ld8(self + 0x3C), want, calls, ld8(self), ld8(0x71052C51B0ull), ld8(0x71052C51B6ull),
-                ld8(self + 1), ld8(self + 0x5E), ld8(self + 0x63), ld16(self + 0x64));
+        LOG_I(net, "online step: state %u, delay %u (base %u, flag %u), setting %d, call %ld; relay role %u (mode %u, flag %u), "
+                   "station %u, result %u, end %u/%u",
+              state, game, ld8(self + 0x43), ld8(self + 0x3C), want, calls, ld8(self), ld8(0x71052C51B0ull), ld8(0x71052C51B6ull),
+              ld8(self + 1), ld8(self + 0x5E), ld8(self + 0x63), ld16(self + 0x64));
         if (state >= 5) penalty_eval_log(state == 5 ? "state 5" : "state 6");
     }
     online_pads_local(self, 0);
@@ -600,8 +601,8 @@ HLE_WRAP(71016d7730) {
             if (!keep && sd_ended && rb_sd_hold_now() && rb_online_match_now() > 0 && st >= 1 && st <= 3 && asked == 1) {
                 static long sd_undone;
                 if (++sd_undone <= 5)
-                    fprintf(stderr, "[net] rollback's Online match, a sudden death's hold: the game's own \"over\" in the new session taken back "
-                                    "(state %u, latch %u; %ld so far)\n", st, ld8(self + 0x5E), sd_undone);
+                    LOG_I(net, "rollback's Online match, a sudden death's hold: the game's own \"over\" in the new session taken back "
+                               "(state %u, latch %u; %ld so far)", st, ld8(self + 0x5E), sd_undone);
                 st8(self + 0x63, 0); st16(self + 0x64, 0); st16(self + 0x66, 0);
                 asked = 0;
             }
@@ -612,8 +613,8 @@ HLE_WRAP(71016d7730) {
             u8 st = ld8(self + 0x62);
             if (late_on && !keep && played && self == played_self && rb_online_match_now() > 0 && (st == 5 || st == 6) && !asked && !late_moved) {
                 late_moved = 1; late_held = 0; late_self = self;
-                fprintf(stderr, "[net] online step: moved to state %u by the other game's end while rollback's fight runs here (logic frame %u): "
-                                "left out to this fight's end, then \"over\" asked\n", st, ld32(0x71052c5184ull));
+                LOG_I(net, "online step: moved to state %u by the other game's end while rollback's fight runs here (logic frame %u): "
+                           "left out to this fight's end, then \"over\" asked", st, ld32(0x71052c5184ull));
             }
         }
         if (!keep && rb_online_match_now() > 0 && ld8(self + 0x62) == 4 && rb_sd_end_let(self)) {
@@ -633,12 +634,12 @@ HLE_WRAP(71016d7730) {
                  * SSBU_RB_SD_KEEP_LATCH=1: left set, as before) */
                 const char *keep_latch = setting(SSBU_RB_SD_KEEP_LATCH);
                 if (ld8(self + 0x5E) && !(keep_latch && *keep_latch == '1')) {
-                    fprintf(stderr, "[net] rollback's Online match, a sudden death's hold: the step's \"match over\" latch (+0x5e = %u) cleared\n",
-                            ld8(self + 0x5E));
+                    LOG_I(net, "rollback's Online match, a sudden death's hold: the step's \"match over\" latch (+0x5e = %u) cleared",
+                          ld8(self + 0x5E));
                     st8(self + 0x5E, 0);
                 }
-                fprintf(stderr, "[net] rollback's Online match, a sudden death's hold: the step's session ended as the game ends it (kind %u, code %u; "
-                                "logic frame %u)\n", asked, ld16(self + 0x64), ld32(0x71052c5184ull));
+                LOG_I(net, "rollback's Online match, a sudden death's hold: the step's session ended as the game ends it (kind %u, code %u; "
+                           "logic frame %u)", asked, ld16(self + 0x64), ld32(0x71052c5184ull));
                 static Cpu keep_c;
                 keep_c = *c;
                 c->x[0] = self; c->x[1] = asked;
@@ -652,16 +653,16 @@ HLE_WRAP(71016d7730) {
             gn_rb_played = 1; online_step_own_match = 0;
             if (asked) {
                 if (++undone <= 5 || undone % 600 == 0)
-                    fprintf(stderr, "[net] rollback's Online match: the game's own end of the match taken back (kind %u: %s, code %u%s; logic frame %u; %ld so far)\n",
-                            asked, asked == 1 ? "over" : "cut short", ld16(self + 0x64), ld8(self + 0x5F) & 1 ? ", stations apart" : "",
-                            ld32(0x71052c5184ull), undone);
+                    LOG_I(net, "rollback's Online match: the game's own end of the match taken back (kind %u: %s, code %u%s; logic frame %u; %ld so far)",
+                          asked, asked == 1 ? "over" : "cut short", ld16(self + 0x64), ld8(self + 0x5F) & 1 ? ", stations apart" : "",
+                          ld32(0x71052c5184ull), undone);
                 if (asked == 2) { st8(self + 0x5F, ld8(self + 0x5F) & ~1); st8(self + 0x3B, 0); }
                 st8(self + 0x63, 0); st16(self + 0x64, 0); st16(self + 0x66, 0);
             }
         } else if (played && rb_online_match_now() <= 0 && self == played_self && ld8(self + 0x62) == 4 && asked != 1 && ++since < after) {
             /* (meanwhile a cut short - the step's checks on what it did not run - is taken back too) */
             if (asked == 2) {
-                fprintf(stderr, "[net] online step: a cut short taken back after rollback's fight (code %u, %d frames after)\n", ld16(self + 0x64), since);
+                LOG_I(net, "online step: a cut short taken back after rollback's fight (code %u, %d frames after)", ld16(self + 0x64), since);
                 st8(self + 0x5F, ld8(self + 0x5F) & ~1); st8(self + 0x3B, 0); st8(self + 0x63, 0); st16(self + 0x64, 0); st16(self + 0x66, 0);
             }
         } else if (played && rb_online_match_now() <= 0) {
@@ -684,16 +685,16 @@ HLE_WRAP(71016d7730) {
             u8 st_now = ld8(self + 0x62);
             int moved_at_end = !late_moved && asked == 0;
             if (late_on && self == played_self && (st_now == 5 || st_now == 6) && ((late_moved && asked != 1) || moved_at_end)) {
-                fprintf(stderr, "[net] online step: rollback's fight is over, the step moved on by the other game's end%s (state %u, end %u/%u): "
-                                "the game's own \"over\" asked as at state 4 (logic frame %u)\n", moved_at_end ? " just after it" : "",
-                        st_now, asked, ld16(self + 0x64), ld32(0x71052c5184ull));
+                LOG_I(net, "online step: rollback's fight is over, the step moved on by the other game's end%s (state %u, end %u/%u): "
+                           "the game's own \"over\" asked as at state 4 (logic frame %u)", moved_at_end ? " just after it" : "",
+                      st_now, asked, ld16(self + 0x64), ld32(0x71052c5184ull));
                 st8(self + 0x5F, ld8(self + 0x5F) & ~1); st16(self + 0x64, 0); st16(self + 0x66, 0x1E); st8(self + 0x63, 1);
                 asked = 1;
                 penalty_settle(c);
                 arena_scene_end(c, self);
             } else if (self == played_self && ld8(self + 0x62) == 4) {
                 if (asked != 1) { st8(self + 0x5F, ld8(self + 0x5F) & ~1); st16(self + 0x64, 0); st16(self + 0x66, 0x1E); st8(self + 0x63, 1); }
-                fprintf(stderr, "[net] online step: rollback's fight is over: the game's own \"over\" asked (was %u; logic frame %u)\n", asked, ld32(0x71052c5184ull));
+                LOG_I(net, "online step: rollback's fight is over: the game's own \"over\" asked (was %u; logic frame %u)", asked, ld32(0x71052c5184ull));
                 penalty_settle(c);
                 arena_scene_end(c, self);
             }
@@ -708,16 +709,16 @@ HLE_WRAP(71016d7730) {
             end_was = end;
             if (end == 1) online_match_over();
             if (end) penalty_eval_log(end == 1 ? "the match over" : "the match cut short");
-            if (end) fprintf(stderr, "[net] online step: the match's end asked (kind %u: %s, code %u, in %u frames; state %u, logic frame %u; "
-                             "relay role %u, heard %u, quiet check %u/%u, last heard %llu, stations apart %u)\n",
-                             end, end == 1 ? "over" : end == 2 ? "cut short" : "?", ld16(self + 0x64), ld16(self + 0x66), state, ld32(0x71052c5184ull),
-                             ld8(self), ld16(self + 2), ld8(self + 0x3E), ld8(self + 0x3F), (unsigned long long)ld64(self + 0x98), ld8(self + 0x5F));
+            if (end) LOG_I(net, "online step: the match's end asked (kind %u: %s, code %u, in %u frames; state %u, logic frame %u; "
+                           "relay role %u, heard %u, quiet check %u/%u, last heard %llu, stations apart %u)",
+                           end, end == 1 ? "over" : end == 2 ? "cut short" : "?", ld16(self + 0x64), ld16(self + 0x66), state, ld32(0x71052c5184ull),
+                           ld8(self), ld16(self + 2), ld8(self + 0x3E), ld8(self + 0x3F), (unsigned long long)ld64(self + 0x98), ld8(self + 0x5F));
             if (end == 2) gn_match_end(self, state);   /* (#686: the scene's end of a match the game's own netcode played) */
         }
         static long heard_log;
         if (verbose && ++heard_log % 600 == 0)
-            fprintf(stderr, "[net] online step: relay role %u, heard %u, quiet check %u/%u, last heard %llu, keep-alive sent %llu\n", ld8(self), ld16(self + 2),
-                    ld8(self + 0x3E), ld8(self + 0x3F), (unsigned long long)ld64(self + 0x98), (unsigned long long)ld64(self + 0x80));
+            LOG_I(net, "online step: relay role %u, heard %u, quiet check %u/%u, last heard %llu, keep-alive sent %llu", ld8(self), ld16(self + 2),
+                  ld8(self + 0x3E), ld8(self + 0x3F), (unsigned long long)ld64(self + 0x98), (unsigned long long)ld64(self + 0x80));
     }
     {   /* (rollback's Online match: the 31 s quiet check, main+0x16cf320 -> main+0x16cf7c4: +0x98 not renewed for 31 s
          * and +0x3e armed: the match cut short, code 2, on both games - "INCONTRO ANNULLATO" - at logic frame 1700 of a
@@ -740,12 +741,12 @@ HLE_WRAP(71016d7730) {
         if (marked && (state > 4 || self != marked_self || (state < 4 && !now))) {   /* (kept through the results: "over" is asked there, below the fight) */
             if (self == marked_self) st8(self + 0x3F, was);
             marked = 0;
-            fprintf(stderr, "[net] online step: the game's quiet check back (state %u)\n", state);
+            LOG_I(net, "online step: the game's quiet check back (state %u)", state);
         }
         if (!keep && now && !ld8(self) && ld8(self + 0x63) == 0 && (state == 4 || (marked && state < 4))) {
             if (!marked) {
                 was = ld8(self + 0x3F); marked = 1; marked_self = self;
-                fprintf(stderr, "[net] rollback's Online match: the game's 31 s quiet check off (armed %u, relay role %u)\n", ld8(self + 0x3E), ld8(self));
+                LOG_I(net, "rollback's Online match: the game's 31 s quiet check off (armed %u, relay role %u)", ld8(self + 0x3E), ld8(self));
             }
             if (!ld8(self + 0x3F)) st8(self + 0x3F, 1);
         }
@@ -761,12 +762,12 @@ HLE_WRAP(71016d7730) {
         static long skipped;
         if (run < 0) run = setting_on(SSBU_RB_STEP_RUN);
         if (!run && rb_online_match_now() > 0 && (ld8(self + 0x62) == 4 || (late_moved && self == late_self && late_held++ < LATE_HOLD))) {
-            if (!skipped++) fprintf(stderr, "[net] rollback's Online match: the game's own step left out while rollback plays the match (logic frame %u)\n",
-                                    ld32(0x71052c5184ull));
+            if (!skipped++) LOG_I(net, "rollback's Online match: the game's own step left out while rollback plays the match (logic frame %u)",
+                                  ld32(0x71052c5184ull));
             online_pads_local(self, 1);
             return;
         }
-        if (skipped) { fprintf(stderr, "[net] online step: run again (left out %ld times; state %u)\n", skipped, ld8(self + 0x62)); skipped = 0; }
+        if (skipped) { LOG_I(net, "online step: run again (left out %ld times; state %u)", skipped, ld8(self + 0x62)); skipped = 0; }
     }
     f_71016d7730_orig(c);
     online_pads_local(self, 1);

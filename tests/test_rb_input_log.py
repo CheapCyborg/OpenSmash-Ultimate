@@ -99,9 +99,9 @@ class InputLog(unittest.TestCase):
         Path(src).write_text(SETTING_H + SOURCE.replace('@@INPUT_LOG@@', block()).replace('@@FREC@@', records()), encoding='utf-8')
         cls.exe = os.path.join(cls.tmp.name, 'inputlog.exe' if os.name == 'nt' else 'inputlog')
         if os.name == 'nt':
-            cmd = [cc.CLANG, '/nologo', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src, '/Fe' + cls.exe, '/Fo' + cls.tmp.name + os.sep, '/link', *cc.LINK_OPTIONS]
+            cmd = [cc.CLANG, '/nologo', '-DLOG_ALONE', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src, '/Fe' + cls.exe, '/Fo' + cls.tmp.name + os.sep, '/link', *cc.LINK_OPTIONS]
         else:
-            cmd = ['clang', '-O1', '-w', '-I', str(ROOT / 'engine'), src, '-o', cls.exe]
+            cmd = ['clang', '-DLOG_ALONE', '-O1', '-w', '-I', str(ROOT / 'engine'), src, '-o', cls.exe]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:
             raise AssertionError(r.stdout + r.stderr)

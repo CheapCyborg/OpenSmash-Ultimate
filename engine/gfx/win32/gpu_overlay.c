@@ -15,6 +15,7 @@
 #include <d3d11.h>
 #include <d3dcompiler.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/play_state.h"
 #include "gfx/win32/gpu_overlay.h"
@@ -64,7 +65,7 @@ static const char HLSL[] =
 static ID3DBlob *compile(const char *entry, const char *target) {
     ID3DBlob *code = NULL, *errors = NULL;
     if (FAILED(D3DCompile(HLSL, sizeof HLSL - 1, "overlay", NULL, NULL, entry, target, 0, 0, &code, &errors))) {
-        if (errors) { fprintf(stderr, "[overlay] %s\n", (const char *)ID3D10Blob_GetBufferPointer(errors)); ID3D10Blob_Release(errors); }
+        if (errors) { LOG_I(overlay, "%s", (const char *)ID3D10Blob_GetBufferPointer(errors)); ID3D10Blob_Release(errors); }
         return NULL;
     }
     return code;
@@ -341,7 +342,7 @@ static int ping_match(u64 t) {   /* 1: in a match, or it has only just ended */
     if (on && !pc.in) { memset(&pc, 0, sizeof pc); pc.in = 1; }
     if (!on && pc.in) {
         pc.in = 0;
-        if (pc.first) fprintf(stderr, "[net] ping overlay: place changed %lld times in %lld pictures of the match, the room's badge drawn in %lld (%s)\n", pc.moved, pc.pics, pc.top, ping_steady() ? "steady" : "SSBU_NET_PING_STEADY=0");
+        if (pc.first) LOG_I(net, "ping overlay: place changed %lld times in %lld pictures of the match, the room's badge drawn in %lld (%s)", pc.moved, pc.pics, pc.top, ping_steady() ? "steady" : "SSBU_NET_PING_STEADY=0");
     }
     if (on) last = t;
     return on || (last && t - last < BADGE_BACK_MS);
@@ -356,8 +357,8 @@ static int badge_wanted(void) {
         badge_n = net_peer_quality(badge_peers, 4);
         badge_own = badge_n ? net_server_ping() : -1;
         if (badge_n && !was)
-            fprintf(stderr, "[net] ping badge: %d player%s (%s: %d ms%s, quality %d; this game's own ping %d)\n", badge_n, badge_n == 1 ? "" : "s", badge_peers[0].name,
-                    badge_peers[0].rtt_ms, badge_peers[0].relayed ? ", relayed" : "", badge_peers[0].quality, badge_own);
+            LOG_I(net, "ping badge: %d player%s (%s: %d ms%s, quality %d; this game's own ping %d)", badge_n, badge_n == 1 ? "" : "s", badge_peers[0].name,
+                  badge_peers[0].rtt_ms, badge_peers[0].relayed ? ", relayed" : "", badge_peers[0].quality, badge_own);
     }
     if (ping_match(t) && ping_steady()) return 0;
     return badge_n > 0 && !game_fight_on();
@@ -439,8 +440,8 @@ static int fight_ping_wanted(void) {
                 char parts[96] = "";
                 k = 0;
                 for (int i = 0; i < fp.n && k + 16 < sizeof parts; i++) k += (size_t)snprintf(parts + k, sizeof parts - k, "%sP%d %s", k ? ", " : "", i + 1, fp.t[i]);
-                fprintf(stderr, "[net] ping overlay: in the fight: %d players, this game P%d; round trip %s; each one's own part, as shown: %s; input delay %s%s\n", fp.n, fp.local + 1,
-                        pings[0] ? pings : "none", parts, fp.delay[0] ? fp.delay : "not chosen yet", fp.n != 2 ? "" : fp.place[0] ? "; on the left: P2" : "; on the left: P1");
+                LOG_I(net, "ping overlay: in the fight: %d players, this game P%d; round trip %s; each one's own part, as shown: %s; input delay %s%s", fp.n, fp.local + 1,
+                      pings[0] ? pings : "none", parts, fp.delay[0] ? fp.delay : "not chosen yet", fp.n != 2 ? "" : fp.place[0] ? "; on the left: P2" : "; on the left: P1");
                 snprintf(said, sizeof said, "%s", fp.delay);
             }
         }

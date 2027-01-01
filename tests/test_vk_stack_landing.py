@@ -81,7 +81,7 @@ class StackLandingTests(unittest.TestCase):
     def build(self, code, directory, *more):
         src, exe = Path(directory) / 't.c', Path(directory) / 't.exe'
         src.write_text(SETTING_H + code)
-        result = subprocess.run([cc.CLANG, '/nologo', '/O2', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), str(src), *map(str, more), '/Fo' + directory + os.sep,
+        result = subprocess.run([cc.CLANG, '/nologo', '-DLOG_ALONE', '/O2', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), str(src), *map(str, more), '/Fo' + directory + os.sep,
                                  '/Fe' + str(exe), '/link', *cc.LINK_OPTIONS], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return exe

@@ -17,6 +17,7 @@
 #include <sys/stat.h>
 #endif
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/host.h"
 #include "rollback/mod_play.h"
@@ -188,10 +189,10 @@ static DWORD WINAPI read_own(LPVOID arg) {
         for (int k = 0; k < nsame && files[i].kind == MOD_PLAY_GAME && !as_game; k++) as_game = same[k] == one.game;
         if (as_game) { left++; continue; }
         m.game += one.game; m.maybe += one.maybe; m.ngame += one.ngame; m.nmaybe += one.nmaybe;
-        if (files[i].kind == MOD_PLAY_GAME && said < 12) { fprintf(stderr, "[mods] changes the game: %s (%016llx)\n", files[i].path, (unsigned long long)files[i].content); said++; }
+        if (files[i].kind == MOD_PLAY_GAME && said < 12) { LOG_I(mods, "changes the game: %s (%016llx)", files[i].path, (unsigned long long)files[i].content); said++; }
     }
-    fprintf(stderr, "[mods] compared online: %u files that change the game (%016llx), %u that may (%016llx), %d as the game has them, of %d mod folders (%llu ms)\n",
-            m.ngame, (unsigned long long)m.game, m.nmaybe, (unsigned long long)m.maybe, left, mods, (unsigned long long)(GetTickCount64() - t0));
+    LOG_I(mods, "compared online: %u files that change the game (%016llx), %u that may (%016llx), %d as the game has them, of %d mod folders (%llu ms)",
+          m.ngame, (unsigned long long)m.game, m.nmaybe, (unsigned long long)m.maybe, left, mods, (unsigned long long)(GetTickCount64() - t0));
     for (int i = 0; i < nfiles; i++) free(files[i].path);
     free(files); files = NULL; nfiles = cap_files = 0;
     free(same); same = NULL; nsame = 0;
@@ -199,7 +200,7 @@ static DWORD WINAPI read_own(LPVOID arg) {
         const char *t = setting(SSBU_TEST_MOD_PLAY);
         if (t && !strcmp(t, "game")) { m.game ^= 0x6d6f64; m.ngame++; }
         if (t && !strcmp(t, "maybe")) { m.maybe ^= 0x6d6f64; m.nmaybe++; }
-        if (t && *t) fprintf(stderr, "[mods] SSBU_TEST_MOD_PLAY=%s: said as if they were others\n", t);
+        if (t && *t) LOG_I(mods, "SSBU_TEST_MOD_PLAY=%s: said as if they were others", t);
     }
     {
         const char *rt_build_commit(void);   /* (hle_build_commit.c) */

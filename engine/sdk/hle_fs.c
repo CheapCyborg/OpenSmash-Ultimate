@@ -17,6 +17,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/play_state.h"
 #include "core/events.h"
@@ -313,8 +314,8 @@ static void rom_crypt_choose(void) {
     if (has && !(e && !strcmp(e, "0"))) return;
     rom_aes_plain_tables();
     rom_aes_plain = 1;
-    fprintf(stderr, "[fs] RomFS: %s: the game's data is decrypted without them, more slowly\n",
-            has ? "the processor's AES instructions are not used (SSBU_ROM_AES=0)" : "this processor has no AES instructions, or they are turned off (BIOS, virtual machine)");
+    LOG_I(fs, "RomFS: %s: the game's data is decrypted without them, more slowly",
+          has ? "the processor's AES instructions are not used (SSBU_ROM_AES=0)" : "this processor has no AES instructions, or they are turned off (BIOS, virtual machine)");
 }
 static void rom_crypt_key(u8 rk[11][16]) { if (rom_aes_plain) rom_aes_plain_key(rk); else rom_aes_key(rk); }
 static void rom_crypt_ctr(const RomCrypt *c, u64 pos, u8 *p, u64 n) { if (rom_aes_plain) rom_aes_plain_ctr(c, pos, p, n); else rom_aes_ctr(c, pos, p, n); }
@@ -383,7 +384,7 @@ static void rom_samples_check(const RomSample *v, u32 n) {
             rt_fatal("%s is not the file OpenSmash was set up with any more: it was changed, replaced or cut short. Put the same file back, "
                      "or set the game's data up again from your game files.", rom_paths[v[i].src]);
     free(p);
-    fprintf(stderr, "[fs] RomFS: %u samples of the files read in place are right (%llu ms)\n", n, (unsigned long long)(GetTickCount64() - t0));
+    LOG_I(fs, "RomFS: %u samples of the files read in place are right (%llu ms)", n, (unsigned long long)(GetTickCount64() - t0));
 }
 
 /* romfs.crypt beside romfs.cfg, once the sources are open (rom_paths: their names as romfs.cfg has them). */
@@ -466,7 +467,7 @@ static void rom_crypt_open(void) {
         }
         rom_crypt[s].n = n;
     }
-    if (found) fprintf(stderr, "[fs] RomFS: %u encrypted region%s of the game's own file read in place, decrypted as read (%s)\n", found, found == 1 ? "" : "s", path);
+    if (found) LOG_I(fs, "RomFS: %u encrypted region%s of the game's own file read in place, decrypted as read (%s)", found, found == 1 ? "" : "s", path);
     rom_samples_check(samples, nsamples);
     free(samples);
 }
@@ -504,7 +505,7 @@ static HANDLE rom_file_open(const char *path) {
             char moved[1100];
             snprintf(moved, sizeof moved, "%s/../%s", rt_data_dir, rest);
             h = CreateFileA(moved, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_FLAG_RANDOM_ACCESS, NULL);
-            if (h != INVALID_HANDLE_VALUE) fprintf(stderr, "[fs] romfs.cfg names %s, which is not there: using %s (the folder was moved)\n", path, moved);
+            if (h != INVALID_HANDLE_VALUE) LOG_I(fs, "romfs.cfg names %s, which is not there: using %s (the folder was moved)", path, moved);
         }
     }
     if (h == INVALID_HANDLE_VALUE)
@@ -535,7 +536,7 @@ static void rom_unverified_note(void) {
     snprintf(rt_romfs_warning, sizeof rt_romfs_warning,
              "game data: %u blocks of 16 KB unconfirmed (dump/modules/romfs.unverified.txt) - the base had an update "
              "merged in; a crash may come from them", blocks);
-    fprintf(stderr, "[fs] warning: %s\n", rt_romfs_warning);
+    LOG_I(fs, "warning: %s", rt_romfs_warning);
 }
 
 /* romfs.cfg: "<file>\n<byte offset>\n" (the image in place in one file), or "layered\n<layer
@@ -556,7 +557,7 @@ static void rom_open(void) {
         if (strstr(text, "romfs_mods.layers"))
             rt_fatal("%s: the game's data here is the mods' (%s) and the game's own config "
                      "(romfs_vanilla.cfg) is not there. Turn the mods off once in the launcher, or start without it.", game_alone(), cfg);
-        fprintf(stderr, "[fs] %s: the game's own data, no mod's files (%s)\n", game_alone(), cfg);
+        LOG_I(fs, "%s: the game's own data, no mod's files (%s)", game_alone(), cfg);
     }
     FILE *f = fopen(cfg, "r");
     if (!f || !fgets(path, sizeof path, f)) rt_fatal("cannot read %s", cfg);
@@ -582,7 +583,7 @@ static void rom_open(void) {
         CloseHandle(m);
         for (u32 k = 0; k < rom.nlayers; k++)
             if (rom.layers[k].src != LAYER_ZERO && rom.layers[k].src >= n) rt_fatal("%s: layer %u names source %u of %u", map, k, rom.layers[k].src, n);
-        fprintf(stderr, "[fs] RomFS: %llu bytes in %u layers from %u files (%s)\n", rom.size, rom.nlayers, n, cfg);
+        LOG_I(fs, "RomFS: %llu bytes in %u layers from %u files (%s)", rom.size, rom.nlayers, n, cfg);
     } else {
         if (fscanf(f, "%llu", &rom.base) != 1) rt_fatal("cannot read %s", cfg);
         rom.file = rom_file_open(path);
@@ -897,8 +898,8 @@ static void rb_closing(const Handle *h) {   /* (the lock held) */
     u32 i = (u32)(h - handles);
     u32 k = rb_nclose++ % 256;
     rb_closes[k][0] = ++rb_seq; rb_closes[k][1] = i < 512 ? rb_born[i] : 0; rb_closes[k][2] = rb_rom_handle(h);
-    if (rb_io_tracing()) fprintf(stderr, "[rb-io] close: handle %u (opened at #%llu) closed at #%llu\n", i, (unsigned long long)rb_closes[k][1],
-                                 (unsigned long long)rb_seq);
+    if (rb_io_tracing()) LOG_I(rb_io, "close: handle %u (opened at #%llu) closed at #%llu", i, (unsigned long long)rb_closes[k][1],
+                               (unsigned long long)rb_seq);
 }
 u64 fs_rb_mark(void) { ready(); EnterCriticalSection(&lock); u64 m = rb_seq; LeaveCriticalSection(&lock); return m; }
 /* the RomFS handles open now, for a state (hle_rb_state.c rb_save; NULL: none, or SSBU_RB_FS_ROM=0) */
@@ -958,7 +959,7 @@ int fs_rb_load(const void *fs, u64 mark) {
     for (u32 i = 1; i < 512; i++)
         if (rb_born[i] > mark && rb_rom_handle(&handles[i]) && !rom_saved(f, i, rb_born[i])) {
             memset(&handles[i], 0, sizeof handles[i]); rb_born[i] = 0; k++; rb_fs_freed++;
-            if (rb_io_tracing()) fprintf(stderr, "[rb-io] load: RomFS handle %u opened since the state freed\n", i);
+            if (rb_io_tracing()) LOG_I(rb_io, "load: RomFS handle %u opened since the state freed", i);
         }
     for (u32 j = 0; f && j < f->n; j++) {
         const FsRomRec *r = &f->r[j];
@@ -967,7 +968,7 @@ int fs_rb_load(const void *fs, u64 mark) {
         memset(h, 0, sizeof *h);
         h->used = 1; h->kind = FILE_ENTRY; h->mode = r->mode; h->mount = r->mount; h->offset = r->offset; h->size = r->size;
         rb_born[r->slot] = r->born; k++; rb_fs_put_back++;
-        if (rb_io_tracing()) fprintf(stderr, "[rb-io] load: RomFS handle %u (opened at #%llu) put back\n", r->slot, (unsigned long long)r->born);
+        if (rb_io_tracing()) LOG_I(rb_io, "load: RomFS handle %u (opened at #%llu) put back", r->slot, (unsigned long long)r->born);
     }
     LeaveCriticalSection(&lock);
     return k;
@@ -982,8 +983,8 @@ static u64 new_handle(Handle h) {
             handles[i].used = 1;
             if (rb_fs_on()) rb_born[i] = ++rb_seq;
             if (rb_fs_on() && rb_io_tracing())
-                fprintf(stderr, "[rb-io] open: handle %u at #%llu: %s %s\n", i, (unsigned long long)rb_seq, h.kind == DIR_ENTRY ? "directory" : "file",
-                        rb_trace_path ? rb_trace_path : "?");
+                LOG_I(rb_io, "open: handle %u at #%llu: %s %s", i, (unsigned long long)rb_seq, h.kind == DIR_ENTRY ? "directory" : "file",
+                      rb_trace_path ? rb_trace_path : "?");
             LeaveCriticalSection(&lock);
             return 0x46530000ull | i;
         }
@@ -1104,10 +1105,10 @@ static int flush_dir(const char *path) {
     close(fd);
     if (r && (err == EINVAL || err == ENOTSUP || err == ENOSYS)) {
         if (!__atomic_exchange_n(&unflushable_said, 1, __ATOMIC_RELAXED))
-            fprintf(stderr, "[fs] %s: this file system cannot flush a folder (errno %d); saves go on without it\n", path, err);
+            LOG_I(fs, "%s: this file system cannot flush a folder (errno %d); saves go on without it", path, err);
         return 1;
     }
-    if (r) { fprintf(stderr, "[fs] %s: flushing the folder failed (errno %d)\n", path, err); SetLastError(rt_win32_error(err)); }
+    if (r) { LOG_I(fs, "%s: flushing the folder failed (errno %d)", path, err); SetLastError(rt_win32_error(err)); }
     return !r;
 }
 #endif
@@ -1123,8 +1124,8 @@ static int saves_go_on(SaveLock l, const char *root, const char *refused) {
     DWORD err = GetLastError();
     const char *e = setting(SSBU_FS_LOCK_STRICT);
     int strict = e && !strcmp(e, "1");
-    fprintf(stderr, "[fs] %s: the save lock could not be taken (error %lu): %s\n", root, (unsigned long)err,
-            strict ? refused : "going on without it (SSBU_FS_LOCK_STRICT=1 refuses)");
+    LOG_W(fs, "%s: the save lock could not be taken (error %lu): %s", root, (unsigned long)err,
+          strict ? refused : "going on without it (SSBU_FS_LOCK_STRICT=1 refuses)");
     return !strict;
 }
 
@@ -1205,7 +1206,7 @@ static HANDLE open_for_game(const char *path, DWORD access) {
     DWORD e = h == INVALID_HANDLE_VALUE ? GetLastError() : 0;
     static volatile LONG said;
     if (e && e != ERROR_FILE_NOT_FOUND && e != ERROR_PATH_NOT_FOUND && !is_dir(path) && InterlockedIncrement(&said) <= 32)
-        fprintf(stderr, "[fs] cannot open %s: system error %lu, %s\n", path, (unsigned long)e, host_open_why(e));
+        LOG_W(fs, "cannot open %s: system error %lu, %s", path, (unsigned long)e, host_open_why(e));
     if (e) SetLastError(e);
     return h;
 }
@@ -1450,14 +1451,14 @@ static int journal_apply(const char *root) {
     size_t len = strlen(text), head = strlen(JOURNAL_FORMAT "\n");
     if (len < head + 2 || memcmp(text, JOURNAL_FORMAT "\n", head) || strcmp(text + len - 2, "E\n") || (len > head + 2 && text[len - 3] != '\n')) {
         free(text);
-        fprintf(stderr, "[fs] %s: an incomplete save journal, ignored (the save stays as it was)\n", marker);
+        LOG_I(fs, "%s: an incomplete save journal, ignored (the save stays as it was)", marker);
         if (!delete_file(marker)) return -1;
         flush_dir(parent);
         return 0;
     }
     if (!flush_dir(parent)) {   /* (nothing moved over the committed save before the marker's name is on the disk) */
         free(text);
-        fprintf(stderr, "[fs] %s: the save's folder could not be flushed (error %lu); applied later\n", marker, (unsigned long)GetLastError());
+        LOG_W(fs, "%s: the save's folder could not be flushed (error %lu); applied later", marker, (unsigned long)GetLastError());
         return -1;
     }
     int ok = 1;
@@ -1495,7 +1496,7 @@ static int journal_apply(const char *root) {
     }
     free(text);
     if (!ok) {
-        fprintf(stderr, "[fs] %s: could not finish applying a save (error %lu); tried again later\n", marker, (unsigned long)GetLastError());
+        LOG_W(fs, "%s: could not finish applying a save (error %lu); tried again later", marker, (unsigned long)GetLastError());
         return -1;
     }
     crash_point();
@@ -1533,7 +1534,7 @@ static u32 journal_recover(const char *root) {
     snprintf(path, sizeof path, "%s.commit", root);
     int decided = attributes(path) != INVALID_FILE_ATTRIBUTES, applied = journal_apply(root);
     if (applied < 0) return R_HOST_FAILURE;   /* (nothing is dropped while a commit still needs its files) */
-    if (decided && applied) fprintf(stderr, "[fs] finished applying a save that was committed but cut short (%s)\n", root);
+    if (decided && applied) LOG_I(fs, "finished applying a save that was committed but cut short (%s)", root);
     snprintf(pat, sizeof pat, "%s.*", root);
     parent_of(parent, sizeof parent, root);
     WIN32_FIND_DATAA fd;
@@ -1549,7 +1550,7 @@ static u32 journal_recover(const char *root) {
         if (id > 0xFFFFFFFFull || (DWORD)id == GetCurrentProcessId() || pid_alive((DWORD)id)) continue;
         join(path, sizeof path, parent, name);
         if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) remove_tree(path); else delete_file(path);
-        fprintf(stderr, "[fs] dropped %s, not committed by a run that ended (process %llu)\n", name, id);
+        LOG_I(fs, "dropped %s, not committed by a run that ended (process %llu)", name, id);
     } while (FindNextFileA(h, &fd));
     FindClose(h);
     return 0;
@@ -1620,17 +1621,17 @@ static u32 journal_commit(struct Mount *m) {
     }
     SetLastError(move_error);
     if (!ok) {   /* not decided: the committed save is as it was */
-        fprintf(stderr, "[fs] commit of %s failed before it was decided (error %lu)\n", m->root, (unsigned long)GetLastError());
+        LOG_W(fs, "commit of %s failed before it was decided (error %lu)", m->root, (unsigned long)GetLastError());
         DeleteFileA(journal);
         unlock_saves(l);
         return R_HOST_FAILURE;
     }
     crash_point();   /* (decided) */
     m->pending = 1;
-    if (!synced) fprintf(stderr, "[fs] commit of %s decided, but its flush failed (error %lu); applied later\n", m->root, (unsigned long)GetLastError());
+    if (!synced) LOG_W(fs, "commit of %s decided, but its flush failed (error %lu); applied later", m->root, (unsigned long)GetLastError());
     else if (journal_apply(m->root) >= 0) journal_done(m);
     unlock_saves(l);
-    if (!m->pending) fprintf(stderr, "[fs] save committed (%d changes)\n", changes);
+    if (!m->pending) LOG_I(fs, "save committed (%d changes)", changes);
     return m->pending ? R_HOST_FAILURE : 0;   /* (pending: every call on the mount tries it again first; the next mount finishes it) */
 }
 
@@ -1658,7 +1659,7 @@ static u32 journal_mount(const char *name, const char *where) {
             if (!CreateDirectoryA(work, NULL)) r = R_HOST_FAILURE;
         }
         unlock_saves(l);
-        if (r) fprintf(stderr, "[fs] cannot mount the save in %s (error %lu)\n", root, (unsigned long)GetLastError());
+        if (r) LOG_W(fs, "cannot mount the save in %s (error %lu)", root, (unsigned long)GetLastError());
         else r = add_mount(name, M_SAVE, root, work, 0);
     }
     LeaveCriticalSection(&jlock);
@@ -1705,7 +1706,7 @@ static int new_save_language(Cpu *c, const char *rest) {
     int v = save_language_new(&code);
     static volatile LONG logged;
     if (!InterlockedExchange(&logged, 1))
-        fprintf(stderr, "[fs] no save yet: ARCropolis is told the language the new one will have: %d (%s)\n", v, code);
+        LOG_I(fs, "no save yet: ARCropolis is told the language the new one will have: %d (%s)", v, code);
     return v;
 }
 
@@ -1862,7 +1863,7 @@ HLE(_ZN2nn2fs7UnmountEPKc) {   /* uncommitted changes to a save are discarded, a
     struct Mount *m = mount_named(name);
     if (m && m->kind == M_SAVE) {
         if (journal_settle(m)) remove_tree(m->work);
-        else fprintf(stderr, "[fs] %s: a save is not all applied yet; finished at the next start\n", m->root);
+        else LOG_I(fs, "%s: a save is not all applied yet; finished at the next start", m->root);
         tomb_clear(m);
     }
     EnterCriticalSection(&lock);
@@ -1998,11 +1999,11 @@ static void system_save_language(u64 total, i64 offset, u8 *buf, u64 size) {
     static volatile LONG logged;
     if (want < 0 || *at == (u8)want) {
         if (!InterlockedExchange(&logged, 1))
-            fprintf(stderr, "[fs] the save's text language: %u%s\n", *at, want < 0 ? " (no language chosen: the save's stays)" : ", the chosen one");
+            LOG_I(fs, "the save's text language: %u%s", *at, want < 0 ? " (no language chosen: the save's stays)" : ", the chosen one");
         return;
     }
     if (!InterlockedExchange(&logged, 1))
-        fprintf(stderr, "[fs] the save's text language: %u; read as %d, the chosen language's (%s)\n", *at, want, code);
+        LOG_I(fs, "the save's text language: %u; read as %d, the chosen language's (%s)", *at, want, code);
     *at = (u8)want;
 }
 
@@ -2360,12 +2361,12 @@ static void fsa_register(Cpu *c) {   /* (name, unique_ptr<IFileSystem>&&) */
         u32 r = accessor ? add_mount("arc", M_ARC, "", NULL, accessor) : R_HOST_FAILURE;
         if (!r) {
             st64(c->x[1], 0);   /* the mount now owns it */
-            fprintf(stderr, "[fs] ARCropolis' read-only arc: mounted\n");
+            LOG_I(fs, "ARCropolis' read-only arc: mounted");
         }
         c->x[0] = r;
         return;
     }
-    fprintf(stderr, "[fs] a plugin registered a file system \"%s\": not served (the runtime's own mounts stay)\n", P(char, c->x[0]));
+    LOG_I(fs, "a plugin registered a file system \"%s\": not served (the runtime's own mounts stay)", P(char, c->x[0]));
     void skyline_mods_mounted(void);   /* (hle_skyline.c: ARCropolis' mods: is up, its callbacks next) */
     if (!strcmp(P(char, c->x[0]), "mods")) skyline_mods_mounted();
     c->x[0] = 0;

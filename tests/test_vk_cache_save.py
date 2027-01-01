@@ -149,7 +149,7 @@ class CacheSave(unittest.TestCase):
         src, cls.exe = path / 'save.c', path / 'save.exe'
         src.write_text(SETTING_H + HEAD + source[start:end] + JOB + job + MAIN, encoding='utf-8')
         result = subprocess.run(
-            [cc.CLANG, '/nologo', *cc.LINK_FLAGS, str(src), '/Fo' + cls.dir.name + os.sep, '/Fe' + str(cls.exe), '/link', *cc.LINK_OPTIONS]
+            [cc.CLANG, '/nologo', '-DLOG_ALONE', *cc.LINK_FLAGS, str(src), '/Fo' + cls.dir.name + os.sep, '/Fe' + str(cls.exe), '/link', *cc.LINK_OPTIONS]
             if os.name == 'nt' else ['cc', '-std=gnu11', str(src), '-o', str(cls.exe)], capture_output=True, text=True)
         if result.returncode:
             raise AssertionError(result.stdout + result.stderr)

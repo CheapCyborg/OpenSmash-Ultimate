@@ -22,6 +22,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "include/engine/log.h"
 #ifdef _WIN32
 #include <windows.h>
 #else
@@ -159,13 +160,12 @@ static int arc_write(const char *dir, const char *name, const char *text) {
 static int arc_mend(const char *dir, const char *name, int what, const char *text) {
     char now[ARC_NAME + 32] = "";
     if (what == ARC_DAMAGED && !arc_aside(dir, name, now, sizeof now)) {
-        fprintf(stderr, "[arcropolis] its setting \"%s\" is damaged and could not be renamed: left as it is (%s)\n", name, dir);
+        LOG_I(arcropolis, "its setting \"%s\" is damaged and could not be renamed: left as it is (%s)", name, dir);
         return 0;
     }
     int ok = arc_write(dir, name, text);
-    fprintf(stderr, "[arcropolis] its setting \"%s\" %s%s: %s (%s)\n", name, what == ARC_DAMAGED ? "was damaged, kept as " : "was not there",
-            now, ok ? "a new one is written" : "a new one could NOT be written", dir);
-    fflush(stderr);
+    LOG_I(arcropolis, "its setting \"%s\" %s%s: %s (%s)", name, what == ARC_DAMAGED ? "was damaged, kept as " : "was not there",
+          now, ok ? "a new one is written" : "a new one could NOT be written", dir);
     return ok;
 }
 

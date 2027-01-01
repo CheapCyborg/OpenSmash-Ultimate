@@ -25,6 +25,7 @@
 #include <math.h>
 #include <wchar.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "input/padusb.h"
 
@@ -238,7 +239,7 @@ static i32 stick_value(Axis *a, int v, int centre, int reach0) {
 static volatile int switch_cfg = 1;
 void padusb_set_switch(int on) {
     if ((on != 0) != switch_cfg)
-        fprintf(stderr, "[input] GameCube adapter sticks: %s\n", on ? "as the console scales them (56 / 44 counts, no dead zone)" : "the earlier scaling");
+        LOG_I(input, "GameCube adapter sticks: %s", on ? "as the console scales them (56 / 44 counts, no dead zone)" : "the earlier scaling");
     switch_cfg = on != 0;
 }
 static int gc_switch(void) {
@@ -580,8 +581,8 @@ static DWORD WINAPI device_thread(LPVOID param) {
             const UCHAR *p = buf;
             if (d->kind == KIND_SWITCH2 && !d->usb && d->in_len > 64 && buf[0] == 0) { p++; n--; }   /* (no report ids) */
             if (!reports++)
-                fprintf(stderr, "[input] %s: first report, %d bytes, id 0x%02x\n",
-                        d->kind == KIND_ADAPTER ? "GameCube adapter" : "Switch 2 GameCube controller", n, p[0]);
+                LOG_I(input, "%s: first report, %d bytes, id 0x%02x",
+                      d->kind == KIND_ADAPTER ? "GameCube adapter" : "Switch 2 GameCube controller", n, p[0]);
             if (d->kind == KIND_ADAPTER) adapter_report(d, p, n);
             else if (d->started || p[0] == 0x05) switch2_report(d, p, n);   /* (else: not in the format it knows) */
             ULONGLONG now = GetTickCount64();
@@ -601,8 +602,8 @@ static DWORD WINAPI device_thread(LPVOID param) {
     }
     if (pending) { CancelIoEx(d->file, &ov); DWORD got; GetOverlappedResult(d->file, &ov, &got, TRUE); }
     CloseHandle(ov.hEvent);
-    fprintf(stderr, "[input] %s disconnected (error %lu)\n",
-            d->kind == KIND_ADAPTER ? "GameCube adapter" : "Switch 2 GameCube controller", GetLastError());
+    LOG_W(input, "%s disconnected (error %lu)",
+          d->kind == KIND_ADAPTER ? "GameCube adapter" : "Switch 2 GameCube controller", GetLastError());
     close_device(d);
     release_ports(d);
     InterlockedExchange(&d->done, 1);
@@ -650,14 +651,14 @@ static int open_device(Device *d, const Found *f, const wchar_t *bulk_path) {
     wcscpy(d->path, f->path);
     d->file = open_path(f->path);
     if (d->file == INVALID_HANDLE_VALUE) {
-        fprintf(stderr, "[input] %s: can't open it (error %lu)\n",
-                f->kind == KIND_ADAPTER ? "GameCube adapter" : "Switch 2 GameCube controller", GetLastError());
+        LOG_W(input, "%s: can't open it (error %lu)",
+              f->kind == KIND_ADAPTER ? "GameCube adapter" : "Switch 2 GameCube controller", GetLastError());
         d->file = NULL;
         return 0;
     }
     if (f->winusb) {   /* the adapter, WinUSB: its interrupt pipes; 0x13 starts it */
         if (!api.UsbInit || !api.UsbInit(d->file, &d->usb)) {
-            fprintf(stderr, "[input] GameCube adapter: its driver isn't WinUSB's (error %lu): pick WinUSB in Zadig\n", GetLastError());
+            LOG_W(input, "GameCube adapter: its driver isn't WinUSB's (error %lu): pick WinUSB in Zadig", GetLastError());
             d->usb = NULL;
             close_device(d);
             return 0;
@@ -673,8 +674,8 @@ static int open_device(Device *d, const Found *f, const wchar_t *bulk_path) {
                 ids[np] = p.id; types[np] = (UCHAR)p.type; sizes[np++] = p.max_packet;
             }
         padusb_pick_pipes(ids, types, sizes, np, &d->in, &d->out, &d->in_len);
-        if (!d->in) { fprintf(stderr, "[input] GameCube adapter: no input pipe\n"); close_device(d); return 0; }
-        if (!d->out) fprintf(stderr, "[input] GameCube adapter: no output pipe: no start command and no rumble, reading as it streams\n");
+        if (!d->in) { LOG_I(input, "GameCube adapter: no input pipe"); close_device(d); return 0; }
+        if (!d->out) LOG_I(input, "GameCube adapter: no output pipe: no start command and no rumble, reading as it streams");
         ULONG timeout = 100;
         api.UsbPolicy(d->usb, d->in, PIPE_TIMEOUT_POLICY, sizeof timeout, &timeout);
         if (d->out) api.UsbPolicy(d->usb, d->out, PIPE_TIMEOUT_POLICY, sizeof timeout, &timeout);
@@ -697,17 +698,17 @@ static int open_device(Device *d, const Found *f, const wchar_t *bulk_path) {
             if (d->bulk_file != INVALID_HANDLE_VALUE && api.UsbInit(d->bulk_file, &d->bulk)) started = switch2_start(d);
         }
         if (!started)
-            fprintf(stderr, "[input] Switch 2 GameCube controller: can't start it: its interface 1 %s (Zadig: Options > List All "
-                            "Devices, \"Nintendo GameCube Controller (Interface 1)\", WinUSB, Replace Driver)\n",
-                    bulk_path && *bulk_path ? "didn't answer" : "has no WinUSB driver");
-        else fprintf(stderr, "[input] Switch 2 GameCube controller started\n");
+            LOG_W(input, "Switch 2 GameCube controller: can't start it: its interface 1 %s (Zadig: Options > List All "
+                         "Devices, \"Nintendo GameCube Controller (Interface 1)\", WinUSB, Replace Driver)",
+                  bulk_path && *bulk_path ? "didn't answer" : "has no WinUSB driver");
+        else LOG_I(input, "Switch 2 GameCube controller started");
         d->started = started;
     } else {
         UCHAR start = 0x13;
         if (!dev_write(d, &start, 1))
-            fprintf(stderr, "[input] GameCube adapter (%s): it didn't take the start command (error %lu)\n",
-                    d->usb ? "WinUSB" : "Windows' HID driver", GetLastError());
-        else fprintf(stderr, "[input] GameCube adapter found (%s)\n", d->usb ? "WinUSB" : "Windows' HID driver");
+            LOG_W(input, "GameCube adapter (%s): it didn't take the start command (error %lu)",
+                  d->usb ? "WinUSB" : "Windows' HID driver", GetLastError());
+        else LOG_I(input, "GameCube adapter found (%s)", d->usb ? "WinUSB" : "Windows' HID driver");
         Sleep(10);
     }
     int count = d->kind == KIND_ADAPTER ? 4 : 1;
@@ -767,12 +768,12 @@ static DWORD WINAPI finder_thread(LPVOID unused) {
 const char *padusb_start(void) {
     const char *env = setting(SSBU_GC_USB);
     if (env && !strcmp(env, "0")) return NULL;
-    if (!load_api()) { fprintf(stderr, "[input] no setupapi/hid: GameCube adapters through SDL only\n"); return NULL; }
+    if (!load_api()) { LOG_I(input, "no setupapi/hid: GameCube adapters through SDL only"); return NULL; }
     HANDLE t = CreateThread(NULL, 0, finder_thread, NULL, 0, NULL);
     if (!t) return NULL;
     CloseHandle(t);
-    fprintf(stderr, "[input] GameCube adapters and Switch 2 GameCube controllers: read over USB here (WinUSB %s)\n",
-            api.UsbInit ? "available" : "missing");
+    LOG_I(input, "GameCube adapters and Switch 2 GameCube controllers: read over USB here (WinUSB %s)",
+          api.UsbInit ? "available" : "missing");
     return "0x057e/0x0337,0x057e/0x2073";
 }
 

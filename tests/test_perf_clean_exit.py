@@ -38,7 +38,7 @@ class PerfCleanExit(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='perfclean ') as tmp:
             src, exe = os.path.join(tmp, 'perfclean.c'), os.path.join(tmp, 'perfclean.exe')
             Path(src).write_text(SOURCE)
-            r = subprocess.run([cc.CLANG, '/nologo', '-D_CRT_SECURE_NO_WARNINGS', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src,
+            r = subprocess.run([cc.CLANG, '/nologo', '-DLOG_ALONE', '-D_CRT_SECURE_NO_WARNINGS', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src,
                                 str(ROOT / 'engine' / 'diag/debug_perf_session.c'), '/Fe' + exe, '/Fo' + tmp + os.sep, '/link',
                                 *cc.LINK_OPTIONS], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -77,7 +77,7 @@ class WaysOut(unittest.TestCase):
     def test_a_closed_window_ends_the_loop(self):   # (Linux, macOS: main then calls rt_exit)
         for file, event in (('platform/macos/window.m', 'case SDL_EVENT_QUIT:'), ('platform/linux/window.c', 'case SDL_QUIT:')):
             s = (ROOT / 'engine' / file).read_text(encoding='utf-8')
-            self.assertRegex(s[s.index(event):][:200], r'window closed\\n"\);\n\s+return;')
+            self.assertRegex(s[s.index(event):][:200], r'window closed"\);\n\s+return;')
 
 
 if __name__ == '__main__':

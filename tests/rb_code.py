@@ -26,12 +26,12 @@ def build(code, folder, name):
     src = os.path.join(folder, name + '.c')
     if WINDOWS:
         exe = os.path.join(folder, name + '.exe')
-        cmd = [cc.CLANG, '/nologo', '/O2', *cc.LINK_FLAGS, src, '/Fe' + exe, '/Fo' + folder + os.sep, '/link', *cc.LINK_OPTIONS]
+        cmd = [cc.CLANG, '/nologo', '-DLOG_ALONE', '/O2', *cc.LINK_FLAGS, src, '/Fe' + exe, '/Fo' + folder + os.sep, '/link', *cc.LINK_OPTIONS]
     else:
         exe = os.path.join(folder, name)
         code = code.replace('#include <intrin.h>\n', '')
         mac = sys.platform == 'darwin'   # (engine/platform/macos/include has Arm's <emmintrin.h>: on x86-64 looked in last, for <windows_base.h> alone)
         layer = ['engine/platform/posix/win32.c'] + (['engine/platform/macos/memory.c', 'engine/platform/macos/platform.c'] if mac else ['-lpthread'])
-        cmd = ['clang', '-O2', '-w', *(['-I', 'engine/platform/macos/include'] if mac else ['-idirafter', 'engine/platform/macos/include']), '-I', 'engine/platform/posix/include', '-I', 'engine', src, *layer, '-o', exe]
+        cmd = ['clang', '-DLOG_ALONE', '-O2', '-w', *(['-I', 'engine/platform/macos/include'] if mac else ['-idirafter', 'engine/platform/macos/include']), '-I', 'engine/platform/posix/include', '-I', 'engine', src, *layer, '-o', exe]
     Path(src).write_text(SETTING_H + code, encoding='utf-8')
     return subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True), exe

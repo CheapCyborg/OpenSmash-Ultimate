@@ -20,6 +20,7 @@
 
 #include <windows.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "diag/debug_profile.h"
 
@@ -366,7 +367,7 @@ static void report(U64 total, U64 busy) {
     snprintf(path, sizeof path, "%sprofile_%04u%02u%02u_%02u%02u%02u.txt", !stat("build", &sb) && S_ISDIR(sb.st_mode) ? "build/" : "",
              st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
     FILE *f = fopen(path, "w");
-    if (!f) { fprintf(stderr, "[profile] cannot write %s (errno %d)\n", path, errno); f = stderr; }
+    if (!f) { LOG_W(profile, "cannot write %s (errno %d)", path, errno); f = stderr; }
     fprintf(f, "Sampling profile: %.0f s, %llu samples (%llu busy, %llu in system calls - mostly waiting)\n\n", duration, total, busy, total - busy);
     fprintf(f, "Threads (samples, busy %%):\n");
     for (U32 i = 0; i < nthreads; i++)
@@ -406,7 +407,7 @@ static void report(U64 total, U64 busy) {
     call_paths(f);
     if (f != stderr) {
         fclose(f);
-        fprintf(stderr, "[profile] written to %s\n", path);
+        LOG_I(profile, "written to %s", path);
     }
     free(e); free(s); free(per_module);
 }
@@ -494,7 +495,7 @@ void profile_start(double seconds) {
         stacks = malloc(sizeof *stacks * MAX_STACKS);
     }
     duration = seconds;
-    fprintf(stderr, "[profile] sampling for %.0f s\n", seconds);
+    LOG_I(profile, "sampling for %.0f s", seconds);
     CloseHandle(CreateThread(NULL, 0, sampler, NULL, 0, NULL));
 }
 
@@ -669,7 +670,7 @@ void hitch_present(void) {
         const char *v = setting(SSBU_HITCH);
         hitch_ms = v ? atoi(v) : 0;
         if (hitch_ms > 0) {
-            fprintf(stderr, "[hitch] logging frames over %d ms\n", hitch_ms);
+            LOG_I(hitch, "logging frames over %d ms", hitch_ms);
             CloseHandle(CreateThread(NULL, 0, hitch_sampler, NULL, 0, NULL));
         }
     }
@@ -724,18 +725,18 @@ void hitch_present(void) {
             }
         }
         hitch_count++;
-        fprintf(stderr, "%s\n", text);
+        LOG_BARE(hitch, "%s\n", text);
     }
     pthread_mutex_unlock(&hitch_lock);
     last_faults = faults; last_idle = idle; last_total = total;
     if (hitch_count && frame - last_table >= 3600 && nhitch_causes) {   /* every minute: the causes so far */
         last_table = frame;
         qsort(hitch_causes, nhitch_causes, sizeof *hitch_causes, by_cause_ms);
-        fprintf(stderr, "[hitch] %u frames over %d ms so far; the largest part of each, by total time:\n", hitch_count, hitch_ms);
+        LOG_I(hitch, "%u frames over %d ms so far; the largest part of each, by total time:", hitch_count, hitch_ms);
         char where[320];
         for (U32 i = 0; i < nhitch_causes && i < 10; i++) {
             describe_hitch(hitch_causes[i].key, hitch_causes[i].via, where, sizeof where);
-            fprintf(stderr, "[hitch]   %7.1f ms in %4u frames  %s: %s\n", hitch_causes[i].ms, hitch_causes[i].frames, ROLE_NAMES[hitch_causes[i].role], where);
+            LOG_I(hitch, "  %7.1f ms in %4u frames  %s: %s", hitch_causes[i].ms, hitch_causes[i].frames, ROLE_NAMES[hitch_causes[i].role], where);
         }
     }
 }

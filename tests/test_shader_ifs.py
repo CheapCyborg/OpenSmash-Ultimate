@@ -69,7 +69,7 @@ class IfsTests(unittest.TestCase):
         cls.folder = tempfile.mkdtemp(prefix='shaderifs ')
         Path(cls.folder, 'main.c').write_text(MAIN % ROOT.as_posix())
         cls.exe = os.path.join(cls.folder, 'ifs.exe')
-        r = subprocess.run([cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, os.path.join(cls.folder, 'main.c'), str(ROOT / 'engine' / 'gfx/common/gpu_shader.c'),
+        r = subprocess.run([cc.CLANG, '/nologo', '-DLOG_ALONE', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, os.path.join(cls.folder, 'main.c'), str(ROOT / 'engine' / 'gfx/common/gpu_shader.c'),
                             '/Fe' + cls.exe, '/Fo' + cls.folder + os.sep, '/link', *cc.LINK_OPTIONS], cwd=ROOT, capture_output=True, text=True)
         if r.returncode:
             raise AssertionError(r.stdout + r.stderr)

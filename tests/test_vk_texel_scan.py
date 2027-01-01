@@ -261,7 +261,7 @@ class TexelScanTests(unittest.TestCase):
             src, exe = Path(directory) / 'scan.c', Path(directory) / 'scan.exe'
             src.write_text(HARNESS, encoding='utf-8')
             built = subprocess.run(
-                [cc.CLANG, '/nologo', '/O2', *cc.LINK_FLAGS, str(src), str(DECODER), '/Fo' + directory + os.sep,
+                [cc.CLANG, '/nologo', '-DLOG_ALONE', '/O2', *cc.LINK_FLAGS, str(src), str(DECODER), '/Fo' + directory + os.sep,
                  '/Fe' + str(exe), '/link', *cc.LINK_OPTIONS] if os.name == 'nt' else
                 ['cc', '-O2', '-std=gnu11', str(src), str(DECODER), '-o', str(exe), '-lm'],
                 capture_output=True, text=True, errors='replace')

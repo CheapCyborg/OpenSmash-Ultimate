@@ -20,6 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/play_state.h"
 #include "core/events.h"
@@ -28,7 +29,7 @@
 
 int skyline_fighter_kind(const char *name);   /* (hle_skyline.c) */
 
-#define LOG(...) do { fprintf(stderr, "[bench] t=%.1f ", now_s()); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); fflush(stderr); } while (0)
+#define LOG(...) do { LOG_PART(bench, "t=%.1f ", now_s()); LOG_MORE(__VA_ARGS__); LOG_MORE("\n"); } while (0)
 
 static double now_s(void) { return rt_now_ns() / 1e9; }
 
@@ -60,7 +61,7 @@ static int bench_on(void) {
     if (setting(SSBU_BENCH_SECONDS)) seconds = atof(setting(SSBU_BENCH_SECONDS));
     play = setting(SSBU_BENCH_PLAY) && atoi(setting(SSBU_BENCH_PLAY));
     if (setting(SSBU_BENCH_MENU_TIMEOUT)) menu_timeout = atof(setting(SSBU_BENCH_MENU_TIMEOUT));
-    fprintf(stderr, "[bench] %s c%02d vs %s c%02d, %.0f s of play\n", want[0].name, want[0].costume, want[1].name, want[1].costume, seconds);
+    LOG_I(bench, "%s c%02d vs %s c%02d, %.0f s of play", want[0].name, want[0].costume, want[1].name, want[1].costume, seconds);
     CloseHandle(CreateThread(NULL, 0, bench_watch, NULL, 0, NULL));
     return 1;
 }

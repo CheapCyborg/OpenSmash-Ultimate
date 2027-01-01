@@ -161,11 +161,11 @@ def build(folder):
     src = str(ROOT / 'tools' / 'dev' / 'pltest.c')
     if os.name == 'nt':
         exe = os.path.join(folder, 'pltest.exe')
-        cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, src, '/Fe' + exe, '/Fo' + os.path.join(folder, 'pltest.obj'),
+        cmd = [cc.CLANG, '/nologo', '-DLOG_ALONE', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, src, '/Fe' + exe, '/Fo' + os.path.join(folder, 'pltest.obj'),
                '/link', *cc.LINK_OPTIONS]
     else:
         exe = os.path.join(folder, 'pltest')
-        cmd = ['clang', '-O1', '-w', '-I', 'engine/platform/macos/include', '-I', 'engine/platform/posix/include', '-I', 'engine', src, '-o', exe]
+        cmd = ['clang', '-DLOG_ALONE', '-O1', '-w', '-I', 'engine/platform/macos/include', '-I', 'engine/platform/posix/include', '-I', 'engine', src, '-o', exe]
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     if r.returncode:
         raise AssertionError('pltest.c did not build:\n' + r.stdout + r.stderr)

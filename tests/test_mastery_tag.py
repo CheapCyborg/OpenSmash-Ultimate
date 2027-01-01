@@ -32,7 +32,7 @@ class TagNumbers(unittest.TestCase):
         d = tempfile.mkdtemp()
         try:
             exe = os.path.join(d, 'masterytagtest.exe')
-            r = subprocess.run([cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, str(ROOT / 'tools' / 'dev' / 'masterytagtest.c'),
+            r = subprocess.run([cc.CLANG, '/nologo', '-DLOG_ALONE', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, str(ROOT / 'tools' / 'dev' / 'masterytagtest.c'),
                                 str(ROOT / 'engine' / 'game/mastery/net_mastery_tag.c'), str(ROOT / 'engine' / 'game/discord/net_discord_core.c'),
                                 '/Fe' + exe, '/Fo' + d + os.sep, '/link', *cc.LINK_OPTIONS], capture_output=True, text=True, cwd=d)
             self.assertEqual(r.returncode, 0, 'masterytagtest.c did not build:\n' + r.stdout + r.stderr)

@@ -41,11 +41,11 @@ def build(folder, name, sources, libs=()):
     srcs = [str(ROOT / s) for s in sources]
     if os.name == 'nt':
         exe = os.path.join(folder, name + '.exe')
-        cmd = [cc.CLANG, '/nologo', '/O2', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, *srcs, '/Fe' + exe, '/Fo' + folder + os.sep,
+        cmd = [cc.CLANG, '/nologo', '-DLOG_ALONE', '/O2', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, *srcs, '/Fe' + exe, '/Fo' + folder + os.sep,
                '/link', *cc.LINK_OPTIONS, *libs]
     else:
         exe = os.path.join(folder, name)
-        cmd = ['clang', '-O2', '-w', '-I', str(ROOT / 'engine'), *srcs, '-o', exe]
+        cmd = ['clang', '-DLOG_ALONE', '-O2', '-w', '-I', str(ROOT / 'engine'), *srcs, '-o', exe]
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     if r.returncode:
         raise AssertionError(f'{name} did not build:\n' + r.stdout + r.stderr)
@@ -146,11 +146,11 @@ class GoneBeforeFirstPadTests(unittest.TestCase):
                 f.write(GONE_BEFORE_FIRST_PAD)
             if os.name == 'nt':
                 exe = os.path.join(folder, 'gone.exe')
-                cmd = [cc.CLANG, '/nologo', '/O2', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', str(ROOT / 'engine'), src,
+                cmd = [cc.CLANG, '/nologo', '-DLOG_ALONE', '/O2', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', str(ROOT / 'engine'), src,
                        str(ROOT / 'engine/rollback/hle_rb_net.c'), '/Fe' + exe, '/Fo' + folder + os.sep, '/link', *cc.LINK_OPTIONS]
             else:
                 exe = os.path.join(folder, 'gone')
-                cmd = ['clang', '-O2', '-w', '-I', str(ROOT / 'engine'), src, str(ROOT / 'engine/rollback/hle_rb_net.c'), '-o', exe]
+                cmd = ['clang', '-DLOG_ALONE', '-O2', '-w', '-I', str(ROOT / 'engine'), src, str(ROOT / 'engine/rollback/hle_rb_net.c'), '-o', exe]
             r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             out = subprocess.run([exe], capture_output=True, text=True, timeout=60).stdout.splitlines()
@@ -205,7 +205,7 @@ class RelayLinkTests(unittest.TestCase):
         cls.dir = tempfile.mkdtemp(prefix='rbrelaytest ')
         srcs = [str(ROOT / s) for s in ('tools/dev/rbrelaytest.c', 'engine/rollback/hle_rb_relay.c', 'engine/rollback/hle_rb_link.c', 'engine/rollback/hle_rb_net.c')]
         cls.exe = os.path.join(cls.dir, 'rbrelaytest.exe')
-        cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, *srcs, '/Fe' + cls.exe, '/Fo' + cls.dir + os.sep, '/link', *cc.LINK_OPTIONS]
+        cmd = [cc.CLANG, '/nologo', '-DLOG_ALONE', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, *srcs, '/Fe' + cls.exe, '/Fo' + cls.dir + os.sep, '/link', *cc.LINK_OPTIONS]
         r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
         if r.returncode:
             raise AssertionError('rbrelaytest did not build:\n' + r.stdout + r.stderr)

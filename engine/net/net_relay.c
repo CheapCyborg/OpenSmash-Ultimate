@@ -100,6 +100,7 @@ typedef int SOCKET;
 #include <string.h>
 #include <time.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/config_folder.h"
 #include "core/host.h"
@@ -173,9 +174,9 @@ static void send_failed(int err, int n, const struct sockaddr_in *to) {
         const char *off = setting(SSBU_NET_SEND_ERRORS);
         if (off && !strcmp(off, "0")) return;
 #ifdef _WIN32
-        fprintf(stderr, "[net] the system did not send a packet of %d bytes to %s: error %d\n", n, to_lobby ? "the lobby" : "another player", err);
+        LOG_W(net, "the system did not send a packet of %d bytes to %s: error %d", n, to_lobby ? "the lobby" : "another player", err);
 #else
-        fprintf(stderr, "[net] the system did not send a packet of %d bytes to %s: error %d (%s)\n", n, to_lobby ? "the lobby" : "another player", err, strerror(err));
+        LOG_W(net, "the system did not send a packet of %d bytes to %s: error %d (%s)", n, to_lobby ? "the lobby" : "another player", err, strerror(err));
 #endif
         return;
     }
@@ -194,8 +195,8 @@ static void send_udp(SOCKET s, const void *p, int n, const struct sockaddr_in *t
     if ((err == EHOSTUNREACH || err == EPERM) && local_network(ntohl(to->sin_addr.s_addr)) && !InterlockedExchange(&told, 1)) {
         char ip[16];
         inet_ntop(AF_INET, &to->sin_addr, ip, sizeof ip);
-        fprintf(stderr, "[net] macOS keeps the game off your local network (%s:%u: %s): allow OpenSmash in System Settings > "
-                        "Privacy & Security > Local Network\n", ip, ntohs(to->sin_port), strerror(err));
+        LOG_I(net, "macOS keeps the game off your local network (%s:%u: %s): allow OpenSmash in System Settings > "
+                   "Privacy & Security > Local Network", ip, ntohs(to->sin_port), strerror(err));
     }
 #endif
 }
@@ -328,7 +329,7 @@ static void name_from_file(void) {
     if (!saved_get(SAVED_online_name, line, sizeof line) || !line[0]) {
         snprintf(line, sizeof line, "Player%04u", 1000 + (unsigned)(GetTickCount64() * 2654435761u >> 7) % 9000);
         saved_set(SAVED_online_name, line);
-        fprintf(stderr, "[net] online as %s (change it in the settings: Esc)\n", line);
+        LOG_I(net, "online as %s (change it in the settings: Esc)", line);
     }
     snprintf(name, sizeof name, "%s", line);
 }
@@ -353,7 +354,7 @@ static void configure_from_files(void) {
     if (!_stricmp(host, "host")) { hosting = 1; snprintf(host, sizeof host, "127.0.0.1:%u", port); }
     if (means_public_lobby(host)) snprintf(host, sizeof host, "%s", PUBLIC_LOBBY);
     else if (!hosting && _stricmp(host, "lan"))   /* (2124-0300 with no reason in the log: a server typed in by hand) */
-        fprintf(stderr, "[net] lobby server set by hand in settings.ini: %s (not the official lobby; \"auto\" there is the official one)\n", host);
+        LOG_I(net, "lobby server set by hand in settings.ini: %s (not the official lobby; \"auto\" there is the official one)", host);
     snprintf(relay_text, sizeof relay_text, "%s", host);
     if (code[0] && !setting(SSBU_NET_ROOM)) { snprintf(room, sizeof room, "%s", code); room_named = 1; }
     name_from_file();
@@ -384,7 +385,7 @@ static void discord_join_at_start(void) {
     if (now < at || now - at > DISCORD_JOIN_FOR) return;
     /* (v0.5.0) only the official lobby: a Join secret is made by another player's game, and one made up could send
      * this game, with its lobby ticket, to any server */
-    if (!means_public_lobby(relay)) { fprintf(stderr, "[net] a Discord join for another lobby was ignored (only the official one)\n"); return; }
+    if (!means_public_lobby(relay)) { LOG_I(net, "a Discord join for another lobby was ignored (only the official one)"); return; }
     /* (the friend's region: rooms and arenas are a lobby's own, so this start plays on theirs; the saved choice stays.
      * With an override there are no regions, and "eos" names none: net_region_use changes nothing) */
     net_region_use(net_region_of_lobby(relay));
@@ -392,7 +393,7 @@ static void discord_join_at_start(void) {
     if (strcmp(code, "-")) { snprintf(room, sizeof room, "%s", code); room_named = 1; }
     struct in_addr a;
     if (kind[0] == 'r' && inet_pton(AF_INET, target, &a) == 1) net_rooms_pick(ntohl(a.s_addr));
-    fprintf(stderr, "[net] joining from Discord: lobby %s, %s %s\n", relay_text, kind[0] == 'r' ? "the room of" : "Battle Arena", target);
+    LOG_I(net, "joining from Discord: lobby %s, %s %s", relay_text, kind[0] == 'r' ? "the room of" : "Battle Arena", target);
 }
 
 int net_rollback_default(void) {
@@ -514,7 +515,7 @@ static BOOL CALLBACK configure_once(PINIT_ONCE once, void *param, void **ctx) {
         direct_ok = !relay;
         ticket_refresh();
         InterlockedExchange(&no_ticket, !ticket[0]);
-        if (!ticket[0]) fprintf(stderr, "[net] no lobby ticket, the official lobby takes signed-in players only: %s\n", no_ticket_hint());
+        if (!ticket[0]) LOG_I(net, "no lobby ticket, the official lobby takes signed-in players only: %s", no_ticket_hint());
     }
     return TRUE;
 }
@@ -604,7 +605,7 @@ static void tell_members(const Room *r) {
 }
 
 static void drop_member(Room *r, int i) {
-    if (logging) fprintf(stderr, "[net] relay: %s left room %s\n", r->members[i].name, r->name);
+    if (logging) LOG_I(net, "relay: %s left room %s", r->members[i].name, r->name);
     r->members[i] = r->members[--r->count];
     tell_members(r);
 }
@@ -678,7 +679,7 @@ static void relay_packet(const u8 *p, int n, const struct sockaddr_in *from) {
                     len += 2 + BUILD_LEN + 5;
                     if (r->tail) { memcpy(rej + len, r->mods, (size_t)r->mods_len); len += r->mods_len; }
                 }
-                if (logging) fprintf(stderr, "[net] relay: refused %s in room %s: %s\n", who, want, why);
+                if (logging) LOG_W(net, "relay: refused %s in room %s: %s", who, want, why);
                 send_udp(relay_sock, rej, len, from);
                 return;
             }
@@ -701,7 +702,7 @@ static void relay_packet(const u8 *p, int n, const struct sockaddr_in *from) {
             r->members[m].nonce = nonce;
             r->members[m].ip = ip;
             snprintf(r->members[m].name, sizeof r->members[m].name, "%s", who);
-            if (logging) fprintf(stderr, "[net] relay: %s joined room %s as 10.13.%u.%u\n", who, r->name, ip >> 8 & 255, ip & 255);
+            if (logging) LOG_I(net, "relay: %s joined room %s as 10.13.%u.%u", who, r->name, ip >> 8 & 255, ip & 255);
             tell_members(r);
         }
         r->members[m].seen = now_ms();
@@ -928,10 +929,10 @@ static void write_share_file(void) {
                    "Give your friends this room code: %s. It works if your router keeps that mapping for everyone\n"
                    "(most home routers do); if friends can't join, open UDP port %u on the router or see docs/player/multiplayer.md.\n",
                 stun_ip, stun_port, stun_code, port);
-        fprintf(stderr, "[net] room code for friends (through STUN): %s\n", stun_code);
+        LOG_I(net, "room code for friends (through STUN): %s", stun_code);
     } else if (upnp_state == 1 && code[0]) {
         fprintf(f, "Give your friends this room code to join: %s (or the address %s:%u)\n", code, public_ip, port);
-        fprintf(stderr, "[net] room code for friends: %s (on this network: %s)\n", code, lan_code);
+        LOG_I(net, "room code for friends: %s (on this network: %s)", code, lan_code);
     } else if (upnp_state == 1) fprintf(f, "Give your friends this address to join: %s:%u\n", public_ip[0] ? public_ip : "(your public IP)", port);
     else if (upnp_state == 4) fprintf(f, "Your router opened the port, but its own internet address (%s) is not reachable from outside:\n"
                                          "it is behind another router or your provider's NAT. Friends on the same network can join %s:%u.\n"
@@ -954,13 +955,13 @@ static DWORD WINAPI upnp_thread(LPVOID unused) {
     LONG state = upnp_add(port, "SSBU netplay relay", public_ip, sizeof public_ip);
     if (state == 1 && unreachable_address(public_ip)) state = 4;
     if (state != 1 && stun_query() && !unreachable_address(stun_ip)) {
-        fprintf(stderr, "[net] STUN: the relay is %s:%u outside the router (port %u here)\n", stun_ip, stun_port, port);
+        LOG_I(net, "STUN: the relay is %s:%u outside the router (port %u here)", stun_ip, stun_port, port);
         state = 5;
     }
     InterlockedExchange(&upnp_state, state);
-    if (state == 1) fprintf(stderr, "[net] UPnP: port %u opened; friends join %s:%u (LAN address %s)\n", port, public_ip, port, lan_ip);
-    else if (state == 4) fprintf(stderr, "[net] UPnP: port %u opened, but the router's outside address %s is behind another NAT; LAN address %s\n", port, public_ip, lan_ip);
-    else if (state != 5) fprintf(stderr, "[net] UPnP: %s; LAN address %s, port %u\n", state == 2 ? "no UPnP router found" : "the router refused the port", lan_ip, port);
+    if (state == 1) LOG_I(net, "UPnP: port %u opened; friends join %s:%u (LAN address %s)", port, public_ip, port, lan_ip);
+    else if (state == 4) LOG_I(net, "UPnP: port %u opened, but the router's outside address %s is behind another NAT; LAN address %s", port, public_ip, lan_ip);
+    else if (state != 5) LOG_I(net, "UPnP: %s; LAN address %s, port %u", state == 2 ? "no UPnP router found" : "the router refused the port", lan_ip, port);
     write_share_file();
     return 0;
 }
@@ -988,7 +989,7 @@ void net_search_now(int on, int match) {
     InterlockedExchange(&mp_id, s.on ? s.id : 0);
     if (!s.on) InterlockedExchange(&mp_limit, 0);
     InterlockedExchange(&mp_soon, 1);
-    fprintf(stderr, s.on ? "[net] search %d: began (max ping %d ms, 0: none)\n" : "[net] search %d: over (max ping %d ms, 0: none)\n", s.id, net_max_ping_setting());
+    LOG_I(net, s.on ? "search %d: began (max ping %d ms, 0: none)" : "search %d: over (max ping %d ms, 0: none)", s.id, net_max_ping_setting());
 }
 int net_search_again(int done) {
     LONG64 until = mp_wish;
@@ -1175,7 +1176,7 @@ static void note(Notes *ns, const char *fmt, ...) {
     vsnprintf(ns->line[ns->n++], sizeof ns->line[0], fmt, a);
     va_end(a);
 }
-static void print_notes(const Notes *ns) { for (int i = 0; i < ns->n; i++) fprintf(stderr, "[net] %s\n", ns->line[i]); }
+static void print_notes(const Notes *ns) { for (int i = 0; i < ns->n; i++) LOG_I(net, "%s", ns->line[i]); }
 
 static u64 random64(void) { unsigned int a, b; rand_s(&a); rand_s(&b); return (u64)a << 32 | b; }
 
@@ -1976,11 +1977,11 @@ static DWORD WINAPI map_thread(LPVOID unused) {
         InterlockedExchange(&map_port, ext);
         InterlockedExchange(&map_state, 2);
         InterlockedExchange(&sim_upnp, 1);   /* (tests: the simulated router forwards the port now) */
-        fprintf(stderr, "[net] %s: the router forwards outside UDP port %u to this game's port %u: direct paths even where it changes ports\n",
-                map_how, ext, lp);
+        LOG_I(net, "%s: the router forwards outside UDP port %u to this game's port %u: direct paths even where it changes ports",
+              map_how, ext, lp);
     } else {
         InterlockedExchange(&map_state, 3);
-        fprintf(stderr, "[net] port mapping: the router answered neither PCP, NAT-PMP nor UPnP (off in the router?): direct paths only where it keeps ports\n");
+        LOG_I(net, "port mapping: the router answered neither PCP, NAT-PMP nor UPnP (off in the router?): direct paths only where it keeps ports");
     }
     while (ext && map_how[0] != 'U' && s != INVALID_SOCKET) {   /* (PCP / NAT-PMP: renewed at half its life) */
         Sleep(3600 * 1000);
@@ -2205,7 +2206,7 @@ static void mod_set_make(void) {
         w += 5 + l;
     }
     mod_set_len = (int)(w - mod_set);
-    fprintf(stderr, "[online] mods: %d applied (dump/mods/applied.json)%s: a mod set of %d entr%s\n", applied, code ? ", code patches on" : "",
+    LOG_I(online, "mods: %d applied (dump/mods/applied.json)%s: a mod set of %d entr%s", applied, code ? ", code patches on" : "",
            mod_set[0], mod_set[0] == 1 ? "y" : "ies");
     free(m);
 }
@@ -2463,7 +2464,7 @@ static void rooms_end(const u8 *p, int n) {   /* (client thread) a ROOMS_END's b
     ReleaseSRWLockExclusive(&rooms_lock);
     InterlockedExchange(&rooms_listed, 1);
     InterlockedExchange(&rooms_waiting, 0);
-    if (nroom_next != said) fprintf(stderr, "[net] rooms of lobby code %s: %d (%d this game can join)\n", room, nroom_next, can);
+    if (nroom_next != said) LOG_I(net, "rooms of lobby code %s: %d (%d this game can join)", room, nroom_next, can);
     said = nroom_next;
 }
 
@@ -2539,12 +2540,12 @@ static void match_state(const u8 *p) {   /* (client thread) a MATCH_STATE's body
     ReleaseSRWLockExclusive(&match_lock);
     if (st >= NET_MATCH_TIMEOUT) InterlockedExchange(&match_want, 0);   /* (over: nothing more to ask) */
     if (st == NET_MATCH_MATCHED && was != NET_MATCH_MATCHED)
-        fprintf(stderr, "[net] match: matched with %s: %s\n", other, role == NET_MATCH_HOST ? "this game hosts (Local Wireless > Create Room)"
-                        : "this game joins their room (Local Wireless > Rooms List: theirs comes first)");
+        LOG_I(net, "match: matched with %s: %s", other, role == NET_MATCH_HOST ? "this game hosts (Local Wireless > Create Room)"
+                   : "this game joins their room (Local Wireless > Rooms List: theirs comes first)");
     if (st == NET_MATCH_MATCHED && role == NET_MATCH_JOIN && (flags & 1) && !(was == NET_MATCH_MATCHED && was_open))
-        fprintf(stderr, "[net] match: %s's room is open\n", other);
+        LOG_I(net, "match: %s's room is open", other);
     if (st >= NET_MATCH_TIMEOUT && st != was)
-        fprintf(stderr, "[net] match: %s%s%s\n", ended[st - NET_MATCH_TIMEOUT], st == NET_MATCH_TIMEOUT ? "" : ": ", st == NET_MATCH_TIMEOUT ? "" : other);
+        LOG_I(net, "match: %s%s%s", ended[st - NET_MATCH_TIMEOUT], st == NET_MATCH_TIMEOUT ? "" : ": ", st == NET_MATCH_TIMEOUT ? "" : other);
 }
 
 void net_match_find(void) {
@@ -2557,7 +2558,7 @@ void net_match_find(void) {
     InterlockedExchange(&match_cancels, 0);
     InterlockedExchange(&match_want, 1);
     InterlockedExchange(&match_soon, 1);
-    fprintf(stderr, "[net] match: searching for an opponent (lobby code %s)\n", room);
+    LOG_I(net, "match: searching for an opponent (lobby code %s)", room);
 }
 
 void net_match_cancel(void) {
@@ -2568,7 +2569,7 @@ void net_match_cancel(void) {
     if (InterlockedExchange(&match_want, 0)) {
         InterlockedExchange(&match_cancels, 3);
         InterlockedExchange(&match_soon, 1);
-        fprintf(stderr, "[net] match: cancelled\n");
+        LOG_I(net, "match: cancelled");
     }
 }
 
@@ -2720,13 +2721,13 @@ static DWORD WINAPI lan_beacon_thread(LPVOID unused) {   /* (hosting) */
 static void lan_announce_start(void) {   /* (hosting, the relay up) */
     if (!lan_announce || !direct_ok) {
         InterlockedExchange(&lan_state, NET_LAN_QUIET);
-        fprintf(stderr, "[net] lan: room %s not announced on this network (%s): players here join with the room code or address\n", room,
-                !lan_announce ? "SSBU_NET_LAN=0" : "direct connections off");
+        LOG_I(net, "lan: room %s not announced on this network (%s): players here join with the room code or address", room,
+              !lan_announce ? "SSBU_NET_LAN=0" : "direct connections off");
         return;
     }
     InterlockedExchange(&lan_state, NET_LAN_ANNOUNCING);
     CloseHandle(CreateThread(NULL, 0, lan_beacon_thread, NULL, 0, NULL));
-    fprintf(stderr, "[net] lan: announcing room %s on this network (UDP port %u%s)\n", room, lan_port, lan_test ? ", to 127.0.0.1 only" : "");
+    LOG_I(net, "lan: announcing room %s on this network (UDP port %u%s)", room, lan_port, lan_test ? ", to 127.0.0.1 only" : "");
 }
 
 static int lan_beacon_read(const u8 *p, int n, LanHost *h) {
@@ -2775,7 +2776,7 @@ static DWORD WINAPI lan_listen_thread(LPVOID sock) {   /* (LAN mode) every beaco
             if (logging) {
                 char ip[16];
                 inet_ntop(AF_INET, &h.at.sin_addr, ip, sizeof ip);
-                fprintf(stderr, "[net] lan: heard %s's room %s (%d players) at %s:%u\n", h.name, h.room, h.players, ip, ntohs(h.at.sin_port));
+                LOG_I(net, "lan: heard %s's room %s (%d players) at %s:%u", h.name, h.room, h.players, ip, ntohs(h.at.sin_port));
             }
         } else h.first = lan_hosts[k].first;
         h.seen = t;
@@ -2838,7 +2839,7 @@ static void lan_listen(void) {   /* (client thread, LAN mode) */
     a.sin_port = htons(lan_port);
     a.sin_addr.s_addr = lan_test ? htonl(INADDR_LOOPBACK) : htonl(INADDR_ANY);
     if (bind(s, (struct sockaddr *)&a, sizeof a)) {
-        fprintf(stderr, "[net] lan: cannot listen on UDP port %u: no room on this network can be found\n", lan_port);
+        LOG_W(net, "lan: cannot listen on UDP port %u: no room on this network can be found", lan_port);
         closesocket(s);
         return;
     }
@@ -2886,8 +2887,8 @@ static void lan_wait(void) {
             }
             reject_say(0, "", "");
             InterlockedExchange(&lan_state, NET_LAN_FOUND);
-            fprintf(stderr, "[net] lan: found %s's room %s on this network at %s; joining\n", best.name[0] ? best.name : "a host", best.room,
-                    relay_text);
+            LOG_I(net, "lan: found %s's room %s on this network at %s; joining", best.name[0] ? best.name : "a host", best.room,
+                  relay_text);
             return;
         }
         if (!said && t - lan_started >= LAN_LISTEN_MS) {
@@ -2895,9 +2896,9 @@ static void lan_wait(void) {
             int others = 0;
             lan_count(NULL, &others);   /* (not net_lan: start() may not be done yet) */
             InterlockedExchange(&lan_state, NET_LAN_NONE);
-            if (others) fprintf(stderr, "[net] lan: %d room%s on this network, of another game version or room only; still looking\n", others,
-                                others == 1 ? "" : "s");
-            else fprintf(stderr, "[net] lan: no room on this network yet; still looking\n");
+            if (others) LOG_I(net, "lan: %d room%s on this network, of another game version or room only; still looking", others,
+                              others == 1 ? "" : "s");
+            else LOG_I(net, "lan: no room on this network yet; still looking");
         }
         int is = said ? lan_other_version() : 2;
         if (is != was) {   /* (a host may start, or be updated, later) */
@@ -2905,7 +2906,7 @@ static void lan_wait(void) {
             reject_say(0, is > 0 ? "update OpenSmash to play online: the room on this network is newer"
                         : is < 0 ? "the room on this network is older: its host must update OpenSmash"
                                  : "no room on this network yet (still looking)", "");
-            if (is) fprintf(stderr, "[net] lan: %s\n", reject_text);
+            if (is) LOG_I(net, "lan: %s", reject_text);
         }
         Sleep(100);
     }
@@ -2956,8 +2957,8 @@ static void rescue(void) {
     rejoining = 1;
     local_port = 0;     /* (the next PING says the new one) */
     client_sock = s;    /* (the old one stays open: another thread may be sending with it) */
-    fprintf(stderr, "[net] the lobby does not hear this game since the direct try: a new connection to it, and no more direct paths "
-                    "(not sent by the system: %ld to the lobby, %ld to players)\n", (long)unsent_lobby, (long)unsent_players);
+    LOG_I(net, "the lobby does not hear this game since the direct try: a new connection to it, and no more direct paths "
+               "(not sent by the system: %ld to the lobby, %ld to players)", (long)unsent_lobby, (long)unsent_players);
 }
 
 #define LOBBY_SILENT_MS 10000
@@ -2978,16 +2979,16 @@ static DWORD WINAPI client_thread(LPVOID unused) {
     u64 last_join = 0, last_ping = 0, last_tick = 0, last_probe = 0, last_stats = now_ms();
     u64 first_join = 0;   /* (once a start: a lobby that never answered a JOIN is said in the log, 2124-0300) */
     int heard = 0, said_silent = 0;
-    if (official) fprintf(stderr, direct_ok ? "[net] rooms and Battle Arenas: straight to the other players where it goes, else through the relay\n"
-                                            : "[net] rooms and Battle Arenas: through the relay alone (the setting)\n");
-    else if (!direct_ok) fprintf(stderr, "[net] direct connections off (SSBU_NET_DIRECT=0): all through the relay\n");
+    if (official) LOG_I(net, direct_ok ? "rooms and Battle Arenas: straight to the other players where it goes, else through the relay"
+                                       : "rooms and Battle Arenas: through the relay alone (the setting)");
+    else if (!direct_ok) LOG_I(net, "direct connections off (SSBU_NET_DIRECT=0): all through the relay");
     for (;;) {
         u64 t = now_ms();
         if (!joined && t - last_join >= 500) { send_join(); last_join = t; if (!first_join) first_join = t; }
         if (!heard && !said_silent && first_join && t - first_join >= LOBBY_SILENT_MS) {
             said_silent = 1;
-            fprintf(stderr, "[net] the lobby %s has not answered in %d s (settings.ini's server: \"auto\" is the official lobby; a firewall can block UDP)\n",
-                    relay_text, LOBBY_SILENT_MS / 1000);
+            LOG_I(net, "the lobby %s has not answered in %d s (settings.ini's server: \"auto\" is the official lobby; a firewall can block UDP)",
+                  relay_text, LOBBY_SILENT_MS / 1000);
         }
         if (joined && (t - last_ping >= 1000 || InterlockedExchange(&mp_soon, 0))) {
             u8 p[PING_EXT_SIZE + 8 + MAX_PING_TAIL];
@@ -3032,7 +3033,7 @@ static DWORD WINAPI client_thread(LPVOID unused) {
                 char line[256];
                 last_stats = t;
                 stats_line(line, sizeof line);
-                if (stat_introduced) fprintf(stderr, "[net] %s\n", line);
+                if (stat_introduced) LOG_I(net, "%s", line);
             }
         }
         if (joined && muted(t)) { rescue(); last_join = 0; }
@@ -3046,7 +3047,7 @@ static DWORD WINAPI client_thread(LPVOID unused) {
             InterlockedExchange(&lobby_flags, 0);
             InterlockedExchange(&proto, proto_wanted);   /* (asked in its version again: it may be another lobby now) */
             fell_back = 0;
-            fprintf(stderr, "[net] lost the relay %s; reconnecting\n", relay_text);
+            LOG_I(net, "lost the relay %s; reconnecting", relay_text);
             if (lan_mode) { lan_wait(); last_join = 0; }   /* (the next host heard on this network: the lost one is heard no more) */
         }
         if (joined && t - last_tick >= 50) { peers_tick(t); last_tick = t; }
@@ -3079,12 +3080,12 @@ static DWORD WINAPI client_thread(LPVOID unused) {
             read_members(buf + 25, n - 25);
             last_pong = now_ms();
             unanswered = 0;
-            if (rejoining) { rejoining = 0; fprintf(stderr, "[net] the lobby hears this game again: same place, same room\n"); }
+            if (rejoining) { rejoining = 0; LOG_I(net, "the lobby hears this game again: same place, same room"); }
             last_ping = 0;   /* (a ping at once: a lobby answers nothing else until it has seen the cookie) */
             reject_say(0, "", "");
-            if (!joined && lobby) fprintf(stderr, "[net] joined the lobby on %s as 10.13.%u.%u (lobby code %s)%s\n", relay_text, my_ip >> 8 & 255, my_ip & 255, room,
-                                          proto == NET_PROTOCOL_V3 ? ", protocol 3" : "");
-            else if (!joined) fprintf(stderr, "[net] joined room %s on %s as 10.13.%u.%u (%ld players)\n", room, relay_text, my_ip >> 8 & 255, my_ip & 255, (long)members);
+            if (!joined && lobby) LOG_I(net, "joined the lobby on %s as 10.13.%u.%u (lobby code %s)%s", relay_text, my_ip >> 8 & 255, my_ip & 255, room,
+                                        proto == NET_PROTOCOL_V3 ? ", protocol 3" : "");
+            else if (!joined) LOG_I(net, "joined room %s on %s as 10.13.%u.%u (%ld players)", room, relay_text, my_ip >> 8 & 255, my_ip & 255, (long)members);
             InterlockedExchange(&joined, 1);
             break;
         case T_REJECT:
@@ -3094,7 +3095,7 @@ static DWORD WINAPI client_thread(LPVOID unused) {
                     InterlockedExchange(&proto, NET_PROTOCOL);
                     fell_back = 1;
                     last_join = 0;   /* (at once) */
-                    fprintf(stderr, "[net] %s speaks netplay version 2: joining it in version 2 (no room browser or matchmaking there)\n", relay_text);
+                    LOG_I(net, "%s speaks netplay version 2: joining it in version 2 (no room browser or matchmaking there)", relay_text);
                     break;
                 }
                 char words[65], differs[sizeof reject_detail] = "";
@@ -3108,8 +3109,8 @@ static DWORD WINAPI client_thread(LPVOID unused) {
                     static u32 again;
                     if (!strcmp(said, reject_text) && now_ms() - said_at < 600000) again++;
                     else {
-                        fprintf(stderr, "[net] the relay refused: %s%s%s\n", reject_text, reject_detail[0] ? "\n[net]   " : "", reject_detail);
-                        if (again && !strcmp(said, reject_text)) fprintf(stderr, "[net]   (and %u times more since it was last said)\n", again);
+                        LOG_I(net, "the relay refused: %s%s%s", reject_text, reject_detail[0] ? "\n[net]   " : "", reject_detail);
+                        if (again && !strcmp(said, reject_text)) LOG_I(net, "  (and %u times more since it was last said)", again);
                         memcpy(said, reject_text, sizeof said);
                         said_at = now_ms();
                         again = 0;
@@ -3144,7 +3145,7 @@ static DWORD WINAPI client_thread(LPVOID unused) {
                     if (wish && wish != wish_was) {
                         wish_was = wish;
                         InterlockedExchange64(&mp_wish, (LONG64)last_pong + MAX_PING_WISH_MS);
-                        fprintf(stderr, "[net] search: the lobby asks this game to search again (wish %d: another player waits alone too)\n", wish);
+                        LOG_I(net, "search: the lobby asks this game to search again (wish %d: another player waits alone too)", wish);
                     }
                 }
                 if (n >= 29 && buf[21] == 'N' && buf[22] == 'A') {   /* (where the lobby sees this game; its PROBE port) */
@@ -3157,8 +3158,8 @@ static DWORD WINAPI client_thread(LPVOID unused) {
                         static const char *const said[] = {"", "keeps this game's port", "maps this game to one outside port for every destination",
                                                            "changes ports for each destination, in turn (sequential symmetric NAT: the other player guesses the next)",
                                                            "changes ports for each destination (symmetric NAT: direct paths need UPnP or NAT-PMP on in the router)"};
-                        fprintf(stderr, "[net] your router %s (UDP port %u here, %ld outside%s)\n", said[now_kind], local_port, (long)seen_port,
-                                seen_probe && seen_probe != seen_port ? ", another for a second destination" : "");
+                        LOG_I(net, "your router %s (UDP port %u here, %ld outside%s)", said[now_kind], local_port, (long)seen_port,
+                              seen_probe && seen_probe != seen_port ? ", another for a second destination" : "");
                     }
                 }
             }
@@ -3195,7 +3196,7 @@ static void leave(void) {
     if (stat_introduced) {
         char line[256];
         stats_line(line, sizeof line);
-        fprintf(stderr, "[net] %s\n", line);
+        LOG_I(net, "%s", line);
     }
     if (!joined) return;
     u8 p[12];
@@ -3242,13 +3243,13 @@ static void start(void) {
             if (ntohl(a.sin_addr.s_addr) >> 24 == 127) lan_test = 1;   /* (a relay on loopback: announced to this PC's loopback only) */
             if (relay_sock == INVALID_SOCKET || bind(relay_sock, (struct sockaddr *)&a, sizeof a)) {
                 snprintf(no_port, sizeof no_port, "cannot use port %u for the relay (in use?)", port);
-                fprintf(stderr, "[net] %s\n", no_port);
+                LOG_I(net, "%s", no_port);
             } else {
                 setsockopt(relay_sock, SOL_SOCKET, SO_RCVTIMEO, (const char *)&timeout, sizeof timeout);
                 no_connreset(relay_sock);
                 big_sends(relay_sock);
                 CloseHandle(CreateThread(NULL, 0, relay_thread, NULL, 0, NULL));
-                fprintf(stderr, "[net] hosting the relay on UDP port %u, room %s\n", port, room);
+                LOG_I(net, "hosting the relay on UDP port %u, room %s", port, room);
                 lan_announce_start();   /* (before UPnP's share file, which says whether the room is announced) */
                 const char *upnp = setting(SSBU_NET_UPNP);   /* 0: leave the router alone */
                 if (upnp && !strcmp(upnp, "0")) { lan_address(); upnp_state = 3; }

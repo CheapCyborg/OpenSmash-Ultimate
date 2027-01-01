@@ -16,6 +16,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "gfx/common/gpu_backend.h"
 
@@ -82,7 +83,7 @@ static u64 guest(u64 va) {
     u64 g = gpu_va_to_guest(va);
     if (!g) {
         static int warned;
-        if (warned++ < 8) fprintf(stderr, "[gpu] access to unmapped GPU address %#llx\n", va);
+        if (warned++ < 8) LOG_I(gpu, "access to unmapped GPU address %#llx", va);
     }
     return g;
 }
@@ -152,8 +153,8 @@ static void i2m_load(Engine *e, u32 base, u32 arg) {   /* the I2M register block
     u32 line = e->regs[base + 0];
     u64 w = gpu_watch();
     if (w && e->i2m_pos == 0 && w >= dst && w < dst + (u64)line * (e->regs[base + 1] ? e->regs[base + 1] : 1))
-        fprintf(stderr, "[gpu] I2M to %#llx: %u bytes x %u lines, launch %#x (class %#x)\n", dst, line, e->regs[base + 1],
-                e->regs[base + 0xC], e->cls);
+        LOG_I(gpu, "I2M to %#llx: %u bytes x %u lines, launch %#x (class %#x)", dst, line, e->regs[base + 1],
+              e->regs[base + 0xC], e->cls);
     if (e->i2m_pos < line * (e->regs[base + 1] ? e->regs[base + 1] : 1)) {
         u32 pitch = e->regs[base + 4] ? e->regs[base + 4] : line;
         u32 y = e->i2m_pos / (line ? line : 1), x = e->i2m_pos % (line ? line : 1);
@@ -236,8 +237,8 @@ static void surface_to_guest(const DmaSurface *src) {
      * surface's own size is a copy of that picture) */
     if (!src->pitch_linear && ((src->width != w * 4 && src->width != w) || (src->height && src->height != h))) {
         static int skipped;
-        if (skipped++ < 8) fprintf(stderr, "[gpu] copy engine: %ux%u picture at %#llx not read back: the copy's source is %ux%u (%s)\n", w, h, g,
-                                   src->width, src->height, src->pitch_linear ? "pitch linear" : "block linear");
+        if (skipped++ < 8) LOG_I(gpu, "copy engine: %ux%u picture at %#llx not read back: the copy's source is %ux%u (%s)", w, h, g,
+                                 src->width, src->height, src->pitch_linear ? "pitch linear" : "block linear");
         free(px);
         return;
     }
@@ -255,8 +256,8 @@ static void surface_to_guest(const DmaSurface *src) {
 #endif
     total_ns += rt_clock_ns() - t0;
     if (++count <= 64 || !(count & 63))
-        fprintf(stderr, "[gpu] copy engine: read the GPU's %ux%u picture at %#llx back first (copy source %ux%u): %llu read-backs, %.1f ms in all\n",
-                w, h, g, src->width, src->height, (unsigned long long)count, total_ns / 1e6);
+        LOG_I(gpu, "copy engine: read the GPU's %ux%u picture at %#llx back first (copy source %ux%u): %llu read-backs, %.1f ms in all",
+              w, h, g, src->width, src->height, (unsigned long long)count, total_ns / 1e6);
 }
 
 static void dma_launch(Engine *e, u32 arg) {
@@ -265,10 +266,10 @@ static void dma_launch(Engine *e, u32 arg) {
     int remap = (arg >> 10) & 1;
     u64 w = gpu_watch();
     if (w && w >= dst_va && w < dst_va + (u64)lines * (e->regs[0x105] ? e->regs[0x105] : line) + line)
-        fprintf(stderr, "[gpu] copy to %#llx from %#llx: %u x %u, launch %#x\n", dst_va, src_va, line, lines, arg);
+        LOG_I(gpu, "copy to %#llx from %#llx: %u x %u, launch %#x", dst_va, src_va, line, lines, arg);
     if (gfx_draw_logging())
-        fprintf(stderr, "[draw] copy engine: %#llx -> %#llx, %u x %u, launch %#x, pitch %u -> %u\n", src_va, dst_va, line, lines, arg,
-                e->regs[0x104], e->regs[0x105]);
+        LOG_I(draw, "copy engine: %#llx -> %#llx, %u x %u, launch %#x, pitch %u -> %u", src_va, dst_va, line, lines, arg,
+              e->regs[0x104], e->regs[0x105]);
     if (arg & 3) {
         DmaSurface src, dst;
         dma_surface(e, &src, src_va, (arg >> 7) & 1, e->regs[0x104], 0x1CA);
@@ -446,7 +447,7 @@ static void engine_method(Channel *ch, Engine *e, u32 method, u32 arg) {
                 if (stencil_left > 0 &&
                     ((method >= 0x4E0 && method <= 0x4E7) || (method >= 0x3D5 && method <= 0x3D7) || (method >= 0x565 && method <= 0x569))) {
                     stencil_left--;
-                    fprintf(stderr, "[gpu] stencil register %#x = %#x\n", method, arg);
+                    LOG_I(gpu, "stencil register %#x = %#x", method, arg);
                 }
             }
         }
@@ -474,7 +475,7 @@ static void engine_method(Channel *ch, Engine *e, u32 method, u32 arg) {
         case 0x8EC: case 0x8ED: case 0x8EE: case 0x8EF: case 0x8F0: case 0x8F1: case 0x8F2: case 0x8F3: {
             u64 cb = (u64)e->regs[0x8E1] << 32 | e->regs[0x8E2];   /* constant buffer data */
             if (gpu_watch() && (gpu_watch() & ~3ull) == cb + e->regs[0x8E3])
-                fprintf(stderr, "[gpu] CB_LOAD to %#llx + %#x: %#x\n", cb, e->regs[0x8E3], arg);
+                LOG_I(gpu, "CB_LOAD to %#llx + %#x: %#x", cb, e->regs[0x8E3], arg);
             write32(cb + e->regs[0x8E3], arg);
             gfx_stream_wrote(cb + e->regs[0x8E3], 4);
             e->regs[0x8E3] += 4;

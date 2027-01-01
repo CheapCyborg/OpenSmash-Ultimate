@@ -91,7 +91,7 @@ class OpenedAhead(unittest.TestCase):
     def build(cls, name, text):
         source, exe = Path(cls.folder.name, name + '.c'), Path(cls.folder.name, name + '.exe')
         source.write_text(text, encoding='utf-8')
-        r = subprocess.run([cc.CLANG, '/nologo', '/O2', *cc.LINK_FLAGS, '/I' + str(ROOT / 'engine'), str(source), '/Fe' + str(exe), '/Fo' + str(exe) + '.obj',
+        r = subprocess.run([cc.CLANG, '/nologo', '-DLOG_ALONE', '/O2', *cc.LINK_FLAGS, '/I' + str(ROOT / 'engine'), str(source), '/Fe' + str(exe), '/Fo' + str(exe) + '.obj',
                             '/link', *cc.LINK_OPTIONS, 'ole32.lib'], capture_output=True, text=True)
         if r.returncode:
             raise AssertionError(r.stdout + r.stderr)

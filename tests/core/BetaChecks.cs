@@ -345,6 +345,9 @@ static class BetaChecks
                 var outLines = clean.Split('\n');
                 check(Left(clean).Count == 0 && outLines.Length == lines.Length, "beta data: play.log with the player \"" + n + "\": nothing left " + string.Join(", ", Left(clean)));
                 foreach (var (a, b) in lines.Zip(outLines)) if (Left(b).Count > 0) check(false, "left in: " + b);
+                // (a crash's and the rollback's report: the log's lines with their time before the tag)
+                string timed = BetaClean.Log(string.Join("\n", lines.Select(l => "00:12:03.456 " + l)), root, new[] { Me });
+                check(Left(timed).Count == 0, "beta data: a report's timed lines with the player \"" + n + "\": nothing left " + string.Join(", ", Left(timed)));
                 if (n == Other)
                 {
                     foreach (string keep in new[] { "[net] <name>: direct, via its outside address <address> (23 ms)", "[net] peer <name>: direct 23 ms; in 100 direct + 2 relayed, out 90 direct + 1 relayed, 0 dropped", "[net] ping badge: 1 player (<name>: 62 ms, relayed, quality 2)",

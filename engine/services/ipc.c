@@ -17,6 +17,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "include/engine/log.h"
 #include "services/ipc.h"
 
 #define SFCI 0x49434653u
@@ -128,7 +129,7 @@ void ipc_unknown(Ipc *ipc, IpcObject *self) {
     static u32 count;
     for (u32 i = 0; i < count; i++) if (seen[i].name == self->name && seen[i].cmd == ipc->command) return;
     if (count < 256) { seen[count].name = self->name; seen[count++].cmd = ipc->command; }
-    fprintf(stderr, "[ipc] %s: command %u not implemented - succeeding with no output\n", self->name, ipc->command);
+    LOG_I(ipc, "%s: command %u not implemented - succeeding with no output", self->name, ipc->command);
 }
 
 /* ---- the service manager --------------------------------------------------------- */
@@ -145,7 +146,7 @@ static void sm(IpcObject *self, Ipc *ipc) {
         if (!s) s = service_mm(name);
         if (!s) s = service_opus(name);
         if (!s) {
-            fprintf(stderr, "[ipc] sm: service \"%s\" is not provided here\n", name);
+            LOG_I(ipc, "sm: service \"%s\" is not provided here", name);
             ipc->result = RESULT(21, 7);   /* not registered */
             return;
         }
@@ -241,7 +242,7 @@ u32 ipc_request(Cpu *c, void *session, u64 message, u64 size) {
         }
     }
     if (raw) {
-        if (*(u32 *)raw != SFCI) fprintf(stderr, "[ipc] %s: request without the command magic\n", target ? target->name : "?");
+        if (*(u32 *)raw != SFCI) LOG_I(ipc, "%s: request without the command magic", target ? target->name : "?");
         ipc->command = *(u32 *)(raw + 8);
         token = *(u32 *)(raw + 12);
         ipc->in = raw + 16;
@@ -258,7 +259,7 @@ u32 ipc_request(Cpu *c, void *session, u64 message, u64 size) {
                 ipc->move_out[ipc->nmove_out++] = 0;   /* patched below with a new session */
                 break;
             case 3: IPC_PUSH(ipc, (u16)0x8000); break;   /* QueryPointerBufferSize */
-            default: fprintf(stderr, "[ipc] control command %u not implemented\n", ipc->command);
+            default: LOG_I(ipc, "control command %u not implemented", ipc->command);
             }
         } else if (!target) {
             ipc->result = RESULT(10, 236);   /* no such object */
@@ -266,7 +267,7 @@ u32 ipc_request(Cpu *c, void *session, u64 message, u64 size) {
             target->handle(target, ipc);
         }
         ReleaseSRWLockExclusive(&lock);
-        if (rt_trace) fprintf(stderr, "[ipc] %s #%u -> %#x\n", control ? "control" : target ? target->name : "?", ipc->command, ipc->result);
+        if (rt_trace) LOG_I(ipc, "%s #%u -> %#x", control ? "control" : target ? target->name : "?", ipc->command, ipc->result);
     }
 
     /* ---- the response ---- */

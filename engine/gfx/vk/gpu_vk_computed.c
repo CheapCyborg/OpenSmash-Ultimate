@@ -1,4 +1,5 @@
 /* The second list of pipelines (gpu_vk_computed.h). */
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "gfx/vk/gpu_vk_computed.h"
 #include <stdio.h>
@@ -41,7 +42,7 @@ VkComputed vk_computed_open(const char *cache, const void *head, size_t head_siz
     if (bytes && (c.records = malloc(bytes)) != NULL && fread(c.records, 1, bytes, f) == bytes) c.n = (u32)(bytes / record);
     fclose(f);
     if (!c.n) { free(c.records); c.records = NULL; }
-    else fprintf(stderr, "[vulkan] computed list: %u pipelines nobody was seen to draw\n", c.n);
+    else LOG_I(vulkan, "computed list: %u pipelines nobody was seen to draw", c.n);
     return c;
 }
 

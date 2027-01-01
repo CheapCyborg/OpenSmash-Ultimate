@@ -50,6 +50,7 @@
 
 #include <windows.h>
 
+#include "include/engine/log.h"
 #include "include/engine/recomp.h"   /* RT_MEMBASE */
 
 #define HPAGE 0x4000ull                 /* a host page */
@@ -104,20 +105,20 @@ static int inside_window(u64 lo, u64 hi) { return window_ready && lo >= WINDOW_B
 int rt_guest_window(void) {
     if (window_ready) return 1;
     if (vm_page_size != HPAGE) {
-        fprintf(stderr, "[mem] this Mac's pages are %lu bytes, not 16 KiB: this build is for Apple silicon\n", (unsigned long)vm_page_size);
+        LOG_I(mem, "this Mac's pages are %lu bytes, not 16 KiB: this build is for Apple silicon", (unsigned long)vm_page_size);
         return 0;
     }
     kern_return_t kr = reserve_fixed(WINDOW_BASE, WINDOW_SIZE, VM_PROT_READ | VM_PROT_WRITE);
     if (kr != KERN_SUCCESS) {
-        fprintf(stderr, "[mem] cannot reserve the guest's address space [%#llx, %#llx) (512 GiB): %s (%d) - the system has put something there\n",
-                WINDOW_BASE, WINDOW_BASE + WINDOW_SIZE, mach_error_string(kr), kr);
+        LOG_W(mem, "cannot reserve the guest's address space [%#llx, %#llx) (512 GiB): %s (%d) - the system has put something there",
+              WINDOW_BASE, WINDOW_BASE + WINDOW_SIZE, mach_error_string(kr), kr);
         return 0;
     }
     /* (the moats are a safety net, not a need: without one the game still runs) */
     if ((kr = reserve_fixed(WINDOW_BASE - MOAT_BELOW, MOAT_BELOW, VM_PROT_NONE)) != KERN_SUCCESS)
-        fprintf(stderr, "[mem] warning: no guard below the guest's address space (%s)\n", mach_error_string(kr));
+        LOG_I(mem, "warning: no guard below the guest's address space (%s)", mach_error_string(kr));
     if ((kr = reserve_fixed(WINDOW_BASE + WINDOW_SIZE, MOAT_ABOVE, VM_PROT_NONE)) != KERN_SUCCESS)
-        fprintf(stderr, "[mem] warning: no guard above the guest's address space (%s)\n", mach_error_string(kr));
+        LOG_I(mem, "warning: no guard above the guest's address space (%s)", mach_error_string(kr));
     window_ready = 1;
     return 1;
 }
@@ -343,7 +344,7 @@ static WatchArea *watch_register(u64 base, u64 size, u8 *committed) {
         if (w == &areas[nareas]) __atomic_store_n(&nareas, nareas + 1, __ATOMIC_RELEASE);
     }
     ww_unlock();
-    if (!w) fprintf(stderr, "[mem] too many write-watched areas\n");
+    if (!w) LOG_I(mem, "too many write-watched areas");
     return w;
 }
 
@@ -453,7 +454,7 @@ LPVOID VirtualAlloc(LPVOID address, SIZE_T size, DWORD type, DWORD protect) {
     pthread_mutex_lock(&mem_lock);
     if (nreservations == RESERVATIONS) {
         pthread_mutex_unlock(&mem_lock);
-        fprintf(stderr, "[mem] too many reservations\n");
+        LOG_I(mem, "too many reservations");
         SetLastError(ERROR_NOT_ENOUGH_MEMORY);
         return NULL;
     }

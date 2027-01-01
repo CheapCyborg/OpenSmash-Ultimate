@@ -19,6 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/host.h"
 #include "gfx/common/gpu.h"
@@ -107,18 +108,18 @@ static void record(Engine *e) {
     if (log_n < 0) log_n = setting(SSBU_LOG_HOST1X) ? atoi(setting(SSBU_LOG_HOST1X)) : 0;
     if (dir == (const char *)1) dir = setting(SSBU_DUMP_HOST1X);
     u32 n = e->executes++;
-    if (n == 0) fprintf(stderr, "[host1x] first %s job\n", e->name);
+    if (n == 0) LOG_I(host1x, "first %s job", e->name);
     if ((int)n < log_n) {
-        fprintf(stderr, "[host1x] %s execute %u:", e->name, n);
+        LOG_PART(host1x, "%s execute %u:", e->name, n);
         for (u32 m = 0; m < METHODS; m++)
-            if (e->regs[m] && m != 0xC0) fprintf(stderr, " %03x=%08x", m, e->regs[m]);
-        fprintf(stderr, "\n");
+            if (e->regs[m] && m != 0xC0) LOG_MORE(" %03x=%08x", m, e->regs[m]);
+        LOG_MORE("\n");
         for (u32 m = 0; m < METHODS; m++) {
             if (!e->regs[m] || !dump_size(e, m)) continue;
             u64 left, g = to_guest((u64)e->regs[m] << 8, &left);
-            fprintf(stderr, "[host1x]   %03x -> %#llx (%llu bytes to its end):", m, g, left);
-            for (u32 i = 0; g && i < 64 && i < left; i += 4) fprintf(stderr, " %08x", ld32(g + i));
-            fprintf(stderr, "\n");
+            LOG_PART(host1x, "  %03x -> %#llx (%llu bytes to its end):", m, g, left);
+            for (u32 i = 0; g && i < 64 && i < left; i += 4) LOG_MORE(" %08x", ld32(g + i));
+            LOG_MORE("\n");
         }
     }
     static u32 dumped;
@@ -256,7 +257,7 @@ static void vp9_decode(Vp9Job *j, int show) {
     if (vpx_state == 0) {
         vpx_codec_dec_cfg_t cfg = {4, 0, 0};
         vpx_state = vpx_codec_dec_init(&vpx, vpx_codec_vp9_dx(), &cfg, 0) == VPX_CODEC_OK ? 1 : -1;
-        if (vpx_state < 0) fprintf(stderr, "[nvdec] libvpx would not start\n");
+        if (vpx_state < 0) LOG_I(nvdec, "libvpx would not start");
     }
     if (vpx_state < 0) return;
     Vp9Frame f = j->f;
@@ -290,8 +291,8 @@ static void vp9_decode(Vp9Job *j, int show) {
     if (vpx_codec_decode(&vpx, frame, usize + csize + j->ntiles, NULL, 0) != VPX_CODEC_OK) {
         static int complaints;
         if (complaints++ < 10)
-            fprintf(stderr, "[nvdec] VP9 frame (%s%s, %ux%u, %u bytes) not decoded: %s (%s)\n", f.key ? "key" : "inter", show ? "" : ", hidden",
-                    f.width, f.height, j->ntiles, vpx_codec_error(&vpx), vpx_codec_error_detail(&vpx) ? vpx_codec_error_detail(&vpx) : "");
+            LOG_I(nvdec, "VP9 frame (%s%s, %ux%u, %u bytes) not decoded: %s (%s)", f.key ? "key" : "inter", show ? "" : ", hidden",
+                  f.width, f.height, j->ntiles, vpx_codec_error(&vpx), vpx_codec_error_detail(&vpx) ? vpx_codec_error_detail(&vpx) : "");
         return;
     }
     vpx_codec_iter_t it = NULL;
@@ -359,7 +360,7 @@ static void h264_execute(Engine *e) {
         if (!head) {
             static int complaints;
             if (complaints++ < 10)
-                fprintf(stderr, "[nvdec] H.264: a stream with %s, which is not written here: it stays black\n", why ? why : "a setup too large");
+                LOG_I(nvdec, "H.264: a stream with %s, which is not written here: it stays black", why ? why : "a setup too large");
         }
     }
     if (skipping) return;
@@ -374,7 +375,7 @@ static void h264_execute(Engine *e) {
     if (r < 0) off = 1;
     else if (!r) {
         static int complaints;
-        if (complaints++ < 10) fprintf(stderr, "[nvdec] H.264 frame (%u bytes) not decoded\n", size);
+        if (complaints++ < 10) LOG_I(nvdec, "H.264 frame (%u bytes) not decoded", size);
     }
 }
 
@@ -385,7 +386,7 @@ static void nvdec_execute(Engine *e) {
     }
     if (e->regs[0x80] != 9) {
         static int said;
-        if (!said++) fprintf(stderr, "[nvdec] codec %u is not decoded (only VP9 and H.264)\n", e->regs[0x80]);
+        if (!said++) LOG_I(nvdec, "codec %u is not decoded (only VP9 and H.264)", e->regs[0x80]);
         return;
     }
     u64 left, entropy_left;
@@ -441,7 +442,7 @@ static void nvdec_execute(Engine *e) {
         vp9_default_probs(&def);
         int same = !memcmp(def.inter_mode, j->probs.inter_mode, sizeof def.inter_mode) && !memcmp(def.partition, j->probs.partition, sizeof def.partition) &&
                    !memcmp(def.mv_joint, j->probs.mv_joint, sizeof def - offsetof(Vp9Probs, mv_joint));
-        fprintf(stderr, "[nvdec] VP9 %ux%u; probability layout %s\n", f->width, f->height, same ? "as expected" : "NOT as expected");
+        LOG_I(nvdec, "VP9 %ux%u; probability layout %s", f->width, f->height, same ? "as expected" : "NOT as expected");
     }
     for (u32 i = 0; i < 3; i++) j->refs[i] = (u64)e->regs[0x10C + i] << 8;
     j->current = (u64)e->regs[0x10F] << 8;
@@ -466,8 +467,8 @@ static void vic_execute(Engine *e) {
     for (u32 i = 0; i < 64; i++)
         if (h264_jobs[i].luma == in) {   /* an H.264 picture the decoder still holds back: this shows what the surface had */
             static u32 early;
-            if (++early <= 10) fprintf(stderr, "[vic] H.264: the picture of job %llu asked for before the decoder gave it (%u so far)\n",
-                                       (unsigned long long)h264_jobs[i].tag, early);
+            if (++early <= 10) LOG_I(vic, "H.264: the picture of job %llu asked for before the decoder gave it (%u so far)",
+                                     (unsigned long long)h264_jobs[i].tag, early);
             break;
         }
     Picture *p = picture(in);
@@ -477,7 +478,7 @@ static void vic_execute(Engine *e) {
     u32 format = cfg & 0x7F, kind = (cfg >> 11) & 0xF, w = (u32)((cfg >> 32) & 0x3FFF) + 1, h = (u32)((cfg >> 46) & 0x3FFF) + 1;
     if (kind) {
         static int said;
-        if (!said++) fprintf(stderr, "[vic] block-linear output (kind %u) is not written\n", kind);
+        if (!said++) LOG_I(vic, "block-linear output (kind %u) is not written", kind);
         return;
     }
     if (w > p->w) w = p->w;
@@ -511,7 +512,7 @@ static void vic_execute(Engine *e) {
         rt_wrote(yg, (u64)pitch * h);
     } else {
         static int said;
-        if (!said++) fprintf(stderr, "[vic] output format %#x is not written\n", format);
+        if (!said++) LOG_I(vic, "output format %#x is not written", format);
     }
 #else
     (void)e;
@@ -526,10 +527,10 @@ static struct { u64 first, last, longest, decode_ns, decode_max, last_vic; u32 j
 static void pace_say(void) {
     if (!pace.jobs) return;
     double secs = (double)(pace.last - pace.first) / 1e9;
-    fprintf(stderr, "[movie] pace: %u decode jobs in %.2f s (%.1f a second), %u VIC jobs; the longest gap %.1f ms, %u gaps over 50 ms; "
-                    "decoding %.2f ms a job on average, %.2f ms at most\n",
-            pace.jobs, secs, secs > 0 ? pace.jobs / secs : 0.0, pace.vics, pace.longest / 1e6, pace.gaps_over_50,
-            pace.decode_ns / 1e6 / pace.jobs, pace.decode_max / 1e6);
+    LOG_I(movie, "pace: %u decode jobs in %.2f s (%.1f a second), %u VIC jobs; the longest gap %.1f ms, %u gaps over 50 ms; "
+                 "decoding %.2f ms a job on average, %.2f ms at most",
+          pace.jobs, secs, secs > 0 ? pace.jobs / secs : 0.0, pace.vics, pace.longest / 1e6, pace.gaps_over_50,
+          pace.decode_ns / 1e6 / pace.jobs, pace.decode_max / 1e6);
     memset(&pace, 0, sizeof pace);
 }
 static int pace_on(void) {

@@ -5,13 +5,14 @@ until somebody has decided which one it is; and the files that know other player
 import os
 import re
 import unittest
+from log_h import TAGGED, TAGS  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RUNTIME = os.path.join(ROOT, "engine")
 # the files that handle other players' names, room codes or addresses: (file, open tags allowed there)
 CLOSED_FILES = {"net_relay.c": (), "hle_net.c": (), "hle_online.c": (), "net_yuzu.c": (), "net_discord.c": (), "net_results.c": ()}
 NEX_FILES = ("net/nex/net_nex_core.c", "net/nex/net_nex_match.c")
-PRINT = re.compile(r'(?:fprintf\s*\(\s*stderr\s*,|(?<![a-z_])printf\s*\(|\bLOG\w*\s*\()\s*"(?:\\n)?\[([^\]"%\\]{1,24})\]')
+PRINT = re.compile(r'(?:\bLOG_(?:BARE|MORE)\s*\(\s*(?:\w+\s*,)?|(?<![a-z_])f?printf\s*\((?:\s*stderr\s*,)?)\s*"(?:\\n)?\[([^\]"%\\]{1,24})\]')
 
 
 def lists():
@@ -30,8 +31,12 @@ def printed():
         for name in sorted(names):
             if name.endswith((".c", ".cpp", ".h", ".mm", ".m")):
                 with open(os.path.join(folder, name), encoding="utf-8", errors="replace") as f:
-                    for m in PRINT.finditer(f.read()):
-                        yield name, m.group(1)
+                    text = f.read()
+                if name != "log.h":   # (the words' own definition)
+                    for m in TAGGED.finditer(text):
+                        yield name, TAGS[m.group(1)]
+                for m in PRINT.finditer(text):   # (a tag written in the words themselves)
+                    yield name, m.group(1)
 
 
 class BetaLogLines(unittest.TestCase):
@@ -56,7 +61,7 @@ class BetaLogLines(unittest.TestCase):
             with open(os.path.join(RUNTIME, f), encoding="utf-8", errors="replace") as src:
                 text = src.read()
             self.assertIn("nex_log(", text, f)
-            self.assertNotRegex(text, r"fprintf\s*\(\s*stderr", f"{f} prints past nex_log")
+            self.assertNotRegex(text, r"fprintf\s*\(\s*stderr|\bLOG_\w+\(", f"{f} prints past nex_log")
             seen.add(f)
         self.assertEqual(sorted(seen), sorted((*CLOSED_FILES, *NEX_FILES)), "a file of the list prints nothing (renamed?)")
 

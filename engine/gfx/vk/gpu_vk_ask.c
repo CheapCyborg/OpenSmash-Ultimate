@@ -1,4 +1,5 @@
 /* The first draw with a pipeline this start has not loaded (gpu_vk_ask.h). The drawing thread's alone, but for the report. */
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "gfx/vk/gpu_vk_ask.h"
 #include <stdio.h>
@@ -19,8 +20,8 @@ void vk_ask_open(int can) {
     int wanted = !(e && *e == '0');
     on[VK_ASK_PIPELINE] = wanted && can;
     on[VK_ASK_PROGRAM] = wanted;
-    fprintf(stderr, "[vulkan] a pipeline that was prepared and not loaded: %s\n", !wanted ? "made by a maker thread (SSBU_VK_ASK=0)" : can ? "taken from the driver as it is drawn"
-            : "made by a maker thread, this driver cannot be asked for it");
+    LOG_I(vulkan, "a pipeline that was prepared and not loaded: %s", !wanted ? "made by a maker thread (SSBU_VK_ASK=0)" : can ? "taken from the driver as it is drawn"
+          : "made by a maker thread, this driver cannot be asked for it");
 }
 
 int vk_ask_may(int kind, u64 frame) {
@@ -39,15 +40,15 @@ void vk_ask_took(int kind, u64 ns, int there) {
     if (ns > longest[kind]) longest[kind] = ns;
     if (ns < SLOW_NS || ++slow[kind] < SLOW_MOST) return;
     on[kind] = 0;
-    fprintf(stderr, "[vulkan] %s: not asked for as they are drawn any more, %u took over %llu ms (the longest %.1f ms)\n", kinds[kind], slow[kind],
-            SLOW_NS / 1000000ull, longest[kind] / 1e6);
+    LOG_I(vulkan, "%s: not asked for as they are drawn any more, %u took over %llu ms (the longest %.1f ms)", kinds[kind], slow[kind],
+          SLOW_NS / 1000000ull, longest[kind] / 1e6);
 }
 
 void vk_ask_report(void) {
     if (!asked[VK_ASK_PIPELINE] && !asked[VK_ASK_PROGRAM]) return;
-    fprintf(stderr, "[status] vulkan, not loaded and asked for as they were drawn:");
+    LOG_PART(status, "vulkan, not loaded and asked for as they were drawn:");
     for (int k = 0; k < VK_ASK_KINDS; k++)
-        fprintf(stderr, " %llu %s, %llu of them prepared (%.3f ms on average, %.1f the longest)%s", (unsigned long long)asked[k], kinds[k], (unsigned long long)found[k],
-                asked[k] ? spent[k] / 1e6 / (double)asked[k] : 0.0, longest[k] / 1e6, k + 1 < VK_ASK_KINDS ? ";" : "");
-    fprintf(stderr, "; %llu put off for the frame's sake\n", (unsigned long long)put_off);
+        LOG_MORE(" %llu %s, %llu of them prepared (%.3f ms on average, %.1f the longest)%s", (unsigned long long)asked[k], kinds[k], (unsigned long long)found[k],
+                 asked[k] ? spent[k] / 1e6 / (double)asked[k] : 0.0, longest[k] / 1e6, k + 1 < VK_ASK_KINDS ? ";" : "");
+    LOG_MORE("; %llu put off for the frame's sake\n", (unsigned long long)put_off);
 }

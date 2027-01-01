@@ -8,6 +8,7 @@
  * the default renderer draws. */
 #include <stdio.h>
 
+#include "include/engine/log.h"
 #include "gfx/common/display.h"
 #include "gfx/common/gpu_renderer.h"
 #include "gfx/vk/gpu_vulkan.h"
@@ -29,10 +30,10 @@ void gfx_renderer_chosen(int renderer, const char *why) {
     tried = 1;
     snprintf(failed, sizeof failed, "%s", why ? why : "");
     if (renderer == RENDERER_VULKAN)
-        fprintf(stderr, "[gfx] renderer = %s: the Vulkan back end draws (docs/dev/how-it-works.md, \"A second back end: Vulkan\")\n",
-                display_renderer() == RENDERER_VULKAN ? "vulkan" :
+        LOG_I(gfx, "renderer = %s: the Vulkan back end draws (docs/dev/how-it-works.md, \"A second back end: Vulkan\")",
+              display_renderer() == RENDERER_VULKAN ? "vulkan" :
 #ifdef _WIN32
-                "auto (an AMD, NVIDIA or Intel card)");
+              "auto (an AMD, NVIDIA or Intel card)");
 #else
                 "auto");
 #endif
@@ -41,13 +42,13 @@ void gfx_renderer_chosen(int renderer, const char *why) {
 int gfx_renderer_start(void *window) {
 #ifndef __APPLE__
     if (display_renderer() == RENDERER_DEFAULT && tried) {   /* (auto: gpu_backend.c's choice tried Vulkan) */
-        fprintf(stderr, "[gfx] renderer = auto: %s. " DEFAULT_WORDS " draws\n", failed);
+        LOG_I(gfx, "renderer = auto: %s. " DEFAULT_WORDS " draws", failed);
         return drawing = RENDERER_DEFAULT;
     }
 #endif
     if (display_renderer() != RENDERER_VULKAN) return drawing = RENDERER_DEFAULT;
     if (tried) {   /* (the Vulkan back end could not start: Direct3D 11 is starting instead) */
-        fprintf(stderr, "[gfx] renderer = vulkan: the Vulkan back end cannot start here: %s. " DEFAULT_WORDS " draws\n", failed);
+        LOG_I(gfx, "renderer = vulkan: the Vulkan back end cannot start here: %s. " DEFAULT_WORDS " draws", failed);
         return drawing = RENDERER_DEFAULT;
     }
     char what[600];
@@ -55,9 +56,9 @@ int gfx_renderer_start(void *window) {
     int works = vk_probe(window, what, sizeof what);
     double ms = (double)(GetTickCount64() - t0);
     if (works)
-        fprintf(stderr, "[gfx] renderer = vulkan: Vulkan works here: %s (checked in %.0f ms). The Vulkan renderer cannot draw the game "
-                        "yet (docs/dev/how-it-works.md, \"A second back end: Vulkan\"): " DEFAULT_WORDS " draws\n", what, ms);
+        LOG_I(gfx, "renderer = vulkan: Vulkan works here: %s (checked in %.0f ms). The Vulkan renderer cannot draw the game "
+                   "yet (docs/dev/how-it-works.md, \"A second back end: Vulkan\"): " DEFAULT_WORDS " draws", what, ms);
     else
-        fprintf(stderr, "[gfx] renderer = vulkan: Vulkan cannot be used here: %s. " DEFAULT_WORDS " draws\n", what);
+        LOG_I(gfx, "renderer = vulkan: Vulkan cannot be used here: %s. " DEFAULT_WORDS " draws", what);
     return drawing = RENDERER_DEFAULT;
 }

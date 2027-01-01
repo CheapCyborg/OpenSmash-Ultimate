@@ -11,6 +11,7 @@
 #endif
 #include <stdio.h>
 
+#include "include/engine/log.h"
 #include "core/host.h"
 
 typedef struct Module { u64 object; u32 state; u32 pad; u64 image, buffer; } Module;   /* nn::ro::Module */
@@ -30,7 +31,7 @@ static void harvest(u64 image) {
     if (!f || fwrite(P(void, image), 1, size, f) != size) rt_fatal("cannot save %s", path);
     fclose(f);
     harvested++;
-    fprintf(stderr, "[ro] saved NRO %s (%u bytes) - not recompiled yet (%u so far)\n", id, size, harvested);
+    LOG_I(ro, "saved NRO %s (%u bytes) - not recompiled yet (%u so far)", id, size, harvested);
 }
 
 HLE(_ZN2nn2ro10InitializeEv) { c->x[0] = 0; }

@@ -7,6 +7,7 @@
  * larger text stays sharp; everything is quads, fetched by the vertex shader from a buffer of
  * the frame's own (one of three: no more frames are with the GPU at once). */
 #define _CRT_SECURE_NO_WARNINGS
+#include "include/engine/log.h"
 #include "gfx/metal/gpu_metal.h"
 #include <stdarg.h>
 #include <stdio.h>
@@ -70,7 +71,7 @@ static int make_atlas(id<MTLDevice> dev) {
 static int init(id<MTLDevice> dev) {
     NSError *err = nil;
     if (!(lib = [dev newLibraryWithSource:@(MSL) options:nil error:&err])) {
-        fprintf(stderr, "[overlay] %s\n", err.localizedDescription.UTF8String);
+        LOG_I(overlay, "%s", err.localizedDescription.UTF8String);
         return 0;
     }
     for (int i = 0; i < FRAMES; i++)
@@ -97,7 +98,7 @@ static id<MTLRenderPipelineState> pipeline(id<MTLDevice> dev, MTLPixelFormat for
     a.destinationAlphaBlendFactor = MTLBlendFactorOneMinusSourceAlpha;
     NSError *err = nil;
     id<MTLRenderPipelineState> pso = [dev newRenderPipelineStateWithDescriptor:d error:&err];
-    if (!pso) { fprintf(stderr, "[overlay] %s\n", err.localizedDescription.UTF8String); return nil; }
+    if (!pso) { LOG_I(overlay, "%s", err.localizedDescription.UTF8String); return nil; }
     for (int i = 0; i < 4; i++)
         if (!pipes[i].pso) { pipes[i].format = format; pipes[i].pso = pso; break; }
     return pso;

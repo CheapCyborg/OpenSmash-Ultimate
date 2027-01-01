@@ -19,6 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/play_state.h"
 #include "core/events.h"
@@ -33,7 +34,7 @@ void fs_mount_sd(void);                              /* (hle_fs.c) */
 #define R_NOT_FOUND RESULT(22, 1100)
 
 static int quiet;
-#define LOG(...) do { if (!quiet) { fprintf(stderr, "[skyline] " __VA_ARGS__); fputc('\n', stderr); } } while (0)
+#define LOG(...) do { if (!quiet) { LOG_I(skyline, "" __VA_ARGS__); } } while (0)
 
 static const char *guest_str(u64 a) { return a ? P(const char, a) : "(null)"; }
 
@@ -259,11 +260,11 @@ static void debug_at(Cpu *c, u64 at) {
     rt_describe(at, where, sizeof where);
     for (int i = 0; i < count; i++) {
         if (strcmp(where, points[i])) continue;
-        fprintf(stderr, "[debug] %s:", where);
-        for (int r = 0; r < 31; r++) fprintf(stderr, " x%d=%llx", r, (unsigned long long)c->x[r]);
-        fprintf(stderr, " sp=%llx [sp]:", (unsigned long long)c->sp);
-        for (int k = 0; k < 8; k++) fprintf(stderr, " %llx", (unsigned long long)*P(u64, c->sp + 8ull * k));
-        fputc('\n', stderr);
+        LOG_PART(debug, "%s:", where);
+        for (int r = 0; r < 31; r++) LOG_MORE(" x%d=%llx", r, (unsigned long long)c->x[r]);
+        LOG_MORE(" sp=%llx [sp]:", (unsigned long long)c->sp);
+        for (int k = 0; k < 8; k++) LOG_MORE(" %llx", (unsigned long long)*P(u64, c->sp + 8ull * k));
+        LOG_MORE("\n");
     }
 }
 
@@ -280,8 +281,8 @@ static void csk_add_traced(Cpu *c) {
     if (delay < 0) delay = env_int(SETTING_NAME(SSBU_CSK_ADD_DELAY), 0);
     if (delay) Sleep((DWORD)delay);
     csk_adding();
-    fprintf(stderr, "[skyline] t=%.3f thread %lu: a character added to the CSK Collection by %s\n", rt_now_ns() / 1e9,
-            (unsigned long)GetCurrentThreadId(), rt_describe(c->x[30] - 4, who, sizeof who));
+    LOG_I(skyline, "t=%.3f thread %lu: a character added to the CSK Collection by %s", rt_now_ns() / 1e9,
+          (unsigned long)GetCurrentThreadId(), rt_describe(c->x[30] - 4, who, sizeof who));
     csk_record_added(c);   /* (the real function keeps the entry; this notes which costume the match must use) */
     rt_call(c, csk_add_original);
 }
@@ -302,8 +303,8 @@ static void csk_trace_hook(u64 at, u64 callback) {   /* (rt_inline_hook: each CS
     for (int i = 0; i < seen_n; i++) if (seen[i] == at) return;
     if (seen_n < 64) seen[seen_n++] = at;
     char where[96], who[96];
-    fprintf(stderr, "[skyline] t=%.3f thread %lu: first run of the CSK Collection's hook at %s (%s)\n", rt_now_ns() / 1e9,
-            (unsigned long)GetCurrentThreadId(), rt_describe(at, where, sizeof where), rt_describe(callback, who, sizeof who));
+    LOG_I(skyline, "t=%.3f thread %lu: first run of the CSK Collection's hook at %s (%s)", rt_now_ns() / 1e9,
+          (unsigned long)GetCurrentThreadId(), rt_describe(at, where, sizeof where), rt_describe(callback, who, sizeof who));
 }
 
 /* ---- the game waits for ARCropolis' "mods mounted" callbacks ---------------------------- */
@@ -319,7 +320,7 @@ static volatile int mods_gate;          /* 1: mounted, the callbacks' round not 
 static volatile unsigned long csk_thread;   /* the thread adding characters (the callbacks') */
 static u64 mount_ns;
 void skyline_mods_mounted(void) {
-    fprintf(stderr, "[skyline] t=%.3f thread %lu: ARCropolis mounted mods:\n", rt_now_ns() / 1e9, (unsigned long)GetCurrentThreadId());
+    LOG_I(skyline, "t=%.3f thread %lu: ARCropolis mounted mods:", rt_now_ns() / 1e9, (unsigned long)GetCurrentThreadId());
     if (mods_gate) return;
     mount_ns = rt_now_ns();
     __atomic_store_n(&mods_gate, 1, __ATOMIC_RELEASE);
@@ -347,7 +348,7 @@ void skyline_note_sleep(unsigned long long ns) {   /* (kernel.c: SleepThread) - 
         u64 now = rt_now_ns();
         if (!mount_ns || (now > mount_ns ? now - mount_ns < 4000000000ull : 1)) {
             traced++;
-            fprintf(stderr, "[skyline] t=%.3f thread %lu: SleepThread %.3f ms (gate %d)\n", now / 1e9, (unsigned long)GetCurrentThreadId(), ns / 1e6, mods_gate);
+            LOG_I(skyline, "t=%.3f thread %lu: SleepThread %.3f ms (gate %d)", now / 1e9, (unsigned long)GetCurrentThreadId(), ns / 1e6, mods_gate);
         }
     }
     if (gate_fast() && ns == 20000000ull) {
@@ -365,7 +366,7 @@ void skyline_note_sleep(unsigned long long ns) {   /* (kernel.c: SleepThread) - 
         ReleaseSRWLockExclusive(&ev_lock);
     }
     if (csk_thread && csk_thread == GetCurrentThreadId() && __atomic_load_n(&mods_gate, __ATOMIC_ACQUIRE) == 1) {
-        fprintf(stderr, "[skyline] t=%.3f: the plugins' mods-mounted callbacks are done\n", rt_now_ns() / 1e9);
+        LOG_I(skyline, "t=%.3f: the plugins' mods-mounted callbacks are done", rt_now_ns() / 1e9);
         __atomic_store_n(&mods_gate, 2, __ATOMIC_RELEASE);
     }
 }
@@ -502,12 +503,11 @@ HLE(skyline_tcp_send_raw) {   /* (data, size): the plugin's println! */
         for (size_t i = 0, end; i < n; i = end) {
             for (end = i; end < n && s[end] != '\n'; end++) {}
             if (end < n) end++;
-            if (last == '\n' && s[i] != '[' && s[i] != '\n' && s[i] != '\r') fputs("[guest] ", stderr);
-            fwrite(s + i, 1, end - i, stderr);
+            if (last == '\n' && s[i] != '[' && s[i] != '\n' && s[i] != '\r') LOG_BARE(skyline, "[guest] ");
+            LOG_MORE("%.*s", (int)(end - i), s + i);
             last = s[end - 1];
         }
-    } else fwrite(s, 1, n, stderr);
-    fflush(stderr);
+    } else LOG_BARE(skyline, "%.*s", (int)n, s);
     c->x[0] = 0;
 }
 
@@ -534,10 +534,9 @@ static void pseudo_device_id(Cpu *c) {
  * that aren't here: their dispatch entries get these when plugins load (plugin_shims). */
 static void show_application_error(Cpu *c) {   /* (ApplicationErrorArg: SDK getters return text at 0x14 and 0x814) */
     u64 arg = c->x[0];   /* (on the console the player closes it and the game goes on: a panic aborts by itself after) */
-    fprintf(stderr, "[skyline] a plugin showed an error: %.1000s\n  %.1500s\n", P(char, arg + 0x14), P(char, arg + 0x814));
-    fflush(stderr);
+    LOG_I(skyline, "a plugin showed an error: %.1000s\n  %.1500s", P(char, arg + 0x14), P(char, arg + 0x814));
 }
-static void exit_application(Cpu *c) { (void)c; fprintf(stderr, "[skyline] a plugin exited the game\n"); rt_exit(RT_EXIT_OK, "a plugin ended the game"); }
+static void exit_application(Cpu *c) { (void)c; LOG_I(skyline, "a plugin exited the game"); rt_exit(RT_EXIT_OK, "a plugin ended the game"); }
 static void nothing(Cpu *c) { c->x[0] = 0; }
 
 /* nn::crypto::GenerateSha256Hash(out, out size, data, size): the SDK's uses the CPU's SHA-256
@@ -1525,7 +1524,7 @@ static void csk_publish(void) {
     if (!same) {
         FILE *out = fopen(csk_path, "wb");
         if (out) { fwrite(text, 1, got, out); fclose(out); }
-        fprintf(stderr, "[skyline] the plugins' character entries changed (%s): the mods need applying again for them to show\n", csk_path);
+        LOG_I(skyline, "the plugins' character entries changed (%s): the mods need applying again for them to show", csk_path);
     }
     free(text);
     ReleaseSRWLockExclusive(&csk_lock);
@@ -1550,8 +1549,8 @@ static DWORD WINAPI probe_timer(void *unused) {   /* (SSBU_SKYLINE_PROBE with th
     }
     while (rt_now_ns() - t0 < limit) Sleep(20);
     csk_publish();
-    fprintf(stderr, "[skyline] probe done (%.1f s after the plugins loaded%s)\n", (rt_now_ns() - t0) / 1e9,
-            e && *e == '1' ? "; early: SSBU_SKYLINE_PROBE_EARLY" : "");
+    LOG_I(skyline, "probe done (%.1f s after the plugins loaded%s)", (rt_now_ns() - t0) / 1e9,
+          e && *e == '1' ? "; early: SSBU_SKYLINE_PROBE_EARLY" : "");
     rt_exit(RT_EXIT_OK, "the plugins' check is over");
 }
 static u64 csk_current;   /* (the ui_chara_id of the entry being written) */
@@ -1864,9 +1863,9 @@ static void image_load(Cpu *c) {
         image_load_last.x0 = x0, image_load_last.x2 = x2, image_load_last.w3 = w3;
         ReleaseSRWLockExclusive(&image_load_lock);
         if (csk_guard_log)
-            fprintf(stderr, "[skyline] csk guard: the game's picture load%s: loader %#llx (x2 %#llx, w3 %u; from %s, thread %lu)\n",
-                    watch ? " after the plugin's" : "", (unsigned long long)x0, (unsigned long long)x2, w3,
-                    rt_describe(from, who, sizeof who), GetCurrentThreadId());
+            LOG_I(skyline, "csk guard: the game's picture load%s: loader %#llx (x2 %#llx, w3 %u; from %s, thread %lu)",
+                  watch ? " after the plugin's" : "", (unsigned long long)x0, (unsigned long long)x2, w3,
+                  rt_describe(from, who, sizeof who), GetCurrentThreadId());
         rt_call(c, image_load_original);
         return;
     }
@@ -1879,11 +1878,11 @@ static void image_load(Cpu *c) {
     u32 n = replay ? ++csk_replays : csk_replays;
     ReleaseSRWLockExclusive(&image_load_lock);
     if (csk_guard_log || (skip && n == 1))
-        fprintf(stderr, "[skyline] csk guard: a picture load from %s with loader %#llx (x2 %#llx, w3 %u; the game's last "
-                "loader %#llx), thread %lu: %s%s (%u so far)\n", rt_describe(from, who, sizeof who), (unsigned long long)x0,
-                (unsigned long long)x2, w3, (unsigned long long)game, GetCurrentThreadId(),
-                replay ? "the last call's arguments again" : "a loader of its own",
-                skip ? ", left out" : ", passed on", n);
+        LOG_I(skyline, "csk guard: a picture load from %s with loader %#llx (x2 %#llx, w3 %u; the game's last "
+              "loader %#llx), thread %lu: %s%s (%u so far)", rt_describe(from, who, sizeof who), (unsigned long long)x0,
+              (unsigned long long)x2, w3, (unsigned long long)game, GetCurrentThreadId(),
+              replay ? "the last call's arguments again" : "a loader of its own",
+              skip ? ", left out" : ", passed on", n);
     if (!skip) rt_call(c, image_load_original);
     /* (left out: the registers as they came, as the function returns for a picture already loaded; the
      * plugin reads nothing back) */
@@ -1965,7 +1964,7 @@ int rt_plugin_patches_on(void) { return __atomic_load_n(&plugin_patches_on, __AT
 void skyline_load_plugins(Cpu *c) {
     static int done;
     if (done++) return;
-    if (game_alone()) { fprintf(stderr, "[skyline] %s: no plugin is loaded (plugins.txt left as it is)\n", game_alone()); return; }
+    if (game_alone()) { LOG_I(skyline, "%s: no plugin is loaded (plugins.txt left as it is)", game_alone()); return; }
     char path[1200], line[256];
     snprintf(path, sizeof path, "%s/../skyline/plugins.txt", rt_data_dir);
     FILE *f = fopen(path, "r");
@@ -2052,25 +2051,25 @@ void skyline_load_plugins(Cpu *c) {
          * name inside the plugin, not its file's or folder's: any hdr_launcher..., another version or a second copy too. It asks for a web page that only a console shows, and from the second
          * start on ended the game while it cleared that page's folder on the SD card. tools/hdr.py's own install leaves it out too) */
         if (!strncmp(line, "hdr_launcher", 12)) {
-            fprintf(stderr, "[skyline] plugin %s: HDR's updater for the console, not started (HDR itself is not affected; OpenSmash can install and update HDR)\n", line);
+            LOG_I(skyline, "plugin %s: HDR's updater for the console, not started (HDR itself is not affected; OpenSmash can install and update HDR)", line);
             continue;
         }
         u64 base = rt_load_nro_named(c, line);
-        if (!base) { fprintf(stderr, "[skyline] plugin %s is not recompiled into this build: left out\n", line); missing++; continue; }
+        if (!base) { LOG_I(skyline, "plugin %s is not recompiled into this build: left out", line); missing++; continue; }
         snprintf(names[count], sizeof names[count], "%s", line);
         bases[count++] = base;
     }
     fclose(f);
     if (missing && setting(SSBU_SKYLINE_PROBE)) {
-        fprintf(stderr, "[skyline] probe failed: %d plugins could not load\n", missing);
+        LOG_I(skyline, "probe failed: %d plugins could not load", missing);
         rt_exit(RT_EXIT_PROBE_FAILED, "the plugins' check failed");
     }
     if (count > 0) __atomic_store_n(&plugin_patches_on, 1, __ATOMIC_RELEASE);
     for (int i = 0; i < count; i++) {
         u64 entry = rt_module_export(bases[i], "main");
-        fprintf(stderr, "[skyline] plugin %s at %#llx: running main\n", names[i], (unsigned long long)bases[i]);
+        LOG_I(skyline, "plugin %s at %#llx: running main", names[i], (unsigned long long)bases[i]);
         if (entry) rt_call(c, entry);
-        fprintf(stderr, "[skyline] plugin %s: main returned\n", names[i]);
+        LOG_I(skyline, "plugin %s: main returned", names[i]);
     }
     char csk_names[CSK_COPIES][sizeof CSK_NAME + 8];
     for (int k = 0; k <= 8 && csk_copies < CSK_COPIES; k++) {   /* (the_csk_collection, then a _ more for each copy: csk_place) */
@@ -2087,9 +2086,9 @@ void skyline_load_plugins(Cpu *c) {
         csk_guard = !(g && *g == '0');
         csk_guard_log = gl && *gl && *gl != '0';
         image_load_original = rt_hook_function(MAIN_BASE + IMAGE_LOAD, rt_native(image_load, "csk guard: picture load"));
-        fprintf(stderr, "[skyline] csk guard: %s%s (%s%s%s)\n", !image_load_original ? "main+0x323c4e0 is not a function here, NOT installed"
-                : csk_guard ? "on" : "off (SSBU_CSK_GUARD=0), calls only watched", csk_guard_log ? ", every call logged" : "",
-                csk_names[0], csk_copies > 1 ? " and " : "", csk_copies > 1 ? csk_names[1] : "");
+        LOG_I(skyline, "csk guard: %s%s (%s%s%s)", !image_load_original ? "main+0x323c4e0 is not a function here, NOT installed"
+              : csk_guard ? "on" : "off (SSBU_CSK_GUARD=0), calls only watched", csk_guard_log ? ", every call logged" : "",
+              csk_names[0], csk_copies > 1 ? " and " : "", csk_copies > 1 ? csk_names[1] : "");
     }
     for (int ev = 0; ev < 2; ev++)   /* ArcFilesystemMounted, ModFilesystemMounted */
         for (u32 i = 0; i < event_n; i++)
@@ -2105,9 +2104,9 @@ void skyline_load_plugins(Cpu *c) {
     if (setting(SSBU_SKYLINE_PROBE)) {
         if (rt_symbol("arcrop_register_callback") && rt_module_export(rt_symbol("arcrop_register_callback") & ~0xFFFFFFull, "main"))
             CloseHandle(CreateThread(NULL, 0, probe_timer, NULL, 0, NULL));   /* (the real ARCropolis: the mods' plugins run later, as it mounts the mods) */
-        else { fprintf(stderr, "[skyline] probe done\n"); rt_exit(RT_EXIT_OK, "the plugins' check is over"); }
+        else { LOG_I(skyline, "probe done"); rt_exit(RT_EXIT_OK, "the plugins' check is over"); }
     }
-    fprintf(stderr, "[skyline] plugins installed %u acmd scripts, %u status scripts, %u line callbacks\n", acmd_n, status_n, line_n);
+    LOG_I(skyline, "plugins installed %u acmd scripts, %u status scripts, %u line callbacks", acmd_n, status_n, line_n);
     u64 csk_add = rt_symbol("add_chara_db_entry_info");
     if (csk_add && !csk_add_original) csk_add_original = rt_hook_function(csk_add, rt_native(csk_add_traced, "csk add_chara_db_entry_info"));
     memcpy(c->x, saved, sizeof saved);

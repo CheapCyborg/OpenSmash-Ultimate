@@ -9,6 +9,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/play_state.h"
 #include "core/exit.h"
@@ -58,23 +59,23 @@ static BOOL CALLBACK seq_start(PINIT_ONCE once, PVOID param, PVOID *ctx) {
     char why[200];
     int n = seq_parse(&seq, text, why, sizeof why);
     if (n < 0) {   /* (at start-up: asked first at EV_MODULES, by hle_movie_skip.c) */
-        fprintf(stderr, "[seq] SSBU_SEQ: %s\n", why);
+        LOG_I(seq, "SSBU_SEQ: %s", why);
         rt_exit(RT_EXIT_USAGE, "SSBU_SEQ cannot be read");
     }
     if (n == 0) {   /* (as an empty SSBU_SPEED: e.g. SSBU_SEQ="$(cat run.seq)" of a missing file) */
-        fprintf(stderr, "[seq] SSBU_SEQ has no steps: no sequence, player 1 plays as usual\n");
+        LOG_I(seq, "SSBU_SEQ has no steps: no sequence, player 1 plays as usual");
         return TRUE;
     }
     seq_keyboard = (v = setting(SSBU_SEQ_KEYBOARD)) && atoi(v) != 0;
     seq_log_every = (v = setting(SSBU_SEQ_LOG)) ? atoi(v) : 0;
-    fprintf(stderr, "[seq] %d steps, counted in player 1's polls; player 1's pad is not read, the keyboard is %s\n", n,
-            seq_keyboard ? "read (SSBU_SEQ_KEYBOARD)" : "nobody's");
+    LOG_I(seq, "%d steps, counted in player 1's polls; player 1's pad is not read, the keyboard is %s", n,
+          seq_keyboard ? "read (SSBU_SEQ_KEYBOARD)" : "nobody's");
     seq_on = 1;
     if ((v = setting(SSBU_SEQ2)) && *v) {
         n = seq_parse(&seq2, v, why, sizeof why);
-        if (n < 0) { fprintf(stderr, "[seq] SSBU_SEQ2: %s\n", why); rt_exit(RT_EXIT_USAGE, "SSBU_SEQ2 cannot be read"); }
+        if (n < 0) { LOG_I(seq, "SSBU_SEQ2: %s", why); rt_exit(RT_EXIT_USAGE, "SSBU_SEQ2 cannot be read"); }
         seq2_on = n > 0;
-        fprintf(stderr, "[seq] player 2: %d steps (SSBU_SEQ2), its pad is not read\n", n);
+        LOG_I(seq, "player 2: %d steps (SSBU_SEQ2), its pad is not read", n);
     }
     return TRUE;
 }
@@ -101,8 +102,8 @@ void input_seq_mark(const char *what) {
     for (int i = 0; i < seq_mark_count && !known; i++) known = !strcmp(seq_marks[i], what);
     if (!known && (kept = seq_mark_count < SEQ_MARKS)) snprintf(seq_marks[seq_mark_count++], sizeof seq_marks[0], "%s", what);
     ReleaseSRWLockExclusive(&seq_marks_lock);
-    if (kept) fprintf(stderr, "[seq] mark %s\n", what);
-    else if (!known) fprintf(stderr, "[seq] mark %s not kept: %d marks already, so a step waiting for it waits for ever\n", what, SEQ_MARKS);
+    if (kept) LOG_I(seq, "mark %s", what);
+    else if (!known) LOG_I(seq, "mark %s not kept: %d marks already, so a step waiting for it waits for ever", what, SEQ_MARKS);
 }
 
 void input_seq_set_steps(SeqStepsFn *steps_per_poll) { seq_steps = steps_per_poll; }
@@ -114,7 +115,7 @@ void input_seq_presented(u64 draws_total) {   /* (the vsync thread only) */
 }
 
 static long long seq_polls;
-static void seq_log(const char *line, void *unused) { (void)unused; fprintf(stderr, "[seq] poll %lld: %s\n", seq_polls, line); }
+static void seq_log(const char *line, void *unused) { (void)unused; LOG_I(seq, "poll %lld: %s", seq_polls, line); }
 
 /* One poll of player 1: the sequence moves on, and gives this poll's keys. */
 int rb_ra_predicting(void);   /* (hle_rb_core.c: run-ahead's predicted frames) */
@@ -134,15 +135,15 @@ static void seq_player_poll(u64 *buttons, i32 *lx, i32 *ly) {
     long ticks = seq_poll(&seq, seq_steps, draws, seq_seen, seq_log, NULL);
     __atomic_add_fetch(&seq2_ticks, ticks, __ATOMIC_RELAXED);
     long long polls = seq_polls;
-    if (!ended && seq_finished(&seq)) { ended = 1; fprintf(stderr, "[seq] poll %lld: the sequence has ended\n", polls); }
-    if (seq_log_every > 0 && polls % seq_log_every == 0) fprintf(stderr, "[seq] poll %lld: %ld draw calls in the last frame shown\n", polls, draws);
+    if (!ended && seq_finished(&seq)) { ended = 1; LOG_I(seq, "poll %lld: the sequence has ended", polls); }
+    if (seq_log_every > 0 && polls % seq_log_every == 0) LOG_I(seq, "poll %lld: %ld draw calls in the last frame shown", polls, draws);
     *buttons |= seq.buttons;
     if (seq.lx) *lx = seq.lx;
     if (seq.ly) *ly = seq.ly;
     ReleaseSRWLockExclusive(&lock);
 }
 
-static void seq2_log(const char *line, void *unused) { (void)unused; fprintf(stderr, "[seq2] %s\n", line); }
+static void seq2_log(const char *line, void *unused) { (void)unused; LOG_I(seq2, "%s", line); }
 static void seq2_player_poll(u64 *buttons, i32 *lx, i32 *ly) {
     static SRWLOCK lock = SRWLOCK_INIT;
     AcquireSRWLockExclusive(&lock);
@@ -456,14 +457,14 @@ static int hid_plugin_on(void) {
     if (on < 0) {
         const char *v = setting(SSBU_HID_PLUGIN);
         on = !(v && *v == '0');
-        if (!on) fprintf(stderr, "[hid] SSBU_HID_PLUGIN=0: a plugin's keyboard, mouse and plural npad reads run the SDK's own code\n");
+        if (!on) LOG_I(hid, "SSBU_HID_PLUGIN=0: a plugin's keyboard, mouse and plural npad reads run the SDK's own code");
     }
     return on;
 }
 static volatile LONG64 plugin_sampling;
 static void hid_plugin_note(const char *what) {
     static volatile LONG seen;
-    if (InterlockedIncrement(&seen) <= 4) fprintf(stderr, "[hid] a plugin calls nn::hid::%s: answered natively (no hid service here)\n", what);
+    if (InterlockedIncrement(&seen) <= 4) LOG_I(hid, "a plugin calls nn::hid::%s: answered natively (no hid service here)", what);
 }
 
 /* KeyboardState { s64 sampling; u32 modifiers; u32 attributes; u8 keys[32] } (0x30), attributes 0: not connected. */

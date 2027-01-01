@@ -3,6 +3,7 @@ SSBU_RB_LINUX=0 or a kernel without its own write watch, the settings menu sayin
 import os
 import re
 import unittest
+from log_h import spoken  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -31,7 +32,7 @@ class LinuxRollback(unittest.TestCase):
 
     def test_log(self):
         c = read("engine", "rollback/hle_rb_core.c")
-        self.assertIn('"[rb] rollback netplay off: the game\'s own netcode (%s)\\n"', c)
+        self.assertIn('"[rb] rollback netplay off: the game\'s own netcode (%s)"', spoken(c))
         self.assertNotIn("off on Linux for now", c)
 
     def test_unwatched_memory(self):

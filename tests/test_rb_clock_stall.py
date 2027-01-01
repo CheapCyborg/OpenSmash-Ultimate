@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 import cc
 from setting_h import SETTING_H  # noqa: E402
+from log_h import LOG_H  # noqa: E402
 K = (ROOT / 'engine' / 'kernel/kernel.c').read_text(encoding='utf-8')
 
 
@@ -198,7 +199,7 @@ class MovieHooksMissing(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
             for name, text in (('core/host.h', READY_HOST), ('core/frame_hooks.h', READY_HOOKS), ('windows.h', READY_WINDOWS), ('main.c', READY_MAIN),
-                               ('rollback/hle_rb_movie.c', M), ('rollback/hle_rb_movie.h', MH), ('include/engine/setting.h', SETTING_H)):
+                               ('rollback/hle_rb_movie.c', M), ('rollback/hle_rb_movie.h', MH), ('include/engine/setting.h', SETTING_H), ('include/engine/log.h', LOG_H)):
                 (d / name).parent.mkdir(parents=True, exist_ok=True)
                 (d / name).write_text(text, encoding='utf-8')
             exe = d / ('t.exe' if os.name == 'nt' else 't')

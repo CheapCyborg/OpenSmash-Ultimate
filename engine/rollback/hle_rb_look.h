@@ -18,6 +18,7 @@
  * are out (a page at most). With a memory change since the last save there is no look, and what one had put into the record goes.
  * SSBU_RB_LOOK=0: off. SSBU_RB_LOOK_THREADS=<n>: 1 to 4 (default 2, with 4 processors or fewer 1). */
 #pragma once
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #define LK_OPEN 0x10000
 #define LK_MAX 4
@@ -136,7 +137,7 @@ void rb_look_start(void) {
             if (!t) { lk_threads = i; break; }
             CloseHandle(t);
         }
-        fprintf(stderr, "[rb] look ahead while the game waits for the display: %d threads\n", lk_threads);
+        LOG_I(rb, "look ahead while the game waits for the display: %d threads", lk_threads);
         if (!lk_threads) return;
     }
     rb_look_end();
@@ -165,6 +166,6 @@ static int lk_take(Undo *u) {
 static void lk_say(void) {
     if (!lk_looks) return;
     double n = (double)lk_looks;
-    fprintf(stderr, "[rb] looks: %lld; a look: %.0f marked blocks, %.0f marks gone, %.0f pages into the record, %.2f ms of its threads; left out for a memory change %lld, records kept %lld, thrown away %lld\n",
-            lk_looks, (double)lk_n[0] / n, (double)lk_n[1] / n, (double)lk_n[2] / n, (double)lk_n[3] / 1e6 / n, lk_not, lk_kept, lk_gone);
+    LOG_I(rb, "looks: %lld; a look: %.0f marked blocks, %.0f marks gone, %.0f pages into the record, %.2f ms of its threads; left out for a memory change %lld, records kept %lld, thrown away %lld",
+          lk_looks, (double)lk_n[0] / n, (double)lk_n[1] / n, (double)lk_n[2] / n, (double)lk_n[3] / 1e6 / n, lk_not, lk_kept, lk_gone);
 }

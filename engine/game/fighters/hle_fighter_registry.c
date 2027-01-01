@@ -42,6 +42,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/play_state.h"
 #include "core/events.h"
@@ -144,8 +145,7 @@ static void nm_log(const char *fmt, ...) {
     va_start(ap, fmt);
     vsnprintf(line, sizeof line, fmt, ap);
     va_end(ap);
-    fprintf(stderr, "%s\n", line);
-    fflush(stderr);
+    LOG_BARE(fighter, "%s\n", line);
 }
 static u64 rd64(u64 a) { return *P(u64, a); }
 #define NM_PATH_ROOM 512   /* bytes that nm_path writes at most: the text, and the engine's length behind 256 of it */

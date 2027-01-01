@@ -20,6 +20,7 @@
 extern char **environ;
 #endif
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/play_state.h"
 #include "core/host.h"
@@ -101,7 +102,7 @@ static int run_python(const char *args, DWORD wait_ms) {
     si.hStdError = GetStdHandle(STD_ERROR_HANDLE);
     PROCESS_INFORMATION pi;
     if (!CreateProcessA(NULL, cmd, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, root, &si, &pi)) {
-        fprintf(stderr, "[mods] could not run %s (error %lu)\n", cmd, GetLastError());
+        LOG_W(mods, "could not run %s (error %lu)", cmd, GetLastError());
         return -1;
     }
     DWORD code = (DWORD)-1;
@@ -135,7 +136,7 @@ static int run_python(const char *args, DWORD wait_ms) {
     argv[argc] = NULL;
     pid_t pid;
     if (posix_spawnp(&pid, py, NULL, NULL, (char *const *)argv, environ)) {
-        fprintf(stderr, "[mods] could not run %s %s\n", py, script);
+        LOG_W(mods, "could not run %s %s", py, script);
         return -1;
     }
     int status = 0;
@@ -153,16 +154,16 @@ void mods_start(const char *data_dir) {
          * touched - a pending apply stays pending, mods.json and the lists stay as they are - so the next start without
          * the flag runs the player's mods as before) */
         running = 0; code_patches = 0;
-        fprintf(stderr, "[mods] %s: NO mods, NO plugins and no code patches this run, whatever the "
-                        "mods' settings say; the mod setup on disk is left as it is and runs again at the next start without the flag\n", game_alone());
+        LOG_I(mods, "%s: NO mods, NO plugins and no code patches this run, whatever the "
+                    "mods' settings say; the mod setup on disk is left as it is and runs again at the next start without the flag", game_alone());
         return;
     }
     snprintf(path, sizeof path, "%s/dump/mods/apply_pending", root);
     if (exists(path)) {   /* (the settings menu turned a mod on or off: applied before the game reads them) */
-        fprintf(stderr, "[mods] the mods changed in the settings menu: applying them\n");
+        LOG_I(mods, "the mods changed in the settings menu: applying them");
         int code = run_python("apply", 15 * 60 * 1000);
         if (code == 0) remove(path);
-        else fprintf(stderr, "[mods] the apply did not finish (code %d): the mods are as they were\n", code);
+        else LOG_I(mods, "the apply did not finish (code %d): the mods are as they were", code);
     }
     snprintf(path, sizeof path, "%s/dump/skyline/mods.txt", root);
     char *t = read_all(path, 1 << 20);
@@ -183,8 +184,8 @@ void mods_start(const char *data_dir) {
     code_patches = mod_switch_code_patches(setting, running);
     const char *env = setting(SSBU_CODE_PATCHES);   /* (test runs) */
     if (env && (*env == '0' || *env == '1')) code_patches = *env == '1';
-    fprintf(stderr, "[mods] %d mod%s run; %s: %s%s\n", running, running == 1 ? "" : "s", MOD_SWITCH_CODE_TITLE, code_patches ? "on" : "off",
-            setting < 0 && !(env && (*env == '0' || *env == '1')) ? " (on while a mod runs)" : "");
+    LOG_I(mods, "%d mod%s run; %s: %s%s", running, running == 1 ? "" : "s", MOD_SWITCH_CODE_TITLE, code_patches ? "on" : "off",
+          setting < 0 && !(env && (*env == '0' || *env == '1')) ? " (on while a mod runs)" : "");
 }
 
 int rt_code_patches_on(void) {
@@ -246,7 +247,7 @@ int mods_switch_set(const char *name, int on) {
     snprintf(change_msg, sizeof change_msg, "Changing...");
     ReleaseSRWLockExclusive(&change_lock);
     InterlockedExchange(&change_state, MODS_SWITCH_WORKING);
-    fprintf(stderr, "[mods] settings menu: %s %s\n", name, on ? "on" : "off");
+    LOG_I(mods, "settings menu: %s %s", name, on ? "on" : "off");
     HANDLE t = CreateThread(NULL, 0, change_thread, NULL, 0, NULL);
     if (!t) { InterlockedExchange(&change_state, MODS_SWITCH_FAILED); return 0; }
     CloseHandle(t);

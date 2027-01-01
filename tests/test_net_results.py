@@ -22,7 +22,7 @@ class MatchReport(unittest.TestCase):
         d = tempfile.mkdtemp()
         try:
             exe = os.path.join(d, 'resultstest.exe')
-            r = subprocess.run([cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, str(ROOT / 'tools' / 'dev' / 'resultstest.c'),
+            r = subprocess.run([cc.CLANG, '/nologo', '-DLOG_ALONE', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, str(ROOT / 'tools' / 'dev' / 'resultstest.c'),
                                 str(ROOT / 'engine' / 'game/competitive/net_results.c'), str(ROOT / 'engine' / 'game/discord/net_discord_core.c'),
                                 '/Fe' + exe, '/Fo' + d + os.sep, '/link', *cc.LINK_OPTIONS], capture_output=True, text=True, cwd=d)
             self.assertEqual(r.returncode, 0, 'resultstest.c did not build:\n' + r.stdout + r.stderr)

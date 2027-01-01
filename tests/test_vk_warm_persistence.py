@@ -8,6 +8,7 @@ import unittest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 import cc
+from log_h import LOG_H  # noqa: E402
 from setting_h import SETTING_H  # noqa: E402
 
 
@@ -50,9 +51,9 @@ int main(void) {
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory)
             src, exe = path / 'warm.c', path / 'warm.exe'
-            src.write_text(harness)
+            src.write_text(LOG_H + harness)
             result = subprocess.run(
-                [cc.CLANG, '/nologo', *cc.LINK_FLAGS, str(src),
+                [cc.CLANG, '/nologo', '-DLOG_ALONE', *cc.LINK_FLAGS, str(src),
                  '/Fo' + directory + os.sep, '/Fe' + str(exe),
                  '/link', *cc.LINK_OPTIONS] if os.name == 'nt' else
                 ['cc', '-std=c11', str(src), '-o', str(exe)],
@@ -86,9 +87,9 @@ int main(void) {
 '''
         with tempfile.TemporaryDirectory() as directory:
             src, exe = Path(directory) / 'head.c', Path(directory) / 'head.exe'
-            src.write_text(harness)
+            src.write_text(LOG_H + harness)
             built = subprocess.run(
-                [cc.CLANG, '/nologo', *cc.LINK_FLAGS, str(src), '/Fo' + directory + os.sep, '/Fe' + str(exe),
+                [cc.CLANG, '/nologo', '-DLOG_ALONE', *cc.LINK_FLAGS, str(src), '/Fo' + directory + os.sep, '/Fe' + str(exe),
                  '/link', *cc.LINK_OPTIONS] if os.name == 'nt' else ['cc', '-std=c11', str(src), '-o', str(exe)],
                 capture_output=True, text=True)
             self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
@@ -110,9 +111,9 @@ int main(void) {
                        'int main(void) { pc_mode_read(); pc_mode_read(); return 40 + pc_drop_mode; }\n')
             with self.subTest(windows=windows, vendor=vendor, switch=switch, all=all_), tempfile.TemporaryDirectory() as directory:
                 src, exe = Path(directory) / 'drop.c', Path(directory) / 'drop.exe'
-                src.write_text(harness)
+                src.write_text(LOG_H + harness)
                 built = subprocess.run(
-                    [cc.CLANG, '/nologo', *cc.LINK_FLAGS, str(src), '/Fo' + directory + os.sep, '/Fe' + str(exe),
+                    [cc.CLANG, '/nologo', '-DLOG_ALONE', *cc.LINK_FLAGS, str(src), '/Fo' + directory + os.sep, '/Fe' + str(exe),
                      '/link', *cc.LINK_OPTIONS] if os.name == 'nt' else ['cc', '-std=c11', str(src), '-o', str(exe)],
                     capture_output=True, text=True)
                 self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
@@ -157,9 +158,9 @@ int main(void) {
 '''
         with tempfile.TemporaryDirectory() as directory:
             src, exe = Path(directory) / 'back.c', Path(directory) / 'back.exe'
-            src.write_text(harness)
+            src.write_text(LOG_H + harness)
             built = subprocess.run(
-                [cc.CLANG, '/nologo', *cc.LINK_FLAGS, str(src), '/Fo' + directory + os.sep, '/Fe' + str(exe),
+                [cc.CLANG, '/nologo', '-DLOG_ALONE', *cc.LINK_FLAGS, str(src), '/Fo' + directory + os.sep, '/Fe' + str(exe),
                  '/link', *cc.LINK_OPTIONS] if os.name == 'nt' else ['cc', '-std=c11', str(src), '-o', str(exe)],
                 capture_output=True, text=True)
             self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
@@ -202,9 +203,9 @@ int main(void) { recover(); return result ? 0 : 1; }
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory)
             src, exe = path / 'recover.c', path / 'recover.exe'
-            src.write_text(harness)
+            src.write_text(LOG_H + harness)
             run = subprocess.run(
-                [cc.CLANG, '/nologo', *cc.LINK_FLAGS, str(src),
+                [cc.CLANG, '/nologo', '-DLOG_ALONE', *cc.LINK_FLAGS, str(src),
                  '/Fo' + directory + os.sep, '/Fe' + str(exe),
                  '/link', *cc.LINK_OPTIONS] if os.name == 'nt' else
                 ['cc', '-std=c11', str(src), '-o', str(exe)],
@@ -355,7 +356,7 @@ int main(void) {
             src, exe = Path(directory) / 'piece.c', Path(directory) / 'piece.exe'
             src.write_text(SETTING_H + text, encoding='utf-8')
             built = subprocess.run(
-                [cc.CLANG, '/nologo', *cc.LINK_FLAGS, str(src), '/Fo' + directory + os.sep, '/Fe' + str(exe),
+                [cc.CLANG, '/nologo', '-DLOG_ALONE', *cc.LINK_FLAGS, str(src), '/Fo' + directory + os.sep, '/Fe' + str(exe),
                  '/link', *cc.LINK_OPTIONS] if os.name == 'nt' else ['cc', '-std=c11', str(src), '-o', str(exe)],
                 capture_output=True, text=True)
             self.assertEqual(built.returncode, 0, built.stdout + built.stderr)

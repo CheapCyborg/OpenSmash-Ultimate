@@ -35,7 +35,7 @@ def build(folder, dirsync=False):
     src = str(ROOT / 'tools' / 'dev' / 'fstest.c')
     if os.name == 'nt':
         exe = os.path.join(folder, 'fstest.exe')
-        cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, src, '/Fe' + exe, '/Fo' + os.path.join(folder, 'fstest.obj'),
+        cmd = [cc.CLANG, '/nologo', '-DLOG_ALONE', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, src, '/Fe' + exe, '/Fo' + os.path.join(folder, 'fstest.obj'),
                '/link', *cc.LINK_OPTIONS]
     else:
         exe = os.path.join(folder, 'fstest_dirsync' if dirsync else 'fstest')
@@ -44,7 +44,7 @@ def build(folder, dirsync=False):
             layer += ['engine/platform/macos/memory.c', 'engine/platform/macos/platform.c']
         else:
             layer += ['-lpthread']
-        cmd = ['clang', '-O1', '-w', *MAC_TYPES, '-I', 'engine/platform/posix/include', '-I', 'engine',
+        cmd = ['clang', '-DLOG_ALONE', '-O1', '-w', *MAC_TYPES, '-I', 'engine/platform/posix/include', '-I', 'engine',
                *(['-include', 'tools/dev/fstest_dirsync.h'] if dirsync else []), src, *layer, '-o', exe]
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     if r.returncode:

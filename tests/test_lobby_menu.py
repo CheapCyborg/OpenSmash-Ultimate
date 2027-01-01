@@ -46,13 +46,13 @@ def build(folder, yuzu=False):
         src += ['engine/net/lobby/net_yuzu.c', 'engine/net/lobby/net_yuzu_wire.c']
     if os.name == 'nt':   # (as tests/test_net_client_v3.py builds netv3test.c)
         exe = os.path.join(folder, 'lobbymenutest.exe')
-        cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, *src, '/Fe' + exe, '/Fo' + folder + os.sep, '/link', *cc.LINK_OPTIONS]
+        cmd = [cc.CLANG, '/nologo', '-DLOG_ALONE', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, *src, '/Fe' + exe, '/Fo' + folder + os.sep, '/link', *cc.LINK_OPTIONS]
     else:
         exe = os.path.join(folder, 'lobbymenutest')
         Path(folder, 'd3d11.h').write_text(D3D11_STAND_IN)
         layer = ['engine/platform/posix/win32.c']
         layer += ['engine/platform/macos/memory.c', 'engine/platform/macos/platform.c'] if sys.platform == 'darwin' else ['-lpthread', '-lm']
-        cmd = ['clang', '-O1', '-w', '-I', folder, '-I', 'engine/platform/macos/include', '-I', 'engine/platform/posix/include', '-I', 'engine', *src, *layer,
+        cmd = ['clang', '-DLOG_ALONE', '-O1', '-w', '-I', folder, '-I', 'engine/platform/macos/include', '-I', 'engine/platform/posix/include', '-I', 'engine', *src, *layer,
                '-o', exe]
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     if r.returncode:

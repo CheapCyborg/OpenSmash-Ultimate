@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/play_state.h"
 #include "core/events.h"
@@ -118,7 +119,7 @@ static int api_enable(int id) { Hook *h = by_id(id); if (!h || h->pending) retur
 static long long api_calls(int id) { Hook *h = by_id(id); return h ? (long long)h->calls : -1; }
 static u64 api_address(const char *name) { return name ? rt_symbol(name) : 0; }
 static void api_call(Cpu *c, u64 address) { rt_call(c, address); }
-static void api_log(const char *text) { fprintf(stderr, "[mod] %s\n", text ? text : ""); fflush(stderr); }
+static void api_log(const char *text) { LOG_I(mod, "%s", text ? text : ""); }
 static const char *api_error(void) { return last_error; }
 
 static const HookApi api = {sizeof(HookApi), 1, api_install, api_install_name, api_remove, api_enable, api_calls,
@@ -135,8 +136,8 @@ void native_mods_module_loaded(void) {
         if (!hooks[i].pending) continue;
         u64 at = rt_symbol(hooks[i].name);
         if (!at) continue;
-        if (hook_at(i, at)) fprintf(stderr, "[mod] %s hooked as its module loaded\n", hooks[i].name);
-        else fprintf(stderr, "[mod] %s: %s\n", hooks[i].name, last_error);
+        if (hook_at(i, at)) LOG_I(mod, "%s hooked as its module loaded", hooks[i].name);
+        else LOG_I(mod, "%s: %s", hooks[i].name, last_error);
         hooks[i].pending = 0;
     }
     ReleaseSRWLockExclusive(&hooks_lock);
@@ -145,12 +146,12 @@ void native_mods_module_loaded(void) {
 static int load_one(const char *path) {
     rt_marks_refuse("a mod's own library, which writes the game's memory unseen", path);   /* (rt_marks.h; before any code of it runs) */
     HMODULE m = LoadLibraryA(path);
-    if (!m) { fprintf(stderr, "[mod] %s did not load (error %lu)\n", path, GetLastError()); return 0; }
+    if (!m) { LOG_W(mod, "%s did not load (error %lu)", path, GetLastError()); return 0; }
     void (*init)(const HookApi *) = (void (*)(const HookApi *))(void *)GetProcAddress(m, "mod_init");
-    if (!init) { fprintf(stderr, "[mod] %s has no mod_init: not a mod (left loaded)\n", path); return 0; }
+    if (!init) { LOG_I(mod, "%s has no mod_init: not a mod (left loaded)", path); return 0; }
     int before = nhooks;
     init(&api);
-    fprintf(stderr, "[mod] %s: mod_init made %d hook%s\n", path, nhooks - before, nhooks - before == 1 ? "" : "s");
+    LOG_I(mod, "%s: mod_init made %d hook%s", path, nhooks - before, nhooks - before == 1 ? "" : "s");
     return 1;
 }
 
@@ -175,7 +176,7 @@ int mods_enabled_names(char names[][128], int max);   /* (hle_mod_switch.c) the 
 void native_mods_load(void) {
     static LONG done;
     if (InterlockedExchange(&done, 1)) return;
-    if (game_alone()) { fprintf(stderr, "[mod] %s: no native mod and no new fighter is loaded\n", game_alone()); return; }
+    if (game_alone()) { LOG_I(mod, "%s: no native mod and no new fighter is loaded", game_alone()); return; }
     int n = 0;
     event_raise(EV_MODS_LOADING, NULL);   /* (first: a subscriber may set SSBU_MODS) */
     const char *dir = setting(SSBU_MODS);
@@ -187,7 +188,7 @@ void native_mods_load(void) {
         snprintf(folder, sizeof folder, "%s\\..\\..\\mods\\%s\\native", rt_data_dir ? rt_data_dir : ".", names[i]);
         n += load_folder(folder);
     }
-    if (n) fprintf(stderr, "[mod] %d native mod%s loaded, %d hook%s\n", n, n == 1 ? "" : "s", nhooks, nhooks == 1 ? "" : "s");
+    if (n) LOG_I(mod, "%d native mod%s loaded, %d hook%s", n, n == 1 ? "" : "s", nhooks, nhooks == 1 ? "" : "s");
 }
 #else
 void native_mods_module_loaded(void) {}

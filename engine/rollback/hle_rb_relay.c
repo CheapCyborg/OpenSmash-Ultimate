@@ -22,6 +22,7 @@
  * the order is the lobby's (it hands addresses out in turn). Players of a lobby code who share no
  * room give their numbers instead (relay,0 / relay,1 ...; relay,-1: the host gives one, as the UDP
  * link's Host/Join). */
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #if 0
 typedef int hle_rb_relay_unused;   /* (rollback netplay is written for Windows: hle_rb_core.c) */
@@ -119,7 +120,7 @@ static void sink(u32 src, const void *data, u32 len) {
  * players: how many play (the room's order waits for that many). 1: ready. */
 static int rbr_open(int loc, int players) {
     if (!net_configured()) {
-        fprintf(stderr, "[rb] link: SSBU_RB_NET=relay needs netplay: a lobby (SSBU_NET_RELAY) or a private room (SSBU_NET_HOST=1, or SSBU_NET_RELAY to its host)\n");
+        LOG_I(rb, "link: SSBU_RB_NET=relay needs netplay: a lobby (SSBU_NET_RELAY) or a private room (SSBU_NET_HOST=1, or SSBU_NET_RELAY to its host)");
         return 0;
     }
     memset(peers, 0, sizeof peers); memset(have, 0, sizeof have);
@@ -134,7 +135,7 @@ static int rbr_open(int loc, int players) {
     else if (loc == -2) snprintf(who, sizeof who, "its number from the room's order, once %d players are in it", want_players);
     else if (loc == -1) snprintf(who, sizeof who, "its number from the host");
     else snprintf(who, sizeof who, "player %d%s", loc + 1, loc == 0 ? " (the host)" : "");
-    fprintf(stderr, "[rb] link: through the netplay relay (virtual port %d, direct where the routers let it): %s\n", NET_RB_PORT, who);
+    LOG_I(rb, "link: through the netplay relay (virtual port %d, direct where the routers let it): %s", NET_RB_PORT, who);
     return 1;
 }
 static void rbr_close(void) {
@@ -156,15 +157,15 @@ static int rbr_number(void) {
     for (int i = 0; i < n; i++) if (m[i] == me) rank = i;
     static int shown;
     if (rank < 0 || rank >= want_players) {
-        if (!shown++) fprintf(stderr, "[rb] link: the room has %d members, more than the %d players: only the first %d by address play, and this game is not one of them\n",
-                              n, want_players, want_players);
+        if (!shown++) LOG_I(rb, "link: the room has %d members, more than the %d players: only the first %d by address play, and this game is not one of them",
+                            n, want_players, want_players);
         return -1;
     }
     char t[160] = "", a[20];
     size_t k = 0;
     for (int i = 0; i < want_players && k < sizeof t; i++) { ip_text(m[i], a, sizeof a); k += (size_t)snprintf(t + k, sizeof t - k, "%s%s", i ? ", " : "", a); }
     local = rank; is_host = rank == 0; numbered = 1;
-    fprintf(stderr, "[rb] link: the room's players by address: %s: this game is player %d%s\n", t, rank + 1, rank == 0 ? " (the host)" : "");
+    LOG_I(rb, "link: the room's players by address: %s: this game is player %d%s", t, rank + 1, rank == 0 ? " (the host)" : "");
     return local;
 }
 static void rbr_players(int n) { link_players = n < 2 ? 2 : n > LP ? LP : n; }
@@ -203,7 +204,7 @@ static int rbr_recv(void *buf, int cap) {
             if (ms > 0) link_delay_ms = ms;
             sim_loss = loss > 0 ? (loss < 100 ? loss : 100) : 0;
             sim_jitter = jitter > 0 ? jitter : 0;
-            fprintf(stderr, "[rb] link (relay): SSBU_NET_SIM: %.0f ms held, %.1f%% lost, up to %.0f ms jitter\n", link_delay_ms, sim_loss, sim_jitter);
+            LOG_I(rb, "link (relay): SSBU_NET_SIM: %.0f ms held, %.1f%% lost, up to %.0f ms jitter", link_delay_ms, sim_loss, sim_jitter);
         }
     }
     for (;;) {
@@ -236,7 +237,7 @@ static int rbr_accept(int p) {
     if (have[k]) return last_from == peers[k] ? 0 : -1;
     for (int o = 0; o < LP; o++) if (have[o] && peers[o] == last_from) return -1;
     char a[20]; ip_text(last_from, a, sizeof a);
-    fprintf(stderr, "[rb] link: player %d found at %s%s\n", k + 1, a, k == 0 && !is_host ? " (the host)" : "");
+    LOG_I(rb, "link: player %d found at %s%s", k + 1, a, k == 0 && !is_host ? " (the host)" : "");
     peers[k] = last_from; have[k] = 1;
     return 1;
 }
@@ -248,7 +249,7 @@ static int rbr_who(void) {
 static void rbr_assign(int p) {
     if (!is_host || p < 1 || p >= LP) return;
     char a[20]; ip_text(last_from, a, sizeof a);
-    fprintf(stderr, "[rb] link: a joining game at %s is player %d\n", a, p + 1);
+    LOG_I(rb, "link: a joining game at %s is player %d", a, p + 1);
     peers[p] = last_from; have[p] = 1;
 }
 static void rbr_stats(long long *s, long long *r, long long *e) { *s = sent; *r = received; *e = 0; }
@@ -257,9 +258,9 @@ static long long rbr_dropped(void) { return dropped + overflowed; }
 static void rbr_report(void) {
     NetRbCounts c;
     net_rb_counts(&c);
-    fprintf(stderr, "[rb] link (relay): messages out %lld as datagrams (straight or through the relay), %lld through the lobby; in %lld straight, "
-            "%lld through the relay, %lld through the lobby; %lld dropped (not the room's player, or the queue full)\n",
-            c.out_data, c.out_lobby, c.in_direct, c.in_relayed, c.in_lobby, dropped + overflowed);
+    LOG_I(rb, "link (relay): messages out %lld as datagrams (straight or through the relay), %lld through the lobby; in %lld straight, "
+          "%lld through the relay, %lld through the lobby; %lld dropped (not the room's player, or the queue full)",
+          c.out_data, c.out_lobby, c.in_direct, c.in_relayed, c.in_lobby, dropped + overflowed);
 }
 
 static const RblOps ops = {rbr_close, rbr_players, rbr_send_to, rbr_send, rbr_recv, rbr_last_arrival_ms, rbr_accept, rbr_has_peer,
@@ -286,14 +287,14 @@ int rbl_relay_online(int loc, int players, const unsigned *ips) {
         ip_text(ips[p], a, sizeof a); k += (size_t)snprintf(t + k, sizeof t - k, "%s%s", p ? ", " : "", a);
     }
     local = loc; is_host = loc == 0; numbered = 1;
-    fprintf(stderr, "[rb] link: an Online match's players: %s: this game is player %d%s\n", t, loc + 1, loc == 0 ? " (the host)" : "");
+    LOG_I(rb, "link: an Online match's players: %s: this game is player %d%s", t, loc + 1, loc == 0 ? " (the host)" : "");
     return 1;
 }
 void rbl_relay_online_end(void) {
     if (rbl_relay != &ops || !online || !numbered) return;
     memset(peers, 0, sizeof peers); memset(have, 0, sizeof have);
     local = -1; is_host = 0; numbered = 0;
-    fprintf(stderr, "[rb] link: the Online match is over: its players forgotten\n");
+    LOG_I(rb, "link: the Online match is over: its players forgotten");
 }
 void rbl_relay_report(void) { if (rbl_relay == &ops) rbr_report(); }
 void rbl_relay_here(u32 ip, int version) {

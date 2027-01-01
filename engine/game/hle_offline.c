@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "include/engine/log.h"
 #include "core/events.h"
 #include "core/host.h"
 
@@ -68,7 +69,7 @@ static void replay_video_install(const void *guest) {
     static int done;
     if (done++) return;
     replay_to_video_original = rt_hook_function(REPLAY_TO_VIDEO, rt_native(replay_to_video, "replay to video"));
-    if (!replay_to_video_original) fprintf(stderr, "[game] replay to video: the hook missed\n");
+    if (!replay_to_video_original) LOG_I(game, "replay to video: the hook missed");
 }
 ON_EVENT(EV_GAME_LOADED, 20, replay_video_install)
 HLE(_ZN2nn5album20InitializeMovieMakerEPvm) { c->x[0] = R_NO_MOVIE; }

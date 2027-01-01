@@ -19,6 +19,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/host.h"
 
@@ -29,7 +30,7 @@ static int frame_index_shift(void) {
         int n = e && *e ? atoi(e) : 1;
         if (n < 0 || n > 2) n = 1;
         v = 2 - n;   /* (how far the count is moved back: the game adds 2) */
-        if (v) fprintf(stderr, "[latency] frame index: %d behind (the game's own: 2)\n", n);
+        if (v) LOG_I(latency, "frame index: %d behind (the game's own: 2)", n);
     }
     return v;
 }

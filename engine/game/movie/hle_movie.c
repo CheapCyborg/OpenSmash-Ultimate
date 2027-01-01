@@ -28,6 +28,7 @@
  * buffers itself. */
 #include <stdio.h>
 
+#include "include/engine/log.h"
 #include "kernel/kernel_sleep.h"
 #include "core/events.h"
 #include "core/host.h"
@@ -77,7 +78,7 @@ HLE_WRAP(71036f6620) {
     c->x[30] = lr;
     if (closed) {
         static int said;
-        if (said++ < 4) fprintf(stderr, "[movie] a flush of a closed audio renderer: no buffer listed\n");
+        if (said++ < 4) LOG_I(movie, "a flush of a closed audio renderer: no buffer listed");
         return;
     }
     f_71036f6620_orig(c);
@@ -108,7 +109,7 @@ static void close_decoder(Cpu *c) {
     u64 own = ld64(c->x[0] + DECODER_SESSION);
     if (own && !ld64(own + DECODER_LOCK)) {
         static int said;
-        if (said++ < 4) fprintf(stderr, "[movie] the video decoder was closed already: not closed again\n");
+        if (said++ < 4) LOG_I(movie, "the video decoder was closed already: not closed again");
         rt_lookup(rt_module_subsdk0.base + DECODER_REST)(c);
         return;
     }
@@ -123,7 +124,7 @@ static void movie_start(const void *none) {
     u64 at = rt_module_subsdk0.base + DECODER_CLOSE;
     if (rt_module_subsdk0.text_size <= DECODER_CLOSE) return;   /* (another game: tools/mac/boottest) */
     for (u32 i = 0; i < sizeof CODE / sizeof *CODE; i++)
-        if (ld32(at + i * 4) != CODE[i]) { fprintf(stderr, "[movie] the decoder's closing is not as expected: left alone\n"); return; }
+        if (ld32(at + i * 4) != CODE[i]) { LOG_I(movie, "the decoder's closing is not as expected: left alone"); return; }
     decoder_close = rt_hook_function(at, rt_native(close_decoder, "a movie decoder's closing"));
 }
 ON_EVENT(EV_MODULES, 20, movie_start)
@@ -183,9 +184,9 @@ static int movie_preroll_skip(u64 ns) {
     if (p->still == PREROLL_STILL) {
         static int said;
         if (said++ < 4)
-            fprintf(stderr, "[movie] pre-roll: no new audio for %d polls with the video ready (%lld audio buffers, %s needed): "
-                    "started %.0f ms into it, not after its timeout\n", PREROLL_STILL, (long long)buffers,
-                    *P(u8, audio + AUDIO_FIXED_FRAMES) ? "over 16" : "over 8", (rt_now_ns() - p->since) / 1e6);
+            LOG_I(movie, "pre-roll: no new audio for %d polls with the video ready (%lld audio buffers, %s needed): "
+                  "started %.0f ms into it, not after its timeout", PREROLL_STILL, (long long)buffers,
+                  *P(u8, audio + AUDIO_FIXED_FRAMES) ? "over 16" : "over 8", (rt_now_ns() - p->since) / 1e6);
     }
     return 1;
 }

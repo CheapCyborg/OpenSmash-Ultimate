@@ -69,8 +69,8 @@ class Read(unittest.TestCase):
     @classmethod
     def compiled(cls, src):
         names = str(ROOT / "engine/core/setting_names.c")
-        return subprocess.run([CC, "/nologo", "/w", *cc.LINK_FLAGS, "/I", str(ROOT / "engine"), str(src), names, "/Fo" + cls.tmp.name + os.sep, "/Fe" + str(cls.exe),
-                               "/link", *cc.LINK_OPTIONS] if os.name == "nt" else [CC, "-w", "-I", str(ROOT / "engine"), str(src), names, "-o", str(cls.exe)],
+        return subprocess.run([CC, "/nologo", "-DLOG_ALONE", "/w", *cc.LINK_FLAGS, "/I", str(ROOT / "engine"), str(src), names, "/Fo" + cls.tmp.name + os.sep, "/Fe" + str(cls.exe),
+                               "/link", *cc.LINK_OPTIONS] if os.name == "nt" else [CC, "-DLOG_ALONE", "-w", "-I", str(ROOT / "engine"), str(src), names, "-o", str(cls.exe)],
                               capture_output=True, text=True, errors="replace")
 
     def says(self, **env):

@@ -1,6 +1,7 @@
 /* The write watch's stamps (gpu_watch.h): shared by the back end behind gpu_backend.h and by
  * rollback's savestates. Moved here from gpu_d3d11.c unchanged, so a second back end has them.
  * (macOS: macos/gpu_metal.m keeps its own; this file is left out of the Mac program.) */
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #ifndef __APPLE__
 #include <stdio.h>
@@ -45,7 +46,7 @@ static void watch_take_locked(u64 lo, u64 hi) {
         u64 before = watch_clock;
         watch_ask_locked(lo, hi);
         if (watch_clock != before && rb_cold_key(lo, hi) == key && !watch_cold_missed++)
-            fprintf(stderr, "[gpu] the write watch: news MISSED in %llx..%llx, all of it cold\n", (unsigned long long)lo, (unsigned long long)hi);
+            LOG_I(gpu, "the write watch: news MISSED in %llx..%llx, all of it cold", (unsigned long long)lo, (unsigned long long)hi);
         return;
     }
     int cold = rb_cold_all(lo, hi);   /* (after the key, before the question) */

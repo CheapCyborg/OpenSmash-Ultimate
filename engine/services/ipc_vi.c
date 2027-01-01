@@ -14,6 +14,7 @@
 #include <string.h>
 #include <stdarg.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "services/ipc.h"
 #include "gfx/common/present.h"
@@ -110,7 +111,7 @@ static void lat_frame_end(Cpu *c, const u64 args[8], void *ctx) { (void)c; (void
 static double lat_ms(void) { LARGE_INTEGER t, f; QueryPerformanceCounter(&t); QueryPerformanceFrequency(&f); return (double)t.QuadPart * 1000.0 / (double)f.QuadPart; }
 static void lat_open(void) {
     const char *t = setting(SSBU_LAT_TRACE);
-    if (t && *t && !(lat_tf = fopen(t, "w"))) fprintf(stderr, "[latency] SSBU_LAT_TRACE: cannot write %s\n", t);
+    if (t && *t && !(lat_tf = fopen(t, "w"))) LOG_W(latency, "SSBU_LAT_TRACE: cannot write %s", t);
     if (lat_tf) {
         extern volatile int gpu_lat_on;
         if (frame_hook_add(FRAME_HOOK_END, 300, lat_frame_end, NULL, NULL)) {
@@ -120,7 +121,7 @@ static void lat_open(void) {
             gpu_lat_on = 1;
         }
         else {   /* (every frame would read 0: no trace rather than a wrong one) */
-            fprintf(stderr, "[latency] SSBU_LAT_TRACE: no room for a frame-end hook (%d in use): no trace\n", frame_hook_count(FRAME_HOOK_END));
+            LOG_I(latency, "SSBU_LAT_TRACE: no room for a frame-end hook (%d in use): no trace", frame_hook_count(FRAME_HOOK_END));
             fclose(lat_tf);
             lat_tf = NULL;
         }
@@ -179,7 +180,7 @@ static void ready_init(void) {
     const char *e = setting(SSBU_VI_READY), *p = setting(SSBU_VI_READY_POLL_MS);
     ready_on = e && *e == '2' ? 2 : !(e && *e == '0');   /* on unless SSBU_VI_READY=0; 2 (tests): in every frame, not only an Online match's */
     if (p && *p) ready_poll_ms = atof(p);
-    if (ready_on) fprintf(stderr, "[display] a queued picture waits until it is drawn (SSBU_VI_READY on (set SSBU_VI_READY=0 to turn off), poll %.1f ms)\n", ready_poll_ms);
+    if (ready_on) LOG_I(display, "a queued picture waits until it is drawn (SSBU_VI_READY on (set SSBU_VI_READY=0 to turn off), poll %.1f ms)", ready_poll_ms);
 }
 /* (hle_nv.c, the game's thread, before a submission is queued: its done mark is mark + 1) */
 void vi_ready_submit(void) {
@@ -274,7 +275,7 @@ static int vi_order_on(void) {
     if (v < 0) {
         const char *e = setting(SSBU_VI_ORDER);
         v = !(e && *e == '0');
-        fprintf(stderr, "[display] window buffers handed out %s\n", v ? "in turn, as the console does (SSBU_VI_ORDER=0: the lowest free one)" : "lowest free first (SSBU_VI_ORDER=0)");
+        LOG_I(display, "window buffers handed out %s", v ? "in turn, as the console does (SSBU_VI_ORDER=0: the lowest free one)" : "lowest free first (SSBU_VI_ORDER=0)");
     }
     return v;
 }
@@ -294,7 +295,7 @@ static int vi_turn_pick(u64 freemask, int lowest) {
     if (nx < 0) return lowest;
     if (freemask >> nx & 1) {
         if (nx != lowest && (++vi_order_moved <= 4 || vi_order_moved % 1000 == 0))   /* (the lowest free one was out of turn) */
-            fprintf(stderr, "[display] buffer %d handed out in its turn, not %d, the lowest free (%lld times so far)\n", nx, lowest, vi_order_moved);
+            LOG_I(display, "buffer %d handed out in its turn, not %d, the lowest free (%lld times so far)", nx, lowest, vi_order_moved);
         return nx;
     }
     if (rb_fast > 0) return lowest;
@@ -302,12 +303,12 @@ static int vi_turn_pick(u64 freemask, int lowest) {
     for (int i = 0; i < SLOTS; i++) behind |= queue.slots[i].state == QUEUED;
     if (st == QUEUED || (st == ACQUIRED && (behind || (ll_held >> nx & 1)))) {   /* (its turn's buffer still queued, shown, or held by low_latency: the game waits for it, as on the console) */
         if (++vi_order_waits <= 4 || vi_order_waits % 100000 == 0)
-            fprintf(stderr, "[display] buffer %d free but buffer %d's turn: the game waits for it (%lld times so far)\n", lowest, nx, vi_order_waits);
+            LOG_I(display, "buffer %d free but buffer %d's turn: the game waits for it (%lld times so far)", lowest, nx, vi_order_waits);
         return -1;
     }
     if (++vi_order_fallbacks <= 4 || vi_order_fallbacks % 1000 == 0)
-        fprintf(stderr, "[display] buffer %d's turn, but nothing will free it (state %d): buffer %d, the lowest free, instead (%lld times so far)\n",
-                nx, st, lowest, vi_order_fallbacks);
+        LOG_I(display, "buffer %d's turn, but nothing will free it (state %d): buffer %d, the lowest free, instead (%lld times so far)",
+              nx, st, lowest, vi_order_fallbacks);
     return lowest;
 }
 static int take_oldest_held(int hold);
@@ -396,8 +397,8 @@ static void speed_loop(void) {
         }
         u64 now = GetTickCount64();
         if (now - second >= 1000) {
-            fprintf(stderr, "[display] speed: %llu frames shown in the last %.2f s (%.0f a second)\n", (unsigned long long)frames,
-                    (now - second) / 1000.0, frames * 1000.0 / (double)(now - second));
+            LOG_I(display, "speed: %llu frames shown in the last %.2f s (%.0f a second)", (unsigned long long)frames,
+                  (now - second) / 1000.0, frames * 1000.0 / (double)(now - second));
             frames = 0;
             second = now;
         }
@@ -515,12 +516,12 @@ static void gft_say(void) {   /* (low_latency's once-a-minute line) */
     int n = gft_pct(gft_work, gft_count, &w50, &w95), nt = gft_pct(gft_tail, gft_ntail, &t50, &t95), na = gft_pct(gft_after, gft_nafter, &a50, &a95);
     u64 total = gft_total;
     ReleaseSRWLockShared(&gft_lock);
-    if (!n) { fprintf(stderr, "[display] low_latency: GPU time per frame: none measured yet\n"); return; }
+    if (!n) { LOG_I(display, "low_latency: GPU time per frame: none measured yet"); return; }
     char end[200] = "its end: not on this clock (no calibrated timestamps)";
     if (nt) snprintf(end, sizeof end, "its end %.2f / %.2f ms after the submit, %.2f / %.2f ms after the refresh before its submit (%d frames)",
                      t50, t95, a50, a95, na);
-    fprintf(stderr, "[display] low_latency: GPU time per frame p50 %.2f ms, p95 %.2f ms (last %d frames, %llu timed); %s\n",
-            w50, w95, n, (unsigned long long)total, end);
+    LOG_I(display, "low_latency: GPU time per frame p50 %.2f ms, p95 %.2f ms (last %d frames, %llu timed); %s",
+          w50, w95, n, (unsigned long long)total, end);
 }
 
 /* Rollback (net fights, where the hold is on with savestates): a catch-up starts after the release (at the wait for the
@@ -552,7 +553,7 @@ static LONG64 ll_delay(void) {   /* ticks to hold the signal past the refresh */
         ll_freq = f.QuadPart;
         const char *m = setting(SSBU_LOW_LATENCY_MARGIN);
         ll_margin = (LONG64)((m && atof(m) >= 0 ? atof(m) : 4.0) * ll_freq / 1000);
-        if (display_low_latency()) fprintf(stderr, "[display] low_latency: the game starts each frame as late as it can (margin %.1f ms)\n", (double)ll_margin * 1000 / ll_freq);
+        if (display_low_latency()) LOG_I(display, "low_latency: the game starts each frame as late as it can (margin %.1f ms)", (double)ll_margin * 1000 / ll_freq);
     }
     if (!display_low_latency() || speed_mode || ll_count < 16) return 0;
     /* (vrr: the present IS the refresh, so a start moved by a varying amount - which is what this delay is - shows as a
@@ -599,11 +600,11 @@ static int ll_hold_on(void) {
     int now = v && (!rb_on || (net && rb_net_fight_now()));
     if (now != said) {   /* (said at the first refresh, and at each change: a net fight's start and end) */
         said = now;
-        fprintf(stderr, "[display] low_latency: %s\n", now ? (rb_on ? "the game's next frame starts at the held signal (its buffer held too; a net fight)"
-                                                                : "the game's next frame starts at the held signal (its buffer held too)")
-                                                      : !v ? "the signal only (SSBU_LOW_LATENCY_HOLD=0)"
-                                                      : !net ? "the signal only (savestates on; SSBU_LOW_LATENCY_HOLD_NET=0)"
-                                                      : "the signal only (savestates on: run-ahead, or not in a net fight)");
+        LOG_I(display, "low_latency: %s", now ? (rb_on ? "the game's next frame starts at the held signal (its buffer held too; a net fight)"
+                                                               : "the game's next frame starts at the held signal (its buffer held too)")
+                                                     : !v ? "the signal only (SSBU_LOW_LATENCY_HOLD=0)"
+                                                     : !net ? "the signal only (savestates on; SSBU_LOW_LATENCY_HOLD_NET=0)"
+                                                     : "the signal only (savestates on: run-ahead, or not in a net fight)");
     }
     return now;
 }
@@ -746,11 +747,11 @@ static DWORD WINAPI vsync_thread(LPVOID unused) {
         }
         static u64 ll_said;
         if (display_low_latency() && !fast && GetTickCount64() - ll_said >= 60000) {
-            if (ll_said) fprintf(stderr, "[display] low_latency: %lld frames started later than the refresh (%.1f ms on average), %lld missed it and turned it off for a second (%lld of them a picture not drawn yet)\n",
-                                 (long long)ll_delayed_frames, ll_delayed_frames ? (double)ll_delay_sum * 1000 / ll_freq / (double)ll_delayed_frames : 0.0,
-                                 (long long)ll_late_frames, (long long)ll_undrawn_frames);
+            if (ll_said) LOG_I(display, "low_latency: %lld frames started later than the refresh (%.1f ms on average), %lld missed it and turned it off for a second (%lld of them a picture not drawn yet)",
+                               (long long)ll_delayed_frames, ll_delayed_frames ? (double)ll_delay_sum * 1000 / ll_freq / (double)ll_delayed_frames : 0.0,
+                               (long long)ll_late_frames, (long long)ll_undrawn_frames);
             if (ll_said) gft_say();
-            if (ll_said) fprintf(stderr, "[display] low_latency: the refresh signal waited for the frame end %llu times (%llu hit the 2 ms limit)\n", (unsigned long long)fe_waits, (unsigned long long)fe_timeouts);
+            if (ll_said) LOG_I(display, "low_latency: the refresh signal waited for the frame end %llu times (%llu hit the 2 ms limit)", (unsigned long long)fe_waits, (unsigned long long)fe_timeouts);
             ll_said = GetTickCount64();
         }
         queue_lock();
@@ -769,12 +770,12 @@ static void start(void) {
     queue.buffer_event = kernel_create_event();
     queue.vsync_event = kernel_create_event();
     if (!frame_hook_add(FRAME_HOOK_END, 1000, fe_before, fe_after, NULL))   /* innermost, so its after runs right as the frame end returns */
-        fprintf(stderr, "[display] low_latency: no room for a frame-end hook, so the held refresh signal isn't ordered after the frame end\n");
+        LOG_I(display, "low_latency: no room for a frame-end hook, so the held refresh signal isn't ordered after the frame end");
     double speed = display_speed();
     speed_mode = speed != 1;
     report_draws = input_seq_on();
     lat_open();
-    if (speed_mode) fprintf(stderr, "[display] SSBU_SPEED=%g: one refresh per frame shown and none without one, %s\n", speed, speed > 0 ? "paced at n x 60 a second" : "uncapped");
+    if (speed_mode) LOG_I(display, "SSBU_SPEED=%g: one refresh per frame shown and none without one, %s", speed, speed > 0 ? "paced at n x 60 a second" : "uncapped");
     CreateThread(NULL, 0, vsync_thread, NULL, 0, NULL);
 }
 
@@ -785,7 +786,7 @@ static void start(void) {
 typedef struct ViSlot { int state; u64 queued_at, gpu_mark; } ViSlot;
 void *vi_rb_save(void) {
     ViSlot *s = malloc(sizeof *s * (SLOTS + 1));   /* (+1: the turn, vi_last_dq) */
-    if (!s) { fprintf(stderr, "[display] a savestate of the buffer queue: out of memory, a load will leave the queue as it is\n"); return NULL; }
+    if (!s) { LOG_I(display, "a savestate of the buffer queue: out of memory, a load will leave the queue as it is"); return NULL; }
     queue_lock();
     for (int i = 0; i < SLOTS; i++) { s[i].state = queue.slots[i].state; s[i].queued_at = queue.slots[i].queued_at; s[i].gpu_mark = queue.slots[i].gpu_mark; }
     s[SLOTS].state = vi_last_dq; s[SLOTS].queued_at = s[SLOTS].gpu_mark = 0;
@@ -826,7 +827,7 @@ void vi_rb_load(const void *p) {
     if (!s) return;
     queue_lock();
     if (vi_last_dq != s[SLOTS].state && (++vi_order_loads <= 4 || vi_order_loads % 100 == 0))
-        fprintf(stderr, "[display] a load put the buffers' turn back: after %d, was after %d (%lld times so far)\n", s[SLOTS].state, vi_last_dq, vi_order_loads);
+        LOG_I(display, "a load put the buffers' turn back: after %d, was after %d (%lld times so far)", s[SLOTS].state, vi_last_dq, vi_order_loads);
     vi_last_dq = s[SLOTS].state;   /* (the turn as at the save: the frames run again take the buffers they had) */
     vi_prev_dq = -1;
     /* (round 6) The slot on screen now. The catch-up needs every slot free, to give its frames the slots of their first
@@ -1038,7 +1039,7 @@ static void transact(u32 code, In *in, Out *out, Cpu *c) {
         w32(out, 0);
         break;
     default:
-        fprintf(stderr, "[vi] buffer queue: transaction %u not implemented\n", code);
+        LOG_I(vi, "buffer queue: transaction %u not implemented", code);
         w32(out, 0);
     }
     queue_unlock();

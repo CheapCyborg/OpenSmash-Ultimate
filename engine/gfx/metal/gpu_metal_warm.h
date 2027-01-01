@@ -17,6 +17,7 @@
  * SSBU_WARM_REST=0: they go on in a fight too (warm_rests). */
 #include <compression.h>
 #include <sys/sysctl.h>
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 __asm__(".linker_option \"-lcompression\"");
 
@@ -201,7 +202,7 @@ static int warm_from_text(struct Compiler *me, struct Prewarm *p, id<MTLLibrary>
         id<MTLFunction> f = nil;
         id<MTLComputePipelineState> cs = nil;
         if (msl && p->k.stage != SHADER_COMPUTE && compile_msl(me, msl, (int)p->k.stage, name, NULL, &l, &f, &cs) == 1) { p->lib = l; p->fn = f; }
-        else fprintf(stderr, "[gfx] %s: %s\n", name, msl ? "not made from its text" : "its text is not in the shader cache");
+        else LOG_I(gfx, "%s: %s", name, msl ? "not made from its text" : "its text is not in the shader cache");
         free(msl);
     }
     *lib = p->lib;
@@ -396,7 +397,7 @@ static int warm_rests(void) {
 }
 static volatile LONG warm_loading;   /* (a match is set up, and its fight not seen yet) */
 static void warm_note(int *said, const char *what) {   /* (under warm_lock; once) */
-    if (!(*said)++) fprintf(stderr, "[gfx] prewarm: %s, the last ones under way, %.1f s after the threads began (%u made, %u more for Metal's cache)\n", what, (rt_clock_ns() - warm_t0) / 1e9, warm_stat.made, warm_stat.dropped);
+    if (!(*said)++) LOG_I(gfx, "prewarm: %s, the last ones under way, %.1f s after the threads began (%u made, %u more for Metal's cache)", what, (rt_clock_ns() - warm_t0) / 1e9, warm_stat.made, warm_stat.dropped);
 }
 
 /* (a compiler thread with nothing of the game's to do) the next record, or -1. During a fight only its own and any fight's, on
@@ -505,8 +506,8 @@ static void warm_count(void) {
     was = now;
     AcquireSRWLockExclusive(&warm_lock);
     if (now) { programs = warm_absent.programs; pipelines = warm_absent.pipelines; made = warm_stat.made + warm_stat.dropped; }
-    else fprintf(stderr, "[gfx] shaders missing in this fight: %u programs and %u pipelines were not there when the game first drew with them, and %u listed ones were made ahead in it (%u and %u missing since the start)\n",
-                 warm_absent.programs - programs, warm_absent.pipelines - pipelines, warm_stat.made + warm_stat.dropped - made, warm_absent.programs, warm_absent.pipelines);
+    else LOG_I(gfx, "shaders missing in this fight: %u programs and %u pipelines were not there when the game first drew with them, and %u listed ones were made ahead in it (%u and %u missing since the start)",
+               warm_absent.programs - programs, warm_absent.pipelines - pipelines, warm_stat.made + warm_stat.dropped - made, warm_absent.programs, warm_absent.pipelines);
     ReleaseSRWLockExclusive(&warm_lock);
 }
 
@@ -706,7 +707,7 @@ static DWORD WINAPI prewarm_main(void *unused) {
             if (!prewarm_find(table, &r.vs, 0) || (r.kind == 1 && r.ps.stage != ~0u && !prewarm_find(table, &r.ps, 0))) continue;
             *warm_rec() = r;
         }
-    else if (list || groups) fprintf(stderr, "[gfx] prewarm: media/vulkan_pipelines.warm is not a list this build reads\n");
+    else if (list || groups) LOG_I(gfx, "prewarm: media/vulkan_pipelines.warm is not a list this build reads");
     free(list);
     /* what this renderer draws with and that list has not (tools/mac/metal_first.py), in this Mac's own list's form */
     OwnHead want = {"OSMTLPW", sizeof(WarmRec), OWN_LIST_VERSION};
@@ -720,7 +721,7 @@ static DWORD WINAPI prewarm_main(void *unused) {
             if (r.kind != 1 || !prewarm_find(table, &r.vs, 0) || (r.ps.stage != ~0u && !prewarm_find(table, &r.ps, 0))) continue;
             *warm_rec() = r;
         }
-    else if (more) fprintf(stderr, "[gfx] prewarm: media/metal_pipelines.more is not a list this build reads\n");
+    else if (more) LOG_I(gfx, "prewarm: media/metal_pipelines.more is not a list this build reads");
     free(more);
     warm_nshipped = warm_nrecs;
     /* this Mac's own */
@@ -807,9 +808,9 @@ static DWORD WINAPI prewarm_main(void *unused) {
             memmove(x + to + 1, x + to, (k - to) * sizeof *x);
             x[to++] = i;
         }
-    fprintf(stderr, "[gfx] prewarm: %u of %u listed pipelines have their programs' text (%u in the pack): %u + %u for the menus, %u + %u for any fight, %u this Mac's own; "
-            "%u programs used before; %u made at the set-up and there, %u compiled by this macOS before; %.0f ms to read\n", warm_nshipped, nlisted, npack, warm_groups[WG_FIRST].n,
-            warm_groups[WG_BOOT].n, warm_groups[WG_OFTEN].n, warm_groups[WG_COMMON].n, warm_groups[WG_OWN].n, warm_groups[WG_PLAYED].n, there, before, (rt_clock_ns() - warm_t0) / 1e6);
+    LOG_I(gfx, "prewarm: %u of %u listed pipelines have their programs' text (%u in the pack): %u + %u for the menus, %u + %u for any fight, %u this Mac's own; "
+          "%u programs used before; %u made at the set-up and there, %u compiled by this macOS before; %.0f ms to read", warm_nshipped, nlisted, npack, warm_groups[WG_FIRST].n,
+          warm_groups[WG_BOOT].n, warm_groups[WG_OFTEN].n, warm_groups[WG_COMMON].n, warm_groups[WG_OWN].n, warm_groups[WG_PLAYED].n, there, before, (rt_clock_ns() - warm_t0) / 1e6);
     AcquireSRWLockExclusive(&warm_lock);
     own_file = of;
     prewarm_table = table;
@@ -883,7 +884,7 @@ static void warm_gate(void) {
     display_loading_note(NULL);
     watchdog_pause(0);
     InterlockedDecrement(&warm_urgent);
-    fprintf(stderr, "[gfx] shader loading: the first frame waited %.1f s for %u of the menus' pipelines (%u left)\n", (rt_clock_ns() - t0) / 1e9, n, left);
+    LOG_I(gfx, "shader loading: the first frame waited %.1f s for %u of the menus' pipelines (%u left)", (rt_clock_ns() - t0) / 1e9, n, left);
 }
 
 /* (hle_fight_test.c, as gpu_vk.c's vk_match_want, vk_match_wait and vk_warm_hint) */
@@ -935,9 +936,9 @@ void gfx_match_wait(void) {
         if (gfx_wait_hook) gfx_wait_hook();
         Sleep(10);
     }
-    fprintf(stderr, "[gfx] match shaders: the match waited %.1f s for %u of its pipelines (many fights', its fighters' and stage's; %u left, %u of them compute "
-            "programs); %u made so far, %u for later, memory %.0f -> %.0f MB\n", (rt_clock_ns() - t0) / 1e9, before, left, compute, warm_stat.made, warm_stat.dropped,
-            warm_bytes0 / 1048576.0, private_bytes() / 1048576.0);
+    LOG_I(gfx, "match shaders: the match waited %.1f s for %u of its pipelines (many fights', its fighters' and stage's; %u left, %u of them compute "
+          "programs); %u made so far, %u for later, memory %.0f -> %.0f MB", (rt_clock_ns() - t0) / 1e9, before, left, compute, warm_stat.made, warm_stat.dropped,
+          warm_bytes0 / 1048576.0, private_bytes() / 1048576.0);
 }
 
 /* (hle_rb_core.c) A networked match's set-up begins, before the games agree on it: Vulkan's shader threads stop there (gpu_vk.c
@@ -961,6 +962,6 @@ void gfx_warm_hint(unsigned long long key, int pick) {
 void gfx_closing(void) {
     if (!prewarm_table) return;
     made_save();
-    fprintf(stderr, "[gfx] prewarm: %u pipelines and programs made ahead, %u more for Metal's cache (%u failed, %u programs without text); the game drew with %u of them, "
-            "%u while they were being made, and made %u itself\n", warm_stat.made, warm_stat.dropped, warm_stat.failed, warm_stat.notext, warm_stat.taken, warm_stat.late, warm_stat.own);
+    LOG_I(gfx, "prewarm: %u pipelines and programs made ahead, %u more for Metal's cache (%u failed, %u programs without text); the game drew with %u of them, "
+          "%u while they were being made, and made %u itself", warm_stat.made, warm_stat.dropped, warm_stat.failed, warm_stat.notext, warm_stat.taken, warm_stat.late, warm_stat.own);
 }

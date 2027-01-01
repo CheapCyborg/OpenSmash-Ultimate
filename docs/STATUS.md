@@ -12,11 +12,15 @@ Where the project stands. This file says what is true now; history is in git, fi
 
 **Phases A (build), A2 (shaders), B1 (engine source organisation) and C1 (start and stop of the engine) are finished. The owner played C1 and accepted
 it on 2026-12-31. C2 (events) and C3 (settings) are built and checked; the owner and a friend played four games on them over the internet (2026-12-31).** Phase C has five parts, in section 21 of the
-architecture; C4 and C5 are not approved. A2 has not been run on other cards yet.
+architecture. **C4 (log and diagnostics) is half done:** the log is built and checked; moving the crash handler to `engine/diag/` is next. C5 is not approved. A2 has not been run on
+other cards yet.
 
 **A test build for a friend can be made** (`tools/release/make_test_build.py`, [`dev/building.md`](dev/building.md)): a zip that is closed to the official
 servers and touches no other install. The first is the pre-release `next-test-1` on the fork: the owner built it from nothing in the app and
 played four games with a friend over the internet, which "feels like a local match" (2026-12-31, the owner's word; their logs were not read).
+
+C4, first half: the engine speaks through one log (`engine/include/engine/log.h`): a tag and a level to each line, one write, the last 4 MB kept in memory. A crash report ends with
+the log's last 200 lines. No message's words changed. `tools/repo/log.py`, run by the tests, keeps other prints out. What differs from the plan: "Phase C4 as built" in the architecture.
 
 C3: every switch and saved setting of the engine is in one table (`engine/include/engine/settings.inc`), and a switch without a row does not compile. What the
 player sets is in one file, `config/settings.ini`, instead of `display.ini` and a dozen `online_*.txt`; the game, both launchers, the web launcher and the scripts
@@ -107,6 +111,17 @@ Phase C3, second half (`config/settings.ini`), on the same PC, 2026-12-31:
   24 skip themselves; one failed on an outdated expectation and passes corrected, as do the Windows installer's.
 - Linux, in a container: 122 of 126 sources compile, the other four as before; 59 test files give the same results before and after, and the new one passes.
 
+Phase C4, first half (the log), on the same PC, 2026-12-31, with the owner's own game open in a menu beside it:
+
+- Every message was compared with the one it replaces, by script: 1,917, the same words and values.
+- The benchmark fight is the same, line for line (1,634 lines). The game id is unchanged: no game library is built again.
+- The last commit's engine and this one in turn, two runs each: no late frame, frame times the same (p99 17.1 to 17.3 ms), memory 3,951 and 3,974 MB before, 3,957 and
+  3,975 MB after. `dev bench compare` against `be4b0a2d` calls the memory worse (+6 %), for the last commit's engine too. Startup within the thresholds.
+- The real game crashed on purpose (`SSBU_CRASH_TEST`): code 5, and the log's last lines are in the report.
+- 333 engine test files. Two fail as before the change: `test_upper_halves.py`, and `test_shader_aot.py`, of which one group hangs while a game is open; its other
+  groups pass. A few fail beside many others and pass alone. `tests/core` passes, with new checks that a report's lines give no player's name away. `tests/desktop` was not run.
+- Linux, in a container: 123 of 127 sources compile, the other four as before; 123 test files give the same results before and after, and the new one passes.
+
 What `dev` shows while it runs ([`dev/building.md`](dev/building.md)), on the same PC, 2026-12-31:
 
 - In a terminal: `dev run` with the real game (hidden, Vulkan), `dev log` beside it, `--console`, `dev test`, `dev bench startup`, and `dev app` with lines added to its log by hand. No line was lost.
@@ -140,6 +155,8 @@ Setup's page after that build, on the same PC, 2026-12-31: it stood at "100 / 10
 - **The test build:** whether the port opened by itself (UPnP) or by hand in the match over the internet, how far apart the two were, and whether the friend's PC had
   a compiler before its setup. No log of that match was read.
 
+- **C4:** macOS was converted by script and compared, not compiled. A report of a real crash in the middle of a match, and the rollback's report since it takes its lines from the log, were
+  not seen; the crash on purpose was at the start. No match between two games was played on it.
 - **C3:** only the benchmark match was played; the game's own menu was tried by tests alone. The carry-over was not tried on a copy of a
   real player's install. macOS was converted by script and not compiled. Nothing was run on Linux but tests.
 - **C2:** matches were played on it, on one PC and over the internet, and their logs were not read for these. A match's end, its report, the mastery tag, the arena's note and Discord's room are events now, and only
@@ -190,6 +207,6 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
 
 ## Next action
 
-The match between two PCs, away from the official servers, is played. The owner chooses: C4 (logs) or C5 (lifetimes, which
-C2 opened); B2 to B5 are independent of one another, but B4 needs B3. Still open
+C4's second half: the crash handler, its report and the minidump go from `engine/core/host.c` to `engine/diag/`, as a move alone, once the first half is committed. Then the owner
+chooses: C5 (lifetimes, which C2 opened), or B; B2 to B5 are independent of one another, but B4 needs B3. Still open
 from A2: runs on an AMD card, a two-card laptop and a Steam Deck.

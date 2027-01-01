@@ -92,7 +92,7 @@ class FreezeSchedule(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='freeze ') as tmp:
             src, exe = os.path.join(tmp, 'freeze.c'), os.path.join(tmp, 'freeze.exe')
             Path(src).write_text(SOURCE)
-            r = subprocess.run([cc.CLANG, '/nologo', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src, '/Fe' + exe,
+            r = subprocess.run([cc.CLANG, '/nologo', '-DLOG_ALONE', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src, '/Fe' + exe,
                                 '/Fo' + tmp + os.sep, '/link', *cc.LINK_OPTIONS], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             r = subprocess.run([exe], capture_output=True, text=True, timeout=30)

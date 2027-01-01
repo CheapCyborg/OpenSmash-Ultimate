@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "gfx/common/gpu_h264.h"
 
@@ -265,11 +266,11 @@ static int mf_start(void) {
     CoInitializeEx(NULL, COINIT_MULTITHREADED);   /* (this thread's: already set up either way is fine) */
     const char *no = mf_open(&mf);
     if (no) {
-        fprintf(stderr, "[nvdec] H.264: %s: H.264 movies stay black\n", no);
+        LOG_I(nvdec, "H.264: %s: H.264 movies stay black", no);
         return 0;
     }
     IMFTransform_ProcessMessage(mf.t, MFT_MESSAGE_NOTIFY_START_OF_STREAM, 0);
-    fprintf(stderr, "[nvdec] H.264: decoded by Windows' H.264 decoder (Media Foundation), opened in %.0f ms\n", now_ms() - t0);
+    LOG_I(nvdec, "H.264: decoded by Windows' H.264 decoder (Media Foundation), opened in %.0f ms", now_ms() - t0);
     mf.state = 1;
     return 1;
 }
@@ -305,8 +306,8 @@ static DWORD WINAPI open_ahead(void *arg) {
     if (own.shutdown) own.shutdown();   /* (set once MFStartup went well) */
     if (SUCCEEDED(com)) CoUninitialize();
     h264_ahead_closed();
-    if (no) fprintf(stderr, "[nvdec] H.264: not opened ahead: %s\n", no);
-    else fprintf(stderr, "[nvdec] H.264: Windows' decoder opened ahead in %.0f ms, closed in %.0f\n", t1 - t0, now_ms() - t1);
+    if (no) LOG_I(nvdec, "H.264: not opened ahead: %s", no);
+    else LOG_I(nvdec, "H.264: Windows' decoder opened ahead in %.0f ms, closed in %.0f", t1 - t0, now_ms() - t1);
     return 0;
 }
 void h264_open_ahead(const char *folder) {
@@ -316,7 +317,7 @@ void h264_open_ahead(const char *folder) {
     CreateDirectoryA(folder, NULL);   /* (gpu_vk.c makes it too, later) */
     snprintf(path, sizeof path, "%s/h264_opening.txt", folder);
     if (GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES) {
-        fprintf(stderr, "[nvdec] H.264: not opened ahead: a start before ended while it was (%s; without that file it is tried again)\n", path);
+        LOG_I(nvdec, "H.264: not opened ahead: a start before ended while it was (%s; without that file it is tried again)", path);
         return;
     }
     FILE *f = fopen(path, "w");
@@ -325,7 +326,7 @@ void h264_open_ahead(const char *folder) {
     if (f && fclose(f)) written = 0;
     if (!written) {
         if (f) DeleteFileA(path);
-        fprintf(stderr, "[nvdec] H.264: not opened ahead: no note could be written (%s)\n", path);
+        LOG_I(nvdec, "H.264: not opened ahead: no note could be written (%s)", path);
         return;
     }
     snprintf(ahead_note, sizeof ahead_note, "%s", path);
@@ -488,22 +489,22 @@ static int ff_start(void) {
     ff.receive_frame = lib ? dlsym(lib, "avcodec_receive_frame") : NULL;
     ff.flush_buffers = lib ? dlsym(lib, "avcodec_flush_buffers") : NULL;
     if (!find_decoder || !alloc_ctx || !open2 || !pkt_alloc || !frm_alloc || !ff.send_packet || !ff.receive_frame || !ff.flush_buffers) {
-        fprintf(stderr, "[nvdec] H.264: libavcodec.so." STR(LIBAVCODEC_VERSION_MAJOR) " (FFmpeg) is not there: H.264 movies stay black\n");
+        LOG_I(nvdec, "H.264: libavcodec.so." STR(LIBAVCODEC_VERSION_MAJOR) " (FFmpeg) is not there: H.264 movies stay black");
         return 0;
     }
     const AVCodec *codec = find_decoder("h264");   /* (FFmpeg's own: another one, libopenh264 say, would not call ff_band) */
     if (!codec || !(ff.ctx = alloc_ctx(codec)) || !(ff.pkt = pkt_alloc()) || !(ff.frm = frm_alloc())) {
-        fprintf(stderr, "[nvdec] H.264: this libavcodec comes without FFmpeg's own H.264 decoder: H.264 movies stay black\n");
+        LOG_I(nvdec, "H.264: this libavcodec comes without FFmpeg's own H.264 decoder: H.264 movies stay black");
         return 0;
     }
     ff.ctx->thread_count = 1;   /* (more would hold pictures back) */
     ff.ctx->slice_flags = SLICE_FLAG_CODED_ORDER;
     ff.ctx->draw_horiz_band = ff_band;
     if (open2(ff.ctx, codec, NULL) < 0) {
-        fprintf(stderr, "[nvdec] H.264: libavcodec's H.264 decoder would not start: H.264 movies stay black\n");
+        LOG_I(nvdec, "H.264: libavcodec's H.264 decoder would not start: H.264 movies stay black");
         return 0;
     }
-    fprintf(stderr, "[nvdec] H.264: decoded by libavcodec %d (FFmpeg), each picture at once\n", LIBAVCODEC_VERSION_MAJOR);
+    LOG_I(nvdec, "H.264: decoded by libavcodec %d (FFmpeg), each picture at once", LIBAVCODEC_VERSION_MAJOR);
     ff.state = 1;
     return 1;
 }
@@ -531,7 +532,7 @@ void h264_ahead_closed(void) {}
 #include <stdio.h>
 int h264_decode(const uint8_t *data, uint32_t size, uint64_t tag, H264Picture got, void *user) {
     (void)data; (void)size; (void)tag; (void)got; (void)user;
-    fprintf(stderr, "[nvdec] H.264: no decoder in this build (Windows, and Linux built with FFmpeg's headers): H.264 movies stay black\n");
+    LOG_I(nvdec, "H.264: no decoder in this build (Windows, and Linux built with FFmpeg's headers): H.264 movies stay black");
     return -1;
 }
 void h264_drain(H264Picture got, void *user) { (void)got; (void)user; }

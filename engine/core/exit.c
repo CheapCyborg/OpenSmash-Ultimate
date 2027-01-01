@@ -3,6 +3,7 @@
 #include <windows.h>
 #include <stdio.h>
 
+#include "include/engine/log.h"
 #include "core/exit.h"
 
 static const RtStage *stages;
@@ -35,7 +36,7 @@ static void stop_from(int i);
 static DWORD WINAPI stop_watch(void *at) {
     int i = (int)(INT_PTR)at;
     if (WaitForSingleObject(stops[i].done, stages[i].stop_ms) != WAIT_TIMEOUT || InterlockedCompareExchange(&stops[i].taken, 2, 0)) return 0;
-    fprintf(stderr, "[exit] %s: not stopped after %.1f s, left as it is\n", stages[i].name, stages[i].stop_ms / 1000.0);
+    LOG_I(exit, "%s: not stopped after %.1f s, left as it is", stages[i].name, stages[i].stop_ms / 1000.0);
     stop_from(i - 1);
     end_now();
 }
@@ -59,7 +60,7 @@ static int first_to_end(void) {
 }
 static _Noreturn void end(int code, const char *reason, int by_failure) {
     int first = first_to_end();
-    fprintf(stderr, "[exit] code %d: %s\n", code, reason);
+    LOG_I(exit, "code %d: %s", code, reason);
     end_code = code;
     if (first) {
         failed = by_failure;
@@ -71,6 +72,6 @@ void rt_exit(int code, const char *reason) { end(code, reason, 0); }
 void rt_exit_failed(int code, const char *reason) { end(code, reason, 1); }
 void rt_stages_stop(const char *reason) {
     if (!first_to_end()) return;
-    fprintf(stderr, "[exit] %s\n", reason);
+    LOG_I(exit, "%s", reason);
     stop_from((int)started - 1);
 }

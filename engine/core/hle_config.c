@@ -33,6 +33,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/log.h"
 #include "core/host.h"
 #include "core/config_folder.h"
 #include "core/saved.h"
@@ -139,7 +140,7 @@ static int copy_new(const char *from, const char *to) {
     char *data = read_all(from, &size);
     int ok = data && write_new(to, data, size);
     free(data);
-    if (!ok) fprintf(stderr, "[config] cannot copy %s to %s\n", from, to);
+    if (!ok) LOG_W(config, "cannot copy %s to %s", from, to);
     return ok ? 1 : -1;
 }
 
@@ -222,8 +223,8 @@ static int display_from_sr(const char *graphics, const char *display) {
 #undef PUT
     if (ok && (ok = MoveFileExA(tmp, display, MOVEFILE_WRITE_THROUGH)) != 0)
         snprintf(made[nmade - 1].path, sizeof made[nmade - 1].path, "%s", display);   /* (tmp's entry: the file made is display.ini now) */
-    if (!ok) fprintf(stderr, "[config] cannot write %s\n", display);
-    else fprintf(stderr, "[config] %s: %d setting%s of %s\n", display, n, n == 1 ? "" : "s", graphics);
+    if (!ok) LOG_W(config, "cannot write %s", display);
+    else LOG_I(config, "%s: %d setting%s of %s", display, n, n == 1 ? "" : "s", graphics);
     return ok;
 }
 
@@ -252,12 +253,12 @@ static int migrate(void) {
     if (is_file(version)) {
         int n = settings_ini_get(version, NULL, "version", v, sizeof v) ? atoi(v) : CONFIG_VERSION;
         if (n > CONFIG_VERSION)
-            fprintf(stderr, "[config] %s is version %d, newer than this program's %d: its files are used as they are\n", version, n, CONFIG_VERSION);
+            LOG_I(config, "%s is version %d, newer than this program's %d: its files are used as they are", version, n, CONFIG_VERSION);
         return 1;
     }
     if (!make_dir(FOLDER)) {
-        fprintf(stderr, "[config] cannot make the folder " FOLDER " here (error %lu): the settings files stay where they were\n",
-                (unsigned long)GetLastError());
+        LOG_W(config, "cannot make the folder " FOLDER " here (error %lu): the settings files stay where they were",
+              (unsigned long)GetLastError());
         return 0;
     }
     char ws[200] = "", sr_list[200] = "", sr[300] = "", to[400], from[400];
@@ -281,7 +282,7 @@ static int migrate(void) {
         const char *pads = FOLDER SEP "ssbu-recomp" SEP "controllers.ini", *graphics = FOLDER SEP "ssbu-recomp" SEP "graphics.ini";
         if (ok && is_file(pads)) {
             if (is_file(paths[CONFIG_CONTROLLERS]))
-                fprintf(stderr, "[config] %s is the one in use; ssbu-recomp's is kept in %s\n", paths[CONFIG_CONTROLLERS], pads);
+                LOG_I(config, "%s is the one in use; ssbu-recomp's is kept in %s", paths[CONFIG_CONTROLLERS], pads);
             else if ((ok = pad_ini_convert(pads, paths[CONFIG_CONTROLLERS])) != 0) note_made(paths[CONFIG_CONTROLLERS], 0);
         }
         if (ok && is_file(graphics)) {
@@ -304,11 +305,11 @@ static int migrate(void) {
     }
     if (!ok) {
         take_back();
-        fprintf(stderr, "[config] cannot write the folder " FOLDER ": the settings files stay where they were\n");
+        LOG_W(config, "cannot write the folder " FOLDER ": the settings files stay where they were");
         return 0;
     }
-    if (ws[0]) fprintf(stderr, "[config] copied %s into " FOLDER " (the old files stay where they were)\n", ws);
-    if (sr[0]) fprintf(stderr, "[config] ssbu-recomp's settings in %s: %s, kept in " FOLDER SEP "ssbu-recomp\n", sr, sr_list);
+    if (ws[0]) LOG_I(config, "copied %s into " FOLDER " (the old files stay where they were)", ws);
+    if (sr[0]) LOG_I(config, "ssbu-recomp's settings in %s: %s, kept in " FOLDER SEP "ssbu-recomp", sr, sr_list);
     nmade = 0;
     return 1;
 }

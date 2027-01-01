@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 
 #ifndef SSBU_HAVE_VULKAN
@@ -126,7 +127,7 @@ static int fetches_every_format(VkPhysicalDevice card, PFN_vkGetPhysicalDeviceFo
                 VkFormatProperties p = {0};
                 if (f) of(card, f, &p);
                 if (f && ((int)f == lacks || !(p.bufferFeatures & VK_FORMAT_FEATURE_VERTEX_BUFFER_BIT))) {
-                    fprintf(stderr, "[vulkan] the card does not fetch vertices of Vulkan's format %d (size %02x type %u%s)\n", (int)f, sizes[i], type, swap ? ", swapped" : "");
+                    LOG_I(vulkan, "the card does not fetch vertices of Vulkan's format %d (size %02x type %u%s)", (int)f, sizes[i], type, swap ? ", swapped" : "");
                     return 0;
                 }
             }

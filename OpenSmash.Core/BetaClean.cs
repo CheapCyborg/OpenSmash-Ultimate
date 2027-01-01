@@ -101,7 +101,8 @@ namespace OpenSmash.Core
             ("settings", new Regex(@"^(?=.*(?:online|net|name|account|discord|lobby|room))(?:[^:]|:(?! )){1,400}: (?:\[[^\]]{0,60}\] )?(?:[\w.]{1,60} = )?(?<t>.*)$", O | RegexOptions.IgnoreCase, T)),
         };
 
-        static readonly Regex TagRx = new Regex(@"^\[([^\]\r\n]{1,60})\] ?", O, T);
+        // (a crash's or the rollback's report says the log's lines with their time before the tag)
+        static readonly Regex TagRx = new Regex(@"^(?:\d{2,}:\d\d:\d\d\.\d{3} )?\[([^\]\r\n]{1,60})\] ?", O, T);
 
         /// <summary>a log of a pre-release, ready to send. root: the install; own: this player's names (the online name, the account's)</summary>
         public static string Log(string text, string root, IEnumerable<string> own = null)

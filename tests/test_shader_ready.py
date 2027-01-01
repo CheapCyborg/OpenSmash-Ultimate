@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import shader_aot as S   # noqa: E402
 import shader_ready as R   # noqa: E402
+from log_h import spoken  # noqa: E402
 
 PARTS = {"files": [["SHADER_CACHE_VERSION", "10"]], "list": "aaaa", "cards": ["1002:73bf"], "driver": ["32.0"], "draws": "vulkan", "exe": "c:/x/ssbu.exe"}
 
@@ -185,7 +186,7 @@ class Answers(Folder):
         source = (ROOT / "engine" / "gfx/vk/gpu_vk.c").read_text(encoding="utf-8")
         for words in ("[vulkan] load all: missing %s vs", "listed are ready; %u without a file, %u refused, %u the driver stops at, %u not loaded", "[vulkan] warm only: ready, %u given up",
                       "[vulkan] warm start: passed over, "):
-            self.assertIn(words, source)
+            self.assertIn(words, spoken(source))
         said = {"names": [], "over": []}
         for line in ("[vulkan] warm start: passed over, the graphics driver stops at it: pipeline vs 3 ps 4 (sum 5)", "[vulkan] load all: missing pipeline vs 1 ps 2/7 (sum 3): its program has no file",
                      "[vulkan] load all: missing pipeline vs 3 ps 4/7 (sum 5): the driver stops at it",
@@ -382,7 +383,7 @@ class LinuxProgress(Folder):
         source = (ROOT / "engine" / "gfx/d3d11/gpu_d3d11.c").read_text(encoding="utf-8")
         for words in ("[warm] %ld/%u drawn (%ld finished,", "[warm] all %ld drawn; waiting for the last batch (%ld finished,", "[warm] all %ld drawn; writing the shader caches",
                       "[warm] %u shaders to draw on %s (%u already done)", "[warm] all %u shaders were drawn by an earlier run"):
-            self.assertIn(words, source)
+            self.assertIn(words, spoken(source))
 
     @unittest.skipUnless(sys.platform.startswith("linux"), "Linux")
     def test_a_launcher_ended_by_force_does_not_end_the_count(self):

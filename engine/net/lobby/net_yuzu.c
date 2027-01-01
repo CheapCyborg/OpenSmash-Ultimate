@@ -1,6 +1,7 @@
 /* Optional Windows yuzu-compatible ROOM CLIENT. No server is started here.
  * Dependencies are loaded from build/yuzu beside ssbu.exe, never from DLL search PATH.
  * Build them using python tools/yuzu_client_deps.py. See docs/player/yuzu-rooms.md. */
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "net/net.h"
 #include "net/yuzu_wire.h"
@@ -44,7 +45,7 @@ static void detail(const char *s) {
     snprintf(Y.detail,sizeof Y.detail,"%s",s);
     ReleaseSRWLockExclusive(&Y.lock);
     /* Lifecycle only, no credentials or packet contents; consumed by the launcher UI. */
-    if(changed) fprintf(stderr,"[yuzu] state: %s\n",s);
+    if(changed) LOG_I(yuzu, "state: %s",s);
 }
 static int selected(void) { const char *s=setting(SSBU_NET_BACKEND); return s && !_stricmp(s,"yuzu"); }
 static uint32_t local_ip(void) { return (uint32_t)InterlockedCompareExchange(&Y.ip,0,0); }
@@ -96,12 +97,12 @@ static void trace_packet(int outgoing,const char *result,const void *bytes,size_
     if(count>limit) return;
     if(valid) {
         static const char *types[]={"Scan","ScanResp","Connect","SyncNetwork","Disconnect","DestroyNetwork"};
-        fprintf(stderr,"[yuzu] %s %s %s src=%u.%u.%u.%u:%u dst=%u.%u.%u.%u:%u broadcast=%u bytes=%zu result=%s\n",
-                outgoing?"tx":"rx",p.kind==YW_LDN?"ldn":"udp",p.kind==YW_LDN?types[p.type]:b[1]==1?"ProxyPacket/eden":"ProxyPacket/yuzu",
-                p.src>>24,p.src>>16&255,p.src>>8&255,p.src&255,p.sport,
-                p.dst>>24,p.dst>>16&255,p.dst>>8&255,p.dst&255,p.dport,p.broadcast,p.size,result);
-    } else fprintf(stderr,"[yuzu] %s malformed %s frame bytes=%zu result=%s\n",outgoing?"tx":"rx",b[0]==YW_LDN?"ldn":"udp",len,result);
-    if(count==limit) fprintf(stderr,"[yuzu] %s %s trace limit reached (%ld packets)\n",outgoing?"tx":"rx",group==0?"UDP":group==1?"discovery":"LDN control",limit);
+        LOG_I(yuzu, "%s %s %s src=%u.%u.%u.%u:%u dst=%u.%u.%u.%u:%u broadcast=%u bytes=%zu result=%s",
+              outgoing?"tx":"rx",p.kind==YW_LDN?"ldn":"udp",p.kind==YW_LDN?types[p.type]:b[1]==1?"ProxyPacket/eden":"ProxyPacket/yuzu",
+              p.src>>24,p.src>>16&255,p.src>>8&255,p.src&255,p.sport,
+              p.dst>>24,p.dst>>16&255,p.dst>>8&255,p.dst&255,p.dport,p.broadcast,p.size,result);
+    } else LOG_I(yuzu, "%s malformed %s frame bytes=%zu result=%s",outgoing?"tx":"rx",b[0]==YW_LDN?"ldn":"udp",len,result);
+    if(count==limit) LOG_I(yuzu, "%s %s trace limit reached (%ld packets)",outgoing?"tx":"rx",group==0?"UDP":group==1?"discovery":"LDN control",limit);
 }
 static void drain(ENetPeer *peer) {
     for(unsigned i=0;i<64;i++) {
@@ -131,7 +132,7 @@ static const char *refusal(unsigned id) {
 static int receive(const ENetPacket *packet,int *welcomed) {
     if(!packet->dataLength || packet->dataLength>YW_MAX_PACKET) return 1;
     const uint8_t *b=packet->data; size_t len=packet->dataLength; const char *why=refusal(b[0]);
-    if(why) { detail(why); Y.terminal=1; fprintf(stderr,"[yuzu] %s\n",why); return 0; }
+    if(why) { detail(why); Y.terminal=1; LOG_I(yuzu, "%s",why); return 0; }
     if(b[0]==YW_ROOM) {
         uint32_t ips[YW_MAX_MEMBERS]; unsigned n=0;
         if(!yw_room(b,len,ips,&n)) {
@@ -144,9 +145,9 @@ static int receive(const ENetPacket *packet,int *welcomed) {
         YWire w=yw_buffer((void *)(b+1),4); uint32_t ip=(uint32_t)yw_get(&w,4);
         if(!ip || ip==0xffffffffu || (ip>>24)>=224 || ip>>24==127) return 0;
         InterlockedExchange(&Y.ip,(LONG)ip); *welcomed=1; detail("connected");
-        fprintf(stderr,"[yuzu] joined %s:%u as %s, virtual IP %u.%u.%u.%u (room protocol 1)\n",Y.address,Y.port,Y.name,ip>>24,ip>>16&255,ip>>8&255,ip&255);
-        fprintf(stderr,"[yuzu] game UDP wire profile=%s (IPv4=%u UDP=%u)\n",
-                Y.proxy_profile==YW_PROXY_EDEN?"eden":"yuzu",Y.proxy_profile==YW_PROXY_EDEN?1:0,Y.proxy_profile==YW_PROXY_EDEN?3:2);
+        LOG_I(yuzu, "joined %s:%u as %s, virtual IP %u.%u.%u.%u (room protocol 1)",Y.address,Y.port,Y.name,ip>>24,ip>>16&255,ip>>8&255,ip&255);
+        LOG_I(yuzu, "game UDP wire profile=%s (IPv4=%u UDP=%u)",
+              Y.proxy_profile==YW_PROXY_EDEN?"eden":"yuzu",Y.proxy_profile==YW_PROXY_EDEN?1:0,Y.proxy_profile==YW_PROXY_EDEN?3:2);
         uint8_t game[256]; YWire g=yw_buffer(game,sizeof game); yw_put(&g,YW_GAME,1);
         yw_string(&g,"Super Smash Bros. Ultimate"); yw_put(&g,0x01006A800016E000ull,8); yw_string(&g,"13.0.5");
         enqueue(game,g.ok?g.at:0,(unsigned)Y.generation); return 1;
@@ -263,7 +264,7 @@ static void start(void) {
     Y.initialized=1; Y.thread=CreateThread(NULL,0,worker,NULL,0,NULL);
     if(!Y.thread) { detail("could not start client thread"); goto fail; } return;
 fail:
-    Y.terminal=1; fprintf(stderr,"[yuzu] %s\n",Y.detail);
+    Y.terminal=1; LOG_I(yuzu, "%s",Y.detail);
     if (!Y.thread) stop();
 }
 static void send_data(uint32_t src,uint16_t sport,uint32_t dst,uint16_t dport,const void *data,uint32_t len) {
@@ -289,7 +290,7 @@ __attribute__((constructor)) static void install(void) { net_backend_candidate=&
 #else
 /* Other platforms keep native networking and explicitly report this optional mode. */
 static int selected(void) { const char *v=setting(SSBU_NET_BACKEND); return v && !strcmp(v,"yuzu"); }
-static void start(void) { fprintf(stderr,"[yuzu] this client build currently requires Windows\n"); }
+static void start(void) { LOG_I(yuzu, "this client build currently requires Windows"); }
 static uint32_t local_ip(void) { return 0; }
 static const char *player_name(void) { return "OpenSmash"; }
 static int unavailable(void) { return 1; }

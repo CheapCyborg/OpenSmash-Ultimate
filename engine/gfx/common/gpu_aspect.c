@@ -1,3 +1,4 @@
+#include "include/engine/log.h"
 /* A picture wider than 16:9: the renderers' shared decisions (gpu_aspect.h, docs/dev/ultrawide.md). Every
  * 16:9-shaped render target is made wider by the picture's widening (aspect_widening), so the scene shows
  * more at the sides; each draw on one is then squeezed back, clipped and moved here (aspect_draw), and
@@ -34,8 +35,8 @@ void aspect_pick_next(void) {
     do k = k + 1 >= npick ? -1 : k + 1;
     while (k >= 0 && gfx_stat_presented - pick_seen[k] > 60);
     pick = k;
-    if (k < 0) fprintf(stderr, "[aspect] F9: every 2D draw squeezed\n");
-    else fprintf(stderr, "[aspect] F9: not squeezed: %s %s\n", pick_vs_name[k], pick_ps_name[k] ? pick_ps_name[k] : "(no ps)");
+    if (k < 0) LOG_I(aspect, "F9: every 2D draw squeezed");
+    else LOG_I(aspect, "F9: not squeezed: %s %s", pick_vs_name[k], pick_ps_name[k] ? pick_ps_name[k] : "(no ps)");
 }
 
 void aspect_draw(const AspectDraw *d, AspectDecision *o) {

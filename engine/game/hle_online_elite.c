@@ -36,6 +36,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/events.h"
 #include "core/host.h"
@@ -45,15 +46,15 @@ static int elite_game(void) {
     if (game < 0) {
         const char *e = setting(SSBU_ELITE_SMASH);
         game = e && !strcmp(e, "game");
-        fprintf(stderr, game ? "[online] Elite Smash: the game's own checks (SSBU_ELITE_SMASH=game)\n"
-                             : "[online] Elite Smash is off: no fighter may enter it, whatever the server says "
-                               "(SSBU_ELITE_SMASH=game: the game's own)\n");
+        LOG_I(online, game ? "Elite Smash: the game's own checks (SSBU_ELITE_SMASH=game)"
+                           : "Elite Smash is off: no fighter may enter it, whatever the server says "
+                             "(SSBU_ELITE_SMASH=game: the game's own)");
     }
     return game;
 }
 static void elite_said(const char *what) {   /* (the first few asks, in the log) */
     static long n;
-    if (++n <= 3) fprintf(stderr, "[online] Elite Smash: the game asked %s: no (Elite Smash is off)\n", what);
+    if (++n <= 3) LOG_I(online, "Elite Smash: the game asked %s: no (Elite Smash is off)", what);
 }
 
 /* (object, ui_chara) -> this fighter may play Elite Smash */

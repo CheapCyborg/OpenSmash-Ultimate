@@ -130,7 +130,7 @@ class OnlineMatch(unittest.TestCase):
 
     def test_report(self):
         core = src('rollback/hle_rb_core.c')
-        self.assertIn('#define fprintf rb_fprintf', core, 'every [rb] line is kept')
+        self.assertIn('ours[LOG_TAGS] = {[LOG_TAG_rb] = 1,', core, 'every [rb] line is in it')
         self.assertIn('reports\\\\rollback_%04d%02d%02d_%02d%02d%02d.txt', core)
         self.assertIn('rb_keep_dump(why_all);', core, 'a lost player')
         self.assertEqual(core.count('rb_keep_dump("a desync");'), 2, 'a desync')

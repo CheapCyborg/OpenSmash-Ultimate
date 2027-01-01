@@ -70,7 +70,7 @@ class FpMode(unittest.TestCase):
             src, exe = os.path.join(d, 't.c'), os.path.join(d, 't.exe')
             Path(src).write_text(TEST)
             if os.name == 'nt':
-                cmd = [CLANG, '/nologo', '/O2', '/W4', '/WX', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src, '/Fe' + exe, '/link', *cc.LINK_OPTIONS]
+                cmd = [CLANG, '/nologo', '-DLOG_ALONE', '/O2', '/W4', '/WX', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src, '/Fe' + exe, '/link', *cc.LINK_OPTIONS]
             else:
                 cmd = [CLANG, '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror', '-I', str(ROOT / 'engine'), src, '-o', exe]
             r = subprocess.run(cmd, capture_output=True, text=True, cwd=d, timeout=120)

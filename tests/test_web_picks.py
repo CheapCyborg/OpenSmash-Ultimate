@@ -59,11 +59,11 @@ class WebPicksTests(unittest.TestCase):
         src = [str(ROOT / 'tools' / 'dev' / 'webpickstest.c'), str(ROOT / 'engine' / 'sdk/hle_web_picks.c')]
         if os.name == 'nt':
             cls.exe = os.path.join(cls.dir, 'webpickstest.exe')
-            cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, *src, '/Fe' + cls.exe, '/Fo' + cls.dir + os.sep,
+            cmd = [cc.CLANG, '/nologo', '-DLOG_ALONE', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, *src, '/Fe' + cls.exe, '/Fo' + cls.dir + os.sep,
                    '/link', *cc.LINK_OPTIONS]
         else:
             cls.exe = os.path.join(cls.dir, 'webpickstest')
-            cmd = ['clang', '-O1', '-I', str(ROOT / 'engine'), *src, '-o', cls.exe]
+            cmd = ['clang', '-DLOG_ALONE', '-O1', '-I', str(ROOT / 'engine'), *src, '-o', cls.exe]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:
             raise AssertionError('webpickstest.c did not build:\n' + r.stdout + r.stderr)
@@ -148,7 +148,7 @@ class OnlineModesTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             exe = os.path.join(d, 'webmodestest.exe')
             src = [str(ROOT / 'tools' / 'dev' / 'webmodestest.c'), str(ROOT / 'engine' / 'sdk/hle_web_picks.c')]
-            r = subprocess.run([cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, *src, '/Fe' + exe, '/Fo' + d + os.sep,
+            r = subprocess.run([cc.CLANG, '/nologo', '-DLOG_ALONE', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, *src, '/Fe' + exe, '/Fo' + d + os.sep,
                                 '/link', *cc.LINK_OPTIONS, 'user32.lib'], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             page = Path(d, 'skyline', 'sd', 'atmosphere', 'contents', '01006A800016E000', 'manual_html', 'html-document', 'made.htdocs')

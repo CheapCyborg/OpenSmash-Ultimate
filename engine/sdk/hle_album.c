@@ -32,6 +32,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/host.h"
 
@@ -191,7 +192,7 @@ static u32 album_save(const u8 *rgba, u64 size, const void *user, u64 user_size,
     if (size == (u64)ALBUM_W * ALBUM_H * 4) w = ALBUM_W, h = ALBUM_H;
     else if (size == 1920ull * 1080 * 4) w = 1920, h = 1080;
     else {
-        fprintf(stderr, "[album] %s: %llu bytes are neither a 1280x720 nor a 1920x1080 RGBA8 picture: not saved\n", what, (unsigned long long)size);
+        LOG_I(album, "%s: %llu bytes are neither a 1280x720 nor a 1920x1080 RGBA8 picture: not saved", what, (unsigned long long)size);
         return CAPS_RESULT(8);
     }
     if (!rgba) return CAPS_RESULT(8);
@@ -201,12 +202,12 @@ static u32 album_save(const u8 *rgba, u64 size, const void *user, u64 user_size,
     AlbumDate d = {t.wYear, (u8)t.wMonth, (u8)t.wDay, (u8)t.wHour, (u8)t.wMinute, (u8)t.wSecond, 0};
     char base[560], path[600];
     for (;; d.id++) {   /* (the first number that second has free) */
-        if (d.id == 100) { fprintf(stderr, "[album] %s: 100 pictures in one second already: not saved\n", what); return CAPS_RESULT(8); }
+        if (d.id == 100) { LOG_I(album, "%s: 100 pictures in one second already: not saved", what); return CAPS_RESULT(8); }
         entry_base(base, sizeof base, &d);
         snprintf(path, sizeof path, "%s.bmp", base);
         if (file_size(path) == ~0ull) break;
     }
-    if (write_bmp(path, rgba, w, h)) { fprintf(stderr, "[album] %s: cannot write %s\n", what, path); return CAPS_RESULT(8); }
+    if (write_bmp(path, rgba, w, h)) { LOG_W(album, "%s: cannot write %s", what, path); return CAPS_RESULT(8); }
     if (user && user_size) {
         char upath[600];
         snprintf(upath, sizeof upath, "%s.userdata.bin", base);
@@ -217,7 +218,7 @@ static u32 album_save(const u8 *rgba, u64 size, const void *user, u64 user_size,
         }
     }
     if (out) make_entry(out, &d, CONTENT_SCREENSHOT, file_size(path));
-    fprintf(stderr, "[album] %s: %dx%d picture saved to %s\n", what, w, h, path);
+    LOG_I(album, "%s: %dx%d picture saved to %s", what, w, h, path);
     return 0;
 }
 

@@ -27,6 +27,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "game/competitive/competitive_rule.h"
 #include "core/play_state.h"
@@ -54,8 +55,8 @@ static void comp_keep(void) {
         if (said_game_rule < 6) {
             char t[240]; cr_describe(P(u8, b), t, sizeof t);
             int d = cr_first_diff(P(u8, b), CR_IMAGE);
-            fprintf(stderr, "[competitive] the game's rule on copy %d (%#llx): %s; the competitive rule written over it (first difference at + 0x%x)\n",
-                    i, (unsigned long long)(b - CR_OFF), t, CR_OFF + d);
+            LOG_I(competitive, "the game's rule on copy %d (%#llx): %s; the competitive rule written over it (first difference at + 0x%x)",
+                  i, (unsigned long long)(b - CR_OFF), t, CR_OFF + d);
             said_game_rule++;
         }
         memcpy(rt_writing(b, CR_LEN), CR_IMAGE, CR_LEN);
@@ -100,7 +101,7 @@ static void comp_stage(void) {
     }
     if (form) st32(sel + 8, 0);
     stage_now = STAGES[at];
-    fprintf(stderr, "[competitive] stage: %016llx form %u -> %s, normal form%s\n", (unsigned long long)was, form, stage_now, legal ? " (a legal pick, kept)" : "");
+    LOG_I(competitive, "stage: %016llx form %u -> %s, normal form%s", (unsigned long long)was, form, stage_now, legal ? " (a legal pick, kept)" : "");
 }
 const char *competitive_stage(void) { return stage_now; }   /* (net_ranked.c: the report) */
 /* The stage block's own hazards flag, match block + 0x430: the Online match's set-up does not write it from the switch, and
@@ -110,7 +111,7 @@ static void comp_stage_hazards(const char *when) {
     u64 a = GAME_ADDR(MATCH_BLOCK) + 0x430;
     if (!ld8(a)) return;
     st8(a, 0);
-    if (haz_writes++ < 20) fprintf(stderr, "[competitive] the stage's own hazards flag was on (%s): off\n", when);
+    if (haz_writes++ < 20) LOG_I(competitive, "the stage's own hazards flag was on (%s): off", when);
 }
 
 static int played_pending;               /* a match was set up: its rule is hashed at its fight's start */
@@ -135,7 +136,7 @@ static void comp_own_back(const char *why) {
     for (int i = 0; i < 3; i++) { u64 b = copy_block(i); if (b) memcpy(rt_writing(b, CR_LEN), own_rule[i], CR_LEN); }
     comp_online = 0;
     char t[240]; cr_describe(own_rule[1], t, sizeof t);
-    fprintf(stderr, "[competitive] %s: the player's own rule back on the three copies (copy 1: %s)\n", why, t);
+    LOG_I(competitive, "%s: the player's own rule back on the three copies (copy 1: %s)", why, t);
 }
 
 /* the record builder (args: x0 the panel state, x1 the player): before it, the copies, the header and this player's panel;
@@ -150,8 +151,8 @@ static void comp_record_before(Cpu *c, const u64 args[8], void *ctx) {
             if (comp_online) comp_own_back("an offline match is set up");
             played_pending = 0;
             if (set_ups++ < 20)
-                fprintf(stderr, "[competitive] match set-up: offline (not a networked match): the player's own rule (rule kind %u, time %u frames, %u stocks, items %u), nothing written\n",
-                        ld8(mb + 5), ld32(mb + 0x48), ld32(mb + 0x4c), ld32(mb + 0x54));
+                LOG_I(competitive, "match set-up: offline (not a networked match): the player's own rule (rule kind %u, time %u frames, %u stocks, items %u), nothing written",
+                      ld8(mb + 5), ld32(mb + 0x48), ld32(mb + 0x4c), ld32(mb + 0x54));
             return;
         }
         if (!comp_online) {
@@ -159,8 +160,8 @@ static void comp_record_before(Cpu *c, const u64 args[8], void *ctx) {
             comp_online = 1;
         }
         if (set_ups++ < 20)
-            fprintf(stderr, "[competitive] match set-up: a networked match: the header had rule kind %u, time %u frames, %u stocks, items %u: the competitive rule's written\n",
-                    ld8(mb + 5), ld32(mb + 0x48), ld32(mb + 0x4c), ld32(mb + 0x54));
+            LOG_I(competitive, "match set-up: a networked match: the header had rule kind %u, time %u frames, %u stocks, items %u: the competitive rule's written",
+                  ld8(mb + 5), ld32(mb + 0x48), ld32(mb + 0x4c), ld32(mb + 0x54));
         played_pending = 1; InterlockedExchange(&played_have, 0);
         comp_stage();
     }
@@ -188,9 +189,9 @@ static void comp_played(void) {
     InterlockedExchange(&played_hash, (LONG)h); InterlockedExchange(&played_have, 1);
     char t[240]; cr_describe(p.copy[1], t, sizeof t);
     int same = !memcmp(p.copy[0], p.copy[1], CR_LEN) && !memcmp(p.copy[1], p.copy[2], CR_LEN);
-    fprintf(stderr, "[competitive] fight start: rule hash %08x (the official %08x: %s); copy 1: %s%s; match block: kind %u, time %u frames, %u stocks, items %u; hazards switch %u, the stage's %u\n",
-            h, CR_OFFICIAL_HASH, h == CR_OFFICIAL_HASH ? "the official rule" : "NOT the official rule", t, same ? "" : " (the three copies differ)",
-            p.mb_kind, p.mb_time, p.mb_stock, p.mb_items, p.hazards, p.stage_haz);
+    LOG_I(competitive, "fight start: rule hash %08x (the official %08x: %s); copy 1: %s%s; match block: kind %u, time %u frames, %u stocks, items %u; hazards switch %u, the stage's %u",
+          h, CR_OFFICIAL_HASH, h == CR_OFFICIAL_HASH ? "the official rule" : "NOT the official rule", t, same ? "" : " (the three copies differ)",
+          p.mb_kind, p.mb_time, p.mb_stock, p.mb_items, p.hazards, p.stage_haz);
 }
 /* the frame end: the rule kept while a networked match is on (its re-run frames too), nothing outside one */
 static void comp_frame_end(Cpu *c, const u64 args[8], void *ctx) {
@@ -272,9 +273,9 @@ static u32 comp_integrity(void) {
     h = cr_fnv(h, "data", 4);
     if (data) { h = cr_fnv(h, &size, sizeof size); h = cr_fnv(h, &digest, sizeof digest); }
     QueryPerformanceCounter(&t1);
-    fprintf(stderr, "[competitive] integrity %08x: %s; %d mods, code patches %s; game data: %s%llu bytes of data.arc, identity %016llx (%.0f ms)\n",
-            h, build, mods, patches ? "on" : "off", data ? "" : "NOT READ, ", (unsigned long long)size, (unsigned long long)digest,
-            (double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)f0.QuadPart);
+    LOG_I(competitive, "integrity %08x: %s; %d mods, code patches %s; game data: %s%llu bytes of data.arc, identity %016llx (%.0f ms)",
+          h, build, mods, patches ? "on" : "off", data ? "" : "NOT READ, ", (unsigned long long)size, (unsigned long long)digest,
+          (double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)f0.QuadPart);
     return h;
 }
 
@@ -284,8 +285,8 @@ static void competitive_start(const void *none) {
     u32 hash = cr_profile_hash(COMP_PROFILE, CR_IMAGE, comp_integrity());
     rbn_rule_hash = hash ? hash : 1;   /* (the rollback handshake compares it, 0 is no rule: hle_rb_net.h) */
     char t[240]; cr_describe(CR_IMAGE, t, sizeof t);
-    fprintf(stderr, "[competitive] SSBU_COMPETITIVE=1 (profile %d, hash %08x): every online match plays the competitive rule (offline ones the player's own): %s\n",
-            COMP_PROFILE, rbn_rule_hash, t);
+    LOG_I(competitive, "SSBU_COMPETITIVE=1 (profile %d, hash %08x): every online match plays the competitive rule (offline ones the player's own): %s",
+          COMP_PROFILE, rbn_rule_hash, t);
     frame_hook_add(FRAME_HOOK_RECORD, COMP_ORDER, comp_record_before, comp_record_after, NULL);
     frame_hook_add(FRAME_HOOK_END, COMP_ORDER, comp_frame_end, NULL, NULL);
 }

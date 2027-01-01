@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/events.h"
 #include "core/host.h"
@@ -45,7 +46,7 @@ static int network_up(void) { return net_configured() && net_local_ip() != 0; }
 HLE(_ZN2nn4nifm10InitializeEv) { c->x[0] = 0; }
 HLE(_ZN2nn4nifm18IsNetworkAvailableEv) {
     c->x[0] = network_up();
-    if (net_log() > 2) fprintf(stderr, "[net] nifm: network available: %llu\n", c->x[0]);
+    if (net_log() > 2) LOG_I(net, "nifm: network available: %llu", c->x[0]);
 }
 HLE(_ZN2nn4nifm22IsNetworkRequestOnHoldEv) { c->x[0] = 0; }
 HLE(_ZN2nn4nifm20SubmitNetworkRequestEv) { (void)c; }
@@ -62,11 +63,11 @@ HLE(_ZN2nn4nifm22GetCurrentIpConfigInfoEP7in_addrS2_S2_S2_S2_) {   /* address, m
     if (!network_up()) { c->x[0] = R_UNAVAILABLE; return; }
     u32 v[5] = {net_local_ip(), NET_MASK, net_gateway_ip(), net_gateway_ip(), 0};
     for (int i = 0; i < 5; i++) if (c->x[i]) st32(c->x[i], _byteswap_ulong(v[i]));
-    if (net_log()) fprintf(stderr, "[net] nifm: address %u.%u.%u.%u\n", v[0] >> 24, v[0] >> 16 & 255, v[0] >> 8 & 255, v[0] & 255);
+    if (net_log()) LOG_I(net, "nifm: address %u.%u.%u.%u", v[0] >> 24, v[0] >> 16 & 255, v[0] >> 8 & 255, v[0] & 255);
     c->x[0] = 0;
 }
 HLE(_ZN2nn4nifm26GetCurrentPrimaryIpAddressEP7in_addr) {
-    if (net_log()) fprintf(stderr, "[net] nifm: primary address asked (%s)\n", network_up() ? "up" : "down");
+    if (net_log()) LOG_I(net, "nifm: primary address asked (%s)", network_up() ? "up" : "down");
     if (!network_up()) { c->x[0] = R_UNAVAILABLE; return; }
     st32(c->x[0], _byteswap_ulong(net_local_ip()));
     c->x[0] = 0;
@@ -80,7 +81,7 @@ HLE(_ZN2nn4nifm22GetCurrentProxySettingEPNS0_12ProxySettingE) { c->x[0] = R_UNAV
 HLE_WRAP(7109199790) {
     u32 r = c->x[1] ? ld32(c->x[1]) : 0;
     if (r && net_log()) {
-        fprintf(stderr, "[net] error result %#x (module %u, description %u) recorded, from:\n", r, r & 0x1FF, r >> 9 & 0x1FFF);
+        LOG_W(net, "error result %#x (module %u, description %u) recorded, from:", r, r & 0x1FF, r >> 9 & 0x1FFF);
         rt_backtrace();
     }
     f_7109199790_orig(c);
@@ -91,7 +92,7 @@ HLE_WRAP(7109199790) {
 HLE_WRAP(71000b41f0) {
     if (net_log()) {
         u32 r = c->x[1] ? ld32(c->x[1]) : 0;
-        fprintf(stderr, "[net] pia job failed: result %u (%#x), from:\n", r, r);
+        LOG_I(net, "pia job failed: result %u (%#x), from:", r, r);
         rt_backtrace();
     }
     f_71000b41f0_orig(c);
@@ -106,7 +107,7 @@ HLE_WRAP(71000b41f0) {
  * and either side going quiet for a few seconds ends the connection. The game's own traffic
  * then goes between node addresses - virtual addresses - through its sockets. */
 #define LDN_PORT NET_LDN_PORT
-#define LDN_TRACE do { if (net_log() > 1) fprintf(stderr, "[net] ldn %s\n", __func__ + 14); } while (0)
+#define LDN_TRACE do { if (net_log() > 1) LOG_I(net, "ldn %s", __func__ + 14); } while (0)
 #define R_LDN_CONNECT RESULT(203, 64)
 enum { LS_NONE, LS_INITIALIZED, LS_AP, LS_AP_CREATED, LS_STATION, LS_CONNECTED };
 enum { LM_ADVERTISE = 1, LM_JOIN, LM_ACCEPT, LM_REJECT, LM_KEEP, LM_LEAVE, LM_GONE, LM_KICK };
@@ -176,7 +177,7 @@ static void test_room_save(void) {
 
 static void ldn_signal(void) { if (L.event) kernel_signal_event(L.event); }
 static void ldn_state_to(int state) {   /* (lock held) */
-    if (net_log() && L.state != state) fprintf(stderr, "[net] ldn: state %d -> %d\n", L.state, state);
+    if (net_log() && L.state != state) LOG_I(net, "ldn: state %d -> %d", L.state, state);
     L.state = state;
     ldn_signal();
 }
@@ -216,7 +217,7 @@ static int node_of(u32 ip) {   /* (lock held) the node with this address, or -1 
 }
 
 static void drop_node(int i) {   /* (host, lock held) */
-    if (net_log()) fprintf(stderr, "[net] ldn: %.32s left the network\n", (const char *)L.net + NODE(i) + 0xC);
+    if (net_log()) LOG_I(net, "ldn: %.32s left the network", (const char *)L.net + NODE(i) + 0xC);
     memset(L.net + NODE(i), 0, 0x40);
     L.net[NI_NODE_COUNT]--;
     ldn_send(net_broadcast_ip(), LM_ADVERTISE, L.net, NI_SIZE);
@@ -224,7 +225,7 @@ static void drop_node(int i) {   /* (host, lock held) */
 }
 
 static void lost_network(int reason) {   /* (station, lock held) */
-    if (net_log()) fprintf(stderr, "[net] ldn: disconnected (reason %d)\n", reason);
+    if (net_log()) LOG_I(net, "ldn: disconnected (reason %d)", reason);
     L.reason = reason;
     ldn_state_to(LS_STATION);
 }
@@ -249,13 +250,13 @@ static DWORD WINAPI ldn_agent(LPVOID unused) {   /* advertising, keeping in touc
             if (tick) test_room_save();
             for (int i = 1; i < 8; i++)
                 if (L.net[NODE(i) + 0xB] && silent_for(t, L.node_heard[i], 6000)) {
-                    if (net_log()) fprintf(stderr, "[net] ldn: node %d not heard from for %llu ms\n", i, (unsigned long long)(t - L.node_heard[i]));
+                    if (net_log()) LOG_I(net, "ldn: node %d not heard from for %llu ms", i, (unsigned long long)(t - L.node_heard[i]));
                     drop_node(i);
                 }
         } else if (L.state == LS_CONNECTED) {
             if (tick) ldn_send(get_u32(L.net + NODE(0)), LM_KEEP, L.net + NI_SESSION, 16);
             if (silent_for(t, L.host_heard, 6000)) {
-                if (net_log()) fprintf(stderr, "[net] ldn: the host not heard from for %llu ms\n", (unsigned long long)(t - L.host_heard));
+                if (net_log()) LOG_I(net, "ldn: the host not heard from for %llu ms", (unsigned long long)(t - L.host_heard));
                 lost_network(DR_SIGNAL_LOST);
             }
         }
@@ -310,7 +311,7 @@ static void ldn_receive(u32 from, const u8 *p, u32 n) {
                     memcpy(nd + 0xC, m + 16, 32);
                     memcpy(nd + 0x2E, m + 48, 2);
                     L.net[NI_NODE_COUNT]++;
-                    if (net_log()) fprintf(stderr, "[net] ldn: %.32s joined as node %d\n", (const char *)nd + 0xC, i);
+                    if (net_log()) LOG_I(net, "ldn: %.32s joined as node %d", (const char *)nd + 0xC, i);
                     input_seq_mark("ldn:station-joined");   /* (SSBU_SEQ: a test's room host waits for it) */
                 }
         if (node < 0) { u8 why = 1; ldn_send(from, LM_REJECT, &why, 1); break; }
@@ -368,7 +369,7 @@ static void ldn_backend_receive(u32 from,unsigned type,const void *data,u32 len)
         if(!yuzu_network_valid(from,p,len)) {
             static volatile LONG invalid_networks;
             if(net_log() && InterlockedIncrement(&invalid_networks)<=16)
-                fprintf(stderr,"[yuzu] ldn rejected %s from=%08x: invalid NetworkInfo\n",type==YLDN_SYNC?"SyncNetwork":"ScanResp",from);
+                LOG_I(yuzu, "ldn rejected %s from=%08x: invalid NetworkInfo",type==YLDN_SYNC?"SyncNetwork":"ScanResp",from);
             return;
         }
         u8 message[4+NI_SIZE]={'L',LM_ADVERTISE,0,0}; memcpy(message+4,p,NI_SIZE);
@@ -376,8 +377,8 @@ static void ldn_backend_receive(u32 from,unsigned type,const void *data,u32 len)
         if(type==YLDN_SYNC && net_log()) {
             static volatile LONG sync_logs;
             if(InterlockedIncrement(&sync_logs)<=128)
-                fprintf(stderr,"[yuzu] ldn SyncNetwork state=%d expected_host=%08x from=%08x pending=%d session_match=%d\n",
-                        L.state,L.join_host,from,!L.join_answer,!memcmp(p+NI_SESSION,L.join_session,16));
+                LOG_I(yuzu, "ldn SyncNetwork state=%d expected_host=%08x from=%08x pending=%d session_match=%d",
+                      L.state,L.join_host,from,!L.join_answer,!memcmp(p+NI_SESSION,L.join_session,16));
         }
         if(type==YLDN_SYNC && L.join_host==from && !L.join_answer) message[1]=LM_ACCEPT;
         ReleaseSRWLockShared(&L.lock);
@@ -386,8 +387,8 @@ static void ldn_backend_receive(u32 from,unsigned type,const void *data,u32 len)
     AcquireSRWLockExclusive(&L.lock);
     static volatile LONG control_logs;
     if(type>=YLDN_CONNECT && type<=YLDN_DESTROY && net_log() && InterlockedIncrement(&control_logs)<=128)
-        fprintf(stderr,"[yuzu] ldn control type=%u from=%08x state=%d bytes=%u node_ip=%08x policy=%u nodes=%u/%u\n",
-                type,from,L.state,len,len>=4?get_u32(p):0,L.net[NI_POLICY],L.net[NI_NODE_COUNT],L.net[NI_NODE_MAX]);
+        LOG_I(yuzu, "ldn control type=%u from=%08x state=%d bytes=%u node_ip=%08x policy=%u nodes=%u/%u",
+              type,from,L.state,len,len>=4?get_u32(p):0,L.net[NI_POLICY],L.net[NI_NODE_COUNT],L.net[NI_NODE_MAX]);
     switch(type) {
     case YLDN_RESET:
         memset(L.seen,0,sizeof L.seen);
@@ -535,7 +536,7 @@ static void create_network(Cpu *c, u64 config, u64 security, u64 secparam, u64 u
     memcpy(host + 0x2E, P(void, config + 0x14), 2);
     ldn_state_to(LS_AP_CREATED);
     ldn_send(net_broadcast_ip(), LM_ADVERTISE, n, NI_SIZE);
-    if (net_log()) fprintf(stderr, "[net] ldn: network created by %.32s (%u players at most)\n", (const char *)host + 0xC, n[NI_NODE_MAX]);
+    if (net_log()) LOG_I(net, "ldn: network created by %.32s (%u players at most)", (const char *)host + 0xC, n[NI_NODE_MAX]);
     input_seq_mark("ldn:created");
     ReleaseSRWLockExclusive(&L.lock);
     c->x[0] = 0;
@@ -578,9 +579,9 @@ static void test_rooms_load(void) {
     FILE *f = fopen(path, "rb");
     size_t got = f ? fread(test_room_info, 1, NI_SIZE, f) : 0;
     if (f) fclose(f);
-    if (got != NI_SIZE) { fprintf(stderr, "[net] ldn: test rooms: cannot read %s\n", path); return; }
+    if (got != NI_SIZE) { LOG_W(net, "ldn: test rooms: cannot read %s", path); return; }
     test_room = test_room_info;
-    fprintf(stderr, "[net] ldn: test rooms: %d made from %s\n", test_rooms, path);
+    LOG_I(net, "ldn: test rooms: %d made from %s", test_rooms, path);
 }
 static void test_room_make(u8 *n, int i) {
     memcpy(n, test_room, NI_SIZE);
@@ -614,7 +615,7 @@ HLE_WRAP(71037081c0) {
         if (size && size < SEEN_NETWORKS) {
             st16(request + 0xE, SEEN_NETWORKS);
             static int said;
-            if (!said && net_log()) { said = 1; fprintf(stderr, "[net] ldn: rooms list: up to %d rooms (the game asked for %u)\n", SEEN_NETWORKS, size); }
+            if (!said && net_log()) { said = 1; LOG_I(net, "ldn: rooms list: up to %d rooms (the game asked for %u)", SEEN_NETWORKS, size); }
         }
     }
     f_71037081c0_orig(c);
@@ -636,7 +637,7 @@ static void scan(Cpu *c, u64 out, u64 count_p, i32 room, u64 filter) {
         u64 until = now_ms_() + LIST_WAIT_MS, now;
         AcquireSRWLockExclusive(&L.lock);
         while (L.list_done != seq && (now = now_ms_()) < until) SleepConditionVariableSRW(&L.changed, &L.lock, (DWORD)(until - now), 0);
-        if (L.list_done != seq && net_log()) fprintf(stderr, "[net] ldn: no room list from the lobby in time\n");
+        if (L.list_done != seq && net_log()) LOG_I(net, "ldn: no room list from the lobby in time");
         ReleaseSRWLockExclusive(&L.lock);
     }
     i32 found = 0;
@@ -664,7 +665,7 @@ static void scan(Cpu *c, u64 out, u64 count_p, i32 room, u64 filter) {
     for (int i = 0; test_room && i < test_rooms && found < room; i++) { test_room_make(G2W(out + (u64)NI_SIZE * found, NI_SIZE), i); found++; }
     st32(count_p, (u32)found);
     if (found) input_seq_mark("ldn:scan-found");
-    if (net_log() > 1 || (net_log() && found)) fprintf(stderr, "[net] ldn: scan found %d network%s\n", found, found == 1 ? "" : "s");
+    if (net_log() > 1 || (net_log() && found)) LOG_I(net, "ldn: scan found %d network%s", found, found == 1 ? "" : "s");
     c->x[0] = 0;
 }
 HLE(_ZN2nn3ldn4ScanEPNS0_11NetworkInfoEPiiRKNS0_10ScanFilterEi) { LDN_TRACE; scan(c, c->x[0], c->x[1], (i32)c->x[2], c->x[3]); }
@@ -679,7 +680,7 @@ static void join(Cpu *c, const u8 *session, u64 user, u16 version) {
         if (L.seen[i].at && !memcmp(L.seen[i].info + NI_SESSION, session, 16)) host = get_u32(L.seen[i].info + NODE(0));
     if (L.state != LS_STATION || !host) {
         ReleaseSRWLockExclusive(&L.lock);
-        if (net_log()) fprintf(stderr, "[net] ldn: cannot join (%s)\n", host ? "not a station" : "network not seen");
+        if (net_log()) LOG_W(net, "ldn: cannot join (%s)", host ? "not a station" : "network not seen");
         c->x[0] = host ? R_LDN_STATE : R_LDN_CONNECT;
         return;
     }
@@ -690,7 +691,7 @@ static void join(Cpu *c, const u8 *session, u64 user, u16 version) {
     L.join_answer = 0;
     L.join_host = host;
     memcpy(L.join_session, session, 16);
-    if(net_backend && net_log()) fprintf(stderr,"[yuzu] ldn join requested host=%08x local=%08x version=%u\n",host,net_local_ip(),version);
+    if(net_backend && net_log()) LOG_I(yuzu, "ldn join requested host=%08x local=%08x version=%u",host,net_local_ip(),version);
     for (int tries = 0; tries < 5 && !L.join_answer; tries++) {
         /* The yuzu room channel is reliable. Repeating Connect can add duplicate
          * stations in legacy peers; native UDP still retries once a second. */
@@ -704,8 +705,8 @@ static void join(Cpu *c, const u8 *session, u64 user, u16 version) {
         L.reason = DR_NONE;
         ldn_state_to(LS_CONNECTED);
     }
-    if (net_log()) fprintf(stderr, "[net] ldn: joining %.32s's network: %s\n", (const char *)L.net + NODE(0) + 0xC,
-                           accepted ? "joined" : L.join_answer ? "refused" : "no answer");
+    if (net_log()) LOG_I(net, "ldn: joining %.32s's network: %s", (const char *)L.net + NODE(0) + 0xC,
+                         accepted ? "joined" : L.join_answer ? "refused" : "no answer");
     L.join_answer = 0;
     L.join_host = 0;
     ReleaseSRWLockExclusive(&L.lock);
@@ -940,7 +941,7 @@ void net_rb_load(const void *p) {
     if (!r) return;
     int any = 0;
     AcquireSRWLockExclusive(&lock);
-    if (taken_n - r->taken > TAKEN) fprintf(stderr, "[net] a load %llu datagrams back: more than kept, the older not taken again\n", (unsigned long long)(taken_n - r->taken));
+    if (taken_n - r->taken > TAKEN) LOG_I(net, "a load %llu datagrams back: more than kept, the older not taken again", (unsigned long long)(taken_n - r->taken));
     while (taken_n > r->taken && taken_n - r->taken <= TAKEN) {   /* (newest first, each in front: the oldest ends first) */
         unsigned k = (unsigned)(--taken_n % TAKEN);
         Datagram *d = taken[k].d;
@@ -955,13 +956,13 @@ void net_rb_load(const void *p) {
     }
     for (u32 i = 0; i < VSOCKS; i++)   /* (made since the save: gone, as for the game then) */
         if (socks[i].open && socks[i].opened_n > r->opened && socks[i].type == SOCK_DGRAM_) {
-            fprintf(stderr, "[net] a load: socket %u, made by the game since the save, closed\n", i + FD_BASE);
+            LOG_I(net, "a load: socket %u, made by the game since the save, closed", i + FD_BASE);
             drop_queue(&socks[i]); memset(&socks[i], 0, sizeof socks[i]); any = 1;
         }
     for (u32 i = 0; i < VSOCKS; i++)   /* (closed since the save: open again, as the game had it then) */
         if (socks[i].open == 2 && socks[i].closed_n > r->closed) {
             socks[i].open = 1; any = 1;
-            fprintf(stderr, "[net] a load: socket %u, closed by the game since the save, open again\n", i + FD_BASE);
+            LOG_I(net, "a load: socket %u, closed by the game since the save, open again", i + FD_BASE);
         }
     ReleaseSRWLockExclusive(&lock);
     online_rb_load(&r->online);
@@ -970,8 +971,8 @@ void net_rb_load(const void *p) {
 void net_rb_counts_report(void) {
     long long back, left_out, differ;
     online_rb_counts(&back, &left_out, &differ);
-    fprintf(stderr, "[net] rollback: %lld datagrams taken again after loads; NEX streams: %lld bytes read again, %lld sent again left out, %lld times the game sent other bytes\n",
-            rb_put_back, back, left_out, differ);
+    LOG_I(net, "rollback: %lld datagrams taken again after loads; NEX streams: %lld bytes read again, %lld sent again left out, %lld times the game sent other bytes",
+          rb_put_back, back, left_out, differ);
 }
 
 static void drop_queue(VSock *s) {
@@ -1043,13 +1044,13 @@ void vsock_deliver(u32 src_ip, u16 src_port, u32 dst_ip, u16 dst_port, const voi
     if (delivered) WakeAllConditionVariable(&activity);
     static volatile LONG backend_deliveries;
     if(net_backend && net_log() && InterlockedIncrement(&backend_deliveries)<=128)
-        fprintf(stderr,"[yuzu] udp socket delivery src=%08x:%u dst=%08x:%u bytes=%u result=%s\n",
-                src_ip,src_port,dst_ip,dst_port,len,delivered?"queued":"no-eligible-socket-or-full");
+        LOG_I(yuzu, "udp socket delivery src=%08x:%u dst=%08x:%u bytes=%u result=%s",
+              src_ip,src_port,dst_ip,dst_port,len,delivered?"queued":"no-eligible-socket-or-full");
 }
 
 static void do_socket(Cpu *c, i32 domain, i32 type, i32 proto) {
     i32 base = type & 0xFFFF;
-    if (domain != AF_INET_) { if (net_log()) fprintf(stderr, "[net] socket(%d, %#x, %d): family unsupported\n", domain, type, proto); fail(c, E_AFNOSUPPORT); return; }
+    if (domain != AF_INET_) { if (net_log()) LOG_I(net, "socket(%d, %#x, %d): family unsupported", domain, type, proto); fail(c, E_AFNOSUPPORT); return; }
     if (base != SOCK_STREAM_ && base != SOCK_DGRAM_) { fail(c, E_PROTONOSUPPORT); return; }
     AcquireSRWLockExclusive(&lock);
     i32 fd = -1;
@@ -1064,7 +1065,7 @@ static void do_socket(Cpu *c, i32 domain, i32 type, i32 proto) {
             fd = (i32)i + FD_BASE;
         }
     ReleaseSRWLockExclusive(&lock);
-    if (net_log()) fprintf(stderr, "[net] socket(%d, %#x, %d) = %d%s\n", domain, type, proto, fd, base == SOCK_STREAM_ ? " (stream)" : "");
+    if (net_log()) LOG_I(net, "socket(%d, %#x, %d) = %d%s", domain, type, proto, fd, base == SOCK_STREAM_ ? " (stream)" : "");
     if (fd < 0) { fail(c, E_MFILE); return; }
     c->x[0] = (u64)(i64)fd;
 }
@@ -1081,7 +1082,7 @@ static void do_bind(Cpu *c, i32 fd, u64 addr, u32 len) {
     if (!err && !port && !(port = ephemeral(s))) err = E_ADDRINUSE;
     if (!err) { s->ip = ip; s->port = port; }
     ReleaseSRWLockExclusive(&lock);
-    if (net_log()) fprintf(stderr, "[net] bind(%d, %s:%u) = %s%d\n", fd, ip_text(err ? 0 : ip, t), port, err ? "error " : "", err);
+    if (net_log()) LOG_I(net, "bind(%d, %s:%u) = %s%d", fd, ip_text(err ? 0 : ip, t), port, err ? "error " : "", err);
     if (err) fail(c, err); else c->x[0] = 0;
 }
 
@@ -1101,7 +1102,7 @@ static void do_connect(Cpu *c, i32 fd, u64 addr, u32 len) {
     u16 my_port = s ? s->port : 0;
     ReleaseSRWLockExclusive(&lock);
     if (!err && stream) err = online_stream_connect(fd, ip, port, net_local_ip(), my_port, nonblock);
-    if (net_log()) fprintf(stderr, "[net] connect(%d, %s:%u) = %d%s\n", fd, ip_text(ip, t), port, err, stream ? " (stream: Online)" : "");
+    if (net_log()) LOG_I(net, "connect(%d, %s:%u) = %d%s", fd, ip_text(ip, t), port, err, stream ? " (stream: Online)" : "");
     if (err) fail(c, err); else c->x[0] = 0;
 }
 
@@ -1135,7 +1136,7 @@ static void do_sendto(Cpu *c, i32 fd, u64 buf, u64 len, i32 flags, u64 addr, u32
     int broadcast = dst == ANY_BROADCAST || dst == net_broadcast_ip();
     if (!err && !broadcast && dst != LOOPBACK && dst != me && (!net_address_allowed(dst) || !me)) err = E_NETUNREACH;
     if (net_log() > 1 || (net_log() && err))
-        fprintf(stderr, "[net] sendto(%d, %llu bytes, %s:%u) from port %u%s%d\n", fd, len, ip_text(dst, t), dport, sport, err ? ": error " : " ", err);
+        LOG_I(net, "sendto(%d, %llu bytes, %s:%u) from port %u%s%d", fd, len, ip_text(dst, t), dport, sport, err ? ": error " : " ", err);
     if (err) { fail(c, err); return; }
     const void *data = P(void, buf);
     if (dst == LOOPBACK) vsock_deliver(LOOPBACK, sport, LOOPBACK, dport, data, (u32)len);
@@ -1219,7 +1220,7 @@ static void do_recvfrom(Cpu *c, i32 fd, u64 buf, u64 len, i32 flags, u64 addr, u
     }
     ReleaseSRWLockExclusive(&lock);
     write_addr(addr, alen_p, ip, port);
-    if (net_log() > 1) { char t[16]; fprintf(stderr, "[net] recvfrom(%d) = %u bytes from %s:%u\n", fd, n, ip_text(ip, t), port); }
+    if (net_log() > 1) { char t[16]; LOG_I(net, "recvfrom(%d) = %u bytes from %s:%u", fd, n, ip_text(ip, t), port); }
     c->x[0] = n;
 }
 
@@ -1248,7 +1249,7 @@ static void do_poll(Cpu *c, u64 fds, u64 nfds, i32 timeout) {
         if (ready || timeout == 0 || !wait_activity(c, deadline)) break;
     }
     ReleaseSRWLockExclusive(&lock);
-    if (net_log() > 2) fprintf(stderr, "[net] poll(%llu fds, %d ms) = %u\n", nfds, timeout, ready);
+    if (net_log() > 2) LOG_I(net, "poll(%llu fds, %d ms) = %u", nfds, timeout, ready);
     c->x[0] = ready;
 }
 
@@ -1259,7 +1260,7 @@ static void do_fcntl(Cpu *c, i32 fd, i32 cmd, i32 arg) {
     if (s && cmd == F_GETFL_) r = s->flags | (s->nonblock ? O_NONBLOCK_ : 0);
     else if (s && cmd == F_SETFL_) { s->flags = arg; s->nonblock = (arg & (O_NONBLOCK_ | O_NONBLOCK_BSD)) != 0; }
     ReleaseSRWLockExclusive(&lock);
-    if (net_log()) fprintf(stderr, "[net] fcntl(%d, %d, %#x) = %#x\n", fd, cmd, arg, r);
+    if (net_log()) LOG_I(net, "fcntl(%d, %d, %#x) = %#x", fd, cmd, arg, r);
     if (!s) fail(c, E_BADF); else c->x[0] = (u64)(i64)r;
 }
 
@@ -1279,7 +1280,7 @@ static void do_setsockopt(Cpu *c, i32 fd, i32 level, i32 opt, u64 val, u32 len) 
         }
     }
     ReleaseSRWLockExclusive(&lock);
-    if (net_log()) fprintf(stderr, "[net] setsockopt(%d, %#x, %#x, %u (%u bytes))\n", fd, level, opt, v, len);
+    if (net_log()) LOG_I(net, "setsockopt(%d, %#x, %#x, %u (%u bytes))", fd, level, opt, v, len);
     if (!s) fail(c, E_BADF); else c->x[0] = 0;
 }
 
@@ -1297,14 +1298,14 @@ static void do_getsockopt(Cpu *c, i32 fd, i32 level, i32 opt, u64 val, u64 len_p
         else if (opt == SO_BROADCAST_) v = (u32)s->broadcast;
     } else if (s && level != 0 && level != 6) err = E_NOPROTOOPT;
     ReleaseSRWLockExclusive(&lock);
-    if (net_log()) fprintf(stderr, "[net] getsockopt(%d, %#x, %#x) = %u\n", fd, level, opt, v);
+    if (net_log()) LOG_I(net, "getsockopt(%d, %#x, %#x) = %u", fd, level, opt, v);
     if (err) { fail(c, err); return; }
     if (val && len_p && ld32(len_p) >= 4) { st32(val, v); st32(len_p, 4); }
     c->x[0] = 0;
 }
 
 static void do_getsockname(Cpu *c, i32 fd, u64 addr, u64 alen_p, int peer) {
-    if (net_log() > 1) fprintf(stderr, "[net] get%sname(%d)\n", peer ? "peer" : "sock", fd);
+    if (net_log() > 1) LOG_I(net, "get%sname(%d)", peer ? "peer" : "sock", fd);
     AcquireSRWLockShared(&lock);
     VSock *s = sock_of(fd);
     u32 ip = s ? (peer ? s->peer_ip : s->ip) : 0;
@@ -1333,13 +1334,13 @@ static void do_close(Cpu *c, i32 fd) {
     else if (s) { drop_queue(s); memset(s, 0, sizeof *s); }
     ReleaseSRWLockExclusive(&lock);
     WakeAllConditionVariable(&activity);
-    if (net_log()) fprintf(stderr, "[net] close(%d)%s\n", fd, s ? "" : ": not a socket");
+    if (net_log()) LOG_I(net, "close(%d)%s", fd, s ? "" : ": not a socket");
     if (!s) fail(c, E_BADF); else c->x[0] = 0;
 }
 
 static void do_listen(Cpu *c, i32 fd) {
     VSock *s = sock_of(fd);
-    if (net_log()) fprintf(stderr, "[net] listen(%d) (streams: nothing will connect)\n", fd);
+    if (net_log()) LOG_I(net, "listen(%d) (streams: nothing will connect)", fd);
     if (!s) fail(c, E_BADF); else if (s->type != SOCK_STREAM_) fail(c, E_OPNOTSUPP); else c->x[0] = 0;
 }
 

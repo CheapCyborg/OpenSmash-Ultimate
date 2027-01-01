@@ -63,6 +63,11 @@ counts as a pipe. `NO_COLOR=1` turns the colours off.
 - **The engine needs a new switch:** a row in `engine/include/engine/settings.inc`, then `setting(SSBU_X)`, `setting_on` or `setting_number`
   (`include/engine/setting.h`) where it is read; `getenv` fails the check. `python tools/repo/settings.py` checks, `--write` makes the reference page again, and
   `--convert` turns the `getenv` calls that a merge from upstream brings into the new form.
+- **The engine should say something:** `LOG_I(rb, "%d frames", n)` (`include/engine/log.h`) writes `[rb] 7 frames`, whole, to the log. `LOG_E` and `LOG_W` are for what
+  failed and what is odd, `LOG_D` and `LOG_T` are not written unless asked for. A tag is a row in `include/engine/log_tags.inc`; a line that can name another player gets a tag
+  that is in `Closed` in `OpenSmash.Core/BetaClean.cs`, which is what keeps names out of a pre-release's reports. `printf` fails the check, `python tools/repo/log.py`, run by
+  the tests; `--convert` turns the prints that a merge from upstream brings into the new form.
+- **More or less in the log:** `SSBU_LOG_LEVELS="warn"`, or by tag: `"rb=debug, net=warn"`.
 - **Is it still the same fight?** `python tools/dev/fight_hash_diff.py` on two `SSBU_FIGHT_HASH` files. Not their checksums: a run can end a frame later.
 - **"the game library was made for other sources":** you changed what the game's code is made of: the recompiler, or `recomp.h`,
   `module.h`, `hookable.h`, `game_dll.h`, or added or removed a function the engine replaces. Run `dev game`; only what really changed

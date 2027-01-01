@@ -110,10 +110,10 @@ class Utf8Tests(unittest.TestCase):
             source = str(ROOT / 'tools/dev/ui_utf8_test.c')
             if os.name == 'nt':
                 import cc
-                command = [cc.CLANG, '/nologo', *cc.LINK_FLAGS, *cc.CFLAGS, source, '/Fe' + exe, '/Fo' + folder + os.sep,
+                command = [cc.CLANG, '/nologo', '-DLOG_ALONE', *cc.LINK_FLAGS, *cc.CFLAGS, source, '/Fe' + exe, '/Fo' + folder + os.sep,
                            '/link', *cc.LINK_OPTIONS]
             else:
-                command = [shutil.which('clang'), source, '-o', exe]
+                command = [shutil.which('clang'), '-DLOG_ALONE', source, '-o', exe]
             result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             result = subprocess.run([exe], capture_output=True, text=True)
@@ -126,7 +126,7 @@ class WindowsOverlayTests(unittest.TestCase):
         import cc
         with tempfile.TemporaryDirectory() as folder:
             exe = str(Path(folder) / 'overlay.exe')
-            command = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS,
+            command = [cc.CLANG, '/nologo', '-DLOG_ALONE', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS,
                        str(ROOT / 'tools/dev/ui_overlay_test.c'), '/Fe' + exe, '/Fo' + folder + os.sep,
                        '/link', *cc.LINK_OPTIONS, *cc.SYSTEM_LIBS]
             result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)

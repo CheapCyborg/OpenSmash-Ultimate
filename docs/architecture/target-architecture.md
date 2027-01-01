@@ -476,8 +476,8 @@ the include rule cannot see), when two subscribers have the same order, and when
 ### Settings, logging, diagnostics
 
 - Settings: section 11.
-- `engine/core/log.h`: `LOG_E/W/I/D/T(tag, fmt, …)`; level per tag from settings; one sink that writes the log
-  file and keeps the last N seconds in memory for crash reports (Recompia `log.h:57`; mkw `flight.c`).
+- `engine/include/engine/log.h`: `LOG_E/W/I/D/T(tag, fmt, …)`; level per tag from settings; one sink that writes the log
+  and keeps the last lines in memory for crash reports (Recompia `log.h:57`; mkw `flight.c`). "Phase C4 as built" says what exists.
 - `engine/diag/`: crash handler, watchdog, profiler, perf session, the flight recorder, and a "problem report"
   bundle (SW `problem_report.c`).
 
@@ -1178,6 +1178,26 @@ C5 needs C2: a match's end is an event. It is likely the largest part: `rollback
   not a setting), the app's own on/off files, and `online_server.txt` in the install's folder: the lobby a download comes with, used while none is set.
 - **Not carried over:** values of `display.ini` that are the default (the game wrote that file full of them, so they are no choice of the player's), `runahead`, which was not read any more, and `renderer_menu`, whose value became `renderer`'s where an old launcher had overwritten it.
 - **Left:** `tools/launcher.ps1`, the PowerShell window nothing starts any more, still writes the old files; it goes in B4. The launch file and `scope` are phase E's.
+
+### Phase C4 as built
+
+**The log (first half)**
+
+- **Exists:** `engine/include/engine/log.h` and its tags, `log_tags.inc` (100); the sink, `engine/core/log.c`; the check `tools/repo/log.py`, run by the tests. A tag without a
+  row does not compile. What may still print by itself (`--yuzu-client-check`, the graphics card's question in a process of its own, what is said before the log is
+  there, a profile with no file) is in `tools/repo/log_raw.txt`, each with its reason.
+- **The words did not change.** The app, the scripts and the tests read the log by its words until phase E gives them files of their own. So the engine does not open `play.log`
+  itself either: whoever starts the game still says where its output goes.
+- **One way out, one write to a line.** Everything goes to standard error at once. Half of it used to go to standard output, which was written out once a second: lines
+  were out of order, and a game that was killed lost its last second.
+- **The last 4 MB are kept in memory,** with the time of each line. A crash's report, and the one of a game that stopped itself, ends with the last 200 lines; the rollback's report takes its own from there
+  (it had a memory of its own). If the thread that crashed was inside the log, the report says none and is written all the same. A freeze's report has a writer of its own (`debug_watchdog.c`) and no such lines yet.
+- **Names in those reports:** a pre-release hid names only in lines that begin with their tag, and a report's lines begin with the time. So a name in a
+  rollback report was not hidden before this. It is now (`BetaClean.cs`).
+- **Levels:** an error or a warning where the words said so when they were converted; nearly all is information, as before. `SSBU_LOG_LEVELS` sets them. The many switches that turn on
+  a part's details (`SSBU_RB_LOG`, `SSBU_NET_LOG`) stay.
+
+**`diag/` (second half): not done.** The crash handler and its report are still in `engine/core/host.c`. They move by themselves, without a change.
 
 ### Decided by the owner (2026-12-30)
 

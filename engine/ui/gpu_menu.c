@@ -24,6 +24,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/events.h"
 #include "core/play_state.h"
@@ -137,7 +138,7 @@ int menu_too_old(void)
     if (!ui_locale_initialized) ui_locale_load();   /* (it can come before the menu's first frame) */
     snprintf(t, sizeof t, "%s\n%s", ui_text("Your OpenSmash is too old to play online. Close the game and update it in the launcher."), why);
     toast_for(t, 12000);
-    fprintf(stderr, "[net] said on screen: this OpenSmash is too old to play online (%s)\n", why);
+    LOG_I(net, "said on screen: this OpenSmash is too old to play online (%s)", why);
     return 1;
 }
 
@@ -153,7 +154,7 @@ int menu_lobby_refused(void)
     snprintf(t, sizeof t, "%s%s%s", ui_text("Sign in to OpenSmash in the launcher to play online."), strncmp(why, "sign in to OpenSmash", 20) ? "\n" : "",
              strncmp(why, "sign in to OpenSmash", 20) ? why : "");
     toast_for(t, 12000);
-    fprintf(stderr, "[net] said on screen: not signed in (%s)\n", why);
+    LOG_I(net, "said on screen: not signed in (%s)", why);
     return 1;
 }
 
@@ -566,7 +567,7 @@ static void open_menu(void)
     if (SUB_PAGE(page))
         page = P_PADS;
     open_ = 1;
-    fprintf(stderr, "[menu] open\n");
+    LOG_I(menu, "open");
 }
 
 static void cal_close(void);
@@ -586,7 +587,7 @@ static void close_menu(void)
     releasing = 1; /* (the game gets input back once nothing is held) */
     open_ = 0;
     built_page = -1; /* (the Lobby page lists the rooms again when it shows next) */
-    fprintf(stderr, "[menu] closed\n");
+    LOG_I(menu, "closed");
 }
 
 /* ---- saving --------------------------------------------------------------------------- */
@@ -656,7 +657,7 @@ static void cal_save(void)
             const i32 *c = p->cal[k];
             snprintf(v, sizeof v, "%d, %d, %d, %d, %d, %d", c[0], c[1], c[2], c[3], c[4], c[5]);
             settings_ini_set(pad_ini_path(), section, CAL_KEYS[k], v);
-            fprintf(stderr, "[menu] [%s] %s = %s\n", section, CAL_KEYS[k], v);
+            LOG_I(menu, "[%s] %s = %s", section, CAL_KEYS[k], v);
         }
     pad_reload();
     cal_close();
@@ -3371,7 +3372,7 @@ static void news_close_now(void)
     news_open_ = 0;
     news_closing = 0;
     releasing = 1; /* (the game gets input back once nothing is held) */
-    fprintf(stderr, "[news] closed\n"); fflush(stderr);
+    LOG_I(news, "closed");
 }
 
 static float news_in_alpha(void); /* (the black over the window as it fades in) */
@@ -3560,7 +3561,7 @@ static int news_frame(u64 nb, int *toggle)
             news_by_hand = 0; /* (the start popup: the posts are not read by it) */
             news_held = nb; /* (the press that opened it is not also a press in it) */
             news_opened = GetTickCount64();
-            fprintf(stderr, "[news] open: \"%s\" (%d of %d)\n", n->post[news_sel].id, news_sel + 1, n->n); fflush(stderr);
+            LOG_I(news, "open: \"%s\" (%d of %d)", n->post[news_sel].id, news_sel + 1, n->n);
         }
     }
     u64 ynb = nb | news_kb_y; /* (the keyboard's Y counts here only: its other keys come through the window's queue) */
@@ -3581,7 +3582,7 @@ static int news_frame(u64 nb, int *toggle)
         news_held = nb;
         news_opened = GetTickCount64();
         news_ask_read(n->post[news_sel].id);
-        fprintf(stderr, "[news] open (Y): \"%s\" (%d of %d)\n", n->post[news_sel].id, news_sel + 1, n->n); fflush(stderr);
+        LOG_I(news, "open (Y): \"%s\" (%d of %d)", n->post[news_sel].id, news_sel + 1, n->n);
         return 1;
     }
     if (!news_open_)
@@ -3785,7 +3786,7 @@ int menu_frame(int *overlay, int f3)
             pad_key_name(vk, name, sizeof name);
             settings_ini_set(pad_ini_path(), pad_key_section(), pad_key_label(capture_key), name);
             pad_reload();
-            fprintf(stderr, "[menu] keyboard: %s = %s\n", pad_key_label(capture_key), name);
+            LOG_I(menu, "keyboard: %s = %s", pad_key_label(capture_key), name);
             capture_key = -1;
             capture_quiet = now + 300;
             nav_wait_release = 1;
@@ -3905,9 +3906,9 @@ int menu_frame(int *overlay, int f3)
     if (osk_scripted && (osk_state == 3 || osk_state == 4))
     { /* (SSBU_MENU_OSK's keyboard: nobody waits for it) */
         if (osk_state == 3)
-            fprintf(stderr, "[menu] keyboard (test): typed \"%s\"\n", osk_text);
+            LOG_I(menu, "keyboard (test): typed \"%s\"", osk_text);
         else
-            fprintf(stderr, "[menu] keyboard (test): cancelled\n");
+            LOG_I(menu, "keyboard (test): cancelled");
         osk_scripted = 0;
         InterlockedExchange(&osk_state, 0);
     }
@@ -3982,7 +3983,7 @@ static int wait_buttons(int id[3])
 
 static void quit_now(void)
 {
-    fprintf(stderr, "[menu] quit\n");
+    LOG_I(menu, "quit");
     rt_exit(RT_EXIT_OK, "the player quit from the menu");
 }
 
@@ -4987,8 +4988,7 @@ void menu_draw(float w, float h)
         entries_seen = entries;
         on_menu_since = since;
         entry_wait = back ? NEWS_BACK_WAIT_MS : entries > 1 ? NEWS_REENTRY_WAIT_MS : NEWS_ENTRY_WAIT_MS;
-        fprintf(stderr, "[news] tab entry %d, wait %d ms\n", entries, entry_wait);
-        fflush(stderr);
+        LOG_I(news, "tab entry %d, wait %d ms", entries, entry_wait);
     }
     float k = 1; /* the entry: 0 while the tab waits, then 0 to 1 as it slides in (smoothstep) */
     if (on_menu)

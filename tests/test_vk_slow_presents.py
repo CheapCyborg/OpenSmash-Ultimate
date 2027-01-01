@@ -58,7 +58,7 @@ class SlowPresentTests(unittest.TestCase):
             src, exe = path / 'slow.c', path / 'slow.exe'
             src.write_text(HARNESS.replace('%s', code, 1))
             run = subprocess.run(
-                [cc.CLANG, '/nologo', *cc.LINK_FLAGS, str(src), '/Fo' + directory + os.sep, '/Fe' + str(exe),
+                [cc.CLANG, '/nologo', '-DLOG_ALONE', *cc.LINK_FLAGS, str(src), '/Fo' + directory + os.sep, '/Fe' + str(exe),
                  '/link', *cc.LINK_OPTIONS] if os.name == 'nt' else
                 ['cc', '-std=c11', str(src), '-o', str(exe)],
                 capture_output=True, text=True)

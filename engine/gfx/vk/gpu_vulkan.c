@@ -16,6 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "gfx/common/display.h"
 #include "gfx/vk/gpu_vulkan.h"
@@ -287,10 +288,10 @@ int vk_probe(void *window, char *what, size_t size) {
         if (rank > best_rank) { best_rank = rank; best = (int)i; }
         if (!any && named < 0 && p.deviceType != VK_PHYSICAL_DEVICE_TYPE_CPU && contains_lower(p.deviceName, want)) named = (int)i;
     }
-    fprintf(stderr, "[vulkan] loader %u.%u.%u; graphics cards: %s\n", VK_API_VERSION_MAJOR(loader_version), VK_API_VERSION_MINOR(loader_version),
-            VK_API_VERSION_PATCH(loader_version), list);
-    if (!any && named < 0) fprintf(stderr, "[vulkan] settings.ini: no graphics card's name contains '%s': using the fastest\n", want);
-    if (!_stricmp(want ? want : "", "warp")) fprintf(stderr, "[vulkan] settings.ini: gpu = warp is Direct3D's software renderer: using the fastest\n");
+    LOG_I(vulkan, "loader %u.%u.%u; graphics cards: %s", VK_API_VERSION_MAJOR(loader_version), VK_API_VERSION_MINOR(loader_version),
+          VK_API_VERSION_PATCH(loader_version), list);
+    if (!any && named < 0) LOG_I(vulkan, "settings.ini: no graphics card's name contains '%s': using the fastest", want);
+    if (!_stricmp(want ? want : "", "warp")) LOG_I(vulkan, "settings.ini: gpu = warp is Direct3D's software renderer: using the fastest");
     VkPhysicalDevice pd = devs[named >= 0 ? named : best];
     VkPhysicalDeviceProperties props;
     vk.GetPhysicalDeviceProperties(pd, &props);

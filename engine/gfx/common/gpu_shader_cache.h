@@ -15,6 +15,7 @@
 #include <d3dcompiler.h>
 #endif
 
+#include "include/engine/log.h"
 #include "gfx/common/gpu_shader.h"
 
 /* Bump when the translator changes what it generates: older files are then ignored. */
@@ -128,7 +129,7 @@ static inline HRESULT shader_cache_compile(const char *hlsl, const char *name, i
     *code = *errors = NULL;
     HRESULT hr = D3DCompile(hlsl, strlen(hlsl), name, NULL, NULL, "main", target, flags, 0, code, errors);
     if (FAILED(hr) && flags != D3DCOMPILE_SKIP_OPTIMIZATION) {
-        if (flags == D3DCOMPILE_OPTIMIZATION_LEVEL0) fprintf(stderr, "[shader] %s: fxc failed at level 0, compiled without the optimiser\n", name);
+        if (flags == D3DCOMPILE_OPTIMIZATION_LEVEL0) LOG_I(shader, "%s: fxc failed at level 0, compiled without the optimiser", name);
         if (*errors) (*errors)->lpVtbl->Release(*errors);
         *errors = NULL;
         hr = D3DCompile(hlsl, strlen(hlsl), name, NULL, NULL, "main", target, D3DCOMPILE_SKIP_OPTIMIZATION, 0, code, errors);

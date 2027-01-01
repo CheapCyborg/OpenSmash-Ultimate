@@ -121,7 +121,7 @@ def build(folder):
     srcs = ['tools/dev/configtest.c', 'engine/core/hle_config.c', 'engine/core/saved.c', 'engine/sdk/hle_settings.c']
     if os.name == 'nt':
         exe = os.path.join(folder, 'configtest.exe')
-        cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, *srcs, '/Fe' + exe, '/Fo' + folder + os.sep,
+        cmd = [cc.CLANG, '/nologo', '-DLOG_ALONE', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, *srcs, '/Fe' + exe, '/Fo' + folder + os.sep,
                '/link', *cc.LINK_OPTIONS]
     else:
         exe = os.path.join(folder, 'configtest')
@@ -130,7 +130,7 @@ def build(folder):
             layer += ['engine/platform/macos/memory.c', 'engine/platform/macos/platform.c']
         else:
             layer += ['-lpthread']
-        cmd = ['clang', '-O1', '-w', '-I', 'engine/platform/macos/include', '-I', 'engine/platform/posix/include', '-I', 'engine', *srcs, *layer,
+        cmd = ['clang', '-DLOG_ALONE', '-O1', '-w', '-I', 'engine/platform/macos/include', '-I', 'engine/platform/posix/include', '-I', 'engine', *srcs, *layer,
                '-lm', '-o', exe]
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     if r.returncode:

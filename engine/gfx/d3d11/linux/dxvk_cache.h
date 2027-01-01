@@ -17,6 +17,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 
 #define DXVK_CACHE_VERSION "v3.1.1"   /* (the pinned DXVK's, tools/linux/toolchain.py: the format read below) */
@@ -109,9 +110,9 @@ static void dxvk_cache_repair(const char *base) {
         munmap(lut, (size_t)st.st_size);
         if (whole >= 0 && whole < (long long)st.st_size) {
             int ok = !ftruncate(fd, (off_t)whole);
-            fprintf(stderr, "[gfx] DXVK's shader cache ended in the middle of an entry (a run that did not close normally): %s\n",
-                    ok ? "its whole entries are kept" : "it could not be mended, DXVK starts a new one");
-            if (ok) fprintf(stderr, "[gfx] DXVK's shader cache: %u shaders kept, %lld bytes of its table dropped\n", entries, (long long)st.st_size - whole);
+            LOG_I(gfx, "DXVK's shader cache ended in the middle of an entry (a run that did not close normally): %s",
+                  ok ? "its whole entries are kept" : "it could not be mended, DXVK starts a new one");
+            if (ok) LOG_I(gfx, "DXVK's shader cache: %u shaders kept, %lld bytes of its table dropped", entries, (long long)st.st_size - whole);
         }
     }
     close(fd);
@@ -138,10 +139,10 @@ static int dxvk_cache_open(int wait_ms) {
         if (waited >= wait_ms) {
             close(fd);
             setenv("DXVK_SHADER_CACHE", "0", 1);
-            fprintf(stderr, "[gfx] DXVK's shader cache is in use by another running copy of the game or its warm pass: not used this time\n");
+            LOG_I(gfx, "DXVK's shader cache is in use by another running copy of the game or its warm pass: not used this time");
             return 0;
         }
-        if (!waited) fprintf(stderr, "[gfx] waiting for another copy of the game or its warm pass to finish writing DXVK's shader cache\n");
+        if (!waited) LOG_I(gfx, "waiting for another copy of the game or its warm pass to finish writing DXVK's shader cache");
         struct timespec t = {0, 100000000};
         nanosleep(&t, NULL);
         waited += 100;
@@ -187,6 +188,6 @@ static void mesa_cache_setup(int make) {
         setenv("MESA_SHADER_CACHE_MAX_SIZE", text, 1);
     }
     size = getenv("MESA_SHADER_CACHE_MAX_SIZE");
-    fprintf(stderr, "[gfx] Mesa's shader cache: the game's own folder %s (at most %s)\n", dir, size ? size : "Mesa's default");
+    LOG_I(gfx, "Mesa's shader cache: the game's own folder %s (at most %s)", dir, size ? size : "Mesa's default");
 }
 #endif

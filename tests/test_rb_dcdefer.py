@@ -149,7 +149,7 @@ class DcDeferBits(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='dcdefer ') as tmp:
             src, exe = os.path.join(tmp, 'dcdefer.c'), os.path.join(tmp, 'dcdefer.exe')
             Path(src).write_text(SOURCE)
-            r = subprocess.run([cc.CLANG, '/nologo', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src, '/Fe' + exe,
+            r = subprocess.run([cc.CLANG, '/nologo', '-DLOG_ALONE', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src, '/Fe' + exe,
                                 '/Fo' + tmp + os.sep, '/link', *cc.LINK_OPTIONS], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             r = subprocess.run([exe], capture_output=True, text=True, timeout=30)
@@ -174,7 +174,7 @@ class BeforeTheFight(unittest.TestCase):
 
     def test_taken_over_or_let_go(self):
         self.assertIn('kernel_rb_defer_fight(1); dcd_pre_fight(1); }', self.source)
-        self.assertIn('else { dcd_pre_fight(0); fprintf(stderr, "[rb] this fight needs no savestates', self.source)
+        self.assertIn('else { dcd_pre_fight(0); LOG_I(rb, "this fight needs no savestates', self.source)
         self.assertIn('dcd_pre_drop("a new set-up");', self.body('static void net_pre_reset(void) {'))
         self.assertIn('dcd_pre_drop("a sudden death\'s hold ended");', self.body('static void sd_hold_end(const char *why) {'))
         start = self.body('static void dcd_pre_start(void) {')

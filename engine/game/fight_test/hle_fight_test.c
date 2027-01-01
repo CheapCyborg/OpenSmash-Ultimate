@@ -19,6 +19,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "game/fight_test/fight_test.h"
 #include "core/play_state.h"
@@ -78,9 +79,9 @@ static int entry_work_id(Cpu *c, u64 *id) {
         static const char NAME[] = "FIGHTER_INSTANCE_WORK_ID_INT_ENTRY_ID";
         int r = lua_const(c, NAME, &value);
         state = r > 0 ? 1 : -1;
-        if (state > 0) fprintf(stderr, "[fight] %s is %lld: the fighters' entry ids\n", NAME, (long long)value);
-        else fprintf(stderr, "[fight] %s not found (lib::lua_bind_get_value<int>%s): e is -1 on every line\n", NAME,
-                     r == 0 ? " said no" : " is not exported");
+        if (state > 0) LOG_I(fight, "%s is %lld: the fighters' entry ids", NAME, (long long)value);
+        else LOG_I(fight, "%s not found (lib::lua_bind_get_value<int>%s): e is -1 on every line", NAME,
+                   r == 0 ? " said no" : " is not exported");
     }
     *id = value;
     return state > 0;
@@ -134,13 +135,13 @@ static void stale_look(int on) {
     if (now[0] == scene[0] && now[1] == scene[1]) {   /* (back in it: a fight after all) */
         other = 0;
         if (stale_kept) return;
-        if (game_fight_stale()) fprintf(stderr, "[fight] the match's scene is back: its fight counts again\n");
+        if (game_fight_stale()) LOG_I(fight, "the match's scene is back: its fight counts again");
         game_fight_stale_set(0);
         return;
     }
     if (game_fight_stale() || ++other < STALE_TIMES) return;
     game_fight_stale_set(1);
-    fprintf(stderr, "[fight] the match was left with the game's ready-go still set (scene %.16s, now %.16s)\n", (const char *)scene, (const char *)now);
+    LOG_I(fight, "the match was left with the game's ready-go still set (scene %.16s, now %.16s)", (const char *)scene, (const char *)now);
 }
 static void data_flag(int on) {
     static int was, test_area, left;
@@ -206,13 +207,13 @@ static FightSteps steps;
 static void global_rng_fixed(const char *when) {
     static const u32 fixed[4] = {0x5eed0001u, 0x9e3779b9u, 0x7f4a7c15u, 0x94d049bbu};
     for (int k = 0; k < 4; k++) st32(0x71052391c0ull + 4ull * k, fixed[k]);
-    fprintf(stderr, "[fight] SSBU_DETERMINISTIC: the game's global generator set to a fixed state (%s)\n", when);
+    LOG_I(fight, "SSBU_DETERMINISTIC: the game's global generator set to a fixed state (%s)", when);
 }
 /* What a networked match's host sends for the stage besides the rules (hle_rb_core.c, STAGE_SEED and STAGE_HIST): the
  * stage's own seed and the history its variations are picked from. Both came from the menus: two runs of one fight on a
  * stage that changes (Kalos Pokemon League) went apart at its first change, some 16 s in. */
 static void stage_seed_fixed(void) {
-    fprintf(stderr, "[fight] SSBU_DETERMINISTIC: the stage's seed (%08x from the menus) and history set to a fixed state\n", ld32(0x710530e380ull));
+    LOG_I(fight, "SSBU_DETERMINISTIC: the stage's seed (%08x from the menus) and history set to a fixed state", ld32(0x710530e380ull));
     st32(0x710530e380ull, 0x5eed0001u);
     for (u32 k = 0; k < 0x60; k++) st8(0x71050c6ad0ull + k, 0);
 }
@@ -223,18 +224,18 @@ static void first_battle_frame(int entry) {
     u64 rb = rng_base();
     char nth[24];
     snprintf(nth, sizeof nth, "fight:%d", ++fights_seen);
-    fprintf(stderr, "[fight] first battle frame (fighter entry %d); input marks \"fight\" and \"%s\" raised; script random generators at %llx\n",
-            entry, nth, (unsigned long long)rb);
+    LOG_I(fight, "first battle frame (fighter entry %d); input marks \"fight\" and \"%s\" raised; script random generators at %llx",
+          entry, nth, (unsigned long long)rb);
     if (rb) {
-        fprintf(stderr, "[fight] generators before:");
-        for (int i = 0; i < FIGHT_RNGS; i++) fprintf(stderr, " %08x.%u", ld32(rb + 0x14ull * i + 12), ld32(rb + 0x14ull * i + 16));
-        fprintf(stderr, "\n");
+        LOG_PART(fight, "generators before:");
+        for (int i = 0; i < FIGHT_RNGS; i++) LOG_MORE(" %08x.%u", ld32(rb + 0x14ull * i + 12), ld32(rb + 0x14ull * i + 16));
+        LOG_MORE("\n");
     }
     if (det && !(det_off & DET_OFF_RNG) && rb) {
         u32 w[FIGHT_RNG_WORDS];
         fight_rng_fixed(w);
         for (int i = 0; i < FIGHT_RNG_WORDS; i++) st32(rb + 4ull * i, w[i]);
-        fprintf(stderr, "[fight] SSBU_DETERMINISTIC: the 9 script random generators set to a fixed state, counters 0\n");
+        LOG_I(fight, "SSBU_DETERMINISTIC: the 9 script random generators set to a fixed state, counters 0");
     }
     if (det && !(det_off & DET_OFF_RNG)) global_rng_fixed("at the fight");
     input_seq_mark("fight");
@@ -258,8 +259,8 @@ static void give_final(Cpu *c, u64 boma, int entry, long long f) {
     static u64 flag, kind;
     if (!state) {
         state = lua_const(c, "FIGHTER_INSTANCE_WORK_ID_FLAG_FINAL", &flag) > 0 && lua_const(c, "FIGHTER_STATUS_KIND_FINAL", &kind) > 0 ? 1 : -1;
-        fprintf(stderr, "[fight] SSBU_DEBUG_FINAL: FIGHTER_INSTANCE_WORK_ID_FLAG_FINAL %lld, FIGHTER_STATUS_KIND_FINAL %#llx%s\n",
-                (long long)flag, (unsigned long long)kind, state > 0 ? "" : " (not found: off)");
+        LOG_I(fight, "SSBU_DEBUG_FINAL: FIGHTER_INSTANCE_WORK_ID_FLAG_FINAL %lld, FIGHTER_STATUS_KIND_FINAL %#llx%s",
+              (long long)flag, (unsigned long long)kind, state > 0 ? "" : " (not found: off)");
     }
     if (state < 0) return;
     getter(c, FD("24WorkModule__on_flag_impl") "i", boma, flag, NULL);
@@ -270,8 +271,8 @@ static void give_final(Cpu *c, u64 boma, int entry, long long f) {
         rt_call(c, fn);
         *c = saved;
     }
-    fprintf(stderr, "[fight] SSBU_DEBUG_FINAL: fighter entry %d has its Final Smash at its fight frame %lld%s\n", entry, f,
-            fn ? "" : " (no StatusModule::change_status_request_from_script: the flag alone)");
+    LOG_I(fight, "SSBU_DEBUG_FINAL: fighter entry %d has its Final Smash at its fight frame %lld%s", entry, f,
+          fn ? "" : " (no StatusModule::change_status_request_from_script: the flag alone)");
 }
 
 /* At the entry of a fighter's frame line (x0 = the agent; agent + 0x40 = its module accessor,
@@ -339,11 +340,11 @@ static void frame_line(Cpu *c) {
      * and fight_hash_diff would leave it out. */
     if (hash_out == stdout || (fr.f & 63) == 0) fflush(hash_out);
     if (k == 0 && fr.f % 300 == 0 && rb) {   /* which generators are drawn from */
-        fprintf(stderr, "[fight] frame %lld: generator calls", fr.f);
-        for (int i = 0; i < FIGHT_RNGS; i++) fprintf(stderr, " %u", w[5 * i + 4]);
-        fprintf(stderr, "; polls that saw 0 / 1 / 2 / 3+ new fight frames: %lld %lld %lld %lld; frame ends %lld, of them %lld reported "
-                "dropped refreshes (%lld in all)\n", steps.hist[0], steps.hist[1], steps.hist[2], steps.hist[3], drops.frame_ends,
-                drops.calls, drops.frames);
+        LOG_PART(fight, "frame %lld: generator calls", fr.f);
+        for (int i = 0; i < FIGHT_RNGS; i++) LOG_MORE(" %u", w[5 * i + 4]);
+        LOG_MORE("; polls that saw 0 / 1 / 2 / 3+ new fight frames: %lld %lld %lld %lld; frame ends %lld, of them %lld reported "
+                 "dropped refreshes (%lld in all)\n", steps.hist[0], steps.hist[1], steps.hist[2], steps.hist[3], drops.frame_ends,
+                 drops.calls, drops.frames);
     }
 }
 
@@ -388,7 +389,7 @@ int test_fixed_clock(u64 lr) {
     for (int i = 0; i < 4; i++)
         if (lr == at[i]) {
             if (!(InterlockedOr(&seen, 1 << i) & (1 << i)))
-                fprintf(stderr, "[fight] fixed seed: the clock read at %llx gave the constant\n", (unsigned long long)lr);
+                LOG_I(fight, "fixed seed: the clock read at %llx gave the constant", (unsigned long long)lr);
             return 1;
         }
     return 0;
@@ -400,8 +401,8 @@ int test_fixed_random(u64 buffer, u64 size, const char *who, u64 caller) {
     fixed_fill(&fixed_state, G2W(buffer, size), size);
     long n = ++fixed_calls;
     ReleaseSRWLockExclusive(&fixed_lock);
-    if (n <= 16) fprintf(stderr, "[fight] fixed seed: %s call %ld, %llu bytes, caller %llx\n", who, n, (unsigned long long)size,
-                         (unsigned long long)caller);
+    if (n <= 16) LOG_I(fight, "fixed seed: %s call %ld, %llu bytes, caller %llx", who, n, (unsigned long long)size,
+                       (unsigned long long)caller);
     return 1;
 }
 
@@ -448,7 +449,7 @@ static void record_before(Cpu *c, const u64 args[8], void *ctx) {
     u32 type_was = ld32(st + 0x78);
     if (idx == 0 && dm_next(&match, match_list)) {
         match_fight++;
-        fprintf(stderr, "[fight] SSBU_DEBUG_MATCH_LIST: match %d\n", match_fight);
+        LOG_I(fight, "SSBU_DEBUG_MATCH_LIST: match %d", match_fight);
     }
     if (idx == 0 && det && !(det_off & DET_OFF_RNG)) { global_rng_fixed("the match set-up"); if (!net_match_on()) stage_seed_fixed(); }
     u32 tag_was = ld32(st + 0x214);
@@ -456,17 +457,17 @@ static void record_before(Cpu *c, const u64 args[8], void *ctx) {
     /* (a networked match: every game plays each player with the tag agreed in the handshake, hle_rb_core.c's record hook
      * just before this one; a tag of this PC's list set here would be this game's alone - the peers would differ) */
     if (idx >= 0 && idx < 4 && m.tag[idx] >= 0 && net_match_on()) {
-        fprintf(stderr, "[fight] debug match: tag%d ignored in a networked match (its tags come from the handshake)\n", idx + 1);
+        LOG_I(fight, "debug match: tag%d ignored in a networked match (its tags come from the handshake)", idx + 1);
         m.tag[idx] = -1;
     }
     type_was = dm_player(&m, idx, G2W(st, DM_STATE), type_was, match_p2_ok ? match_p2 : NULL);
     if (idx >= 0 && idx < 4 && m.tag[idx] >= 0)   /* (#152: the name tag the screens left, and the one played: + 0x214 its slot + 1) */
-        fprintf(stderr, "[fight] debug match: player %d: name tag %u from the screens, %u played (human panel %u)\n", idx, tag_was,
-                ld32(st + 0x214), (unsigned)ld8(st + 0x450));
+        LOG_I(fight, "debug match: player %d: name tag %u from the screens, %u played (human panel %u)", idx, tag_was,
+              ld32(st + 0x214), (unsigned)ld8(st + 0x450));
     if (idx == 0) {
         u64 sel = stage_choice(), block = GAME_ADDR(MATCH_BLOCK);
-        fprintf(stderr, "[fight] debug match: the screens' stage choice: ui_stage %llx form %u, hazards %u; rule: stock %u, item appear %u\n",
-                (unsigned long long)ld64(sel), ld32(sel + 8), ld8(GAME_ADDR(STAGE_HAZARDS)), ld8(block + 0x4c), ld32(block + 0x54));
+        LOG_I(fight, "debug match: the screens' stage choice: ui_stage %llx form %u, hazards %u; rule: stock %u, item appear %u",
+              (unsigned long long)ld64(sel), ld32(sel + 8), ld8(GAME_ADDR(STAGE_HAZARDS)), ld8(block + 0x4c), ld32(block + 0x54));
         dm_stage(&match, G2W(sel, 12), PW(u8, GAME_ADDR(STAGE_HAZARDS)), G2W(block + 0x54, 4));
         if (match.time > 0) st32(block + 0x48, (u32)match.time * 3600);   /* (the time limit, in frames: 25200 is 7 minutes) */
     }
@@ -478,7 +479,7 @@ static void record_before(Cpu *c, const u64 args[8], void *ctx) {
         const char *by = input_seq2_on() ? "SSBU_SEQ2" : pad_get(1, &pad) ? "the pad connected there" : NULL;
         if (by) {
             st32(st + 0x210, 1); st8(st + 0x450, 1);
-            fprintf(stderr, "[fight] debug match: player 2 is human on controller slot 2 (%s)\n", by);
+            LOG_I(fight, "debug match: player 2 is human on controller slot 2 (%s)", by);
         }
     }
     if (idx == 1) { memcpy(match_p2, P(u8, st), DM_STATE); match_p2_ok = 1; }
@@ -489,9 +490,9 @@ static void record_after(Cpu *c, const u64 args[8], void *ctx) {
     (void)c; (void)ctx;
     u64 rec = args[3];
     int idx = (int)args[1];
-    fprintf(stderr, "[fight] debug match: player %d: screen choice %llx type %u -> record: ui_chara %llx, fighter kind %d, type %u, "
-            "colour %u, cpu level %u\n", idx, (unsigned long long)record_was, record_type_was, (unsigned long long)ld64(rec), (int)(i8)ld8(rec + 8),
-            ld8(rec + 0xa), ld8(rec + 0x19), ld8(rec + 0x79));
+    LOG_I(fight, "debug match: player %d: screen choice %llx type %u -> record: ui_chara %llx, fighter kind %d, type %u, "
+          "colour %u, cpu level %u", idx, (unsigned long long)record_was, record_type_was, (unsigned long long)ld64(rec), (int)(i8)ld8(rec + 8),
+          ld8(rec + 0xa), ld8(rec + 0x19), ld8(rec + 0x79));
 }
 
 /* ---- SSBU_DEBUG_END --------------------------------------------------------------------- */
@@ -504,7 +505,7 @@ static volatile long long end_fired, end_count;
 static DWORD WINAPI end_watch(LPVOID unused) {
     (void)unused;
     while (!end_fired) Sleep(5);
-    fprintf(stderr, "[fight] SSBU_DEBUG_END: %lld fight frames at frame %lld shown: the run ends\n", end_count, end_fired);
+    LOG_I(fight, "SSBU_DEBUG_END: %lld fight frames at frame %lld shown: the run ends", end_count, end_fired);
     rt_exit(RT_EXIT_OK, "SSBU_DEBUG_END");
 }
 
@@ -516,13 +517,13 @@ void test_fight_presented(void) {
     int ended;
     long long n = dm_end_frame(&end, ready_go(), &ended);
     game_fight_frame = n;   /* (SSBU_CAPTURE_FROM / _TO) */
-    if (ended) fprintf(stderr, "[fight] fight off (the game's ready-go cleared) at frame %lld shown, after %lld fight frames\n", shown, end.frames);
+    if (ended) LOG_I(fight, "fight off (the game's ready-go cleared) at frame %lld shown, after %lld fight frames", shown, end.frames);
     if (n == 1) {
         u64 block = GAME_ADDR(MATCH_BLOCK), sel = stage_choice();
-        fprintf(stderr, "[fight] fight %d on (the game's ready-go) at frame %lld shown: p1 kind %d, p2 kind %d type %u cpu power %u | stage id %x, "
-                "ui_stage %llx form %u, hazards %u | rule: stock %u, item appear %u\n", ++fights, shown, (int)(i8)ld8(block + 0x588),
-                (int)(i8)ld8(block + 0x588 + 0x260), ld8(block + 0x580 + 0x260 + 0xa), ld8(block + 0x580 + 0x260 + 0x79), ld32(block + 0x420),
-                (unsigned long long)ld64(sel), ld32(sel + 8), ld8(GAME_ADDR(STAGE_HAZARDS)), ld8(block + 0x4c), ld32(block + 0x54));
+        LOG_I(fight, "fight %d on (the game's ready-go) at frame %lld shown: p1 kind %d, p2 kind %d type %u cpu power %u | stage id %x, "
+              "ui_stage %llx form %u, hazards %u | rule: stock %u, item appear %u", ++fights, shown, (int)(i8)ld8(block + 0x588),
+              (int)(i8)ld8(block + 0x588 + 0x260), ld8(block + 0x580 + 0x260 + 0xa), ld8(block + 0x580 + 0x260 + 0x79), ld32(block + 0x420),
+              (unsigned long long)ld64(sel), ld32(sel + 8), ld8(GAME_ADDR(STAGE_HAZARDS)), ld8(block + 0x4c), ld32(block + 0x54));
     }
     if (end_limit && n >= end_limit && !end_fired) { end_count = n; end_fired = shown; }
 }
@@ -556,7 +557,7 @@ static void shaders_picture(const void *what) {
     static int say = -1;
     if (game_fight_on() && !game_fight_stale()) return;
     if (say < 0) { const char *e = setting(SSBU_CSS_LOG); say = e && *e && *e != '0'; }
-    if (say) fprintf(stderr, "[css] picture asked: fighter %010llx colour %u kind %u\n", (unsigned long long)chara, colour, kind);
+    if (say) LOG_I(css, "picture asked: fighter %010llx colour %u kind %u", (unsigned long long)chara, colour, kind);
     if (kind != 1 || !chara) return;
     LONG n = pictures_n;
     for (LONG i = 0; i < n && i < PICTURE_GRID; i++)
@@ -617,19 +618,19 @@ void test_fight_start(void) {
     if (h && h[0] && h[0] != '0') {
         hash_out = !strcmp(h, "1") ? stdout : fopen(h, "w");
         hash_on = hash_out != NULL;
-        if (!hash_on) fprintf(stderr, "[fight] SSBU_FIGHT_HASH: cannot write %s\n", h);
+        if (!hash_on) LOG_W(fight, "SSBU_FIGHT_HASH: cannot write %s", h);
     }
     const char *fin = setting(SSBU_DEBUG_FINAL);
     if (fin && *fin && (final_first = strtoll(fin, NULL, 10)) > 0) {
         const char *comma = strchr(fin, ',');
         final_every = comma ? strtoll(comma + 1, NULL, 10) : 0;
-        fprintf(stderr, "[fight] SSBU_DEBUG_FINAL: the fighters' Final Smashes in turn, the first at fight frame %lld, then one every %lld\n", final_first, final_every ? final_every : 600);
+        LOG_I(fight, "SSBU_DEBUG_FINAL: the fighters' Final Smashes in turn, the first at fight frame %lld, then one every %lld", final_first, final_every ? final_every : 600);
     } else final_first = 0;
     /* (SSBU_SEQ: its "fight" mark is raised at the first battle frame, so the line is watched for it too - without the
      * hash or the deterministic mode a sequence's @fight waited for ever) */
     if (hash_on || det || final_first || input_seq_on()) {
-        fprintf(stderr, "[fight] SSBU_FIGHT_HASH %s, SSBU_DETERMINISTIC %d (off mask %d)%s: the fighters' frame line is watched\n",
-                hash_on ? "on" : "off", det, det_off, input_seq_on() ? ", SSBU_SEQ's fight mark" : "");
+        LOG_I(fight, "SSBU_FIGHT_HASH %s, SSBU_DETERMINISTIC %d (off mask %d)%s: the fighters' frame line is watched",
+              hash_on ? "on" : "off", det, det_off, input_seq_on() ? ", SSBU_SEQ's fight mark" : "");
         frame_hook_add(FRAME_HOOK_LINE, FRAME_ORDER_FIGHT_TEST, frame_line_hook, NULL, NULL);
     }
     if (det) frame_hook_add(FRAME_HOOK_END, FRAME_ORDER_FIGHT_TEST, NULL, frame_end_hook, NULL);
@@ -642,18 +643,18 @@ void test_fight_start(void) {
         fixed_on = 1;
         fixed_clock = test_fixed_clock;
         fixed_state = fixed_stream(n);
-        fprintf(stderr, "[fight] SSBU_FIXED_SEED %llu: the clock reads at %llx, %llx, %llx, %llx give a constant; random bytes from the seed\n",
-                (unsigned long long)n, (unsigned long long)GAME_ADDR(CLOCK_READ_1), (unsigned long long)GAME_ADDR(CLOCK_READ_2),
-                (unsigned long long)GAME_ADDR(CLOCK_READ_3), (unsigned long long)GAME_ADDR(CLOCK_READ_4));
+        LOG_I(fight, "SSBU_FIXED_SEED %llu: the clock reads at %llx, %llx, %llx, %llx give a constant; random bytes from the seed",
+              (unsigned long long)n, (unsigned long long)GAME_ADDR(CLOCK_READ_1), (unsigned long long)GAME_ADDR(CLOCK_READ_2),
+              (unsigned long long)GAME_ADDR(CLOCK_READ_3), (unsigned long long)GAME_ADDR(CLOCK_READ_4));
     }
     dm_init(&match);
-    if (list && !(match_list = fopen(list, "r"))) fprintf(stderr, "[fight] SSBU_DEBUG_MATCH_LIST: cannot open %s\n", list);
+    if (list && !(match_list = fopen(list, "r"))) LOG_W(fight, "SSBU_DEBUG_MATCH_LIST: cannot open %s", list);
     if (m) dm_parse(&match, m);
     match_on = m || match_list;
-    if (match_on) fprintf(stderr, "[fight] debug match: %s%s%s\n", m ? m : "", m && match_list ? ", then " : "", match_list ? list : "");
+    if (match_on) LOG_I(fight, "debug match: %s%s%s", m ? m : "", m && match_list ? ", then " : "", match_list ? list : "");
     if (match_on) frame_hook_add(FRAME_HOOK_RECORD, FRAME_ORDER_FIGHT_TEST, record_before, record_after, NULL);
     if ((end_limit = dm_end_parse(setting(SSBU_DEBUG_END)))) {
-        fprintf(stderr, "[fight] SSBU_DEBUG_END: the run ends after %lld fight frames\n", end_limit);
+        LOG_I(fight, "SSBU_DEBUG_END: the run ends after %lld fight frames", end_limit);
         CloseHandle(CreateThread(NULL, 0, end_watch, NULL, 0, NULL));
     }
 }

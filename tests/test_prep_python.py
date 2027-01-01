@@ -5,6 +5,7 @@ SPIR-V, #353), and with only the PATH's Python the tool ended at once (#510, #60
 import os
 import re
 import unittest
+from log_h import spoken  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -33,7 +34,7 @@ class PrepPython(unittest.TestCase):
         self.assertIn("*e == '0'", body)
 
     def test_logged(self):
-        self.assertIn("[vulkan] preparing shaders: Python %s", prep_run_text())
+        self.assertIn("[vulkan] preparing shaders: Python %s", spoken(prep_run_text()))
 
 
 if __name__ == "__main__":

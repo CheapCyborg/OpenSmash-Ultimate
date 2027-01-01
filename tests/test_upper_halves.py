@@ -75,7 +75,7 @@ class UpperHalves(unittest.TestCase):
         Path(src).write_text(SOURCE, encoding='utf-8')
         wide = [f for f in cc.GAME_CFLAGS if f not in cc.GAME_NARROW]
         flags = [*wide, *cc.GAME_NARROW] if narrow else wide
-        r = subprocess.run([cc.CLANG, '/nologo', '/O2', *cc.LINK_FLAGS, *flags, '/I', cc.INTERFACE, src, '/Fe' + exe, '/Fo' + folder + os.sep,
+        r = subprocess.run([cc.CLANG, '/nologo', '-DLOG_ALONE', '/O2', *cc.LINK_FLAGS, *flags, '/I', cc.INTERFACE, src, '/Fe' + exe, '/Fo' + folder + os.sep,
                             '/link', *cc.LINK_OPTIONS], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         return exe
@@ -123,7 +123,7 @@ class UpperHalves(unittest.TestCase):
             rsp.write_text('"build\\main\\g0000.obj"\n"build\\main\\g0001_occ.obj"\n"build\\main\\g_occ.obj"\n"%s"\n/DLL\n' % os.path.join(folder, 'build', 'rt', 'nro_table.obj'), encoding='utf-8')
             for flags, expected in ((cc.GAME_CFLAGS, []), ([f for f in cc.GAME_CFLAGS if f != '/clang:-fno-vectorize'], ['bytes', 'slot'])):
                 for name in ('g0000.obj', 'g0001_occ.obj', 'g_occ.obj'):   # (our own compiler's, the second, are not looked at; its helpers in C are)
-                    r = subprocess.run([cc.CLANG, '/nologo', '/c', '/O2', *flags, src, '/Fo' + os.path.join(main, name)], capture_output=True, text=True)
+                    r = subprocess.run([cc.CLANG, '/nologo', '-DLOG_ALONE', '/c', '/O2', *flags, src, '/Fo' + os.path.join(main, name)], capture_output=True, text=True)
                     self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
                 objects, read, bad = upper_halves_check.check(folder, jobs=1)
                 self.assertEqual((objects, read), (2, 6))
@@ -132,7 +132,7 @@ class UpperHalves(unittest.TestCase):
                     self.assertEqual(upper_halves_check.main([folder]), 1 if expected else 0)
             both = rsp.read_text(encoding='utf-8')
             for name in ('g0000.obj', 'g_occ.obj'):
-                r = subprocess.run([cc.CLANG, '/nologo', '/c', '/O2', *cc.GAME_CFLAGS, src, '/Fo' + os.path.join(main, name)], capture_output=True, text=True)
+                r = subprocess.run([cc.CLANG, '/nologo', '-DLOG_ALONE', '/c', '/O2', *cc.GAME_CFLAGS, src, '/Fo' + os.path.join(main, name)], capture_output=True, text=True)
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             for text, code in ((both, 0), (both + '"build\\nro\\item\\m0000.obj"\n', 2), (None, 2)):   # (one linked but not there; no list)
                 rsp.unlink(missing_ok=True)

@@ -12,6 +12,7 @@ import unittest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 import cc  # noqa: E402
+from log_h import LOG_H  # noqa: E402
 
 HAVE_CLANG = (os.name == 'nt' and os.path.exists(cc.CLANG)) or shutil.which(cc.CLANG if os.name == 'nt' else 'clang') is not None
 
@@ -88,12 +89,12 @@ class JoinRefused(unittest.TestCase):
         parts += [function('engine/ui/gpu_menu.c', h) for h in ('static void toast_for(', 'int menu_too_old(void)', 'static void private_play_notices(void)')]
         with tempfile.TemporaryDirectory(prefix='joinrefused ') as tmp:
             src = os.path.join(tmp, 'joinrefused.c')
-            Path(src).write_text(SOURCE.replace('@@FUNCTIONS@@', '\n'.join(parts)), encoding='utf-8')
+            Path(src).write_text(LOG_H + SOURCE.replace('@@FUNCTIONS@@', '\n'.join(parts)), encoding='utf-8')
             exe = os.path.join(tmp, 'joinrefused.exe')
             if os.name == 'nt':
-                cmd = [cc.CLANG, '/nologo', *cc.LINK_FLAGS, src, '/Fe' + exe, '/Fo' + tmp + os.sep, '/link', *cc.LINK_OPTIONS]
+                cmd = [cc.CLANG, '/nologo', '-DLOG_ALONE', *cc.LINK_FLAGS, src, '/Fe' + exe, '/Fo' + tmp + os.sep, '/link', *cc.LINK_OPTIONS]
             else:
-                cmd = ['clang', '-O1', '-w', src, '-o', exe]
+                cmd = ['clang', '-DLOG_ALONE', '-O1', '-w', src, '-o', exe]
             r = subprocess.run(cmd, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             r = subprocess.run([exe], capture_output=True, text=True, timeout=30)

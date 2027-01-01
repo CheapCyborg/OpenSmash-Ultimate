@@ -92,7 +92,7 @@ class WarmEntry(unittest.TestCase):
             m, exe = os.path.join(d, "entry.m"), os.path.join(d, "entry")
             with open(m, "w") as f:
                 f.write(BEFORE + types + AFTER + "\n".join(own) + MAIN)
-            built = subprocess.run(["clang", "-O1", "-g", "-w", "-fobjc-arc", "-fsanitize=thread", m, "-framework", "Foundation", "-o", exe],
+            built = subprocess.run(["clang", "-DLOG_ALONE", "-O1", "-g", "-w", "-fobjc-arc", "-fsanitize=thread", m, "-framework", "Foundation", "-o", exe],
                                    capture_output=True, text=True)
             if "tsan" in built.stderr:
                 self.skipTest("clang without its thread sanitizer")

@@ -9,6 +9,7 @@
  * Exact build ID, names, old values of edited vectors, bounded structures, and unambiguous
  * watched-file ownership are required before calling the guest setter.
  */
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/host.h"
 #include "mods/mod_material.h"
@@ -176,7 +177,7 @@ void mod_material_init(void) {
         u64 upload = rt_hook_function(rt_module_main.base + 0x38b0440, rt_native(upload_trace, "trace mod UBO upload"));
         uniform_trace_original = uniform ? rt_lookup(uniform) : NULL;
         upload_trace_original = upload ? rt_lookup(upload) : NULL;
-        fprintf(stderr, "[mods] GPU propagation trace uniform=%d upload=%d\n", uniform_trace_original != NULL, upload_trace_original != NULL);
+        LOG_I(mods, "GPU propagation trace uniform=%d upload=%d", uniform_trace_original != NULL, upload_trace_original != NULL);
     }
 
 }
@@ -376,14 +377,14 @@ static void trace_material_value(const char *phase, u64 object, u64 node, u32 id
     if (!readable(node + 0x28, 16) || !readable(object + 0xd8 + (id / 64) * 8, 8)) return;
     float v[4]; memcpy(v, (u8 *)G2H(node) + 0x28, 16);
     u64 dirty = mm_u64((u8 *)G2H(object) + 0xd8 + (id / 64) * 8);
-    fprintf(stderr, "[mods] propagation %s object=%llx id=%u vector=(%g,%g,%g,%g) dirty=%llx bit=%d\n", phase,
-            (unsigned long long)object, id, v[0], v[1], v[2], v[3], (unsigned long long)dirty,
-            (dirty & (1ull << (id & 63))) != 0);
+    LOG_I(mods, "propagation %s object=%llx id=%u vector=(%g,%g,%g,%g) dirty=%llx bit=%d", phase,
+          (unsigned long long)object, id, v[0], v[1], v[2], v[3], (unsigned long long)dirty,
+          (dirty & (1ull << (id & 63))) != 0);
     u64 effective = effective_variant(object, node, id);
     if (effective) {
         memcpy(v, (u8 *)G2H(effective) + 8, 16);
-        fprintf(stderr, "[mods] propagation %s effective_variant=%llx vector=(%g,%g,%g,%g)\n", phase,
-                (unsigned long long)effective, v[0], v[1], v[2], v[3]);
+        LOG_I(mods, "propagation %s effective_variant=%llx vector=(%g,%g,%g,%g)", phase,
+              (unsigned long long)effective, v[0], v[1], v[2], v[3]);
     }
 }
 /* Caller holds material_lock exclusively. */
@@ -438,11 +439,11 @@ static void material_setter(Cpu *c) {
         float value[4] = {0};
         u32 tag = readable(c->x[2], 24) ? mm_u32(G2H(c->x[2])) : ~0u;
         if (tag == 5) memcpy(value, (u8 *)G2H(c->x[2]) + 8, 16);
-        fprintf(stderr, "[mods] reset source material=%llx id=%u caller=%llx variant=%llx tag=%u value=(%g,%g,%g,%g) mode=%llu r19=%llx r20=%llx r21=%llx\n",
-                (unsigned long long)c->x[0], trace_followup.id, (unsigned long long)c->x[30],
-                (unsigned long long)c->x[2], tag, value[0], value[1], value[2], value[3],
-                (unsigned long long)c->x[3], (unsigned long long)c->x[19],
-                (unsigned long long)c->x[20], (unsigned long long)c->x[21]);
+        LOG_I(mods, "reset source material=%llx id=%u caller=%llx variant=%llx tag=%u value=(%g,%g,%g,%g) mode=%llu r19=%llx r20=%llx r21=%llx",
+              (unsigned long long)c->x[0], trace_followup.id, (unsigned long long)c->x[30],
+              (unsigned long long)c->x[2], tag, value[0], value[1], value[2], value[3],
+              (unsigned long long)c->x[3], (unsigned long long)c->x[19],
+              (unsigned long long)c->x[20], (unsigned long long)c->x[21]);
     }
     setter_original(c);
 }
@@ -482,9 +483,9 @@ static void trace_uniform_buffers(u64 pack, u32 id) {
                         u64 base = mm_u64((u8 *)G2H(buffer) + 0x58);
                         if (!base || offset > 0x100000 || !readable(base + offset, 16)) break;
                         float v[4]; memcpy(v, G2H(base + offset), 16); mapped++;
-                        fprintf(stderr, "[mods] UBO trace id=%u name=%s stage=%u buffer=%u base=%llx offset=%u address=%llx vector=(%g,%g,%g,%g)\n",
-                                id, name, stage, buffer_id, (unsigned long long)base, offset,
-                                (unsigned long long)(base + offset), v[0], v[1], v[2], v[3]);
+                        LOG_I(mods, "UBO trace id=%u name=%s stage=%u buffer=%u base=%llx offset=%u address=%llx vector=(%g,%g,%g,%g)",
+                              id, name, stage, buffer_id, (unsigned long long)base, offset,
+                              (unsigned long long)(base + offset), v[0], v[1], v[2], v[3]);
                         break;
                     }
                     node = mm_u64(G2H(node));
@@ -494,7 +495,7 @@ static void trace_uniform_buffers(u64 pack, u32 id) {
             entry = mm_u64(G2H(entry));
         }
     }
-    fprintf(stderr, "[mods] UBO trace id=%u name=%s slots=%u mapped=%u\n", id, name, slots, mapped);
+    LOG_I(mods, "UBO trace id=%u name=%s slots=%u mapped=%u", id, name, slots, mapped);
 }
 static void uniform_trace(Cpu *c) {
     GpuTrace *t = gpu_trace; u32 previous = t ? t->current : 0;
@@ -504,8 +505,8 @@ static void uniform_trace(Cpu *c) {
             u32 id = mm_u32((u8 *)G2H(c->x[2]) + 8);
             for (u32 i = 0; i < t->count; i++) if (t->ids[i] == id) {
                 t->current = id + 1; t->uniforms++;
-                fprintf(stderr, "[mods] UBO trace material=%llx id=%u target=%llx variant=%llx\n",
-                        (unsigned long long)t->object, id, (unsigned long long)c->x[0], (unsigned long long)c->x[3]);
+                LOG_I(mods, "UBO trace material=%llx id=%u target=%llx variant=%llx",
+                      (unsigned long long)t->object, id, (unsigned long long)c->x[0], (unsigned long long)c->x[3]);
                 break;
             }
         }
@@ -517,10 +518,10 @@ static void upload_trace(Cpu *c) {
     GpuTrace *t = gpu_trace; u64 pack = c->x[0]; u32 id = t && t->current ? t->current - 1 : ~0u;
     if (id != ~0u) {
         t->uploads++;
-        fprintf(stderr, "[mods] UBO trace upload id=%u pack=%llx type=%u size=%u\n", id, (unsigned long long)pack, (u32)c->x[2], (u32)c->x[3]);
+        LOG_I(mods, "UBO trace upload id=%u pack=%llx type=%u size=%u", id, (unsigned long long)pack, (u32)c->x[2], (u32)c->x[3]);
         if (c->x[3] == 16 && readable(c->x[1], 16)) {
             float v[4]; memcpy(v, G2H(c->x[1]), 16);
-            fprintf(stderr, "[mods] UBO trace source=(%g,%g,%g,%g)\n", v[0], v[1], v[2], v[3]);
+            LOG_I(mods, "UBO trace source=(%g,%g,%g,%g)", v[0], v[1], v[2], v[3]);
         }
     }
     upload_trace_original(c);
@@ -561,9 +562,9 @@ static void material_render(Cpu *c) {
         if (strstr(label, "goku") && goku_logs < 10) { goku_logs++; report = 1; }
         if (!live && untracked_logs < 5) { untracked_logs++; report = 1; }
         if (report)
-            fprintf(stderr, "[mods] render trace object=%llx tracked=%d vptr=%llx label=%s\n",
-                    (unsigned long long)object, live,
-                    (unsigned long long)(readable(object, 8) ? mm_u64(G2H(object)) : 0), label);
+            LOG_I(mods, "render trace object=%llx tracked=%d vptr=%llx label=%s",
+                  (unsigned long long)object, live,
+                  (unsigned long long)(readable(object, 8) ? mm_u64(G2H(object)) : 0), label);
     }
     if (!live || !pending_count) {
         ReleaseSRWLockExclusive(&material_lock);
@@ -592,7 +593,7 @@ static void material_render(Cpu *c) {
                     !memcmp((u8 *)G2H(effective) + 8, p->texture_old + 8, 32);
         } else valid = effective && !memcmp((u8 *)G2H(effective) + 8, p->old, 16);
         if (!node || node != p->node || !valid) {
-            fprintf(stderr, "[mods] queued material parameter invalidated before render; reload the fighter\n");
+            LOG_I(mods, "queued material parameter invalidated before render; reload the fighter");
             cancel_request(p->request); i = 0; continue;
         }
         u8 variant[40] = {5}; memcpy(variant + 8, p->value, 16);
@@ -616,7 +617,7 @@ static void material_render(Cpu *c) {
         effective = p->source ? node + 0x20 : effective_variant(object, node, p->id);
         if (!effective || (p->source ? memcmp((u8 *)G2H(effective) + 8, p->texture_value + 8, 32) :
                                        memcmp((u8 *)G2H(effective) + 8, p->value, 16))) {
-            fprintf(stderr, "[mods] material setter did not update the live parameter; request canceled\n");
+            LOG_I(mods, "material setter did not update the live parameter; request canceled");
             cancel_request(p->request); i = 0; continue;
         }
         if (p->source) remember_texture_override(p);
@@ -628,7 +629,7 @@ static void material_render(Cpu *c) {
             trace_followup.id = p->id; trace_followup.remaining = 5;
             trace_setter_remaining = 10;
         }
-        fprintf(stderr, "[mods] applied queued material parameter %u at render update\n", p->id);
+        LOG_I(mods, "applied queued material parameter %u at render update", p->id);
         i = 0;
     }
     if (have_scratch) memcpy(G2W(scratch, sizeof scratch_was), scratch_was, sizeof scratch_was);
@@ -640,8 +641,8 @@ static void material_render(Cpu *c) {
     gpu_trace = previous;
     if (followup_node) trace_material_value("followup render", object, followup_node, followup_id);
     for (u32 i = 0; i < trace_count; i++) trace_material_value("after render", object, trace_nodes[i], trace_ids[i]);
-    if (trace_count) fprintf(stderr, "[mods] UBO trace render complete material=%llx uniforms=%u uploads=%u\n",
-                             (unsigned long long)object, trace.uniforms, trace.uploads);
+    if (trace_count) LOG_I(mods, "UBO trace render complete material=%llx uniforms=%u uploads=%u",
+                           (unsigned long long)object, trace.uniforms, trace.uploads);
 }
 
 int mod_material_refresh(Cpu *c, const ModMaterialFile *files, u32 count, u32 target,
@@ -714,27 +715,27 @@ int mod_material_refresh(Cpu *c, const ModMaterialFile *files, u32 count, u32 ta
         }
         if (!found) {
             if (material_trace) {
-                fprintf(stderr, "[mods] material trace %s: tracked=%u same_key=%u rendered=%u identity=%u old_vectors=%d render_calls=%llu render_tracked=%llu\n",
-                        old.label, live_count, keyed, rendered, identities, found,
-                        (unsigned long long)material_render_call_count, (unsigned long long)render_tracked_calls);
+                LOG_I(mods, "material trace %s: tracked=%u same_key=%u rendered=%u identity=%u old_vectors=%d render_calls=%llu render_tracked=%llu",
+                      old.label, live_count, keyed, rendered, identities, found,
+                      (unsigned long long)material_render_call_count, (unsigned long long)render_tracked_calls);
                 u32 shown = 0;
                 for (u32 m = 0; m < live_count && shown < 3; m++) if (live_keys[m] == key) {
                     u64 object = live_materials[m]; shown++;
-                    fprintf(stderr, "[mods] material trace object=%llx rendered=%u vptr=%llx",
-                            (unsigned long long)object, live_rendered[m],
-                            (unsigned long long)(readable(object, 8) ? mm_u64(G2H(object)) : 0));
+                    LOG_PART(mods, "material trace object=%llx rendered=%u vptr=%llx",
+                             (unsigned long long)object, live_rendered[m],
+                             (unsigned long long)(readable(object, 8) ? mm_u64(G2H(object)) : 0));
                     for (u32 a = 0; a < old.count; a++) {
                         const Attr *n = attribute(&next, old.attrs[a].id);
                         if (n->type != 5 || same(old.attrs[a].value, n->value)) continue;
                         u64 node = readable(object, 0x138) ? node_for(object, n->id) : 0;
                         if (node && readable(node + 0x28, 16)) {
                             float v[4]; memcpy(v, (u8 *)G2H(node) + 0x28, 16);
-                            fprintf(stderr, " id=%u node=%llx vector=(%g,%g,%g,%g)", n->id,
-                                    (unsigned long long)node, v[0], v[1], v[2], v[3]);
+                            LOG_MORE(" id=%u node=%llx vector=(%g,%g,%g,%g)", n->id,
+                                     (unsigned long long)node, v[0], v[1], v[2], v[3]);
                         }
                         break;
                     }
-                    fprintf(stderr, "\n");
+                    LOG_MORE("\n");
                 }
             }
             if (identity_found) FAIL("rendered material values differ from the old file; reload the fighter");

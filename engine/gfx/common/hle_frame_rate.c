@@ -46,6 +46,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/host.h"
 #include "core/frame_hooks.h"
@@ -73,15 +74,15 @@ static int checked(void) {
     ok = 0;
     display_frame_rate_refused = 1;   /* (until both checks pass) */
     if (!rt_module_main.build_id || strcmp(rt_module_main.build_id, FR_BUILD)) {
-        fprintf(stderr, "[frame rate] the game's main module is not 13.0.5's (%s): frame_rate stays at the game's own 60\n",
-                rt_module_main.build_id ? rt_module_main.build_id : "no build id");
+        LOG_I(frame_rate, "the game's main module is not 13.0.5's (%s): frame_rate stays at the game's own 60",
+              rt_module_main.build_id ? rt_module_main.build_id : "no build id");
         return 0;
     }
     static const u32 want[8] = {60, 30, 40, 90, 120, 150, 180, 210};
     for (int i = 0; i < 8; i++)
         if (ld32(FR_TABLE + 4 * (u64)i) != want[i]) {
-            fprintf(stderr, "[frame rate] the game's speed table is not as expected (entry %d reads %u): frame_rate stays at 60\n", i,
-                    ld32(FR_TABLE + 4 * (u64)i));
+            LOG_I(frame_rate, "the game's speed table is not as expected (entry %d reads %u): frame_rate stays at 60", i,
+                  ld32(FR_TABLE + 4 * (u64)i));
             return 0;
         }
     display_frame_rate_refused = 0;
@@ -117,12 +118,12 @@ static void frame_end_after(Cpu *c, const u64 args[8], void *ctx) {
     if (m <= 1) {   /* back at 60: the game's own step, once */
         st32(FR_STEP, own);
         written = 0; rest = 0; mult_was = 1; rt_passes_per_logic = 1;
-        fprintf(stderr, "[frame rate] the game's frame scheduler at its own step again (%u)\n", own);
+        LOG_I(frame_rate, "the game's frame scheduler at its own step again (%u)", own);
         return;
     }
     if (m != mult_was) {
-        fprintf(stderr, "[frame rate] %u refreshes a second: the game's frame scheduler steps %u / %u a refresh (its logic at 60 frames a second)\n",
-                60 * m, own, m);
+        LOG_I(frame_rate, "%u refreshes a second: the game's frame scheduler steps %u / %u a refresh (its logic at 60 frames a second)",
+              60 * m, own, m);
         mult_was = m; rest = 0;
     }
     rt_passes_per_logic = own ? (float)m * 60.0f / (float)own : (float)m;
@@ -141,8 +142,8 @@ static void frame_end_after(Cpu *c, const u64 args[8], void *ctx) {
         if (k) { refreshes += k; late -= k; made_up += k; slow_passes++; }
     }
     if (made_up && now - said_ns >= 10000000000ull) {
-        fprintf(stderr, "[frame rate] the last 10 s: %llu passes slower than a refresh, %llu refreshes made up (the game kept its speed)\n",
-                (unsigned long long)slow_passes, (unsigned long long)made_up);
+        LOG_I(frame_rate, "the last 10 s: %llu passes slower than a refresh, %llu refreshes made up (the game kept its speed)",
+              (unsigned long long)slow_passes, (unsigned long long)made_up);
         made_up = slow_passes = 0; said_ns = now;
     }
     u32 total = rest + own * refreshes, step = total / m;

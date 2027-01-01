@@ -30,6 +30,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/host.h"
 #ifndef _WIN32
@@ -197,8 +198,8 @@ u32 fiber_rb_sweep(u32 most) {
     u32 n = 0, k, on = 0, over = 0;
     if (fsnaps || !fiber_free_on()) return 0;   /* (looked at again under the lock) */
     if (fight_now.n) {
-        fprintf(stderr, "[rb] fiber stacks given back while states were alive: %u (%.1f MB) at %u safe points, %u at most at one, %.1f ms, the longest %.2f ms; at most %u stacks at once; %u of them in frames with a rollback\n",
-                fight_now.n, (double)fight_now.bytes / 1e6, fight_now.points, fight_now.most, fight_now.ms, fight_now.worst, fight_now.top, fight_now.busy);
+        LOG_I(rb, "fiber stacks given back while states were alive: %u (%.1f MB) at %u safe points, %u at most at one, %.1f ms, the longest %.2f ms; at most %u stacks at once; %u of them in frames with a rollback",
+              fight_now.n, (double)fight_now.bytes / 1e6, fight_now.points, fight_now.most, fight_now.ms, fight_now.worst, fight_now.top, fight_now.busy);
         memset(&fight_now, 0, sizeof fight_now);
     }
     if (!sweep_due) return 0;
@@ -230,8 +231,8 @@ u32 fiber_rb_sweep(u32 most) {
     if (ms > sweep_now.worst) sweep_now.worst = ms;
     if (over) {
         if (sweep_now.n || on)
-            fprintf(stderr, "[rb] fiber stacks kept for the savestates given back: %u (%.1f MB) in %u steps, %.1f ms, the longest %.1f ms; %u left (%u with a thread on them); %llu (%.1f MB) in all so far\n",
-                    sweep_now.n, (double)sweep_now.bytes / 1e6, sweep_now.steps, sweep_now.ms, sweep_now.worst, nhosts, on, (unsigned long long)swept, (double)swept_bytes / 1e6);
+            LOG_I(rb, "fiber stacks kept for the savestates given back: %u (%.1f MB) in %u steps, %.1f ms, the longest %.1f ms; %u left (%u with a thread on them); %llu (%.1f MB) in all so far",
+                  sweep_now.n, (double)sweep_now.bytes / 1e6, sweep_now.steps, sweep_now.ms, sweep_now.worst, nhosts, on, (unsigned long long)swept, (double)swept_bytes / 1e6);
         memset(&sweep_now, 0, sizeof sweep_now);
     }
     return n;
@@ -387,12 +388,12 @@ void *fiber_rb_save(u64 *bytes, u32 *suspended, const u64 *live, u32 nlive, u32 
         memcpy(v->blk, f->host, RB_FIBER_BLOCK);
         if (stack_in_use(v->blk, live, nlive)) {
             ++*in_use;
-            fprintf(stderr, "[rb] save: fiber %u is marked switched away, but its host stack %#llx..%#llx is in use: saved with its thread\n",
-                    i, *(u64 *)(v->blk + 0x20), *(u64 *)(v->blk + 0x10));
+            LOG_I(rb, "save: fiber %u is marked switched away, but its host stack %#llx..%#llx is in use: saved with its thread",
+                  i, *(u64 *)(v->blk + 0x20), *(u64 *)(v->blk + 0x10));
             continue;
         }
         u64 base = *(u64 *)(v->blk + 0x10), rsp = *(u64 *)(v->blk + 0x30 + 0x98);
-        if (rsp >= base || base - rsp > (64ull << 20)) { fprintf(stderr, "[rb] fiber %u: odd host stack (rsp %#llx, base %#llx): not saved\n", i, rsp, base); v->lost = 1; continue; }
+        if (rsp >= base || base - rsp > (64ull << 20)) { LOG_I(rb, "fiber %u: odd host stack (rsp %#llx, base %#llx): not saved", i, rsp, base); v->lost = 1; continue; }
         v->rsp = rsp; v->n = base - rsp;
         v->stack = malloc(v->n);
         memcpy(v->stack, (void *)(uintptr_t)rsp, v->n);
@@ -438,8 +439,8 @@ void fiber_rb_load(const void *p, const u64 *live, u32 nlive, u32 *skipped) {
         *f->cpu = v->cpu;
         if (v->stack && stack_in_use(v->blk, live, nlive)) {
             ++*skipped;
-            fprintf(stderr, "[rb] load: fiber %u's saved host stack %#llx..%#llx is in use now: not copied back\n",
-                    i, *(u64 *)(v->blk + 0x20), *(u64 *)(v->blk + 0x10));
+            LOG_I(rb, "load: fiber %u's saved host stack %#llx..%#llx is in use now: not copied back",
+                  i, *(u64 *)(v->blk + 0x20), *(u64 *)(v->blk + 0x10));
         } else if (v->stack) {
             /* (r23_1: the block's StackLimit (+0x18) is the lowest page the stack has committed, and it only goes down.
              * The saved one put back was higher than what the fiber had committed since; the fiber went below it again
@@ -494,7 +495,7 @@ static void reclaim(void) {
     u64 before = reclaimed;
     reclaimed += n;
     if (n && (before == 0 || (before ^ reclaimed) > before))   /* (the first time, then at each power of two) */
-        fprintf(stderr, "[fiber] %llu fibers the game left unfinished taken back so far (%u slots)\n", (unsigned long long)reclaimed, fib_count);
+        LOG_I(fiber, "%llu fibers the game left unfinished taken back so far (%u slots)", (unsigned long long)reclaimed, fib_count);
 }
 
 /* On the fiber just switched to: the one switched away from has stopped now. (Not inlined: the

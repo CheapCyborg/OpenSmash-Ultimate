@@ -25,6 +25,7 @@
  *
  * SSBU_RB_MARK_WALK=0: as before (the records too). SSBU_RB_LOAD_PUTS=0: only the records as before. */
 #pragma once
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #define WK_NONE 0xFFFFFFFFu
 typedef struct WkUnit { Chunk *c; u32 w, first, last; } WkUnit;   /* word w of chunk c; its records' entries, first to last */
@@ -53,7 +54,7 @@ static int wk_puts_on(void) {
     static int v = -1;
     if (v < 0) {
         const char *e = setting(SSBU_RB_LOAD_PUTS); v = !(e && *e == '0');
-        fprintf(stderr, "[rb] the marked pages are found by the copy threads (SSBU_RB_MARK_WALK); a load's records %s\n", v ? "put back by them too (SSBU_RB_LOAD_PUTS)" : "listed by one thread");
+        LOG_I(rb, "the marked pages are found by the copy threads (SSBU_RB_MARK_WALK); a load's records %s", v ? "put back by them too (SSBU_RB_LOAD_PUTS)" : "listed by one thread");
     }
     return v;
 }
@@ -245,6 +246,6 @@ static u64 wk_end(void) {
 }
 static void wk_say(void) {
     if (!(wk_walks[0] + wk_walks[1])) return;
-    fprintf(stderr, "[rb] walks by the copy threads: %lld saves, %lld loads, %.0f units each; pages after a unit's last mark %lld, changed there %lld; records' entries put back by them %lld; loads that found the GPU's queue empty %lld\n",
-            wk_walks[0], wk_walks[1], (double)wk_units / (double)(wk_walks[0] + wk_walks[1]), wk_spills, wk_spill_diff, wk_put_n, ld_gpu_done);
+    LOG_I(rb, "walks by the copy threads: %lld saves, %lld loads, %.0f units each; pages after a unit's last mark %lld, changed there %lld; records' entries put back by them %lld; loads that found the GPU's queue empty %lld",
+          wk_walks[0], wk_walks[1], (double)wk_units / (double)(wk_walks[0] + wk_walks[1]), wk_spills, wk_spill_diff, wk_put_n, ld_gpu_done);
 }

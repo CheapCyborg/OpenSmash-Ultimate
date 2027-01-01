@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 
 #ifdef __APPLE__
@@ -55,7 +56,7 @@ void settings_say_unknown(void) {
             int d = apart(*all, n, NAMES[i], 2);
             if (d < best) { best = d; near = NAMES[i]; }
         }
-        if (best && near) fprintf(stderr, "[settings] %.*s is no setting of the game: is %s meant?\n", (int)n, *all, near);
-        else if (best) fprintf(stderr, "[settings] %.*s is no setting of the game (the launcher and the tools have some of their own)\n", (int)n, *all);
+        if (best && near) LOG_I(settings, "%.*s is no setting of the game: is %s meant?", (int)n, *all, near);
+        else if (best) LOG_I(settings, "%.*s is no setting of the game (the launcher and the tools have some of their own)", (int)n, *all);
     }
 }

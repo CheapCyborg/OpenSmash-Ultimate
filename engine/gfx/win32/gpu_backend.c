@@ -11,6 +11,7 @@
  * renderer (gpu_display.c) - Direct3D 11 (gpu_d3d11.c) by default, as before; vulkan starts the
  * Vulkan back end (gpu_vk.c), and Direct3D 11 draws if it cannot start, saying why. After the choice
  * each entry point is one indirect call into the chosen back end. */
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #ifndef __APPLE__
 #include <stdio.h>
@@ -92,7 +93,7 @@ static BOOL CALLBACK choose(PINIT_ONCE o, PVOID p, PVOID *c) {
     if (b == &D3D11) {
         const char *w = setting(SSBU_VK_WARM_ONLY), *strict = setting(SSBU_WARM_STRICT);
         if (w && *w == '1' && !(strict && *strict == '0')) {
-            fprintf(stderr, "[vulkan] warm-only start: the game draws with Direct3D 11 here, nothing to make: it ends\n");
+            LOG_I(vulkan, "warm-only start: the game draws with Direct3D 11 here, nothing to make: it ends");
             rt_exit(RT_EXIT_OK, "the shader pass has nothing to make");
         }
     }

@@ -38,6 +38,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/events.h"
 #include "game/discord/net_discord.h"
@@ -167,7 +168,7 @@ static int64_t now_s(void) { return (int64_t)time(NULL); }
 static void say_result(const char *what, DObj *r) {
     DStr e = {0};
     p_Discord_ClientResult_Error(r, &e);
-    fprintf(stderr, "[discord] %s: %.*s\n", what, (int)e.size, e.ptr ? (const char *)e.ptr : "");
+    LOG_I(discord, "%s: %.*s", what, (int)e.size, e.ptr ? (const char *)e.ptr : "");
     if (e.ptr) p_Discord_Free(e.ptr);
 }
 
@@ -189,11 +190,11 @@ static void on_status(int status, int error, int32_t detail, void *ud) {
             p_Discord_UserHandle_Drop(&u);
             if (tok.access[0] || tok.refresh[0]) discord_token_save(TOKEN_PATH, &tok);
         }
-        fprintf(stderr, "[discord] connected%s%s\n", tok.display_name[0] || tok.username[0] ? " as " : "",
-                tok.display_name[0] ? tok.display_name : tok.username);
+        LOG_I(discord, "connected%s%s", tok.display_name[0] || tok.username[0] ? " as " : "",
+              tok.display_name[0] ? tok.display_name : tok.username);
     } else if (error) {
         InterlockedExchange(&connected, 0);
-        fprintf(stderr, "[discord] connection: status %d, error %d (%d)\n", status, error, (int)detail);
+        LOG_W(discord, "connection: status %d, error %d (%d)", status, error, (int)detail);
     }
 }
 static void on_token_set(DObj *r, void *ud) {
@@ -210,7 +211,7 @@ static void on_token(DObj *r, DStr access, DStr refresh, int type, int32_t expir
         if (refresh.size) copy_dstr(tok.refresh, sizeof tok.refresh, refresh);
         if (scopes.size) copy_dstr(tok.scope, sizeof tok.scope, scopes);
         tok.expires_at = now_s() + (expires_in > 0 ? expires_in : 3600);
-        if (!discord_token_save(TOKEN_PATH, &tok)) fprintf(stderr, "[discord] %s could not be written\n", TOKEN_PATH);
+        if (!discord_token_save(TOKEN_PATH, &tok)) LOG_I(discord, "%s could not be written", TOKEN_PATH);
         use_token();
     } else {
         say_result("no token (sign in again from OpenSmash.exe)", r);
@@ -259,7 +260,7 @@ static void sign_in(void) {   /* the SDK's authorization, PKCE (a Public Client:
     p_Discord_AuthorizationArgs_SetClientId(&args, app_id);
     p_Discord_AuthorizationArgs_SetScopes(&args, S(scopes));
     p_Discord_AuthorizationArgs_SetCodeChallenge(&args, &chal);
-    fprintf(stderr, "[discord] signing in: confirm in Discord or in the browser\n");
+    LOG_I(discord, "signing in: confirm in Discord or in the browser");
     p_Discord_Client_Authorize(&client, &args, on_authorized, NULL, NULL);
     p_Discord_AuthorizationArgs_Drop(&args);
     p_Discord_AuthorizationCodeChallenge_Drop(&chal);
@@ -278,8 +279,8 @@ static void on_join(DStr secret, void *ud) {
     copy_dstr(s, sizeof s, secret);
     if (secret.ptr) p_Discord_Free(secret.ptr);
     DiscordJoin j;
-    if (!discord_join_parse(s, &j)) { fprintf(stderr, "[discord] a join that is not ours: ignored\n"); return; }
-    fprintf(stderr, "[discord] join: %s %s on %s (lobby code \"%s\")\n", j.where == DP_ARENA ? "arena" : "the room of", j.target, j.relay, j.code);
+    if (!discord_join_parse(s, &j)) { LOG_I(discord, "a join that is not ours: ignored"); return; }
+    LOG_I(discord, "join: %s %s on %s (lobby code \"%s\")", j.where == DP_ARENA ? "arena" : "the room of", j.target, j.relay, j.code);
     if (same_lobby(&j)) {
         uint32_t host = discord_join_room_host(&j);
         if (host) {
@@ -487,7 +488,7 @@ int discord_mastery_fetch(DiscordMastery *out) {   /* (net_discord.h; also the r
         wchar_t whost[256];
         int port = lobby_host(lobbies[i], whost);
         char *json = port ? http_get(whost, (INTERNET_PORT)port, 0, MASTERY_PATH, whead, 256 * 1024) : NULL;
-        if (json && !discord_mastery_add(json, out)) fprintf(stderr, "[discord] %s's /mastery/me: not an answer as known\n", lobbies[i]);
+        if (json && !discord_mastery_add(json, out)) LOG_I(discord, "%s's /mastery/me: not an answer as known", lobbies[i]);
         free(json);
     }
     return out->answers > 0;
@@ -539,7 +540,7 @@ static DWORD WINAPI web_thread(LPVOID unused) {
 
 /* ---- the thread ----------------------------------------------------------------------------------------- */
 static DWORD WINAPI discord_thread(LPVOID dll) {
-#define LOAD(ret, name, args) if (!(p_##name = (ret (*) args)(void *)GetProcAddress((HMODULE)dll, #name))) { fprintf(stderr, "[discord] the SDK has no %s: off\n", #name); return 0; }
+#define LOAD(ret, name, args) if (!(p_##name = (ret (*) args)(void *)GetProcAddress((HMODULE)dll, #name))) { LOG_I(discord, "the SDK has no %s: off", #name); return 0; }
     DISCORD_FUNCS(LOAD)
     started = now_s();
     p_Discord_Client_Init(&client);
@@ -579,15 +580,15 @@ void discord_start(void) {
     char *slash = strrchr(dir, '\\');
     if (slash) *slash = 0;
     snprintf(path, sizeof path, "%s\\discord_partner_sdk.dll", dir);
-    if (GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) { fprintf(stderr, "[discord] no discord_partner_sdk.dll beside the program: off\n"); return; }
+    if (GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) { LOG_I(discord, "no discord_partner_sdk.dll beside the program: off"); return; }
     snprintf(path, sizeof path, "%s\\discord.txt", dir);
     char text[512] = "";
     FILE *f = fopen(path, "rb");
     if (f) { size_t got = fread(text, 1, sizeof text - 1, f); text[got] = 0; fclose(f); }
-    if (!(app_id = discord_app_id_parse(text))) { fprintf(stderr, "[discord] no application id (discord.txt) beside the program: off\n"); return; }
+    if (!(app_id = discord_app_id_parse(text))) { LOG_I(discord, "no application id (discord.txt) beside the program: off"); return; }
     snprintf(path, sizeof path, "%s\\discord_partner_sdk.dll", dir);
     HMODULE dll = LoadLibraryExA(path, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
-    if (!dll) { fprintf(stderr, "[discord] discord_partner_sdk.dll did not load (%lu): off\n", GetLastError()); return; }
+    if (!dll) { LOG_I(discord, "discord_partner_sdk.dll did not load (%lu): off", GetLastError()); return; }
     HANDLE t = CreateThread(NULL, 0, discord_thread, dll, 0, NULL);
     if (t) CloseHandle(t);
 }

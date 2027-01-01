@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/play_state.h"
 #include "core/events.h"
@@ -156,6 +157,14 @@ static int report_fd = -1;   /* (Linux: a plain descriptor, so that writing a cr
 #endif
 
 /* (no heap: a crash may have happened inside the allocator) */
+static void report_write(const char *text, size_t n) {
+#ifdef _WIN32
+    DWORD written;
+    if (report_file != INVALID_HANDLE_VALUE) WriteFile(report_file, text, (DWORD)n, &written, NULL);
+#else
+    if (report_fd >= 0 && write(report_fd, text, n) < 0) report_fd = -1;
+#endif
+}
 static void out(const char *fmt, ...) {
     char buf[1024];
     va_list ap;
@@ -164,13 +173,8 @@ static void out(const char *fmt, ...) {
     va_end(ap);
     if (n < 0) return;
     if (n >= (int)sizeof buf) n = sizeof buf - 1;
-    fputs(buf, stderr);
-#ifdef _WIN32
-    DWORD written;
-    if (report_file != INVALID_HANDLE_VALUE) WriteFile(report_file, buf, (DWORD)n, &written, NULL);
-#else
-    if (report_fd >= 0 && write(report_fd, buf, (size_t)n) < 0) report_fd = -1;
-#endif
+    log_bare(LOG_TAG_crash, LOG_ERROR, "%s", buf);
+    report_write(buf, (size_t)n);
 }
 static void out_line(const char *text) { out("%s", text); }
 
@@ -199,17 +203,34 @@ static void report_open(const char *kind, char *path, size_t n) {
 const char *rt_build_commit(void);   /* hle_build_commit.c: the commit the build wrote into this program, or NULL */
 void rt_build_commit_boot(void);
 
-/* The report's last lines (the build's commit, where it is), and closed. */
+static void report_kept(void *unused, const char *text) {
+    (void)unused;
+    report_write(text, strlen(text));
+    report_write("\n", 1);
+}
+/* The log's last lines (the report's alone: play.log has them, until the next start writes over it). */
+static void report_log(void) {
+    static unsigned char wanted[LOG_TAGS];   /* (all but the report itself) */
+    for (int i = 0; i < LOG_TAGS; i++) wanted[i] = i != LOG_TAG_crash;
+    static const char head[] = "\nThe log's last lines before this:\n", none[] = "(none)\n";
+    report_write(head, sizeof head - 1);
+    if (!log_kept(wanted, 200, report_kept, NULL)) report_write(none, sizeof none - 1);
+    report_write("\n", 1);
+}
+
+/* The report's last lines (the log's, the build's commit, where it is), and closed. */
 static void report_close(const char *path) {
     const char *commit = rt_build_commit();
 #ifdef _WIN32
     if (report_file == INVALID_HANDLE_VALUE) return;
+    report_log();
     if (commit) out("build commit: %s\n", commit);
     out("report: %s\n", path);
     CloseHandle(report_file);
     report_file = INVALID_HANDLE_VALUE;
 #else
     if (report_fd < 0) return;
+    report_log();
     if (commit) out("build commit: %s\n", commit);
     out("report: %s\n", path);
     close(report_fd);
@@ -448,9 +469,8 @@ static void hunt_scan(Cpu *c, const u64 args[8], void *ctx) {
         for (int i = 0; i < nhunt; i++) dup |= hunt[i].page == page;
         if (!dup) { hunt[nhunt].at = g; hunt[nhunt].page = page; nhunt++; }
     }
-    if (!nhunt) { fflush(stdout); return; }
-    printf("[hunt] watching %d pages for 2 s\n", nhunt);
-    fflush(stdout);
+    if (!nhunt) return;
+    LOG_I(hunt, "watching %d pages for 2 s", nhunt);
     hunt_until = rt_now_ns() + 2000000000ull;
     for (int i = 0; i < nhunt; i++) hunt[i].armed = VirtualProtect(hunt[i].page, 4096, PAGE_READONLY, &hunt[i].old) != 0;
 }
@@ -485,29 +505,28 @@ static void cam_trace(Cpu *c, const u64 args[8], void *ctx) {
     if (!a || !(a = *P(u64, a + 0x490)) || !m || !(m = *P(u64, m))) return;
     u64 cam = *P(u64, a + 0xd8) ? *P(u64, a + 0xe0) : 0x7105334060ull;
     const float *pos = P(float, cam + 0x280), *rg = P(float, m + 0xc20), *dz = P(float, m + 0xc30), *vc = P(float, m + 0xeb0);
-    printf("[camtrace] F %lld | render pos %.2f %.2f %.2f fov %.2f width %.0f | range %.1f %.1f %.1f %.1f | dead %.1f %.1f %.1f %.1f"
-           " | visible centre %.2f %.2f half-height %.2f aspect %.4f\n",
-           f, pos[0], pos[1], pos[2], *P(float, cam + 0x15c), *P(float, cam + 0x164), rg[0], rg[1], rg[2], rg[3], dz[0], dz[1], dz[2], dz[3],
-           vc[0], vc[1], *P(float, m + 0xf38) * *P(float, m + 0xf68), *P(float, m + 0xf58));
+    LOG_I(camtrace, "F %lld | render pos %.2f %.2f %.2f fov %.2f width %.0f | range %.1f %.1f %.1f %.1f | dead %.1f %.1f %.1f %.1f"
+                    " | visible centre %.2f %.2f half-height %.2f aspect %.4f",
+                    f, pos[0], pos[1], pos[2], *P(float, cam + 0x15c), *P(float, cam + 0x164), rg[0], rg[1], rg[2], rg[3], dz[0], dz[1], dz[2], dz[3],
+                    vc[0], vc[1], *P(float, m + 0xf38) * *P(float, m + 0xf68), *P(float, m + 0xf58));
     {   /* (the views: the offset the picture's camera has from the game's, and its zoom) */
         extern float wide_now_x, wide_now_y, wide_now_z;
         extern volatile float shadow_k_out, stage_out_k, stage_out_l, stage_out_r;
-        printf("[camwide] F %lld | offset %.2f %.2f %.2f k %.4f view %.1f %.1f\n", f, wide_now_x, wide_now_y, wide_now_z, wide_style_stage() ? stage_out_k : shadow_k_out,
-               stage_out_l, stage_out_r);
+        LOG_I(camwide, "F %lld | offset %.2f %.2f %.2f k %.4f view %.1f %.1f", f, wide_now_x, wide_now_y, wide_now_z, wide_style_stage() ? stage_out_k : shadow_k_out,
+                       stage_out_l, stage_out_r);
     }
     {
         extern volatile LONG hud_calls[12];
         char line[200];
         int n = snprintf(line, sizeof line, "[hudcalls] F %lld |", f);
         for (int k = 0; k < 12; k++) n += snprintf(line + n, sizeof line - n, " %ld", (long)InterlockedExchange(&hud_calls[k], 0));
-        printf("%s\n", line);
+        LOG_BARE(camtrace, "%s\n", line);
     }
     if (setting(SSBU_DEBUG_CAM_TRACE_OBJ))   /* (the render camera's start: its inputs) */
         for (u32 o = 0; o < 0x140; o += 0x20) {
             const float *v = P(float, cam + o);
-            printf("[camobj] F %lld +%03x: %g %g %g %g  %g %g %g %g\n", f, o, v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
+            LOG_I(camobj, "F %lld +%03x: %g %g %g %g  %g %g %g %g", f, o, v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
         }
-    fflush(stdout);
 }
 
 /* SSBU_DEBUG_FRAMING_DUMP=<n> (research, reads only): every n fight frames, the game camera that frames the
@@ -524,17 +543,16 @@ static void framing_dump(Cpu *c) {
     if (every > 0 && f > 0 && f != last && f % every == 0) {
         last = f;
         u64 cam = c->x[0], src = *P(u64, cam + 0x8);
-        printf("[framing] F %lld camera %#llx (source %#llx), s0 %g\n", f, (unsigned long long)cam, (unsigned long long)src, c->v[0].f[0]);
+        LOG_I(framing, "F %lld camera %#llx (source %#llx), s0 %g", f, (unsigned long long)cam, (unsigned long long)src, c->v[0].f[0]);
         for (u32 o = 0x40; o < 0x240; o += 0x20) {
             const float *v = P(float, cam + o);
-            printf("[framing] cam+%03x: %g %g %g %g  %g %g %g %g\n", o, v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
+            LOG_I(framing, "cam+%03x: %g %g %g %g  %g %g %g %g", o, v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
         }
         if (src)
             for (u32 o = 0x60; o < 0x140; o += 0x20) {
                 const float *v = P(float, src + o);
-                printf("[framing] src+%03x: %g %g %g %g  %g %g %g %g\n", o, v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
+                LOG_I(framing, "src+%03x: %g %g %g %g  %g %g %g %g", o, v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
             }
-        fflush(stdout);
     }
     static int game_wide = -1;   /* (SSBU_DEBUG_REFERENCE_VIEW: the game's own framing widened - changes the fight) */
     if (game_wide < 0) game_wide = setting(SSBU_DEBUG_REFERENCE_VIEW) != NULL;
@@ -780,7 +798,7 @@ static void wide_prep(Cpu *c) { prep_orig(c); wide_restore(); }
 static void hook_framing_dump(void) {
     u64 orig = rt_hook_function(0x71004fe4f0ull, rt_native(framing_dump, "framing dump"));
     if (orig) fdump_orig = rt_lookup(orig);
-    printf("[framing] dump %s (main+0x4fe4f0)\n", orig ? "on" : "NOT hooked");
+    LOG_I(framing, "dump %s (main+0x4fe4f0)", orig ? "on" : "NOT hooked");
 }
 
 /* A wider picture: the fight camera told the picture's shape, so the game builds a
@@ -872,7 +890,7 @@ static void hud_call(int k, Cpu *c) {
         static int told;
         if (!told++) {
             const float *a = P(float, cam), *b = P(float, cam + 0x1d0);
-            printf("[aspect] HUD view: the camera's +0x0 is not the block's view, left alone: %g %g %g / %g %g %g\n", a[0], a[1], a[2], b[0], b[1], b[2]);
+            LOG_I(aspect, "HUD view: the camera's +0x0 is not the block's view, left alone: %g %g %g / %g %g %g", a[0], a[1], a[2], b[0], b[1], b[2]);
         }
     }
     const float *p = cam ? P(float, cam + 0x290) : NULL, *inv = cam ? P(float, cam + 0x2d0) : NULL;
@@ -1096,8 +1114,7 @@ static void pane_place(Cpu *c) {
             int n = 0;
             for (u64 q = parent; q && n < (int)sizeof chain - 40; q = *P(u64, q + 0x18))
                 n += snprintf(chain + n, sizeof chain - n, " < %.24s", P(char, q + 0xb0));
-            printf("[panes] moved %-24.24s x %g -> %g (vt %#llx)%s\n", name, x0, *x, (unsigned long long)*P(u64, pane), chain);
-            fflush(stdout);   /* (a test run is stopped, not ended: an unflushed line is lost) */
+            LOG_I(panes, "moved %-24.24s x %g -> %g (vt %#llx)%s", name, x0, *x, (unsigned long long)*P(u64, pane), chain);
         }
     }
     static const char *want = (const char *)-1;   /* SSBU_DEBUG_PANES=<text> (HUD research): the panes whose name, or a parent's, holds it */
@@ -1108,8 +1125,8 @@ static void pane_place(Cpu *c) {
         static u64 t, burst;
         if (under && rt_now_ns() - t > 3000000000ull) { t = rt_now_ns(); burst = t; }
         if (under && rt_now_ns() - burst < 50000000ull)
-            printf("[panes] %-22.22s < %-18.18s vt %#llx vis %d a %u origin %u pos %g %g size %g %g scale %g\n", name, P(char, parent + 0xb0), (unsigned long long)*P(u64, pane),
-                   *P(u8, pane + 0x58) & 1, *P(u8, pane + 0x59), *P(u8, pane + 0x5b) & 3, *P(float, pane + 0x30), *P(float, pane + 0x34), *P(float, pane + 0x50), *P(float, pane + 0x54), *P(float, pane + 0x48));
+            LOG_I(panes, "%-22.22s < %-18.18s vt %#llx vis %d a %u origin %u pos %g %g size %g %g scale %g", name, P(char, parent + 0xb0), (unsigned long long)*P(u64, pane),
+                         *P(u8, pane + 0x58) & 1, *P(u8, pane + 0x59), *P(u8, pane + 0x5b) & 3, *P(float, pane + 0x30), *P(float, pane + 0x34), *P(float, pane + 0x50), *P(float, pane + 0x54), *P(float, pane + 0x48));
     }
     pane_place_orig(c);
     if (x) *PW(float, pane + 0x30) = x0;
@@ -1121,7 +1138,7 @@ static void hook_hud_anchors(void) {
     u64 calc = rt_hook_function(0x7100058700ull, rt_native(pane_calc, "ultrawide HUD placed again"));
     if (calc) pane_calc_orig = rt_lookup(calc);
     if (!calc) orig = 0;
-    printf("[aspect] the HUD's panels at the picture's edges: %s (main+0x589a0)\n", orig ? "on" : "NOT hooked");
+    LOG_I(aspect, "the HUD's panels at the picture's edges: %s (main+0x589a0)", orig ? "on" : "NOT hooked");
 }
 static void hook_hud_projection(void) {
     int n = 0;
@@ -1129,7 +1146,7 @@ static void hook_hud_projection(void) {
         u64 orig = rt_hook_function(hud_proj_fns[k], rt_native(hud_wrappers[k], "ultrawide HUD projection"));
         if (orig) { hud_orig[k] = rt_lookup(orig); n++; }
     }
-    printf("[aspect] the HUD's world-to-screen given 16:9: %d of %d functions\n", n, (int)NHUD);
+    LOG_I(aspect, "the HUD's world-to-screen given 16:9: %d of %d functions", n, (int)NHUD);
 }
 
 #else
@@ -1146,7 +1163,7 @@ static int marks_there;
 const char *volatile rt_marks_refused;
 void rt_marks_refuse(const char *why, const char *what) {   /* (any thread) */
     if (InterlockedCompareExchangePointer((void *volatile *)&rt_marks_refused, (void *)why, NULL) || !rt_marks_on) return;
-    fprintf(stderr, "[rb] store marks: not used from here on, a save compares every open page whole: %s (%s)\n", why, what);
+    LOG_I(rb, "store marks: not used from here on, a save compares every open page whole: %s (%s)", why, what);
 }
 #endif
 #ifdef _WIN32
@@ -1185,8 +1202,7 @@ static LONG CALLBACK hunt_fault(EXCEPTION_POINTERS *e) {
             if (!seen && nseen < 64) {
                 hunt_seen[nseen++] = key;
                 InterlockedIncrement(&hunt_logged);
-                printf("%s\n", line);
-                fflush(stdout);
+                LOG_BARE(hunt, "%s\n", line);
             }
         }
         if (rt_now_ns() > hunt_until) { hunt[i].armed = 0; return EXCEPTION_CONTINUE_EXECUTION; }
@@ -1211,7 +1227,7 @@ void rt_backtrace_thread(HANDLE thread, int max_frames) {
     for (int i = 0, shown = 0; i < n && shown < max_frames; i++) {
         u64 guest = guest_of_frame((u64)frames[i], i == 0);   /* (frames[0]: its context's pc) */
         if (!guest) {
-            if (host_frames && (u64)frames[i] - image < 0x40000000ull) fprintf(stderr, "      [host +%#llx]\n", (u64)frames[i] - image);
+            if (host_frames && (u64)frames[i] - image < 0x40000000ull) LOG_MORE("      [host +%#llx]\n", (u64)frames[i] - image);
             else if (host_frames) {
                 HMODULE mod = NULL;
                 char path[MAX_PATH] = "?";
@@ -1219,11 +1235,11 @@ void rt_backtrace_thread(HANDLE thread, int max_frames) {
                                    (LPCSTR)frames[i], &mod);
                 if (mod) GetModuleFileNameA(mod, path, sizeof path);
                 const char *base = strrchr(path, '\\');
-                fprintf(stderr, "      [%s +%#llx]\n", base ? base + 1 : path, (u64)frames[i] - (u64)mod);
+                LOG_MORE("      [%s +%#llx]\n", base ? base + 1 : path, (u64)frames[i] - (u64)mod);
             }
             continue;
         }
-        fprintf(stderr, "      %s\n", rt_describe(guest, name, sizeof name));
+        LOG_MORE("      %s\n", rt_describe(guest, name, sizeof name));
         shown++;
     }
 }
@@ -1251,7 +1267,7 @@ static int unknown_address_on(void) {   /* SSBU_CRASH_UNLOADED=0: not, as before
 static _Noreturn void crash_report(EXCEPTION_POINTERS *e, DWORD tid) {
     DWORD code = e->ExceptionRecord->ExceptionCode;
     char name[96], report[MAX_PATH];
-    fflush(stdout);
+    log_failing();
     report_open("crash", report, sizeof report);
     /* (the guest frames, now: the first line names a plugin among them, crash_blame. Taken under a guard - a stack
      * too broken to walk leaves them out, and the report goes on) */
@@ -1354,9 +1370,9 @@ static _Noreturn void crash_report(EXCEPTION_POINTERS *e, DWORD tid) {
     char dump[MAX_PATH];
     snprintf(dump, sizeof dump, "%.*s.dmp", (int)strlen(report) - 4, report);
     int dumped = report_file != INVALID_HANDLE_VALUE && rt_write_dump(dump, tid, e, 100000);
+    if (report_file != INVALID_HANDLE_VALUE) report_log();
     if (report_file != INVALID_HANDLE_VALUE) out("report: %s%s%s\n", report, dumped ? "; minidump: " : "", dumped ? dump : "");
     if (report_file != INVALID_HANDLE_VALUE) CloseHandle(report_file);
-    fflush(stderr);
     ExitProcess(5);
 }
 
@@ -1442,15 +1458,13 @@ static void marks_again(int check, const char *why) {
         CloseHandle(pi.hProcess);
         made = FALSE;
     }
-    if (!made) { fprintf(stderr, "[boot] the marks' place in memory is taken, and no second start (error %lu)\n", err); return; }
-    fprintf(stderr, "[boot] a second start, with the marks' place kept free: %s\n", why);
+    if (!made) { LOG_W(boot, "the marks' place in memory is taken, and no second start (error %lu)", err); return; }
+    LOG_I(boot, "a second start, with the marks' place kept free: %s", why);
     DWORD code = 0;
     if (!check) {
-        fprintf(stderr, "[settings] starting the game again\n[settings] started again as process %lu\n", pi.dwProcessId);
+        LOG_I(settings, "starting the game again\n[settings] started again as process %lu", pi.dwProcessId);
         AllowSetForegroundWindow(pi.dwProcessId);   /* (the launcher gave it to this process) */
     }
-    fflush(stderr);
-    fflush(stdout);
     ResumeThread(pi.hThread);
     if (check) { WaitForSingleObject(pi.hProcess, INFINITE); GetExitCodeProcess(pi.hProcess, &code); }
     rt_exit((int)code, "the second start goes on in its place");
@@ -1493,7 +1507,7 @@ static LONG WINAPI on_fault(EXCEPTION_POINTERS *e) {
  *     runtime's invalid-parameter and abort() paths, drivers' own checks) ends it in the kernel with no handler
  *     run; TerminateProcess from outside (Task Manager, taskkill, an anti-virus, a driver's watchdog), the
  *     system's out-of-memory end, a power loss. Only the launcher's exit-code report sees those.
- * OPENSMASH_EXIT_REPORT=0: none of this (nor play.log's flush once a second: host_main), as before. */
+ * OPENSMASH_EXIT_REPORT=0: none of this. */
 static int exit_report_on(void) {
     const char *v = setting(OPENSMASH_EXIT_REPORT);
     return !(v && (!strcmp(v, "0") || !_stricmp(v, "off")));
@@ -1559,13 +1573,13 @@ static void protections_line(void) {
     HMODULE adv = LoadLibraryA("advapi32.dll");   /* (not among the libraries linked) */
     LSTATUS (WINAPI *value)(HKEY, LPCSTR, LPCSTR, DWORD, DWORD *, void *, DWORD *) = adv ? (LSTATUS (WINAPI *)(HKEY, LPCSTR, LPCSTR, DWORD, DWORD *, void *, DWORD *))(void *)GetProcAddress(adv, "RegGetValueA") : NULL;
     if (value) value(HKEY_LOCAL_MACHINE, "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion", "UBR", RRF_RT_REG_DWORD, NULL, &rev, &size);
-    fprintf(stderr, "[host] Windows build %lu, revision %lu; protections:", v.dwBuildNumber, rev);
+    LOG_PART(host, "Windows build %lu, revision %lu; protections:", v.dwBuildNumber, rev);
     for (int i = 0; i < 4; i++) {
         DWORD f = 0;
-        if (GetProcessMitigationPolicy(GetCurrentProcess(), P[i].policy, &f, sizeof f)) fprintf(stderr, "%s %s %#lx", i ? "," : "", P[i].name, f);
-        else fprintf(stderr, "%s %s ?", i ? "," : "", P[i].name);
+        if (GetProcessMitigationPolicy(GetCurrentProcess(), P[i].policy, &f, sizeof f)) LOG_MORE("%s %s %#lx", i ? "," : "", P[i].name, f);
+        else LOG_MORE("%s %s ?", i ? "," : "", P[i].name);
     }
-    fprintf(stderr, "\n");
+    LOG_MORE("\n");
 }
 static LONG WINAPI last_chance_first(EXCEPTION_POINTERS *e) {   /* (a vectored handler, the last one: codes that always end the process) */
     DWORD code = e->ExceptionRecord->ExceptionCode;
@@ -1667,7 +1681,7 @@ void rt_backtrace_thread(HANDLE thread, int max_frames) {
     for (int i = 0, shown = 0; i < n && shown < max_frames; i++) {
         u64 guest = guest_of_frame((u64)frames[i], i == 0 && !self);
         if (!guest) { if (host_frames) host_frame("      ", frames[i]); continue; }
-        fprintf(stderr, "      %s\n", rt_describe(guest, name, sizeof name));
+        LOG_MORE("      %s\n", rt_describe(guest, name, sizeof name));
         shown++;
     }
 }
@@ -1704,7 +1718,7 @@ void rt_backtrace_thread(HANDLE thread, int max_frames) {
         for (int i = 2, shown = 0; i < bt_count && shown < max_frames; i++) {   /* (past the handler and the signal frame) */
             u64 guest = guest_of_frame((u64)bt_frames[i], i == 2);   /* (bt_frames[2]: where the signal stopped it) */
             if (!guest) { if (host_frames) host_frame("      ", bt_frames[i]); continue; }
-            fprintf(stderr, "      %s\n", rt_describe(guest, name, sizeof name));
+            LOG_MORE("      %s\n", rt_describe(guest, name, sizeof name));
             shown++;
         }
     }
@@ -1755,7 +1769,7 @@ static void on_fault(int sig, siginfo_t *si, void *ucv) {
     first = (TornFault){pc, addr, (u64)uc->uc_mcontext.gregs[REG_RSP], (u64)uc->uc_mcontext.gregs[REG_RBP], sig};
 #endif
     char name[96], report[MAX_PATH];
-    fflush(stdout);
+    log_failing();
     report_open("crash", report, sizeof report);
     /* a fault right at the stack pointer: the thread's stack ran out (this runs on its signal stack;
      * on macOS a stack's guard page faults as a protection fault, SIGBUS) */
@@ -1810,7 +1824,6 @@ static void on_fault(int sig, siginfo_t *si, void *ucv) {
     }
 #endif
     report_close(report);
-    fflush(stderr);
     _exit(5);
 }
 
@@ -1848,8 +1861,8 @@ static void install_signals(void) {
 int rt_marks_map(u64 at, u64 size);   /* (engine/platform/macos/memory.c) */
 static void marks_reserve(void) {
     marks_there = rt_marks_map(RT_MARK_TABLE, RT_MARK_TABLE_BYTES);
-    if (!marks_there) fprintf(stderr, "[boot] store marks: could not open table [%#llx, %#llx)\n",
-                              (unsigned long long)RT_MARK_TABLE, (unsigned long long)(RT_MARK_TABLE + RT_MARK_TABLE_BYTES));
+    if (!marks_there) LOG_W(boot, "store marks: could not open table [%#llx, %#llx)",
+                            (unsigned long long)RT_MARK_TABLE, (unsigned long long)(RT_MARK_TABLE + RT_MARK_TABLE_BYTES));
 }
 static void marks_taken(char *out, size_t n) {
     snprintf(out, n, "its stores set marks, and the system gave no memory for them (%llu MB of addresses)", (unsigned long long)RT_MARK_TABLE_BYTES >> 20);
@@ -1859,7 +1872,6 @@ static void marks_taken(char *out, size_t n) {
 _Noreturn void rt_fatal(const char *fmt, ...) {
     va_list ap;
     char text[768], report[MAX_PATH];
-    fflush(stdout);
     va_start(ap, fmt);
     vsnprintf(text, sizeof text, fmt, ap);
     va_end(ap);
@@ -1979,7 +1991,7 @@ static void ics_flush(void) {
         __atomic_store_n(&k->key, (u64)RT_SITE_TAG, __ATOMIC_SEQ_CST);
         __atomic_store_n(&k->fn, (GuestFn *)NULL, __ATOMIC_SEQ_CST);
     }
-    if (n && setting(SSBU_ICACHE_LOG)) fprintf(stderr, "[icache] a hook or a module: %u call sites emptied\n", n);   /* (tests) */
+    if (n && setting(SSBU_ICACHE_LOG)) LOG_I(icache, "a hook or a module: %u call sites emptied", n);   /* (tests) */
 }
 
 GuestFn *rt_lookup_cached(u64 addr, RtCache *cache) {
@@ -2097,8 +2109,8 @@ const char *rt_symbol_at(u64 addr, const char *prefix) {   /* (every export look
 /* Functions the loader wraps so that progress through start-up is visible. */
 static u64 real_startup, real_main;
 void zstd_native_install(void);   /* (hle_zstd.c: SSBU_ZSTD_NATIVE, before any game code runs) */
-static void wrap_startup(Cpu *c) { zstd_native_install(); phase = "nninitStartup"; printf("[boot] nninitStartup\n"); fflush(stdout); rt_call(c, real_startup); phase = "start-up after nninitStartup"; }
-static void wrap_main(Cpu *c) { phase = "nnMain"; printf("[boot] nnMain entered\n"); fflush(stdout); rt_call(c, real_main); printf("[boot] nnMain returned\n"); }
+static void wrap_startup(Cpu *c) { zstd_native_install(); phase = "nninitStartup"; LOG_I(boot, "nninitStartup"); rt_call(c, real_startup); phase = "start-up after nninitStartup"; }
+static void wrap_main(Cpu *c) { phase = "nnMain"; LOG_I(boot, "nnMain entered"); rt_call(c, real_main); LOG_I(boot, "nnMain returned"); }
 
 static u64 resolve(const char *name, int weak) {
     struct Sym *s = sym_slot(name);
@@ -2265,7 +2277,7 @@ static void load(const char *dir) {
         const RtModule *nro = nro_by_index(k);
         u64 size = (nro->image_size + 0xFFFF) & ~0xFFFFull;
         if (VirtualAlloc(G2V(nro->base), size, MEM_RESERVE | (kernel_rb_switch() ? MEM_WRITE_WATCH : 0), PAGE_NOACCESS) != G2H(nro->base))   /* (SSBU_RB: watched, as above) */
-            fprintf(stderr, "[ro] warning: cannot reserve %s's range at %#llx (error %lu)\n", nro->name, nro->base, (unsigned long)GetLastError());
+            LOG_W(ro, "warning: cannot reserve %s's range at %#llx (error %lu)", nro->name, nro->base, (unsigned long)GetLastError());
     }
     GuestFn *own[] = {(GuestFn *)rt_call, (GuestFn *)rt_lookup, (GuestFn *)rt_backtrace, (GuestFn *)rt_fatal,
                       (GuestFn *)rt_trap, (GuestFn *)rt_svc, (GuestFn *)load, (GuestFn *)main, (GuestFn *)guest_main,
@@ -2280,14 +2292,14 @@ static void load(const char *dir) {
     sym_slot("nnMain")->addr = rt_native(wrap_main, "nnMain");
 
     if (VirtualAlloc(G2V(NATIVE_BASE), 0x100000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE) != G2H(NATIVE_BASE)) {
-        fprintf(stderr, "cannot map the native-function region\n");
+        LOG_BARE(boot, "cannot map the native-function region\n");
         rt_exit(RT_EXIT_USAGE, "no memory at the place of the native functions");
     }
     event_raise(EV_EXPORTS, NULL);
     for (u32 m = 0; m < module_count; m++) relocs += bind_module(m);
-    printf("loaded %u modules: %u functions, %u exported symbols, %u symbol relocations; "
-           "%u symbols bound to native code, %u left undefined (%u NROs recompiled for loading later)\n",
-           module_count, funcs, exports, relocs, hle_count, unresolved_count, nro_count_all());
+    LOG_BARE(boot, "loaded %u modules: %u functions, %u exported symbols, %u symbol relocations; "
+             "%u symbols bound to native code, %u left undefined (%u NROs recompiled for loading later)\n",
+             module_count, funcs, exports, relocs, hle_count, unresolved_count, nro_count_all());
 }
 
 /* Mod plugins translated on their own (tools/skyline.py): build/plugins/<name>.dll, listed in
@@ -2328,14 +2340,14 @@ static void load_plugin_dlls(void) {
         for (char *p = full; *p; p++) if (*p == '/') *p = '\\';
         HMODULE lib = LoadLibraryA(full);
         if (!lib) {
-            fprintf(stderr, "[plugins] %s did not load (error %lu)\n", full, (unsigned long)GetLastError());
+            LOG_W(plugins, "%s did not load (error %lu)", full, (unsigned long)GetLastError());
             continue;
         }
         void (*bind)(GuestFn *(*)(u64), GuestFn *(*)(u64, RtCache *), void (*)(Cpu *, u64, const char *),
                      void (*)(Cpu *, u32)) = (void *)GetProcAddress(lib, "ssbu_plugin_bind");
         const RtModule *(*modfn)(void) = (void *)GetProcAddress(lib, "ssbu_plugin_module");
         if (!bind || !modfn) {
-            fprintf(stderr, "[plugins] %s has no plugin entry\n", full);
+            LOG_I(plugins, "%s has no plugin entry", full);
             FreeLibrary(lib);
             continue;
         }
@@ -2346,7 +2358,7 @@ static void load_plugin_dlls(void) {
         int table = 0;
 #endif
         if (marked && *marked && !table) {   /* (its first store would end the game) */
-            fprintf(stderr, "[plugins] %s is left out: its stores set marks, and this program has no place for them. Build the mods again\n", full);
+            LOG_I(plugins, "%s is left out: its stores set marks, and this program has no place for them. Build the mods again", full);
             FreeLibrary(lib);
             continue;
         }
@@ -2358,7 +2370,7 @@ static void load_plugin_dlls(void) {
         }
         if (!marked || !*marked) rt_marks_refuse("a plugin built without them", full);
         extra_nros[extra_nro_count++] = mod;
-        fprintf(stderr, "[plugins] %s will load from %s\n", mod->name, full);
+        LOG_I(plugins, "%s will load from %s", mod->name, full);
     }
     fclose(f);
 #else
@@ -2400,9 +2412,8 @@ static u64 load_nro(Cpu *c, const char *id, const char *name) {
     u32 relocs = bind_module(m);
     module_count++;
     ReleaseSRWLockExclusive(&lock);
-    printf("[ro] loaded %s at %#llx: %u functions, %u exports, %u symbol relocations\n",
-           mod->name, mod->base, mod->func_count, mod->export_count, relocs);
-    fflush(stdout);
+    LOG_I(ro, "loaded %s at %#llx: %u functions, %u exports, %u symbol relocations",
+              mod->name, mod->base, mod->func_count, mod->export_count, relocs);
     if (input_seq_on()) {   /* (SSBU_SEQ's @module:<name>) */
         char mark[SEQ_TEXT];
         snprintf(mark, sizeof mark, "module:%s", mod->name);
@@ -2575,8 +2586,7 @@ static void call_initializers(Cpu *c) {
         static char label[64];
         snprintf(label, sizeof label, "static constructors of %s", modules[m]->name);
         phase = label;
-        printf("[boot] %s\n", label);
-        fflush(stdout);
+        LOG_I(boot, "%s", label);
         rt_call(c, modules[m]->init);
     }
     phase = "start-up after static constructors";
@@ -2606,7 +2616,7 @@ static DWORD WINAPI guest_main(LPVOID unused) {
         if (f1) frame_fn_orig = fdump_orig = rt_lookup(f1);
         if (f2) move_fn_orig = rt_lookup(f2);
         if (!f1 || !f2) orig = 0;
-        printf("[aspect] the views' game camera hooks: %s (main+0x4fdc10)\n", orig ? "on" : "NOT hooked");
+        LOG_I(aspect, "the views' game camera hooks: %s (main+0x4fdc10)", orig ? "on" : "NOT hooked");
     }
     if (views) {
         u64 orig = rt_hook_function(0x7103555140ull, rt_native(wide_copy, "ultrawide framing for the picture"));
@@ -2614,12 +2624,11 @@ static DWORD WINAPI guest_main(LPVOID unused) {
         frame_hook_add(FRAME_HOOK_LINE, 300, fight_line, NULL, NULL);
         u64 prep = rt_hook_function(0x7103747820ull, rt_native(wide_prep, "ultrawide framing put back"));
         if (prep) prep_orig = rt_lookup(prep);
-        printf("[aspect] wide framing for the picture: %s (main+0x3555140)\n", orig ? "on" : "NOT hooked");
+        LOG_I(aspect, "wide framing for the picture: %s (main+0x3555140)", orig ? "on" : "NOT hooked");
     }
 #endif
     phase = "SDK initialisation (nn::init::Start)";
-    printf("[boot] nn::init::Start\n");
-    fflush(stdout);
+    LOG_I(boot, "nn::init::Start");
     rt_call(c, start);
     return 0;
 }
@@ -2631,19 +2640,19 @@ static void status_threads(void) {
     int rb_net_fight_now(void);   /* (hle_rb_core.c) */
     static u64 frames_then = ~0ull;
     u64 frames = present_frames();
-    if (rb_net_fight_now() && frames != frames_then) fprintf(stderr, "[status] the threads are not listed during a fight against another PC\n");
+    if (rb_net_fight_now() && frames != frames_then) LOG_I(status, "the threads are not listed during a fight against another PC");
     else kernel_dump_threads();
     frames_then = frames;
 }
 
 static void print_status(void) {
-    fprintf(stderr, "\n[status] %.0f s into %s; GPU: %llu submissions, %llu command lists, %llu draws, %llu clears, %llu compute launches (%llu run, %llu GPU-resident buffers made, %llu given up); %llu frames presented\n",
-            (double)rt_now_ns() / 1e9, phase, gpu_stat_batches, gpu_stat_lists, gpu_stat_draws, gfx_stat_clears, gpu_stat_dispatches,
-            gfx_stat_dispatched, gfx_stat_residents, gfx_stat_residents_retired,
-            present_frames());
-    fprintf(stderr, "[status] renderer: %llu draws drawn, %llu skipped (%llu shader, %llu topology, %llu target); %llu shaders (%llu failed), %llu textures (%llu unpacked); %llu ms watching writes; %llu buffers dropped after unmaps\n",
-            gfx_stat_drawn, gfx_stat_skipped, gfx_skip_shader, gfx_skip_topology, gfx_skip_target, gfx_stat_shaders, gfx_stat_shader_failures, gfx_stat_textures, gfx_stat_unpacked,
-            gfx_stat_watch_us / 1000, gfx_stat_unmap_dropped);
+    LOG_BARE(status, "\n[status] %.0f s into %s; GPU: %llu submissions, %llu command lists, %llu draws, %llu clears, %llu compute launches (%llu run, %llu GPU-resident buffers made, %llu given up); %llu frames presented\n",
+             (double)rt_now_ns() / 1e9, phase, gpu_stat_batches, gpu_stat_lists, gpu_stat_draws, gfx_stat_clears, gpu_stat_dispatches,
+             gfx_stat_dispatched, gfx_stat_residents, gfx_stat_residents_retired,
+             present_frames());
+    LOG_I(status, "renderer: %llu draws drawn, %llu skipped (%llu shader, %llu topology, %llu target); %llu shaders (%llu failed), %llu textures (%llu unpacked); %llu ms watching writes; %llu buffers dropped after unmaps",
+          gfx_stat_drawn, gfx_stat_skipped, gfx_skip_shader, gfx_skip_topology, gfx_skip_target, gfx_stat_shaders, gfx_stat_shader_failures, gfx_stat_textures, gfx_stat_unpacked,
+          gfx_stat_watch_us / 1000, gfx_stat_unmap_dropped);
     gfx_status_lines();
     u32 fiber_slots, fibers_finalized;
     u64 fibers_made;
@@ -2651,12 +2660,11 @@ static void print_status(void) {
     u32 hosts_alive;
     u64 hosts_back, hosts_bytes;
     fiber_host_counts(&hosts_alive, &hosts_back, &hosts_bytes);
-    fprintf(stderr, "[status] fibers: %llu started, %u host fibers (%u finalized, kept for the next ones); %u host stacks now, %llu kept for savestates given back (%.1f MB)\n",
-            (unsigned long long)fibers_made, fiber_slots, fibers_finalized, hosts_alive, (unsigned long long)hosts_back, (double)hosts_bytes / 1e6);
+    LOG_I(status, "fibers: %llu started, %u host fibers (%u finalized, kept for the next ones); %u host stacks now, %llu kept for savestates given back (%.1f MB)",
+          (unsigned long long)fibers_made, fiber_slots, fibers_finalized, hosts_alive, (unsigned long long)hosts_back, (double)hosts_bytes / 1e6);
     kernel_map_status();
     kernel_thread_line("status");
     status_threads();
-    fflush(stderr);
 }
 
 #ifndef _WIN32
@@ -2696,7 +2704,7 @@ void mac_folder(void) {
         if (fd >= 0) { dup2(fd, 1); dup2(fd, 2); close(fd); }
         else mac_log_failed = errno;
     }
-    if (cwd && *cwd && chdir(cwd)) fprintf(stderr, "[boot] cannot work in %s (errno %d)\n", cwd, errno);
+    if (cwd && *cwd && chdir(cwd)) LOG_W(boot, "cannot work in %s (errno %d)", cwd, errno);
     if (*_NSGetArgc() >= 2 && (*_NSGetArgv())[1][0] != '-') return;
     static char tree[PATH_MAX], modules[PATH_MAX + 16];
     snprintf(tree, sizeof tree, "%s", rt_exe_path());
@@ -2719,7 +2727,7 @@ void mac_folder(void) {
     for (;;) {
         struct stat st;
         snprintf(probe, sizeof probe, "%s/tools/recomp.py", root);
-        if (!stat(probe, &st)) { if (chdir(root)) fprintf(stderr, "[boot] cannot work in %s (errno %d)\n", root, errno); return; }
+        if (!stat(probe, &st)) { if (chdir(root)) LOG_W(boot, "cannot work in %s (errno %d)", root, errno); return; }
         if (!(slash = strrchr(root, '/')) || slash == root) return;
         *slash = 0;
     }
@@ -2739,10 +2747,10 @@ static void mac_start(const char **dir, int *options) {
      * or `open`, stderr goes nowhere) */
     mac_folder();
     if (!rt_guest_window()) {
-        fprintf(stderr, "cannot reserve the guest's memory (512 GiB of address space at %#llx): see above\n", RT_MEMBASE);
+        LOG_BARE(boot, "cannot reserve the guest's memory (512 GiB of address space at %#llx): see above\n", RT_MEMBASE);
         rt_exit(RT_EXIT_USAGE, "no address space for the guest's memory");
     }
-    if (mac_log_failed) fprintf(stderr, "[boot] cannot write the log %s (errno %d)\n", setting(SSBU_LOG), mac_log_failed);
+    if (mac_log_failed) LOG_W(boot, "cannot write the log %s (errno %d)", setting(SSBU_LOG), mac_log_failed);
     int max_files = 0;
     size_t len = sizeof max_files;
     struct rlimit rl;
@@ -2762,7 +2770,7 @@ static int game_refused(int quiet, const char *path, const char *detail) {
     static const char text[] =
         "This OpenSmash's game library (" RT_GAME_LIBRARY ") is missing, or was built for another version of "
         "OpenSmash. Run OpenSmash.exe again: it builds the game for this version.";
-    fprintf(stderr, "[boot] cannot use the game library %s: %s\n%s\n", path, detail, text);
+    LOG_W(boot, "cannot use the game library %s: %s\n%s", path, detail, text);
 #ifdef _WIN32
     if (!quiet) MessageBoxA(NULL, text, "OpenSmash", MB_OK | MB_ICONERROR);
 #else
@@ -2781,7 +2789,7 @@ static int game_id_fits(int quiet, const char *path, const char *id) {
              id, rt_game_id);
     const char *check = setting(SSBU_GAME_ID_CHECK);
     if (!check || strcmp(check, "0")) return game_refused(quiet, path, detail);
-    fprintf(stderr, "[boot] game library %s: %s (SSBU_GAME_ID_CHECK=0: used all the same)\n", path, detail);
+    LOG_I(boot, "game library %s: %s (SSBU_GAME_ID_CHECK=0: used all the same)", path, detail);
     return 1;
 }
 
@@ -2932,8 +2940,8 @@ static int game_open(int quiet) {
     game_nros = t->nros;
     game_nro_count = t->nro_count;
     rt_game_kind_room = t->kind_room;
-    fprintf(stderr, "[boot] game library %s: interface %u, %u runtime functions bound, %u hook slots, %u NROs\n", path,
-            t->abi, t->import_count, hooks, t->nro_count);
+    LOG_I(boot, "game library %s: interface %u, %u runtime functions bound, %u hook slots, %u NROs", path,
+          t->abi, t->import_count, hooks, t->nro_count);
     return 1;
 }
 #endif
@@ -2951,8 +2959,8 @@ static int game_version_ok(void) {
         "This OpenSmash was built from another version of the game, and OpenSmash needs version "
         REQUIRED_VERSION ". Put the game's " REQUIRED_VERSION " update (an .nsp file) in your game folder, next to the "
         "game, and run OpenSmash.exe again: it sets this folder up again, keeping your save and settings.";
-    fprintf(stderr, "[boot] the game's main module is %s, not %s's (%s)\n%s\n", id ? id : "unknown",
-            REQUIRED_VERSION, REQUIRED_MAIN_BUILD, text);
+    LOG_I(boot, "the game's main module is %s, not %s's (%s)\n%s", id ? id : "unknown",
+          REQUIRED_VERSION, REQUIRED_MAIN_BUILD, text);
 #ifdef _WIN32
     MessageBoxA(NULL, text, "OpenSmash", MB_OK | MB_ICONERROR);
 #endif
@@ -2966,14 +2974,14 @@ static DWORD WINAPI crash_test(void *seconds) {
     Sleep((DWORD)(uintptr_t)seconds * 1000);
     const char *e = setting(SSBU_CRASH_TEST), *comma = e ? strchr(e, ',') : NULL;
 #ifdef __linux__
-    if (comma && !strcmp(comma + 1, "stack")) { fprintf(stderr, "[test] SSBU_CRASH_TEST: a fault with a ruined stack\n"); torn_test(); }
+    if (comma && !strcmp(comma + 1, "stack")) { LOG_I(test, "SSBU_CRASH_TEST: a fault with a ruined stack"); torn_test(); }
 #endif
     if (comma) {
         u64 g = strtoull(comma + 1, NULL, 16);
-        fprintf(stderr, "[test] SSBU_CRASH_TEST: reading guest address %#llx\n", g);
+        LOG_I(test, "SSBU_CRASH_TEST: reading guest address %#llx", g);
         (void)*(volatile u32 *)G2H(g);
     }
-    fprintf(stderr, "[test] SSBU_CRASH_TEST: writing to address 0\n");
+    LOG_I(test, "SSBU_CRASH_TEST: writing to address 0");
     *(volatile int *)0 = 0;
     return 0;
 }
@@ -3002,15 +3010,15 @@ static int start_process(void) {
             FileTimeToLocalFileTime(&fa.ftLastWriteTime, &local);
             FileTimeToSystemTime(&local, &st);
         }
-        fprintf(stderr, "[boot] %ls, built %04u-%02u-%02u %02u:%02u\n", exe, st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute);
+        LOG_I(boot, "%ls, built %04u-%02u-%02u %02u:%02u", exe, st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute);
     }
     {   /* (SSBU_CPU_LIMIT=<n>[@<first>], tests: cpu_count.h) a smaller PC: the process on n logical processors */
         const char *e = setting(SSBU_CPU_LIMIT);
         unsigned n = e && *e ? (unsigned)strtoul(e, NULL, 10) : 0, first = e && strchr(e, '@') ? (unsigned)strtoul(strchr(e, '@') + 1, NULL, 10) : 0;
         if (n && n + first <= 64) {
             DWORD_PTR m = (n >= 64 ? ~(DWORD_PTR)0 : (((DWORD_PTR)1 << n) - 1)) << first;
-            fprintf(stderr, "[boot] SSBU_CPU_LIMIT: %u logical processors from %u (mask %llx): %s; pools sized for %u\n", n, first,
-                    (unsigned long long)m, SetProcessAffinityMask(GetCurrentProcess(), m) ? "set" : "NOT set", rt_cpu_count());
+            LOG_I(boot, "SSBU_CPU_LIMIT: %u logical processors from %u (mask %llx): %s; pools sized for %u", n, first,
+                  (unsigned long long)m, SetProcessAffinityMask(GetCurrentProcess(), m) ? "set" : "NOT set", rt_cpu_count());
         }
     }
     {   /* started again from the settings (hle_settings.c settings_restart): the game before is
@@ -3022,7 +3030,7 @@ static int start_process(void) {
             if (before) {
                 DWORD w = WaitForSingleObject(before, 15000);
                 CloseHandle(before);
-                fprintf(stderr, "[boot] started again: the game before %s\n", w == WAIT_OBJECT_0 ? "has ended" : "is still ending (15 s waited)");
+                LOG_I(boot, "started again: the game before %s", w == WAIT_OBJECT_0 ? "has ended" : "is still ending (15 s waited)");
             }
             SetEnvironmentVariableA("SSBU_RESTART_FROM", NULL);
         }
@@ -3041,7 +3049,7 @@ static int start_process(void) {
         struct tm tm = {0};
         tzset();
         if (len > 0 && !stat(exe, &st)) localtime_r(&st.st_mtime, &tm);
-        fprintf(stderr, "[boot] %s, built %04d-%02d-%02d %02d:%02d\n", exe, tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min);
+        LOG_I(boot, "%s, built %04d-%02d-%02d %02d:%02d", exe, tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min);
     }
 #endif
     return 0;
@@ -3058,7 +3066,7 @@ static int start_library(void) {
 #ifdef _WIN32
         marks_again(0, why);
 #endif
-        fprintf(stderr, "[boot] the game cannot start: %s\n", why);
+        LOG_I(boot, "the game cannot start: %s", why);
         return RT_EXIT_NO_START;
     }
     rt_marks_on = 1;
@@ -3093,8 +3101,7 @@ static int start_crash_reports(void) {
     dump_helper_start();
 #else
     install_signals();
-    setvbuf(stdout, NULL, _IOLBF, 0);
-    fprintf(stderr, "[mem] write watch: %s\n", rt_ww_mode());
+    LOG_I(mem, "write watch: %s", rt_ww_mode());
 #endif
     if (setting(SSBU_CRASH_TEST)) CloseHandle(CreateThread(NULL, 0, crash_test, (void *)(uintptr_t)atoi(setting(SSBU_CRASH_TEST)), 0, NULL));
     return 0;
@@ -3161,7 +3168,7 @@ static int start_picture(void) {
     if (!display_shape_locked()) {
         frame_hook_add(FRAME_HOOK_END, 300, NULL, wide_camera, NULL);
         frame_hook_add(FRAME_HOOK_END, 300, NULL, net_match_watch, NULL);
-        printf("[aspect] native: the fight camera and its framing told %.4g\n", display_aspect());
+        LOG_I(aspect, "native: the fight camera and its framing told %.4g", display_aspect());
     }
     if (setting(SSBU_DEBUG_CAM_TRACE)) frame_hook_add(FRAME_HOOK_END, 300, NULL, cam_trace, NULL);
 #endif
@@ -3175,6 +3182,7 @@ static int start_guest(void) {
 }
 
 /* ---- the stops ------------------------------------------------------------------------------------ */
+static int start_log(void) { log_start(); return 0; }
 static void stop_log(void) { fflush(NULL); }   /* (every open file's lines, the test switches' too) */
 static void stop_kernel(void) { kernel_thread_line("end"); }
 void net_closing(void);        /* (net_relay.c: the lobby told, the router's port given back) */
@@ -3192,7 +3200,7 @@ void perf_session_clean_exit(void);   /* (debug_perf_session.c) */
  * A save and the settings are not here: they are written as they change. */
 static const RtStage STAGES[] = {
     /* name            start                stop                     within, ms   after a failure too */
-    {"log",            0,                   stop_log,                2000,        1},
+    {"log",            start_log,           stop_log,                2000,        1},
     {"process",        start_process},
     {"game library",   start_library},
     {"options",        start_options},
@@ -3236,21 +3244,13 @@ int main(int argc, char **argv) {
 #ifdef SSBU_GAME_DLL
     if (argc == 2 && !strcmp(argv[1], "--game-library")) return game_open(1) ? 0 : 4;
 #endif
-    if (!dir) { fprintf(stderr, "usage: ssbu <directory with *.reloc.bin images> [--trace]\n"); rt_exit(RT_EXIT_USAGE, "no folder of the game's modules was named"); }
+    if (!dir) { LOG_BARE(boot, "usage: ssbu <directory with *.reloc.bin images> [--trace]\n"); rt_exit(RT_EXIT_USAGE, "no folder of the game's modules was named"); }
     start_argc = argc;
     start_argv = argv;
     rt_data_dir = dir;
     rt_stages_start(STAGES, sizeof STAGES / sizeof *STAGES);
 #ifdef _WIN32
-    if (!exit_report)
-        while (WaitForSingleObject(guest_thread, status_every ? status_every * 1000 : INFINITE) == WAIT_TIMEOUT) print_status();
-    else   /* (v0.5.5: stdout is fully buffered into a pipe or a file on Windows - _IOLBF is _IOFBF there - so its lines are
-            * flushed once a second, here, on a thread that does nothing else; a process that dies suddenly (exit_report_on)
-            * leaves at most a second of them out of play.log. stderr is unbuffered.) */
-        for (ULONGLONG status_at = GetTickCount64() + (ULONGLONG)status_every * 1000; WaitForSingleObject(guest_thread, 1000) == WAIT_TIMEOUT;) {
-            fflush(stdout);
-            if (status_every && GetTickCount64() >= status_at) { status_at += (ULONGLONG)status_every * 1000; print_status(); }
-        }
+    while (WaitForSingleObject(guest_thread, status_every ? status_every * 1000 : INFINITE) == WAIT_TIMEOUT) print_status();
 #else
     if (status_every > 0) CloseHandle(CreateThread(NULL, 0, status_thread, NULL, 0, NULL));
     rt_window_loop(0, NULL);

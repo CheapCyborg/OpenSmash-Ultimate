@@ -34,7 +34,7 @@ def build(folder):
     if os.name == 'nt':
         exe = os.path.join(folder, 'ringtest.exe')
         # (kernel_init reserves the guest's areas at fixed addresses: no high-entropy ASLR, as maptest)
-        cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, src, '/Fe' + exe, '/Fo' + os.path.join(folder, 'ringtest.obj'),
+        cmd = [cc.CLANG, '/nologo', '-DLOG_ALONE', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, src, '/Fe' + exe, '/Fo' + os.path.join(folder, 'ringtest.obj'),
                '/link', *cc.LINK_OPTIONS, '/HIGHENTROPYVA:NO']
     else:
         exe = os.path.join(folder, 'ringtest')
@@ -43,7 +43,7 @@ def build(folder):
             layer += ['engine/platform/macos/memory.c', 'engine/platform/macos/platform.c']
         else:
             layer += ['-lpthread']
-        cmd = ['clang', '-O1', '-w', *MAC_TYPES, '-I', 'engine/platform/posix/include', '-I', 'engine', src, *layer, '-o', exe]
+        cmd = ['clang', '-DLOG_ALONE', '-O1', '-w', *MAC_TYPES, '-I', 'engine/platform/posix/include', '-I', 'engine', src, *layer, '-o', exe]
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     if r.returncode:
         raise AssertionError('ringtest.c did not build:\n' + r.stdout + r.stderr)

@@ -23,6 +23,7 @@
  * game's threads (hle_nv.c), frames from the display's vsync thread. Nothing here is tied to the
  * thread that calls (but the command stream's pending writes, below: kept_flush). */
 #define _CRT_SECURE_NO_WARNINGS
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "gfx/metal/gpu_metal.h"
 #include "kernel/kernel_watch.h"   /* (kernel_write_watch) */
@@ -125,7 +126,7 @@ static void end_encoding(void) {
 u64 gfx_stat_gpu_errors;
 static void gpu_failed(id<MTLCommandBuffer> b) {   /* (on Metal's thread) a command buffer the GPU could not finish */
     if (__atomic_add_fetch(&gfx_stat_gpu_errors, 1, __ATOMIC_RELAXED) <= 8)
-        fprintf(stderr, "[gfx] the GPU failed a command buffer: %s\n", b.error ? b.error.localizedDescription.UTF8String : "?");
+        LOG_I(gfx, "the GPU failed a command buffer: %s", b.error ? b.error.localizedDescription.UTF8String : "?");
 }
 
 /* Commit what is recorded; wait: and wait until the GPU has done all of it. */
@@ -582,7 +583,7 @@ static void warn_format(const char *what, u32 f) {
     static u32 seen[64], n;
     for (u32 i = 0; i < n; i++) if (seen[i] == (f | (u32)(what[0] << 24))) return;
     if (n < 64) seen[n++] = f | (u32)(what[0] << 24);
-    fprintf(stderr, "[gfx] unsupported %s format %#x\n", what, f);
+    LOG_I(gfx, "unsupported %s format %#x", what, f);
 }
 
 static int attached(const Surface *s) {   /* a target of the open render pass */
@@ -961,7 +962,7 @@ static LONG compile_msl(struct Compiler *me, const char *msl, int stage, const c
     NSError *err = nil;
     id<MTLLibrary> lib = [dev newLibraryWithSource:@(msl) options:msl_options() error:&err];
     if (!lib) {
-        fprintf(stderr, "[gfx] shader %s failed to compile:\n%.2000s\n", name, first_error(err));
+        LOG_I(gfx, "shader %s failed to compile:\n%.2000s", name, first_error(err));
         return 2;
     }
     id<MTLFunction> fn;
@@ -972,19 +973,19 @@ static LONG compile_msl(struct Compiler *me, const char *msl, int stage, const c
         fn = [lib newFunctionWithName:@"ps_main" constantValues:cv error:&err];
     } else fn = [lib newFunctionWithName:stage == SHADER_VERTEX ? @"vs_main" : @"cs_main"];
     if (!fn) {
-        fprintf(stderr, "[gfx] shader %s has no entry point: %s\n", name, first_error(err));
+        LOG_I(gfx, "shader %s has no entry point: %s", name, first_error(err));
         return 2;
     }
     if (stage == SHADER_COMPUTE) {
         me->step = STEP_PIPELINE;
         id<MTLComputePipelineState> cs = [dev newComputePipelineStateWithFunction:fn error:&err];
         if (!cs) {   /* (more than 32 KB of shared memory, for one) */
-            fprintf(stderr, "[gfx] compute shader %s: no pipeline: %s\n", name, first_error(err));
+            LOG_I(gfx, "compute shader %s: no pipeline: %s", name, first_error(err));
             return 2;
         }
         if (local && cs.maxTotalThreadsPerThreadgroup < (NSUInteger)local[0] * local[1] * local[2]) {
-            fprintf(stderr, "[gfx] compute shader %s: %ux%ux%u threads a workgroup, the GPU takes %lu\n", name, local[0], local[1], local[2],
-                    (unsigned long)cs.maxTotalThreadsPerThreadgroup);
+            LOG_I(gfx, "compute shader %s: %ux%ux%u threads a workgroup, the GPU takes %lu", name, local[0], local[1], local[2],
+                  (unsigned long)cs.maxTotalThreadsPerThreadgroup);
             return 2;
         }
         *cs_out = cs;
@@ -1050,7 +1051,7 @@ static MTLRenderPipelineDescriptor *pso_descriptor(const PipeKey *k, id<MTLFunct
     for (u32 i = 1; i < 8; i++)
         if ((k->rt_types & SHADER_MSL_DUAL_SOURCE && k->color[i]) ||
             (k->blend[i][0] && (source1(k->blend[i][2]) || source1(k->blend[i][3]) || source1(k->blend[i][5]) || source1(k->blend[i][6])))) {
-            fprintf(stderr, "[gfx] pipeline %s + %s (targets %#x): dual-source blending with target %u, which Metal does not allow\n", vs_name, ps_name, k->rt_types, i);
+            LOG_I(gfx, "pipeline %s + %s (targets %#x): dual-source blending with target %u, which Metal does not allow", vs_name, ps_name, k->rt_types, i);
             return nil;
         }
     MTLRenderPipelineDescriptor *d = [MTLRenderPipelineDescriptor new];
@@ -1062,7 +1063,7 @@ static MTLRenderPipelineDescriptor *pso_descriptor(const PipeKey *k, id<MTLFunct
         [cv setConstantValue:&types type:MTLDataTypeUInt atIndex:SHADER_MSL_RT_TYPES];
         id<MTLFunction> ps = [ps_lib newFunctionWithName:ps_entry ? ps_entry : @"ps_main" constantValues:cv error:&err];
         if (!ps) {
-            fprintf(stderr, "[gfx] %s cannot be specialised for targets %#x: %s\n", ps_name, k->rt_types, first_error(err));
+            LOG_I(gfx, "%s cannot be specialised for targets %#x: %s", ps_name, k->rt_types, first_error(err));
             return nil;
         }
         d.fragmentFunction = ps;
@@ -1092,7 +1093,7 @@ static id<MTLRenderPipelineState> make_pso(struct Compiler *me, const PipeKey *k
     if (!pso) {
         static volatile LONG reported;
         if (InterlockedIncrement(&reported) <= 64)
-            fprintf(stderr, "[gfx] pipeline %s + %s (targets %#x) failed: %s\n", vs_name, ps_name, k->rt_types, first_error(err));
+            LOG_W(gfx, "pipeline %s + %s (targets %#x) failed: %s", vs_name, ps_name, k->rt_types, first_error(err));
     }
     return pso;
 }
@@ -1192,7 +1193,7 @@ static void start_compilers(void) {
         ncompilers++;
     }
     if (!ncompilers) rt_fatal("cannot start the shader compiler threads (error %lu)", (unsigned long)GetLastError());
-    fprintf(stderr, "[gfx] %u shader compiler threads, %u during a fight\n", ncompilers, warm_thread_base);
+    LOG_I(gfx, "%u shader compiler threads, %u during a fight", ncompilers, warm_thread_base);
 }
 
 /* Hand a job to the compiler threads: to the queue's end, or (front) its start. */
@@ -1332,26 +1333,26 @@ static u64 fingerprint(int stage, const u8 *p, u32 size) {   /* 32 words spread 
 
 /* debug (SSBU_GFX_FIND): other copies of a program in guest memory, and what follows them */
 static void find_copies(const Shader *s, u64 g, const u8 *p, u32 size) {
-    fprintf(stderr, "[find] %s at %#llx, %#x bytes; around it:", s->name, g, size);
+    LOG_PART(find, "%s at %#llx, %#x bytes; around it:", s->name, g, size);
     for (u32 i = 0; i < 0x1000 / 4; i++) {
         u32 v = ld32((g & ~0xFFFull) + i * 4);
-        if (i % 8 == 0) fprintf(stderr, "\n[find]   %#llx:", (g & ~0xFFFull) + i * 4);
-        fprintf(stderr, " %08x", v);
+        if (i % 8 == 0) LOG_MORE("\n[find]   %#llx:", (g & ~0xFFFull) + i * 4);
+        LOG_MORE(" %08x", v);
     }
-    fprintf(stderr, "\n");
+    LOG_MORE("\n");
     MEMORY_BASIC_INFORMATION mbi;
     for (u64 a = ALIAS_BASE; a < HEAP_BASE + HEAP_LIMIT && VirtualQuery(G2H(a), &mbi, sizeof mbi); a = H2G(mbi.BaseAddress) + mbi.RegionSize) {
         if (mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD))) continue;
         const u8 *r = mbi.BaseAddress;
         for (u64 o = 0; o + 64 <= mbi.RegionSize; o += 16)
             if (!memcmp(r + o, p + 0x50, 64) && H2G(r + o) != g + 0x50) {
-                fprintf(stderr, "[find]   copy at %#llx; bytes after its end:", H2G(r + o) - 0x50);
+                LOG_PART(find, "  copy at %#llx; bytes after its end:", H2G(r + o) - 0x50);
                 for (u32 i = 0; i < 0x180 / 4 && o - 0x50 + size + i * 4 + 4 <= mbi.RegionSize; i++) {
                     u32 v;
                     memcpy(&v, r + o - 0x50 + size + i * 4, 4);
-                    fprintf(stderr, "%s%08x", i % 8 ? " " : "\n[find]     ", v);
+                    LOG_MORE("%s%08x", i % 8 ? " " : "\n[find]     ", v);
                 }
-                fprintf(stderr, "\n");
+                LOG_MORE("\n");
             }
     }
 }
@@ -1407,7 +1408,7 @@ static Shader *find_shader_ex(u64 g, int stage, u32 vs_outputs, const CbBinding 
         if (f) { static const u8 zero[0x50]; fwrite(zero, 1, 0x50, f); fwrite(p + 0x50, 1, size - 0x50, f); fclose(f); }
     }
     s->table_hash = table_hash(&s->info, &src);
-    if (s->info.unsupported[0]) fprintf(stderr, "[gfx] %s: %s\n", s->name, s->info.unsupported);
+    if (s->info.unsupported[0]) LOG_I(gfx, "%s: %s", s->name, s->info.unsupported);
     const char *find = setting(SSBU_GFX_FIND);   /* debug: other copies of this program in guest memory */
     if (find && strstr(s->name, find) && size > 0x90) find_copies(s, g, p, size);
     static const char *dump;
@@ -1938,8 +1939,8 @@ static Resident *resident_create(u64 va, u32 size) {
         if (!old) return NULL;
         u64 n = ++gfx_stat_residents_given_up;
         if (!(n & (n - 1)))
-            fprintf(stderr, "[gfx] resident regions: the table is full; %llu given up so far (the last %#llx + %#x: the GPU's data there is lost)\n", n,
-                    old->va, old->size);
+            LOG_I(gfx, "resident regions: the table is full; %llu given up so far (the last %#llx + %#x: the GPU's data there is lost)", n,
+                  old->va, old->size);
         resident_drop(old);
     }
     Resident *r = &residents[nresidents];
@@ -2313,8 +2314,8 @@ static View kept_cb(u64 va, u32 size) {
             u32 was = 0;
             if (o + 4 <= e->mapped) memcpy(&was, e->shadow + o, 4);
             if (gfx_stat_kept_mismatches++ < 200)
-                fprintf(stderr, "[kept] va %#llx (%#x bytes) +%#x: kept %08x, memory %08x (submission %llu)\n", va, e->mapped, o, was,
-                        o + 4 <= e->mapped ? ld32(g + o) : 0, gpu_stat_batches);
+                LOG_I(kept, "va %#llx (%#x bytes) +%#x: kept %08x, memory %08x (submission %llu)", va, e->mapped, o, was,
+                      o + 4 <= e->mapped ? ld32(g + o) : 0, gpu_stat_batches);
         }
         e->bound = 1;
         return (View){e->buf, 0, (size + 15) & ~15u};
@@ -2406,8 +2407,8 @@ static void warn_texture(const TextureDesc *d) {
     u32 key = d->format | d->type << 8 | d->header_version << 12;
     for (u32 i = 0; i < n; i++) if (seen[i] == key) return;
     if (n < 64) seen[n++] = key;
-    fprintf(stderr, "[gfx] unsupported texture: format %#x, type %u, layout %u (%ux%u)\n", d->format, d->type, d->header_version,
-            d->width, d->height);
+    LOG_I(gfx, "unsupported texture: format %#x, type %u, layout %u (%ux%u)", d->format, d->type, d->header_version,
+          d->width, d->height);
 }
 
 /* The texture cache, indexed by guest address and texture header (draws look up thousands a
@@ -2949,7 +2950,7 @@ static void dual_source(PipeKey *pk, Targets *tg, const Shader *ps) {
     for (u32 i = 1; i < 8; i++) if (!pk->color[i]) tg->color[i] = NULL;
     static u32 told;
     if (told++ < 4)
-        fprintf(stderr, "[gfx] dual-source blending with %u other render target%s bound: drawn into target 0 alone\n", others, others == 1 ? "" : "s");
+        LOG_I(gfx, "dual-source blending with %u other render target%s bound: drawn into target 0 alone", others, others == 1 ? "" : "s");
 }
 
 static MTLBlendOperation blend_op(u32 op) {
@@ -3023,7 +3024,7 @@ static int topology(u32 t, MTLPrimitiveType *type) {
     }
     if (t >= 10 && t <= 13) {   /* line list/strip and triangle list/strip with adjacency */
         static u32 logged;
-        if (!(logged >> t & 1)) { logged |= 1u << t; fprintf(stderr, "[gfx] draws with adjacency (topology %u) skipped: Metal has no such topology\n", t); }
+        if (!(logged >> t & 1)) { logged |= 1u << t; LOG_I(gfx, "draws with adjacency (topology %u) skipped: Metal has no such topology", t); }
     }
     return 0;
 }
@@ -3122,20 +3123,20 @@ static void bind_resources(const u32 *regs, const CbBinding cb[STAGES][18], int 
         if (size < 32) memset(data + size, 0, 32 - size);   /* (not the previous buffer's words: the log shows 8) */
         if (draw_logging) {
             const float *f = (const float *)data;
-            fprintf(stderr, "[draw]   %s cb%u: va %#llx size %#x guest %#llx: %g %g %g %g | %g %g %g %g\n",
-                    stage == SHADER_VERTEX ? "vs" : "ps", b, cb[mstage][b].address, cb[mstage][b].size,
-                    gpu_va_to_guest(cb[mstage][b].address), f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7]);
+            LOG_I(draw, "  %s cb%u: va %#llx size %#x guest %#llx: %g %g %g %g | %g %g %g %g",
+                  stage == SHADER_VERTEX ? "vs" : "ps", b, cb[mstage][b].address, cb[mstage][b].size,
+                  gpu_va_to_guest(cb[mstage][b].address), f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7]);
             const char *more = setting(SSBU_GFX_LOG_CB);   /* this bank in full (first 64 words) */
             if (more && strtoul(more, NULL, 0) == b) {
                 u32 before[64];
                 read_gpu(cb[mstage][b].address - 0x100, 0x100, before);
                 for (u32 i = 0; i < 64; i += 8)
-                    fprintf(stderr, "[draw]     -%03x: %08x %08x %08x %08x %08x %08x %08x %08x\n", 0x100 - i * 4, before[i], before[i + 1],
-                            before[i + 2], before[i + 3], before[i + 4], before[i + 5], before[i + 6], before[i + 7]);
+                    LOG_I(draw, "    -%03x: %08x %08x %08x %08x %08x %08x %08x %08x", 0x100 - i * 4, before[i], before[i + 1],
+                          before[i + 2], before[i + 3], before[i + 4], before[i + 5], before[i + 6], before[i + 7]);
                 const u32 *u = (const u32 *)data;
                 for (u32 i = 0; i < 64 && i * 4 < size; i += 8)
-                    fprintf(stderr, "[draw]     +%03x: %08x %08x %08x %08x %08x %08x %08x %08x\n", i * 4, u[i], u[i + 1], u[i + 2], u[i + 3],
-                            u[i + 4], u[i + 5], u[i + 6], u[i + 7]);
+                    LOG_I(draw, "    +%03x: %08x %08x %08x %08x %08x %08x %08x %08x", i * 4, u[i], u[i + 1], u[i + 2], u[i + 3],
+                          u[i + 4], u[i + 5], u[i + 6], u[i + 7]);
             }
         }
         v = upload_raw(stage, b, data, size);
@@ -3158,8 +3159,8 @@ static void bind_resources(const u32 *regs, const CbBinding cb[STAGES][18], int 
             params->sb[stage][k][1] = desc[1];
             params->sb[stage][k][2] = size;
             if (draw_logging)
-                fprintf(stderr, "[draw]   %s storage buffer %u (cb0+%#x): va %#llx size %#x\n", stage == SHADER_VERTEX ? "vs" : "ps", k,
-                        s->info.sb_offset[k], va, desc[2]);
+                LOG_I(draw, "  %s storage buffer %u (cb0+%#x): va %#llx size %#x", stage == SHADER_VERTEX ? "vs" : "ps", k,
+                      s->info.sb_offset[k], va, desc[2]);
             if (!va || !size) continue;
             View v = {0};
             Resident *res = (va & 3) == 0 ? resident_covering(va, va + size) : NULL;   /* written by compute: the GPU's copy */
@@ -3186,8 +3187,8 @@ static void bind_resources(const u32 *regs, const CbBinding cb[STAGES][18], int 
             if (draw_logging) {
                 const u32 *u = (const u32 *)gdata;
                 for (u32 i = 0; i < 32 && i * 4 < size; i += 8)
-                    fprintf(stderr, "[draw]     +%03x: %08x %08x %08x %08x %08x %08x %08x %08x\n", i * 4, u[i], u[i + 1], u[i + 2], u[i + 3],
-                            u[i + 4], u[i + 5], u[i + 6], u[i + 7]);
+                    LOG_I(draw, "    +%03x: %08x %08x %08x %08x %08x %08x %08x %08x", i * 4, u[i], u[i + 1], u[i + 2], u[i + 3],
+                          u[i + 4], u[i + 5], u[i + 6], u[i + 7]);
             }
             v = upload_raw(stage, 96 + k, gdata, size);
             out->bt.gm[k] = bind_of(v);
@@ -3223,12 +3224,12 @@ static void bind_resources(const u32 *regs, const CbBinding cb[STAGES][18], int 
             int ok = tic_decode(tic, &d);
             int rt = 0;
             for (u32 i = 0; i < nsurfaces && !rt; i++) rt = surfaces[i].tex && surfaces[i].guest == gpu_va_to_guest(d.address);
-            fprintf(stderr, "[draw]   %s tex%u: cb%u+%#x handle %#x -> tic %u tsc %u: fmt %#x %ux%u type %u layout %u va %#llx swz %#x srgb %u "
-                            "wrap %u/%u filter %#x %s%s%s\n",
-                    stage == SHADER_VERTEX ? "vs" : "ps", k, tex_cb, s->info.tex[k].handle_offset, handle, tic_index, tsc_index,
-                    d.format, d.width, d.height, d.type, d.header_version, d.address, (tic[0] >> 19) & 0xFFF, d.srgb, tsc[0] & 7,
-                    (tsc[0] >> 3) & 7, tsc[1] & 0xFF, ok ? "" : "(format unknown) ", out->tex[k].tex != dummy_texture(shader_msl_texture(&s->info.tex[k]), shadow) ? "bound" : "NOT BOUND",
-                    rt ? " (render target)" : "");
+            LOG_I(draw, "  %s tex%u: cb%u+%#x handle %#x -> tic %u tsc %u: fmt %#x %ux%u type %u layout %u va %#llx swz %#x srgb %u "
+                        "wrap %u/%u filter %#x %s%s%s",
+                  stage == SHADER_VERTEX ? "vs" : "ps", k, tex_cb, s->info.tex[k].handle_offset, handle, tic_index, tsc_index,
+                  d.format, d.width, d.height, d.type, d.header_version, d.address, (tic[0] >> 19) & 0xFFF, d.srgb, tsc[0] & 7,
+                  (tsc[0] >> 3) & 7, tsc[1] & 0xFF, ok ? "" : "(format unknown) ", out->tex[k].tex != dummy_texture(shader_msl_texture(&s->info.tex[k]), shadow) ? "bound" : "NOT BOUND",
+                  rt ? " (render target)" : "");
         }
     }
 }
@@ -3274,8 +3275,8 @@ static void gpu_times_frame(void) {   /* (at each present, before its command bu
             if (!n++ || b.GPUStartTime < first) first = b.GPUStartTime;
             busy += b.GPUEndTime - b.GPUStartTime;
         }
-        fprintf(stderr, "[gpu times] one frame: %.0f us on the GPU from start to present, %u command buffers busy for %.0f us, %u draws\n",
-                (last.GPUEndTime - first) * 1e6, n, busy * 1e6, draws);
+        LOG_I(gpu_times, "one frame: %.0f us on the GPU from start to present, %u command buffers busy for %.0f us, %u draws",
+              (last.GPUEndTime - first) * 1e6, n, busy * 1e6, draws);
     }];
 }
 
@@ -3294,10 +3295,10 @@ static id<MTLTexture> scratch_depth(u32 w, u32 h) {
 
 static void begin_pass_log(const Targets *t) {
     if (!draw_logging) return;
-    fprintf(stderr, "[draw]   (a render pass:");
-    for (u32 i = 0; i < 8; i++) if (t->color[i]) fprintf(stderr, " rt%u %#llx", i, t->color[i]->guest);
-    if (t->depth) fprintf(stderr, " zt %#llx", t->depth->guest);
-    fprintf(stderr, ")\n");
+    LOG_PART(draw, "  (a render pass:");
+    for (u32 i = 0; i < 8; i++) if (t->color[i]) LOG_MORE(" rt%u %#llx", i, t->color[i]->guest);
+    if (t->depth) LOG_MORE(" zt %#llx", t->depth->guest);
+    LOG_MORE(")\n");
 }
 
 /* debug: SSBU_GFX_PS_FILE (MSL, with a fragment function ps_main taking the pixel program's PSIn)
@@ -3307,7 +3308,7 @@ static void begin_pass_log(const Targets *t) {
 static Shader *debug_shader(const char *src, const char *name) {
     NSError *err = nil;
     id<MTLLibrary> lib = [dev newLibraryWithSource:@(src) options:msl_options() error:&err];
-    if (!lib) { fprintf(stderr, "[gfx] %s does not compile: %s\n", name, first_error(err)); return NULL; }
+    if (!lib) { LOG_I(gfx, "%s does not compile: %s", name, first_error(err)); return NULL; }
     Shader *s = calloc(1, sizeof *s);
     s->job.kind = JOB_SHADER;
     s->stage = SHADER_PIXEL;
@@ -3392,7 +3393,7 @@ static int index_data(const u32 *regs, GBuf **buf, u32 *offset, MTLIndexType *ty
     if (draw_logging) {
         u32 ix[6] = {0};
         for (u32 i = 0; i < 6 && i < n; i++) ix[i] = isz == 4 ? ((u32 *)(void *)a.cpu)[i] : ((u16 *)(void *)a.cpu)[i];
-        fprintf(stderr, "[draw]   indices (%u-byte): %u %u %u %u %u %u\n", isz, ix[0], ix[1], ix[2], ix[3], ix[4], ix[5]);
+        LOG_I(draw, "  indices (%u-byte): %u %u %u %u %u %u", isz, ix[0], ix[1], ix[2], ix[3], ix[4], ix[5]);
     }
     *buf = a.b;
     *offset = a.off;
@@ -3601,28 +3602,28 @@ void gfx_draw(const u32 *regs, const CbBinding cb[STAGES][18], int indexed) {
         return;
     }
     if (draw_logging)
-        fprintf(stderr, "[draw] programs: region %#llx vs +%#x ps +%#x\n", region, regs[M_PIPELINE(1) + 1], regs[M_PIPELINE(5) + 1]);
+        LOG_I(draw, "programs: region %#llx vs +%#x ps +%#x", region, regs[M_PIPELINE(1) + 1], regs[M_PIPELINE(5) + 1]);
     if (draw_logging)
-        fprintf(stderr, "[draw] %s %s rt0 %#llx %ux%u fmt %#x (ct sel %#x) zt %d | vp %.0f,%.0f %.0fx%.0f fix %.2f %.2f %.2f %.2f | "
-                "%s %u (first %u) topo %u | mask %#x blend %d | depth %d/%d func %#x | cull %d (en %#x face %#x front %#x origin %#x scale %g %g)\n",
-                vs->name, ps ? ps->name : "(no ps)", gpu_va_to_guest((u64)regs[M_CT(sel >> 4 & 7)] << 32 | regs[M_CT(sel >> 4 & 7) + 1]), rt_w, rt_h,
-                regs[M_CT(sel >> 4 & 7) + 4], sel, zt != NULL, vp.originX, vp.originY, vp.width, vp.height, params.fix[0], params.fix[1],
-                params.fix[2], params.fix[3], indexed ? "indexed" : "arrays", indexed ? regs[M_DRAW_INDEX_COUNT] : regs[M_VERTEX_ARRAY_COUNT],
-                indexed ? regs[M_INDEX_BUFFER + 5] : regs[M_VERTEX_ARRAY_START], begin & 0xFFFF, regs[M_CT_WRITE(0)], pk.blend[0][0],
-                dk.depth_on, regs[M_DEPTH_WRITE] & 1, regs[M_DEPTH_FUNC], (int)cull, regs[M_CULL_ENABLE], regs[M_CULL_FACE], regs[M_FRONT_FACE],
-                regs[M_WINDOW_ORIGIN], f32_of(regs[M_VIEWPORT_SCALE(0)]), f32_of(regs[M_VIEWPORT_SCALE(0) + 1]));
+        LOG_I(draw, "%s %s rt0 %#llx %ux%u fmt %#x (ct sel %#x) zt %d | vp %.0f,%.0f %.0fx%.0f fix %.2f %.2f %.2f %.2f | "
+              "%s %u (first %u) topo %u | mask %#x blend %d | depth %d/%d func %#x | cull %d (en %#x face %#x front %#x origin %#x scale %g %g)",
+              vs->name, ps ? ps->name : "(no ps)", gpu_va_to_guest((u64)regs[M_CT(sel >> 4 & 7)] << 32 | regs[M_CT(sel >> 4 & 7) + 1]), rt_w, rt_h,
+              regs[M_CT(sel >> 4 & 7) + 4], sel, zt != NULL, vp.originX, vp.originY, vp.width, vp.height, params.fix[0], params.fix[1],
+              params.fix[2], params.fix[3], indexed ? "indexed" : "arrays", indexed ? regs[M_DRAW_INDEX_COUNT] : regs[M_VERTEX_ARRAY_COUNT],
+              indexed ? regs[M_INDEX_BUFFER + 5] : regs[M_VERTEX_ARRAY_START], begin & 0xFFFF, regs[M_CT_WRITE(0)], pk.blend[0][0],
+              dk.depth_on, regs[M_DEPTH_WRITE] & 1, regs[M_DEPTH_FUNC], (int)cull, regs[M_CULL_ENABLE], regs[M_CULL_FACE], regs[M_FRONT_FACE],
+              regs[M_WINDOW_ORIGIN], f32_of(regs[M_VIEWPORT_SCALE(0)]), f32_of(regs[M_VIEWPORT_SCALE(0) + 1]));
     if (draw_logging) {
         const u8 *bl = pk.blend[0];
         u32 sh = regs[M_SCISSOR(0) + 1], sv = regs[M_SCISSOR(0) + 2];
-        fprintf(stderr, "[draw]   scissor %s x %u-%u y %u-%u | stencil %d func %#x ref %#x mask %#x/%#x ops %#x %#x %#x | "
-                "two-sided %u: back func %#x ref %#x mask %#x/%#x ops %#x %#x %#x | "
-                "blend src %d dst %d op %d, alpha src %d dst %d op %d | alpha test %u func %#x ref %g\n",
-                regs[M_SCISSOR(0)] & 1 ? "on" : "off", sh & 0xFFFF, sh >> 16, sv & 0xFFFF, sv >> 16, dk.stencil_on, regs[M_STENCIL_FUNC],
-                regs[M_STENCIL_REF] & 0xFF, regs[M_STENCIL_FUNC_MASK] & 0xFF, regs[M_STENCIL_MASK] & 0xFF, regs[M_STENCIL_OP_FAIL],
-                regs[M_STENCIL_OP_ZFAIL], regs[M_STENCIL_OP_ZPASS], regs[M_TWO_SIDED_STENCIL] & 1, regs[M_BACK_STENCIL_FUNC],
-                regs[M_BACK_STENCIL_REF] & 0xFF, regs[M_BACK_STENCIL_FUNC_MASK] & 0xFF, regs[M_BACK_STENCIL_MASK] & 0xFF,
-                regs[M_BACK_STENCIL_OP_FAIL], regs[M_BACK_STENCIL_OP_ZFAIL], regs[M_BACK_STENCIL_OP_ZPASS], bl[2], bl[3], bl[1], bl[5], bl[6], bl[4],
-                regs[M_ALPHA_TEST] & 1, regs[M_ALPHA_FUNC], f32_of(regs[M_ALPHA_REF]));
+        LOG_I(draw, "  scissor %s x %u-%u y %u-%u | stencil %d func %#x ref %#x mask %#x/%#x ops %#x %#x %#x | "
+              "two-sided %u: back func %#x ref %#x mask %#x/%#x ops %#x %#x %#x | "
+              "blend src %d dst %d op %d, alpha src %d dst %d op %d | alpha test %u func %#x ref %g",
+              regs[M_SCISSOR(0)] & 1 ? "on" : "off", sh & 0xFFFF, sh >> 16, sv & 0xFFFF, sv >> 16, dk.stencil_on, regs[M_STENCIL_FUNC],
+              regs[M_STENCIL_REF] & 0xFF, regs[M_STENCIL_FUNC_MASK] & 0xFF, regs[M_STENCIL_MASK] & 0xFF, regs[M_STENCIL_OP_FAIL],
+              regs[M_STENCIL_OP_ZFAIL], regs[M_STENCIL_OP_ZPASS], regs[M_TWO_SIDED_STENCIL] & 1, regs[M_BACK_STENCIL_FUNC],
+              regs[M_BACK_STENCIL_REF] & 0xFF, regs[M_BACK_STENCIL_FUNC_MASK] & 0xFF, regs[M_BACK_STENCIL_MASK] & 0xFF,
+              regs[M_BACK_STENCIL_OP_FAIL], regs[M_BACK_STENCIL_OP_ZFAIL], regs[M_BACK_STENCIL_OP_ZPASS], bl[2], bl[3], bl[1], bl[5], bl[6], bl[4],
+              regs[M_ALPHA_TEST] & 1, regs[M_ALPHA_FUNC], f32_of(regs[M_ALPHA_REF]));
     }
 
     /* vertex streams: each attribute the shader reads gets its stream's data (bind table vb[n]) */
@@ -3655,7 +3656,7 @@ void gfx_draw(const u32 *regs, const CbBinding cb[STAGES][18], int indexed) {
         if (res) {
             v = resident_view(res, start, (u32)size);
             if (draw_logging)
-                fprintf(stderr, "[draw]   attr%u: stream %u at %#llx (+%#llx) from resident %#llx + %#x\n", n, j, start, size, res->va, res->size);
+                LOG_I(draw, "  attr%u: stream %u at %#llx (+%#llx) from resident %#llx + %#x", n, j, start, size, res->va, res->size);
         }
         if (!v.b) {
             Resident *part = resident_overlapping(start, (u32)size);
@@ -3666,15 +3667,15 @@ void gfx_draw(const u32 *regs, const CbBinding cb[STAGES][18], int indexed) {
                 read_gpu(start, (u32)size, stream_data);
                 if (part) v = upload_composed(SHADER_VERTEX, 18 + n, start, stream_data, (u32)size);
                 if (part && draw_logging)
-                    fprintf(stderr, "[draw]   attr%u: stream %u at %#llx (+%#llx) partly in resident %#llx + %#x\n", n, j, start, size, part->va, part->size);
+                    LOG_I(draw, "  attr%u: stream %u at %#llx (+%#llx) partly in resident %#llx + %#x", n, j, start, size, part->va, part->size);
                 if (!v.b) v = upload_raw(SHADER_VERTEX, 18 + n, stream_data, (u32)size);
                 if (draw_logging) {
                     u32 off = (fmt >> 7) & 0x3FFF, stride = st & 0xFFF;
                     float f[6] = {0};
                     for (u32 k = 0; k < 3; k++)
                         if (off + stride * k + 8 <= size) memcpy(&f[2 * k], stream_data + off + stride * k, 8);
-                    fprintf(stderr, "[draw]   attr%u: fmt %#x (stream %u, offset %u, size %#x, type %u) stride %u, %llu bytes at %#llx: v0 %g %g v1 %g %g v2 %g %g\n",
-                            n, fmt, j, off, (fmt >> 21) & 0x3F, (fmt >> 27) & 7, stride, size, start, f[0], f[1], f[2], f[3], f[4], f[5]);
+                    LOG_I(draw, "  attr%u: fmt %#x (stream %u, offset %u, size %#x, type %u) stride %u, %llu bytes at %#llx: v0 %g %g v1 %g %g v2 %g %g",
+                          n, fmt, j, off, (fmt >> 21) & 0x3F, (fmt >> 27) & 7, stride, size, start, f[0], f[1], f[2], f[3], f[4], f[5]);
                 }
             }
         }
@@ -3811,7 +3812,7 @@ static id<MTLRenderPipelineState> builtin_pipeline(const char *fn, MTLPixelForma
     d.colorAttachments[0].writeMask = mask;
     NSError *err = nil;
     id<MTLRenderPipelineState> pso = [dev newRenderPipelineStateWithDescriptor:d error:&err];
-    if (!pso) fprintf(stderr, "[gfx] the built-in pipeline %s for format %lu failed: %s\n", fn, (unsigned long)format, first_error(err));
+    if (!pso) LOG_I(gfx, "the built-in pipeline %s for format %lu failed: %s", fn, (unsigned long)format, first_error(err));
     if (n < 256) { made[n].fn = fn; made[n].format = format; made[n].mask = mask; made[n++].pso = pso; }
     return pso;
 }
@@ -3821,7 +3822,7 @@ static void copy_bytes(GBuf *src, u64 so, GBuf *dst, u64 doff, u32 n) {
     if (!pso) {
         NSError *err = nil;
         pso = [dev newComputePipelineStateWithFunction:[builtin newFunctionWithName:@"copy_bytes"] error:&err];
-        if (!pso) { fprintf(stderr, "[gfx] cannot copy bytes: %s\n", first_error(err)); return; }
+        if (!pso) { LOG_W(gfx, "cannot copy bytes: %s", first_error(err)); return; }
     }
     struct { u32 from, to, n, pad; } c = {(u32)so, (u32)doff, n, 0};
     id<MTLComputeCommandEncoder> e = computes();
@@ -3868,10 +3869,10 @@ void gfx_clear(const u32 *regs, u32 arg) {
     gfx_stat_clears++;
     u32 rt = (arg >> 6) & 0xF;
     if (draw_logging)
-        fprintf(stderr, "[draw] clear rt %u (%#llx %ux%u fmt %#x) channels %#x%s, zt %#llx: color %g %g %g %g depth %g stencil %#x\n", rt,
-                gpu_va_to_guest((u64)RT(rt & 7, 0) << 32 | RT(rt & 7, 1)), RT(rt & 7, 2), RT(rt & 7, 3), RT(rt & 7, 4), (arg >> 2) & 0xF,
-                arg & 3 ? (arg & 1 ? " +depth" : " +stencil") : "", gpu_va_to_guest((u64)regs[0x3F8] << 32 | regs[0x3F9]),
-                f32_of(regs[0x360]), f32_of(regs[0x361]), f32_of(regs[0x362]), f32_of(regs[0x363]), f32_of(regs[0x364]), regs[0x368] & 0xFF);
+        LOG_I(draw, "clear rt %u (%#llx %ux%u fmt %#x) channels %#x%s, zt %#llx: color %g %g %g %g depth %g stencil %#x", rt,
+              gpu_va_to_guest((u64)RT(rt & 7, 0) << 32 | RT(rt & 7, 1)), RT(rt & 7, 2), RT(rt & 7, 3), RT(rt & 7, 4), (arg >> 2) & 0xF,
+              arg & 3 ? (arg & 1 ? " +depth" : " +stencil") : "", gpu_va_to_guest((u64)regs[0x3F8] << 32 | regs[0x3F9]),
+              f32_of(regs[0x360]), f32_of(regs[0x361]), f32_of(regs[0x362]), f32_of(regs[0x363]), f32_of(regs[0x364]), regs[0x368] & 0xFF);
     if (arg & 0x3C && rt < 8) {   /* any of R, G, B, A */
         u64 va = (u64)RT(rt, 0) << 32 | RT(rt, 1);
         Surface *s = surface(gpu_va_to_guest(va), RT(rt, 2), RT(rt, 3), RT(rt, 4), 0);
@@ -4067,8 +4068,8 @@ static void note_sampled(Surface *s) {
     sampled_saved[nsampled_saved++].used = s->used;
     sampled_seq_of[nsampled_pending] = sampled_seq;
     sampled_pending[nsampled_pending++] = s;
-    fprintf(stderr, "[draw]   (samples render target %#llx %ux%u fmt %#x: saved as in_%03d, %ux%u on the host)\n", s->guest, s->width,
-            s->height, s->format, sampled_seq++, s->hw, s->hh);
+    LOG_I(draw, "  (samples render target %#llx %ux%u fmt %#x: saved as in_%03d, %ux%u on the host)", s->guest, s->width,
+          s->height, s->format, sampled_seq++, s->hw, s->hh);
 }
 
 static void save_sampled(void) {
@@ -4115,7 +4116,7 @@ static void capture(void) {
     if (nat > 0) {
         if (!dir || next_at >= nat || !game_fight_frame || game_fight_frame < at[next_at]) return;
         while (next_at < nat && at[next_at] <= game_fight_frame) next_at++;
-        fprintf(stderr, "[capture] frame_%03d.bmp at fight frame %lld\n", count, game_fight_frame);
+        LOG_I(capture, "frame_%03d.bmp at fight frame %lld", count, game_fight_frame);
     } else if (!dir || count >= most || rt_now_ns() - last < every) return;
     last = rt_now_ns();
     char path[1024];
@@ -4176,9 +4177,9 @@ void gfx_blit2d(const u32 *regs) {
         if (surfaces[i].tex && !surfaces[i].depth && surfaces[i].guest == src_g) src = &surfaces[i];
     Surface *dst = surface(dst_g, regs[0x86], regs[0x87], regs[0x80], 0);
     if (draw_logging)
-        fprintf(stderr, "[draw] 2D blit %#llx (%ux%u fmt %#x, %s) -> %#llx (%ux%u fmt %#x): dst rect %u,%u %ux%u\n", src_g, regs[0x92],
-                regs[0x93], regs[0x8C], src ? "on the host" : "in memory", dst_g, regs[0x86], regs[0x87], regs[0x80], regs[0x22C],
-                regs[0x22D], regs[0x22E], regs[0x22F]);
+        LOG_I(draw, "2D blit %#llx (%ux%u fmt %#x, %s) -> %#llx (%ux%u fmt %#x): dst rect %u,%u %ux%u", src_g, regs[0x92],
+              regs[0x93], regs[0x8C], src ? "on the host" : "in memory", dst_g, regs[0x86], regs[0x87], regs[0x80], regs[0x22C],
+              regs[0x22D], regs[0x22E], regs[0x22F]);
     if (!src || !dst) { leave(); return; }   /* sources only in guest memory: not yet */
     if (!regs[0x22E] || !regs[0x22F]) { leave(); return; }   /* (nothing to draw) */
     double du = regs[0x231] + regs[0x230] / 4294967296.0, dv = regs[0x233] + regs[0x232] / 4294967296.0;
@@ -4257,8 +4258,8 @@ static View input_view(u64 va, u32 size) {
             u32 o = 0;
             while (o < size && b->shadow[o] == P(u8, g)[o]) o++;
             if (reported++ < 200)
-                fprintf(stderr, "[input] va %#llx (%#x bytes) +%#x: kept %02x, memory %02x (submission %llu)\n", va, size, o, b->shadow[o], P(u8, g)[o],
-                        gpu_stat_batches);
+                LOG_I(input, "va %#llx (%#x bytes) +%#x: kept %02x, memory %02x (submission %llu)", va, size, o, b->shadow[o], P(u8, g)[o],
+                      gpu_stat_batches);
             memcpy(b->shadow, P(void, g), size);
         }
         b->used = ++input_clock;
@@ -4394,8 +4395,8 @@ void gfx_dispatch(const u32 *regs, const u32 *q) {
         u64 va = (u64)desc[1] << 32 | desc[0];
         u32 size = desc[2] > (64u << 20) ? 64u << 20 : desc[2];
         if (logging)
-            fprintf(stderr, "[cs] %s grid %ux%ux%u: buffer %u (cb0+%#x) %#llx + %#x%s\n", cs->name, grid[0], grid[1], grid[2], k,
-                    cs->info.sb_offset[k], va, desc[2], cs->written_mask >> k & 1 ? " written" : "");
+            LOG_I(cs, "%s grid %ux%ux%u: buffer %u (cb0+%#x) %#llx + %#x%s", cs->name, grid[0], grid[1], grid[2], k,
+                  cs->info.sb_offset[k], va, desc[2], cs->written_mask >> k & 1 ? " written" : "");
         params.sb[0][k][0] = desc[0];
         params.sb[0][k][1] = desc[1];
         params.sb[0][k][2] = size;
@@ -4454,9 +4455,9 @@ void gfx_dispatch(const u32 *regs, const u32 *q) {
     gfx_stat_dispatched++;
     if (!first_dispatch_ns) first_dispatch_ns = rt_now_ns();
     if (draw_logging)
-        fprintf(stderr, "[draw] dispatch %s grid %ux%ux%u, buffers %#llx+%#x %#llx+%#x %#llx+%#x (written %#x)\n", cs->name, grid[0], grid[1],
-                grid[2], (u64)params.sb[0][0][1] << 32 | params.sb[0][0][0], params.sb[0][0][2], (u64)params.sb[0][1][1] << 32 | params.sb[0][1][0],
-                params.sb[0][1][2], (u64)params.sb[0][2][1] << 32 | params.sb[0][2][0], params.sb[0][2][2], cs->written_mask);
+        LOG_I(draw, "dispatch %s grid %ux%ux%u, buffers %#llx+%#x %#llx+%#x %#llx+%#x (written %#x)", cs->name, grid[0], grid[1],
+              grid[2], (u64)params.sb[0][0][1] << 32 | params.sb[0][0][0], params.sb[0][0][2], (u64)params.sb[0][1][1] << 32 | params.sb[0][1][0],
+              params.sb[0][1][2], (u64)params.sb[0][2][1] << 32 | params.sb[0][2][0], params.sb[0][2][2], cs->written_mask);
 
     /* while learning, what it wrote goes back to guest memory; the buffers written are noted */
     int learning = cs->info.stores && !learned;
@@ -4537,7 +4538,7 @@ void gfx_present(u64 guest, u32 width, u32 height) {
     static const char *after_compute = (const char *)1;
     if (after_compute == (const char *)1) after_compute = setting(SSBU_GFX_LOG_AFTER_COMPUTE);
     if (draw_logging) {
-        fprintf(stderr, "[draw] -- frame presented from %#llx\n", guest);
+        LOG_I(draw, "-- frame presented from %#llx", guest);
         const char *n = setting(SSBU_GFX_LOG_FRAMES);   /* how many frames to log (1; F4: 2) */
         if (++frames_logged >= (n ? atoi(n) : frames_to_log ? frames_to_log : 1)) { draw_logging = 0; logged = 1; frames_to_log = 0; }
     }
@@ -4554,13 +4555,13 @@ void gfx_present(u64 guest, u32 width, u32 height) {
             next++;
             draw_logging = 1;
             frames_logged = 0;
-            fprintf(stderr, "[draw] -- frame start (at %.1f s)\n", at[next - 1]);
+            LOG_I(draw, "-- frame start (at %.1f s)", at[next - 1]);
         }
     } else if (!logged && first_dispatch_ns && after_compute &&
                rt_now_ns() > first_dispatch_ns + strtoull(after_compute, NULL, 0) * 1000000000ull) {
         draw_logging = 1;
-        fprintf(stderr, "[draw] -- frame start (battle); %u resident regions:\n", nresidents);
-        for (u32 i = 0; i < nresidents; i++) fprintf(stderr, "[draw]    resident %#llx + %#x\n", residents[i].va, residents[i].size);
+        LOG_I(draw, "-- frame start (battle); %u resident regions:", nresidents);
+        for (u32 i = 0; i < nresidents; i++) LOG_I(draw, "   resident %#llx + %#x", residents[i].va, residents[i].size);
     }
     /* the window's new size (gpu_display.c): the layer's drawables follow it */
     unsigned bw, bh;
@@ -4617,12 +4618,12 @@ void gfx_present(u64 guest, u32 width, u32 height) {
         snprintf(path, sizeof path, "screenshots/ssbu_%04u%02u%02u_%02u%02u%02u_%03u.bmp", st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute,
                  st.wSecond, st.wMilliseconds);
         save_bmp(final_tex, NULL, path);
-        fprintf(stderr, "[gfx] screenshot: %s\n", path);
+        LOG_I(gfx, "screenshot: %s", path);
     }
     static char f4_dir[160];   /* F4's render targets go here, once the logged frame is drawn */
     if (f4_dir[0] && !draw_logging) {
         capture_surfaces(f4_dir, 0);
-        fprintf(stderr, "[gfx] render targets of the logged frame: %s\n", f4_dir);
+        LOG_I(gfx, "render targets of the logged frame: %s", f4_dir);
         f4_dir[0] = 0;
         sampled_dir[0] = 0;
     }
@@ -4643,12 +4644,12 @@ void gfx_present(u64 guest, u32 width, u32 height) {
         char screen[200];
         snprintf(screen, sizeof screen, "%s/screen.bmp", f4_dir);
         save_bmp(final_tex, NULL, screen);
-        fprintf(stderr, "[draw] -- frame start (F4)\n");
+        LOG_I(draw, "-- frame start (F4)");
     }
     if (keys & 16) {   /* F5: depth buffers sampled as textures, or not */
         if (depth_sampling < 0) depth_sampling = !setting(SSBU_NO_DEPTH_SAMPLING);
         depth_sampling = !depth_sampling;
-        fprintf(stderr, "[gfx] depth sampling %s (F5)\n", depth_sampling ? "on" : "off");
+        LOG_I(gfx, "depth sampling %s (F5)", depth_sampling ? "on" : "off");
     }
     static double profile_at = -1;   /* SSBU_PROFILE_AT: the second to start one at (debug runs) */
     if (profile_at == -1) profile_at = setting(SSBU_PROFILE_AT) ? atof(setting(SSBU_PROFILE_AT)) : -2;
@@ -4703,21 +4704,21 @@ void gfx_present(u64 guest, u32 width, u32 height) {
             char line[1024];
             snprintf(line, sizeof line, "%s", detail);
             for (char *nl = strchr(line, '\n'); nl; nl = strchr(nl, '\n')) *nl = '|';
-            fprintf(stderr, "[stats] %.1f fps | %s | largest constants: %s cb%u, %#x bytes (extent %#x)\n", frames / secs, line,
-                    gfx_stat_biggest_cb.shader, gfx_stat_biggest_cb.bank, gfx_stat_biggest_cb.size, gfx_stat_biggest_cb.extent);
+            LOG_I(stats, "%.1f fps | %s | largest constants: %s cb%u, %#x bytes (extent %#x)", frames / secs, line,
+                  gfx_stat_biggest_cb.shader, gfx_stat_biggest_cb.bank, gfx_stat_biggest_cb.size, gfx_stat_biggest_cb.extent);
             memset(&gfx_stat_biggest_cb, 0, sizeof gfx_stat_biggest_cb);
             u32 nk = 0;
             for (u32 i = 0; i < KEPT_SETS * KEPT_WAYS; i++) nk += kept[i].buf != NULL;
-            fprintf(stderr, "[stats] kept constant buffers: %u; so far %llu made, %llu updated by the command stream (%llu into copies), "
-                            "%llu taken again after CPU writes, %llu mismatches\n",
-                    nk, gfx_stat_kept_made, gfx_stat_kept_applied, gfx_stat_kept_copies, gfx_stat_kept_reloaded, gfx_stat_kept_mismatches);
-            fprintf(stderr, "[stats] memory taken away: %llu unmaps heard, %llu resident regions, kept buffers and compute inputs dropped\n",
-                    gfx_stat_unmapped, gfx_stat_unmap_dropped);
+            LOG_I(stats, "kept constant buffers: %u; so far %llu made, %llu updated by the command stream (%llu into copies), "
+                         "%llu taken again after CPU writes, %llu mismatches",
+                  nk, gfx_stat_kept_made, gfx_stat_kept_applied, gfx_stat_kept_copies, gfx_stat_kept_reloaded, gfx_stat_kept_mismatches);
+            LOG_I(stats, "memory taken away: %llu unmaps heard, %llu resident regions, kept buffers and compute inputs dropped",
+                  gfx_stat_unmapped, gfx_stat_unmap_dropped);
             static u64 last_compared, compared_frames0;
-            fprintf(stderr, "[stats] state objects: %u pipelines (%llu ready), %u depth/stencil, %u samplers; %llu command buffers (%llu failed); "
-                            "upload memory %.0f MB; reuse checks compared %.2f MB/frame\n",
-                    npipelines, gfx_stat_pipelines, depth_state_count, nsamplers, gfx_stat_commits, gfx_stat_gpu_errors, arena_total / 1048576.0,
-                    (gfx_stat_reuse_compared - last_compared) / 1048576.0 / (double)(gfx_stat_presented - compared_frames0 ? gfx_stat_presented - compared_frames0 : 1));
+            LOG_I(stats, "state objects: %u pipelines (%llu ready), %u depth/stencil, %u samplers; %llu command buffers (%llu failed); "
+                         "upload memory %.0f MB; reuse checks compared %.2f MB/frame",
+                  npipelines, gfx_stat_pipelines, depth_state_count, nsamplers, gfx_stat_commits, gfx_stat_gpu_errors, arena_total / 1048576.0,
+                  (gfx_stat_reuse_compared - last_compared) / 1048576.0 / (double)(gfx_stat_presented - compared_frames0 ? gfx_stat_presented - compared_frames0 : 1));
             last_compared = gfx_stat_reuse_compared;
             compared_frames0 = gfx_stat_presented;
         }
@@ -4743,7 +4744,7 @@ void gfx_present(u64 guest, u32 width, u32 height) {
             layer.maximumDrawableCount = latency >= 2 ? 3 : 2;
             [CATransaction commit];
         }
-        fprintf(stderr, "[gfx] %d-frame latency\n", latency);
+        LOG_I(gfx, "%d-frame latency", latency);
     }
     dispatch_semaphore_wait(frames_free, DISPATCH_TIME_FOREVER);
     if (layer) {
@@ -4805,7 +4806,7 @@ void gfx_present(u64 guest, u32 width, u32 height) {
             snprintf(path, sizeof path, "screenshots/ssbu_%04u%02u%02u_%02u%02u%02u_%03u_menu.bmp", st.wYear, st.wMonth, st.wDay, st.wHour,
                      st.wMinute, st.wSecond, st.wMilliseconds);
             save_bmp(back, "ps", path);   /* (through a draw: the drawable is BGRA) */
-            fprintf(stderr, "[gfx] screenshot: %s\n", path);
+            LOG_I(gfx, "screenshot: %s", path);
         }
         [command() presentDrawable:drawable];
     }
@@ -4844,18 +4845,18 @@ static WINDOWS_BOOL CALLBACK init(PINIT_ONCE o, PVOID p, PVOID *c) {
         window = (HWND)rt_window();
         layer = (__bridge CAMetalLayer *)rt_metal_layer();
         dev = layer.device ? layer.device : MTLCreateSystemDefaultDevice();
-        if (!dev) { fprintf(stderr, "[gfx] no Metal device\n"); return TRUE; }
+        if (!dev) { LOG_I(gfx, "no Metal device"); return TRUE; }
         if (![dev supportsFamily:MTLGPUFamilyMetal3]) {   /* (GPU addresses for the shaders' buffers) */
-            fprintf(stderr, "[gfx] %s is not a Metal 3 GPU: the renderer needs one (Apple silicon)\n", dev.name.UTF8String);
+            LOG_I(gfx, "%s is not a Metal 3 GPU: the renderer needs one (Apple silicon)", dev.name.UTF8String);
             return TRUE;
         }
-        if (!layer) fprintf(stderr, "[gfx] no window to draw into: frames are drawn but not shown\n");
+        if (!layer) LOG_I(gfx, "no window to draw into: frames are drawn but not shown");
         queue = [dev newCommandQueueWithMaxCommandBufferCount:64];
         if (@available(macOS 13.3, *)) dev.shouldMaximizeConcurrentCompilation = YES;   /* (the compiler threads' compiles, side by side) */
         NSError *err = nil;
         builtin = [dev newLibraryWithSource:@(BUILTIN_MSL) options:msl_options() error:&err];
         if (!builtin) {
-            fprintf(stderr, "[gfx] shader compile failed: %s\n", first_error(err));
+            LOG_I(gfx, "shader compile failed: %s", first_error(err));
             rt_fatal("cannot compile a built-in shader");
         }
         MTLSamplerDescriptor *sd = [MTLSamplerDescriptor new];
@@ -4892,7 +4893,7 @@ static WINDOWS_BOOL CALLBACK init(PINIT_ONCE o, PVOID p, PVOID *c) {
         u32 pw, ph;
         scaled_size(1920, 1080, &pw, &ph);
         if (!make_final(pw, ph)) {
-            fprintf(stderr, "[gfx] cannot create the picture's texture\n");
+            LOG_W(gfx, "cannot create the picture's texture");
             return TRUE;
         }
         int latency = display_latency();
@@ -4913,10 +4914,10 @@ static WINDOWS_BOOL CALLBACK init(PINIT_ONCE o, PVOID p, PVOID *c) {
         start_compilers();
         if (prewarm_on) CloseHandle(CreateThread(NULL, 0, prewarm_main, NULL, 0, NULL));
         ready = 1;
-        fprintf(stderr, "[gfx] Metal ready on %s (%u-frame latency)\n", dev.name.UTF8String, latency);
+        LOG_I(gfx, "Metal ready on %s (%u-frame latency)", dev.name.UTF8String, latency);
         if (render_scale != 1.0f)
-            fprintf(stderr, "[gfx] render scale %.3g%s: the game's 1920x1080 drawn at %ux%u\n", render_scale,
-                    display_render_scale() == 0 ? " (auto)" : "", pw, ph);
+            LOG_I(gfx, "render scale %.3g%s: the game's 1920x1080 drawn at %ux%u", render_scale,
+                  display_render_scale() == 0 ? " (auto)" : "", pw, ph);
     }
     return TRUE;
 }

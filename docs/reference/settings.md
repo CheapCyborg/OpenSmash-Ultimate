@@ -261,6 +261,7 @@ both players need the same.
 | `SSBU_LOADING_ANIM_STOP` | Stops the loading animation when the game draws but cannot be seen; on unless 0 | on |
 | `SSBU_LOG_DISPATCH` | Logs the first n compute dispatches |  |
 | `SSBU_LOG_HOST1X` | Logs the first n executes of each video engine with the methods set |  |
+| `SSBU_LOG_LEVELS` | What the log takes: error, warn, info (the default), debug or trace, for all or by tag: warn, rb=debug |  |
 | `SSBU_LOG_MOVIE_PACE` | Logs how steadily video frames are decoded while a movie plays; on unless 0 | on |
 | `SSBU_LOG_STATS` | Set to also write the overlay's detailed statistics to the log every 5 seconds |  |
 | `SSBU_LOG_STENCIL` | Logs the first n writes to the stencil registers |  |

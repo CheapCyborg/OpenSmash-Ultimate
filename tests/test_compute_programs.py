@@ -191,7 +191,7 @@ class LoadTests(unittest.TestCase):
             def run(name, text, *flags):
                 path, exe = os.path.join(d, name), os.path.join(d, name + ".exe")
                 Path(path).write_text(text, encoding="utf-8")
-                r = subprocess.run([cc.CLANG, "/nologo", "/O1", "-w", *cc.LINK_FLAGS, *flags, path, "/Fe" + exe, "/Fo" + d + os.sep,
+                r = subprocess.run([cc.CLANG, "/nologo", "-DLOG_ALONE", "/O1", "-w", *cc.LINK_FLAGS, *flags, path, "/Fe" + exe, "/Fo" + d + os.sep,
                                     "/link", *cc.LINK_OPTIONS], capture_output=True, text=True)
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
                 return subprocess.run([exe], capture_output=True, text=True, check=True).stdout

@@ -23,7 +23,7 @@ class ThreadStackTests(unittest.TestCase):
         cls.dir = tempfile.TemporaryDirectory()
         cls.exe = os.path.join(cls.dir.name, 'stacktest')
         layer = ['engine/platform/posix/win32.c'] + (['engine/platform/macos/memory.c', 'engine/platform/macos/platform.c'] if sys.platform == 'darwin' else ['-lpthread'])
-        r = subprocess.run(['clang', '-O2', '-w', '-I', 'engine/platform/macos/include', '-I', 'engine/platform/posix/include', '-I', 'engine',
+        r = subprocess.run(['clang', '-DLOG_ALONE', '-O2', '-w', '-I', 'engine/platform/macos/include', '-I', 'engine/platform/posix/include', '-I', 'engine',
                             'tools/dev/stacktest.c', *layer, '-o', cls.exe], cwd=ROOT, capture_output=True, text=True)
         if r.returncode:
             raise AssertionError('stacktest.c did not build:\n' + r.stdout + r.stderr)

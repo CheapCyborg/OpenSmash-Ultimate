@@ -34,6 +34,7 @@
 #include <windows.h>
 #endif
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/events.h"
 #include "core/host.h"
@@ -48,13 +49,6 @@
 
 static u64 orig_grid;
 
-static void say(const char *fmt, ...) {
-    va_list ap;
-    va_start(ap, fmt);
-    vfprintf(stderr, fmt, ap);
-    va_end(ap);
-    fflush(stderr);
-}
 
 static int ss_log(void) {
     static int on = -1;
@@ -85,7 +79,7 @@ static u32 layout_tiles(Cpu *c, u64 layout) {
     if (find_pane(c, layout, FMT_CHR, GAME_TILES - 1))   /* (else not the select screen's layout) */
         while (k < MAX_TILES && find_pane(c, layout, FMT_CHR, k) && find_pane(c, layout, FMT_CHR_BG, k)) k++;
     seen = layout; tiles = k;
-    if (ss_log() || k > GAME_TILES) say("[css] the select screen's layout has %u tiles\n", k);
+    if (ss_log() || k > GAME_TILES) LOG_I(css, "the select screen's layout has %u tiles", k);
     return k;
 }
 
@@ -99,8 +93,8 @@ static void grid(Cpu *c) {
         static u64 warned;
         if (warned != n) {
             warned = n;
-            say("[css] WARNING: %llu fighters for the select screen and its layout holds %u: the last %llu are not shown "
-                "(tools/mods.py makes a bigger screen when it applies the mods that add them)\n",
+            LOG_I(css, "WARNING: %llu fighters for the select screen and its layout holds %u: the last %llu are not shown "
+                "(tools/mods.py makes a bigger screen when it applies the mods that add them)",
                 (unsigned long long)n, tiles, (unsigned long long)(n - tiles));
         }
         st64(vec + 8, begin + 8ull * tiles);
@@ -120,7 +114,7 @@ static void grid(Cpu *c) {
         if (pic) st8(pic + 0x58, ld8(pic + 0x58) & 0xFE);
     }
     *c = after;
-    if (ss_log()) say("[css] grid: %llu tiles of %u, rows %u %u %u .., size %u\n", (unsigned long long)n,
+    if (ss_log()) LOG_I(css, "grid: %llu tiles of %u, rows %u %u %u .., size %u", (unsigned long long)n,
                       tiles, ld32(screen + 0x1d4), ld32(screen + 0x1d8), ld32(screen + 0x1dc), ld32(screen + 0x1d0));
 }
 
@@ -134,7 +128,7 @@ static void select_screen_install(const void *guest) {
     if (off && *off == '0') return;
     orig_grid = rt_hook_function(GRID, rt_native(grid, "select screen: grid"));
     if (!orig_grid) {
-        say("[css] the select screen's hook missed: 91 tiles at most\n");
+        LOG_I(css, "the select screen's hook missed: 91 tiles at most");
         return;
     }
 #ifdef _WIN32

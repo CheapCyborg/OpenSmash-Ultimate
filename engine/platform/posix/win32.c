@@ -44,6 +44,7 @@
 #endif
 
 #include <windows.h>
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 
 typedef uint8_t u8;
@@ -750,7 +751,7 @@ __asm__(
 
 __attribute__((used)) void rt_fiber_entry(Fiber *f) {
     f->fn(f->param);
-    fprintf(stderr, "a fiber's start routine returned\n");
+    LOG_BARE(fiber, "a fiber's start routine returned\n");
     abort();
 }
 
@@ -1217,7 +1218,7 @@ int rt_ww_whole(void) { return !ww_lost; }
 
 static void ww_register(u64 base, u64 size) {
     ww_init();
-    if (nareas == RT_WW_AREAS) { fprintf(stderr, "[mem] too many write-watched areas\n"); ww_lost = 1; return; }
+    if (nareas == RT_WW_AREAS) { LOG_I(mem, "too many write-watched areas"); ww_lost = 1; return; }
     struct WatchArea *a = &areas[nareas];
     u64 pages = size / PAGE;
     a->committed = calloc(1, pages / 8 + 1);
@@ -1228,7 +1229,7 @@ static void ww_register(u64 base, u64 size) {
     if (ww_mode == WW_SCAN) {
         struct uffdio_register reg = {{base, size}, UFFDIO_REGISTER_MODE_WP, 0};
         if (ioctl(uffd, UFFDIO_REGISTER, &reg)) {
-            fprintf(stderr, "[mem] userfaultfd registration failed (errno %d): using page protection\n", errno);
+            LOG_I(mem, "userfaultfd registration failed (errno %d): using page protection", errno);
             ww_mode = WW_PROTECT;
             ww_lost = 1;
         }
@@ -1828,7 +1829,7 @@ USHORT CaptureStackBackTrace(ULONG skip, ULONG count, PVOID *frames, PULONG hash
     return out;
 }
 
-void OutputDebugStringA(LPCSTR text) { fputs(text, stderr); }
+void OutputDebugStringA(LPCSTR text) { LOG_BARE(host, "%s", text); }
 
 #ifdef __APPLE__
 BOOL IsDebuggerPresent(void) {   /* (the kernel's flag that something traces the process) */
@@ -2007,7 +2008,7 @@ void RtlCaptureContext(CONTEXT *ctx) {
 
 DECLSPEC_NORETURN void RtlRestoreContext(CONTEXT *ctx, EXCEPTION_RECORD *record) {
     (void)ctx; (void)record;
-    fprintf(stderr, "RtlRestoreContext: not implemented on this architecture\n");
+    LOG_BARE(host, "RtlRestoreContext: not implemented on this architecture\n");
     abort();
 }
 #endif
@@ -2131,8 +2132,8 @@ int rt_veh_fault(void *address, u64 pc, u64 sp) {
  * net_gone_box, host.c's fatal reports) and answers OK. */
 int MessageBoxA(HWND owner, LPCSTR text, LPCSTR caption, UINT type) {
     (void)owner; (void)type;
-    if (caption && caption[0]) fprintf(stderr, "%s: %s\n", caption, text ? text : "");
-    else if (text) fprintf(stderr, "%s\n", text);
+    if (caption && caption[0]) LOG_BARE(host, "%s: %s\n", caption, text ? text : "");
+    else if (text) LOG_BARE(host, "%s\n", text);
     return IDOK;
 }
 
@@ -2159,7 +2160,7 @@ int MessageBoxW(HWND owner, PCWSTR text, PCWSTR caption, UINT type) {
     char c[512], t[2048];
     utf16_to_utf8(caption ? caption : L"", c, sizeof c);
     utf16_to_utf8(text ? text : L"", t, sizeof t);
-    if (c[0]) fprintf(stderr, "%s: %s\n", c, t);
-    else fprintf(stderr, "%s\n", t);
+    if (c[0]) LOG_BARE(host, "%s: %s\n", c, t);
+    else LOG_BARE(host, "%s\n", t);
     return IDOK;
 }

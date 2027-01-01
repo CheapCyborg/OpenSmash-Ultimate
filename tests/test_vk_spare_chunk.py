@@ -134,7 +134,7 @@ class SpareChunkTests(unittest.TestCase):
             code, exe = pathlib.Path(tmp) / 'spare.c', pathlib.Path(tmp) / ('spare.exe' if os.name == 'nt' else 'spare')
             code.write_text(SETTING_H + STUBS + source[start:end] + CASES, encoding='utf-8')
             if os.name == 'nt':
-                command = [cc.CLANG, '/nologo', '/w', str(code), '/Fe' + str(exe), '/Fo' + str(exe) + '.obj']
+                command = [cc.CLANG, '/nologo', '-DLOG_ALONE', '/w', str(code), '/Fe' + str(exe), '/Fo' + str(exe) + '.obj']
             else:
                 command = ['cc', '-w', '-o', str(exe), str(code)]
             built = subprocess.run(command, capture_output=True, text=True)

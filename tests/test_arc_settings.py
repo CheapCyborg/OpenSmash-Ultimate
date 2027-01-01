@@ -32,10 +32,10 @@ class ArcSettingsTests(unittest.TestCase):
         d, src = cls.build.name, str(ROOT / 'tools' / 'dev' / 'arcsettingstest.c')
         cls.exe = os.path.join(d, 'arcsettingstest.exe')
         if os.name == 'nt':
-            cmd = [COMPILER, '/nologo', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, src, '/Fe' + cls.exe, '/Fo' + os.path.join(d, 'a.obj'),
+            cmd = [COMPILER, '/nologo', '-DLOG_ALONE', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, src, '/Fe' + cls.exe, '/Fo' + os.path.join(d, 'a.obj'),
                    '/link', *cc.LINK_OPTIONS]
         else:
-            cmd = [COMPILER, '-O1', '-Wall', src, '-o', cls.exe]
+            cmd = [COMPILER, '-DLOG_ALONE', '-O1', '-Wall', src, '-o', cls.exe]
         r = subprocess.run(cmd, capture_output=True, text=True)
         assert r.returncode == 0, r.stdout + r.stderr
 

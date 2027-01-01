@@ -72,6 +72,7 @@ static unsigned long long clock_ms(void) {
 }
 #endif
 
+#define LOG_ALONE   /* (the engine's headers speak on standard error here: the log is the game's) */
 #include "../engine/gfx/common/gpu_shader_cache.h"
 #include "../engine/gfx/common/gpu_shader_info.h"
 #if defined(_WIN32) || defined(__linux__)

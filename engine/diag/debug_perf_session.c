@@ -18,6 +18,7 @@
 #include <psapi.h>
 #endif
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/perf_fight.h"
 
@@ -525,7 +526,7 @@ void perf_frame_shown(void) {
             if (dt > refresh_ms * 1.5) late++;
         }
     }
-    if (!frames) fprintf(stderr, "[start] first frame shown\n");   /* (`dev bench startup` times it: tools/build/bench.py) */
+    if (!frames) LOG_I(start, "first frame shown");   /* (`dev bench startup` times it: tools/build/bench.py) */
     frames++;
     t_last = now;
     if (now - t_written >= SESSION_EVERY_MS) { if (async_kick()) t_written = now; else perf_session_write(0); }      /* (perf-055) SSBU_PERF_SESSION_ASYNC */

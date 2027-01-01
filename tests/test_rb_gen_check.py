@@ -82,10 +82,10 @@ class GenCheck(unittest.TestCase):
         Path(src).write_text(SETTING_H + SOURCE.replace('@@GEN_CHECK@@', block()), encoding='utf-8')
         cls.exe = os.path.join(cls.tmp.name, 'gencheck.exe' if os.name == 'nt' else 'gencheck')
         if os.name == 'nt':
-            cmd = [cc.CLANG, '/nologo', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src, net, '/Fe' + cls.exe,
+            cmd = [cc.CLANG, '/nologo', '-DLOG_ALONE', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src, net, '/Fe' + cls.exe,
                    '/Fo' + cls.tmp.name + os.sep, '/link', *cc.LINK_OPTIONS]
         else:
-            cmd = ['clang', '-O1', '-w', '-I', str(ROOT / 'engine'), src, net, '-o', cls.exe]
+            cmd = ['clang', '-DLOG_ALONE', '-O1', '-w', '-I', str(ROOT / 'engine'), src, net, '-o', cls.exe]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:
             raise AssertionError(r.stdout + r.stderr)

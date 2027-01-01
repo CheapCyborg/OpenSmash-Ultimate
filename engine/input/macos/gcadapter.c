@@ -26,6 +26,7 @@
 #include <sys/types.h>
 #include <unistd.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "input/padusb.h"
 
@@ -120,17 +121,17 @@ static void *adapter_find(void) {
         }
     }
     if (n >= 0) usb.free_device_list(list, 1);
-    if (h) { fprintf(stderr, "[input] GameCube adapter connected (libusb)\n"); warned = 0; }
+    if (h) { LOG_I(input, "GameCube adapter connected (libusb)"); warned = 0; }
     else if (seen && !warned) {
-        fprintf(stderr, "[input] GameCube adapter found, but its %s failed (%s): is GCAdapterDriver on, "
-                        "in System Settings > General > Login Items & Extensions?\n", step, usb.error_name(err));
+        LOG_I(input, "GameCube adapter found, but its %s failed (%s): is GCAdapterDriver on, "
+                     "in System Settings > General > Login Items & Extensions?", step, usb.error_name(err));
         warned = 1;
     } else if (!seen) warned = 0;
     return h;
 }
 
 static void adapter_close(void *h) {
-    fprintf(stderr, "[input] GameCube adapter disconnected\n");
+    LOG_I(input, "GameCube adapter disconnected");
     usb.release_interface(h, 0);
     usb.close(h);
     pthread_mutex_lock(&lock);
@@ -219,15 +220,15 @@ const char *padusb_start(void) {
     void *m = NULL;
     for (unsigned i = 0; i < sizeof PATHS / sizeof *PATHS && !m; i++) m = dlopen(PATHS[i], RTLD_NOW | RTLD_LOCAL);
     if (!m) {
-        fprintf(stderr, "[input] no libusb (brew install libusb): a Wii U GameCube adapter can't be read\n");
+        LOG_I(input, "no libusb (brew install libusb): a Wii U GameCube adapter can't be read");
         return NULL;
     }
     const char *missing = NULL;
 #define USB_LOAD(f) if (!(*(void **)&usb.f = dlsym(m, "libusb_" #f)) && !missing) missing = "libusb_" #f;
     USB_FUNCS(USB_LOAD)
-    if (missing) { fprintf(stderr, "[input] libusb has no %s: no GameCube adapter\n", missing); return NULL; }
+    if (missing) { LOG_I(input, "libusb has no %s: no GameCube adapter", missing); return NULL; }
     int err = usb.init(&ctx);
-    if (err) { fprintf(stderr, "[input] libusb failed to start (%s): no GameCube adapter\n", usb.error_name(err)); return NULL; }
+    if (err) { LOG_I(input, "libusb failed to start (%s): no GameCube adapter", usb.error_name(err)); return NULL; }
     for (int i = 0; i < 4; i++) {
         snprintf(ports[i].name, sizeof ports[i].name, "Nintendo GameCube Controller");
         snprintf(ports[i].id, sizeof ports[i].id, "gcadapter-%d", i + 1);

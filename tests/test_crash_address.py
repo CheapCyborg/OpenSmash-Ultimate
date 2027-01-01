@@ -66,10 +66,10 @@ class CrashAddress(unittest.TestCase):
             src, exe = os.path.join(tmp, 'crashaddr.c'), os.path.join(tmp, 'crashaddr.exe')
             Path(dll_src).write_text(DLL)
             Path(src).write_text(SOURCE)
-            r = subprocess.run([cc.CLANG, '/nologo', '/LD', *cc.LINK_FLAGS, dll_src, '/Fe' + dll, '/Fo' + tmp + os.sep,
+            r = subprocess.run([cc.CLANG, '/nologo', '-DLOG_ALONE', '/LD', *cc.LINK_FLAGS, dll_src, '/Fe' + dll, '/Fo' + tmp + os.sep,
                                 '/link', *cc.LINK_OPTIONS], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-            r = subprocess.run([cc.CLANG, '/nologo', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src, '/Fe' + exe,
+            r = subprocess.run([cc.CLANG, '/nologo', '-DLOG_ALONE', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src, '/Fe' + exe,
                                 '/Fo' + tmp + os.sep, '/link', *cc.LINK_OPTIONS], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             r = subprocess.run([exe, dll], capture_output=True, text=True, timeout=30)

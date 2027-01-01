@@ -19,6 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/log.h"
 #include "core/host.h"
 
 /* By nn::pl::SharedFontType: the firmware's <name>.bfttf, the open <name>.ttf. */
@@ -214,8 +215,8 @@ static void pack_fonts(u8 *area, u64 base, size_t room, const char *firmware, co
             snprintf(open_path, sizeof open_path, "%s/%s.ttf", open_dir, names[i]);
             n = open_font(open_path, area + used, room - used, &open_why);
             font[i].from = n < 0 ? NONE : OPEN;
-            if (n < 0) fprintf(stderr, "[pl] %s %s, and %s %s: that font is empty\n", path, why, open_path, open_why);
-            else fprintf(stderr, "[pl] %s %s: %s instead\n", path, why, open_path);
+            if (n < 0) LOG_I(pl, "%s %s, and %s %s: that font is empty", path, why, open_path, open_why);
+            else LOG_I(pl, "%s %s: %s instead", path, why, open_path);
         }
         if (n < 0) { font[i].address = font[i].size = 0; continue; }
         font[i].address = base + used + 8;
@@ -230,9 +231,9 @@ static void pack_fonts(u8 *area, u64 base, size_t room, const char *firmware, co
         for (u32 i = 0; i < FONTS; i++)
             if (font[i].from == order[k]) len += (size_t)snprintf(list + len, sizeof list - len, "%s%s", len ? ", " : "", types[i]);
         if (!len) continue;
-        if (order[k] == FIRMWARE) fprintf(stderr, "[pl] shared fonts from the firmware (%s): %s\n", firmware, list);
-        else if (order[k] == OPEN) fprintf(stderr, "[pl] open shared fonts (%s; no Chinese, Japanese or Korean characters): %s\n", open_dir, list);
-        else fprintf(stderr, "[pl] no shared font for %s\n", list);
+        if (order[k] == FIRMWARE) LOG_I(pl, "shared fonts from the firmware (%s): %s", firmware, list);
+        else if (order[k] == OPEN) LOG_I(pl, "open shared fonts (%s; no Chinese, Japanese or Korean characters): %s", open_dir, list);
+        else LOG_I(pl, "no shared font for %s", list);
     }
 }
 

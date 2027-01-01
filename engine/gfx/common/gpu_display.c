@@ -42,6 +42,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/play_state.h"
 #include "core/config_folder.h"
@@ -82,7 +83,7 @@ static void parse_window(const char *v) {
     if (!_stricmp(v, "windowed")) cfg.mode = MODE_WINDOWED;
     else if (!_stricmp(v, "borderless")) cfg.mode = MODE_BORDERLESS;
     else if (!_stricmp(v, "fullscreen")) cfg.mode = MODE_FULLSCREEN;
-    else fprintf(stderr, "[display] window is windowed, borderless or fullscreen, not '%s'\n", v);
+    else LOG_I(display, "window is windowed, borderless or fullscreen, not '%s'", v);
 }
 
 /* motion = off | interpolate | extrapolate */
@@ -90,7 +91,7 @@ static int parse_motion(const char *v, const char *where) {
     if (!_stricmp(v, "off") || !strcmp(v, "0")) return 0;
     if (!_stricmp(v, "interpolate") || !strcmp(v, "1")) return 1;
     if (!_stricmp(v, "extrapolate") || !strcmp(v, "2")) return 2;
-    fprintf(stderr, "[display] %s: motion is off, interpolate or extrapolate, not '%s': off it is\n", where, v);
+    LOG_I(display, "%s: motion is off, interpolate or extrapolate, not '%s': off it is", where, v);
     return 0;
 }
 
@@ -98,7 +99,7 @@ static int parse_motion(const char *v, const char *where) {
 static int parse_frame_rate(const char *v, const char *where) {
     int fps = atoi(v);
     if (fps == 60 || fps == 120 || fps == 240) return fps;
-    fprintf(stderr, "[display] %s: frame_rate is 60, 120 or 240, not '%s': 60 it is\n", where, v);
+    LOG_I(display, "%s: frame_rate is 60, 120 or 240, not '%s': 60 it is", where, v);
     return 60;
 }
 
@@ -106,7 +107,7 @@ static void parse_pacing(const char *v) {
     if (!_stricmp(v, "clock")) cfg.pacing = PACING_CLOCK;
     else if (!_stricmp(v, "vrr")) cfg.pacing = PACING_VRR;
     else if (!_stricmp(v, "display")) cfg.pacing = PACING_DISPLAY;
-    else fprintf(stderr, "[display] pacing is clock, vrr or display, not '%s'\n", v);
+    else LOG_I(display, "pacing is clock, vrr or display, not '%s'", v);
 }
 
 /* render_scale = auto, or a number from 0.5 to 4 (1: the game's own 1920x1080). */
@@ -115,7 +116,7 @@ static void parse_render_scale(const char *v) {
     double x = strtod(v, &end);
     if (!_stricmp(v, "auto")) cfg.render_scale = 0;
     else if (end != v && x >= 0.5 && x <= 4) cfg.render_scale = (float)x;
-    else { fprintf(stderr, "[display] render_scale is auto or a number from 0.5 to 4, not '%s': 1 it is\n", v); cfg.render_scale = 1; }
+    else { LOG_I(display, "render_scale is auto or a number from 0.5 to 4, not '%s': 1 it is", v); cfg.render_scale = 1; }
 }
 
 /* view = wide | zoomed | hybrid */
@@ -123,7 +124,7 @@ static void parse_view(const char *v, const char *where) {
     if (!_stricmp(v, "wide")) cfg.view = VIEW_WIDE;
     else if (!_stricmp(v, "zoomed")) cfg.view = VIEW_ZOOMED;
     else if (!_stricmp(v, "hybrid")) cfg.view = VIEW_HYBRID;
-    else fprintf(stderr, "[display] %s: view is wide, zoomed or hybrid, not '%s': hybrid it is\n", where, v);
+    else LOG_I(display, "%s: view is wide, zoomed or hybrid, not '%s': hybrid it is", where, v);
 }
 
 /* timer = right | center | left | hidden */
@@ -132,16 +133,16 @@ static void parse_timer(const char *v, const char *where) {
     else if (!_stricmp(v, "center")) cfg.timer = TIMER_CENTER;
     else if (!_stricmp(v, "left")) cfg.timer = TIMER_LEFT;
     else if (!_stricmp(v, "hidden")) cfg.timer = TIMER_HIDDEN;
-    else fprintf(stderr, "[display] %s: timer is right, center, left or hidden, not '%s': right it is\n", where, v);
+    else LOG_I(display, "%s: timer is right, center, left or hidden, not '%s': right it is", where, v);
 }
 
 /* renderer = d3d11 | dxvk | metal (the system's own: renderer.h) | vulkan */
 static void parse_renderer(const char *v, const char *where) {
     int r = renderer_parse(v);
 #ifndef __APPLE__
-    if (r < 0) fprintf(stderr, "[display] %s: renderer is auto, direct3d11 or vulkan, not '%s': auto it is\n", where, v);
+    if (r < 0) LOG_I(display, "%s: renderer is auto, direct3d11 or vulkan, not '%s': auto it is", where, v);
 #else
-    if (r < 0) fprintf(stderr, "[display] %s: renderer is %s or vulkan, not '%s': %s it is\n", where, RENDERER_DEFAULT_NAME, v, RENDERER_DEFAULT_NAME);
+    if (r < 0) LOG_I(display, "%s: renderer is %s or vulkan, not '%s': %s it is", where, RENDERER_DEFAULT_NAME, v, RENDERER_DEFAULT_NAME);
 #endif
     cfg.renderer = r < 0 ? RENDERER_DEFAULT : r;
 }
@@ -152,7 +153,7 @@ static void parse_overlay_scale(const char *v) {
     char *end;
     double x = strtod(v, &end);
     if (end != v && x >= 0.25 && x <= 2) overlay_scale = (float)x;
-    else fprintf(stderr, "[display] overlay_scale is a number from 0.25 to 2, not '%s': 1 it is\n", v);
+    else LOG_I(display, "overlay_scale is a number from 0.25 to 2, not '%s': 1 it is", v);
 }
 
 static char *trim(char *s) {
@@ -205,7 +206,7 @@ static BOOL CALLBACK load_once(PINIT_ONCE once, PVOID param, PVOID *ctx) {
     if ((env = setting(SSBU_VIEW)) && *env) parse_view(env, "SSBU_VIEW");
     if ((env = setting(SSBU_TIMER)) && *env) parse_timer(env, "SSBU_TIMER");
     if (!speed_parse(env = setting(SSBU_SPEED), &cfg.speed))
-        fprintf(stderr, "[display] SSBU_SPEED is a number of times 60 frames a second, up to %g (0: uncapped), not '%s': normal speed\n", SPEED_MAX, env);
+        LOG_I(display, "SSBU_SPEED is a number of times 60 frames a second, up to %g (0: uncapped), not '%s': normal speed", SPEED_MAX, env);
     if (cfg.width < 320) cfg.width = 320;
     if (cfg.height < 180) cfg.height = 180;
     if (cfg.latency < 1) cfg.latency = 1;
@@ -258,8 +259,8 @@ int display_movie_playing(void) {
     int playing = since >= 0 && since < 1500000000ll;
     if (playing != said) {
         said = playing;
-        fprintf(stderr, playing ? "[movie] a movie plays: the game at its own 60 frames a second until it ends\n"
-                                : "[movie] the movie ended: frame_rate again\n");
+        LOG_I(movie, playing ? "a movie plays: the game at its own 60 frames a second until it ends"
+                             : "the movie ended: frame_rate again");
     }
     return playing;
 }
@@ -301,7 +302,7 @@ int display_shape_locked(void) {
         locked = 0;
 #endif
         if (locked && _stricmp(cfg.aspect, "16:9"))
-            fprintf(stderr, "[display] picture shape 16:9 (aspect = %s set): not on macOS yet\n", cfg.aspect);
+            LOG_I(display, "picture shape 16:9 (aspect = %s set): not on macOS yet", cfg.aspect);
     }
     return locked;
 }
@@ -339,8 +340,8 @@ float display_aspect(void) {
         load();
         shape_want = display_shape_locked() ? 16.0f / 9 : shape_of(cfg.aspect);
         shape_now = shape_want;
-        if (shape_now != 16.0f / 9) fprintf(stderr, "[display] picture shape %.4g (aspect = %s), view %s\n", shape_now, cfg.aspect,
-                                            cfg.view == VIEW_WIDE ? "wide" : cfg.view == VIEW_ZOOMED ? "zoomed" : "hybrid");
+        if (shape_now != 16.0f / 9) LOG_I(display, "picture shape %.4g (aspect = %s), view %s", shape_now, cfg.aspect,
+                                          cfg.view == VIEW_WIDE ? "wide" : cfg.view == VIEW_ZOOMED ? "zoomed" : "hybrid");
     }
     return shape_now;
 }
@@ -358,14 +359,14 @@ int display_aspect_take(void) {
     static int was_net;
     if (net != was_net) {   /* (the shape and view of each online match, in the log: docs/adr/0002) */
         was_net = net;
-        if (net) fprintf(stderr, "[display] online match: picture shape %.4g, view %s%s\n", online ? 16.0f / 9 : shape_want,
-                         cfg.view == VIEW_WIDE ? "wide" : cfg.view == VIEW_ZOOMED ? "zoomed" : "hybrid",
-                         cfg.uw_online ? " (experimental: ultrawide online)" : " (held at 16:9)");
+        if (net) LOG_I(display, "online match: picture shape %.4g, view %s%s", online ? 16.0f / 9 : shape_want,
+                       cfg.view == VIEW_WIDE ? "wide" : cfg.view == VIEW_ZOOMED ? "zoomed" : "hybrid",
+                       cfg.uw_online ? " (experimental: ultrawide online)" : " (held at 16:9)");
     }
     float want = online ? 16.0f / 9 : shape_want;   /* (online matches: 16:9, owner 2026-11-11; unless the experimental unlock) */
     if (want == shape_now || ((net || for_online) && game_fight_on())) return 0;   /* (an online fight: never a hitch in it) */
-    fprintf(stderr, "[display] picture shape now %.4g (was %.4g)%s%s\n", want, shape_now, online ? ", for an online match" : "",
-            game_fight_on() ? ", in a fight" : "");
+    LOG_I(display, "picture shape now %.4g (was %.4g)%s%s", want, shape_now, online ? ", for an online match" : "",
+          game_fight_on() ? ", in a fight" : "");
     shape_now = want;
     for_online = net;
     window_follow_shape();
@@ -516,7 +517,7 @@ static void set_mode(HWND h, int mode) {
         SetWindowPos(h, mode == MODE_FULLSCREEN ? HWND_TOPMOST : HWND_NOTOPMOST, m.left, m.top, m.right - m.left, m.bottom - m.top,
                      SWP_FRAMECHANGED | SWP_NOACTIVATE);
     }
-    fprintf(stderr, "[display] %s\n", mode == MODE_WINDOWED ? "windowed" : mode == MODE_BORDERLESS ? "borderless" : "fullscreen");
+    LOG_I(display, "%s", mode == MODE_WINDOWED ? "windowed" : mode == MODE_BORDERLESS ? "borderless" : "fullscreen");
 }
 
 /* (the window thread) the menu's choice: the window's mode now, and F11's full-screen form */
@@ -919,12 +920,12 @@ static int vblank_tick(int mult) {
         static int logged_hz = -1;
         if (hz != logged_hz && output) {
             logged_hz = hz;
-            fprintf(stderr, "[display] %d Hz monitor: %s\n", hz, divisor ? "display pacing" : "clock pacing (display pacing needs 60, 120 or 240 Hz)");
+            LOG_I(display, "%d Hz monitor: %s", hz, divisor ? "display pacing" : "clock pacing (display pacing needs 60, 120 or 240 Hz)");
             /* (a rate the game's 60 frames do not divide: 165 Hz is 2.75 refreshes a frame, so a frame is shown for two
              * refreshes and then three. The presents stay non-blocking, so a late frame costs no extra refresh) */
             if (!divisor && hz > 61)
-                fprintf(stderr, "[display] %d Hz is not a multiple of 60 (%g refreshes a frame): paced 60 times a second and presented at the next "
-                                "refresh; a 60/120/240 Hz mode or VRR is evenly paced\n", hz, hz / 60.0);
+                LOG_I(display, "%d Hz is not a multiple of 60 (%g refreshes a frame): paced 60 times a second and presented at the next "
+                               "refresh; a 60/120/240 Hz mode or VRR is evenly paced", hz, hz / 60.0);
         }
     }
     /* (frame_rate 120/240: the monitor's refreshes per tick of the game's; none whole - 240 frames on a 120 Hz monitor -
@@ -932,9 +933,9 @@ static int vblank_tick(int mult) {
     int divisor = per60 && per60 % mult == 0 ? per60 / mult : 0;
     if (mult > 1 && !told && output) {
         told = 1;
-        fprintf(stderr, divisor ? "[display] %d frames a second on a %d Hz monitor: display pacing, a frame every %d refresh%s\n"
-                                : "[display] %d frames a second on a %d Hz monitor: clock pacing (display pacing needs a monitor of that rate or a multiple)\n",
-                60 * mult, hz_now, divisor, divisor == 1 ? "" : "es");
+        LOG_I(display, divisor ? "%d frames a second on a %d Hz monitor: display pacing, a frame every %d refresh%s"
+                               : "%d frames a second on a %d Hz monitor: clock pacing (display pacing needs a monitor of that rate or a multiple)",
+                       60 * mult, hz_now, divisor, divisor == 1 ? "" : "es");
     }
     /* (again at each monitor change: a window moved to a 60 Hz one. Kept for the log: it no longer changes the present mode.) */
     InterlockedExchange(&vblank_odd_rate, !per60 && hz_now > 61 ? 1 : 0);
@@ -974,9 +975,9 @@ static int vblank_tick(int mult) {
      * the renderer's sync: FIFO against a clock a little faster than the monitor would queue frames up) */
     if (!failed && (t1.QuadPart - t0.QuadPart) * 1000 / freq.QuadPart > 50 * divisor) failed = 1;
     if (failed) InterlockedExchange(&vblank_hz, 0);
-    if (failed) fprintf(stderr, vblank_failed_flag ? "[display] waiting for the monitor's refresh failed (its panel is another card's?): "
-                                                     "the renderer's own sync paces the frames from now on\n"
-                                                   : "[display] waiting for the monitor's refresh took too long: clock pacing from now on\n");
+    if (failed) LOG_I(display, vblank_failed_flag ? "waiting for the monitor's refresh failed (its panel is another card's?): "
+                                                    "the renderer's own sync paces the frames from now on"
+                                                  : "waiting for the monitor's refresh took too long: clock pacing from now on");
     return !failed;
 }
 #elif defined __APPLE__
@@ -995,11 +996,11 @@ static int vblank_tick(int mult) {
     divisor = divisor && divisor % mult == 0 ? divisor / mult : 0;   /* (frame_rate 120/240: per tick of the game's) */
     if (hz != logged_hz) {
         logged_hz = hz;
-        fprintf(stderr, "[display] %d Hz display: %s\n", hz, divisor ? "display pacing" : "clock pacing (display pacing needs 60, 120 or 240 Hz)");
+        LOG_I(display, "%d Hz display: %s", hz, divisor ? "display pacing" : "clock pacing (display pacing needs 60, 120 or 240 Hz)");
     }
     if (!divisor || GetTickCount64() < retry_at) return 0;
     if (rt_window_wait_vblank(divisor, 3000 * divisor / hz + 5)) return 1;   /* (3 refreshes' time) */
-    if (!quiet++) fprintf(stderr, "[display] the display did not refresh: clock pacing until it does\n");
+    if (!quiet++) LOG_I(display, "the display did not refresh: clock pacing until it does");
     retry_at = GetTickCount64() + 1000;
     return 0;
 }
@@ -1010,7 +1011,7 @@ static int rate_hz(void) { return monitor_hz(); }
 static int vblank_tick(int mult) {
     static int logged;
     (void)mult;
-    if (!logged++) fprintf(stderr, "[display] display pacing: no wait for the monitor's refresh on Linux, clock pacing instead\n");
+    if (!logged++) LOG_I(display, "display pacing: no wait for the monitor's refresh on Linux, clock pacing instead");
     return 0;
 }
 #endif
@@ -1058,8 +1059,8 @@ void display_wait_tick(void) {
     int mult = display_refresh_mult();
     long long rate = 60LL * mult;
     if (mult != mult_was) {
-        fprintf(stderr, "[display] the game now runs %lld frames a second%s\n", rate,
-                mult > 1 ? " (its logic at 60)" : display_frame_rate() > 60 ? " (menus, online matches, SSBU_SPEED and run-ahead run at 60)" : "");
+        LOG_I(display, "the game now runs %lld frames a second%s", rate,
+              mult > 1 ? " (its logic at 60)" : display_frame_rate() > 60 ? " (menus, online matches, SSBU_SPEED and run-ahead run at 60)" : "");
         mult_was = mult;
         if (freq.QuadPart) { QueryPerformanceCounter(&base); ticks = 0; }
     }
@@ -1079,9 +1080,9 @@ void display_wait_tick(void) {
     if (!logged && gfx_window_handle() && rate_hz() >= 0) {
         logged = 1;
         int hz = rate_hz();
-        fprintf(stderr, "[display] %d Hz monitor, %s pacing%s\n", hz,
-                cfg.pacing == PACING_VRR ? "vrr" : cfg.pacing == PACING_DISPLAY ? "display" : "clock",
-                cfg.pacing == PACING_VRR && !tearing ? " (no tearing support: as clock)" : "");
+        LOG_I(display, "%d Hz monitor, %s pacing%s", hz,
+              cfg.pacing == PACING_VRR ? "vrr" : cfg.pacing == PACING_DISPLAY ? "display" : "clock",
+              cfg.pacing == PACING_VRR && !tearing ? " (no tearing support: as clock)" : "");
     }
     /* (`display` at a rate 60 does not divide - 165 Hz: vblank_tick notes it and returns 0 until the monitor changes, and
      * this is the clock's own path, as clock pacing is, with the renderer presenting in sync instead of this wait) */

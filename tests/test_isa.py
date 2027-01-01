@@ -394,7 +394,7 @@ def compile_x86(src, obj, target, *extra, opt='-O2'):
 
 def link_x86(objs, exe):
     if os.name == 'nt':
-        cmd = [cc.CLANG, '/nologo', *cc.LINK_FLAGS, *map(str, objs), '/Fe' + str(exe), '/link', *cc.LINK_OPTIONS, 'user32.lib']
+        cmd = [cc.CLANG, '/nologo', '-DLOG_ALONE', *cc.LINK_FLAGS, *map(str, objs), '/Fe' + str(exe), '/link', *cc.LINK_OPTIONS, 'user32.lib']
     else:
         cmd = [CLANG, *(['-arch', 'x86_64'] if ON_MAC else []), *map(str, objs), '-o', str(exe), '-lm']
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)

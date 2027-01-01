@@ -142,12 +142,12 @@ def build_and_run(folder, source, args, *more):
         for m in more:
             files.append(Path(shutil.copy(m, folder)))
         if os.name == 'nt':
-            cmd = [cc.CLANG, '/nologo', *cc.LINK_FLAGS, '/I', str(folder), '/I', str(ROOT / 'engine'), *map(str, files), '/Fe' + str(exe),
+            cmd = [cc.CLANG, '/nologo', '-DLOG_ALONE', *cc.LINK_FLAGS, '/I', str(folder), '/I', str(ROOT / 'engine'), *map(str, files), '/Fe' + str(exe),
                    '/Fo' + str(folder) + os.sep, '/link', *cc.LINK_OPTIONS]
         else:
             shim, mac = ROOT / 'engine' / 'platform' / 'posix', ROOT / 'engine' / 'platform' / 'macos'   # (macos/include: <windows_base.h>, looked in last on Linux; as rb_code.py)
             layer = [shim / 'win32.c', *((mac / 'memory.c', mac / 'platform.c') if sys.platform == 'darwin' else ())]
-            cmd = ['clang', '-O1', '-w', '-D_GNU_SOURCE', '-I' if sys.platform == 'darwin' else '-idirafter', str(mac / 'include'),
+            cmd = ['clang', '-DLOG_ALONE', '-O1', '-w', '-D_GNU_SOURCE', '-I' if sys.platform == 'darwin' else '-idirafter', str(mac / 'include'),
                    '-I', str(folder), '-I', str(ROOT / 'engine'), '-I', str(shim / 'include'), *map(str, files),
                    *([*map(str, layer), '-lpthread', '-lm'] if more else []), '-o', str(exe)]
         built = subprocess.run(cmd, capture_output=True, text=True)
@@ -241,7 +241,7 @@ class ModPlay(unittest.TestCase):
         """The mods are said before and during the set-up, and a stopped match gets the game's own network error."""
         core = text('engine/rollback/hle_rb_core.c')
         self.assertIn('rbl_relay_here(ips[i], RBN_VERSION); rbl_relay_mods(ips[i], mod_play_own());', core)
-        self.assertLess(core.index('if (online_mods_differ(seen[at]'), core.index('[rb] online: agreed after'))
+        self.assertLess(core.index('if (online_mods_differ(seen[at]'), core.index('LOG_I(rb, "online: agreed after'))
         stop = core[core.index('static int online_mods_differ'):core.index('static int online_setup_try(u64 st) {')]
         self.assertIn('v == MOD_PLAY_STOP && !arena', stop)
         self.assertIn('event_raise(EV_NOTICE, &(EvNotice){MOD_PLAY_STOP_TEXT, 20000});', stop)

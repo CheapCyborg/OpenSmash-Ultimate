@@ -36,11 +36,11 @@ def build(out):
     src = str(ROOT / 'tools' / 'dev' / 'framehooktest.c')
     if os.name == 'nt':
         exe = os.path.join(out, 'framehooktest.exe')
-        return [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, src, '/Fe' + exe, '/Fo' + out + os.sep,
+        return [cc.CLANG, '/nologo', '-DLOG_ALONE', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, src, '/Fe' + exe, '/Fo' + out + os.sep,
                 '/link', *cc.LINK_OPTIONS], exe
     exe = os.path.join(out, 'framehooktest')
     rt = ROOT / 'engine'
-    return [POSIX_CLANG, '-O1', '-Wall', '-Werror', '-pthread', '-I', str(rt / 'platform/macos/include'), '-I', str(rt / 'platform/posix/include'),
+    return [POSIX_CLANG, '-DLOG_ALONE', '-O1', '-Wall', '-Werror', '-pthread', '-I', str(rt / 'platform/macos/include'), '-I', str(rt / 'platform/posix/include'),
             '-I', str(rt), src, '-o', exe], exe
 
 

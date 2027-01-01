@@ -19,6 +19,7 @@
 #include <string.h>
 #include <sys/stat.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/play_state.h"
 #include "core/host.h"
@@ -192,7 +193,7 @@ const News *news_load(void) {
         /* (the posts read before stay where they are: the vsync thread may be drawing them) */
         if (news) published = news;
         else if (!published) published = &none;
-        fprintf(stderr, "[news] %d post%s read from " NEWS_DIR "news.txt%s\n", published->n, published->n == 1 ? "" : "s", f ? "" : " (no file)");
+        LOG_I(news, "%d post%s read from " NEWS_DIR "news.txt%s", published->n, published->n == 1 ? "" : "s", f ? "" : " (no file)");
     }
     const News *now = published ? published : &none;
     ReleaseSRWLockExclusive(&load_lock);
@@ -275,7 +276,7 @@ static void read_update(void) {
     ReleaseSRWLockExclusive(&read_lock);
     for (int i = 0; i < n; i++) {
         news_mark_read(ids[i]);
-        fprintf(stderr, "[news] read: \"%s\"\n", ids[i]);
+        LOG_I(news, "read: \"%s\"", ids[i]);
     }
     const News *news = news_load();
     LONG mask = 0;
@@ -325,7 +326,7 @@ static void start_show(void) {
     for (int i = 0; i < news->n; i++)
         if (!news_seen(news->post[i].id)) {
             news_mark_seen(news->post[i].id);   /* (as it is shown: a game closed now does not show it again) */
-            fprintf(stderr, "[news] not seen yet: \"%s\": shown\n", news->post[i].id);
+            LOG_I(news, "not seen yet: \"%s\": shown", news->post[i].id);
             any = 1;
         }
     if (any) InterlockedExchange(&start_pick, 0);
@@ -471,7 +472,7 @@ static int menu_top_now(float *v, int fresh) {
             cand[ncand].moved = cand[ncand].was_top = 0;
             ncand++, added++;
         }
-        fprintf(stderr, "[news] camera search: %d found, %d new, %d kept, %llu ms\n", n, added, ncand, (unsigned long long)(GetTickCount64() - now));
+        LOG_I(news, "camera search: %d found, %d new, %d kept, %llu ms", n, added, ncand, (unsigned long long)(GetTickCount64() - now));
         misses = added ? 0 : misses + 1;
     }
     if (!ncand) return 1;
@@ -488,7 +489,7 @@ static int menu_top_now(float *v, int fresh) {
         if (cand[k].moved && cand[k].was_top && (isnan(best_own) || d < best_own)) best_own = d;
     }
     if (any && !moving) tries = 0;
-    if (!own && !isnan(best_own)) fprintf(stderr, "[news] camera search: the top screen's own part is known, %d kept\n", ncand);
+    if (!own && !isnan(best_own)) LOG_I(news, "camera search: the top screen's own part is known, %d kept", ncand);
     moving = any;
     if (!isnan(best_own)) best = best_own;
     if (isnan(best)) return 1;
@@ -509,8 +510,7 @@ static void main_menu_watch(void) {
         u32 hash;
         scene_now(name, &hash);
         if (strcmp(name, last)) {
-            fprintf(stderr, "[news] scene \"%s\" at %llu ms\n", name, (unsigned long long)GetTickCount64());
-            fflush(stderr);
+            LOG_I(news, "scene \"%s\" at %llu ms", name, (unsigned long long)GetTickCount64());
             snprintf(last, sizeof last, "%s", name);
         }
         int scene_on = hash == MAIN_MENU_HASH && !strcmp(name, "MainMenuScene");
@@ -518,8 +518,7 @@ static void main_menu_watch(void) {
         int top = scene_on && menu_top_now(&v, scene_on && !scene_on_prev);
         scene_on_prev = scene_on;
         if (scene_on && (isnan(v) != isnan(last_v) || (!isnan(v) && (v < 1) != (last_v < 1)))) {
-            fprintf(stderr, "[news] menu camera %s at %llu ms\n", isnan(v) ? "not read" : v < 1 ? "top" : "off top", (unsigned long long)GetTickCount64());
-            fflush(stderr);
+            LOG_I(news, "menu camera %s at %llu ms", isnan(v) ? "not read" : v < 1 ? "top" : "off top", (unsigned long long)GetTickCount64());
         }
         last_v = v;
         top_polls = top ? top_polls + 1 : 0;
@@ -554,17 +553,16 @@ static DWORD WINAPI start_thread(LPVOID arg) {
             u32 hash;
             scene_now(name, &hash);
             if (strcmp(name, last)) {
-                fprintf(stderr, "[news] scene \"%s\" at %.1f s\n", name, (GetTickCount64() - t0) / 1000.0);
-                fflush(stderr);
+                LOG_I(news, "scene \"%s\" at %.1f s", name, (GetTickCount64() - t0) / 1000.0);
                 snprintf(last, sizeof last, "%s", name);
             }
             if (!strcmp(name, "TitleScene")) title = 1;
-            else if (title && name[0]) { fprintf(stderr, "[news] the title screen is left\n"); break; }
+            else if (title && name[0]) { LOG_I(news, "the title screen is left"); break; }
             up = hash == MAIN_MENU_HASH && !strcmp(name, "MainMenuScene") ? up + 1 : 0;
-            if (up == 10) fprintf(stderr, "[news] the main menu is up\n");
+            if (up == 10) LOG_I(news, "the main menu is up");
             if (!logged && GetTickCount64() - t0 > 120000) {
                 logged = 1;
-                fprintf(stderr, "[news] no main menu after 2 minutes; still waiting\n");
+                LOG_I(news, "no main menu after 2 minutes; still waiting");
             }
             Sleep(logged ? 1000 : title ? 20 : 100);   /* (often while the title is up: the popup comes with the press) */
         }
@@ -618,7 +616,7 @@ int news_url_ok(const char *url) {
 
 int news_open_url(const char *url) {
     if (!news_url_ok(url)) return 0;
-    fprintf(stderr, "[news] opening %s\n", url);
+    LOG_I(news, "opening %s", url);
 #ifdef _WIN32
     wchar_t cmd[340];
     int k = _snwprintf(cmd, 340, L"explorer.exe \"");
@@ -649,7 +647,7 @@ static int start_launcher(const char *page) {
     wchar_t exe[MAX_PATH];
     DWORD k = GetFullPathNameW(L"OpenSmash.exe", MAX_PATH, exe, NULL);   /* (the game runs in the launcher's folder) */
     if (!k || k >= MAX_PATH || GetFileAttributesW(exe) == INVALID_FILE_ATTRIBUTES) {
-        fprintf(stderr, "[news] launcher page \"%s\": no launcher running and no OpenSmash.exe here\n", page);
+        LOG_I(news, "launcher page \"%s\": no launcher running and no OpenSmash.exe here", page);
         return 0;
     }
     wchar_t cmd[MAX_PATH + 4];
@@ -659,12 +657,12 @@ static int start_launcher(const char *page) {
     PROCESS_INFORMATION pi;
     if (!CreateProcessW(exe, cmd, NULL, NULL, FALSE, DETACHED_PROCESS | CREATE_BREAKAWAY_FROM_JOB, NULL, NULL, &si, &pi) &&
         !CreateProcessW(exe, cmd, NULL, NULL, FALSE, DETACHED_PROCESS, NULL, NULL, &si, &pi)) {
-        fprintf(stderr, "[news] launcher page \"%s\": could not start OpenSmash.exe (%lu)\n", page, GetLastError());
+        LOG_W(news, "launcher page \"%s\": could not start OpenSmash.exe (%lu)", page, GetLastError());
         return 0;
     }
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
-    fprintf(stderr, "[news] launcher page \"%s\": started OpenSmash.exe\n", page);
+    LOG_I(news, "launcher page \"%s\": started OpenSmash.exe", page);
     return 2;
 }
 #endif
@@ -684,13 +682,13 @@ int news_open_page(const char *page) {
         CloseHandle(m);
         /* (a launcher of another install would hold it too and not read this folder's file; one started from here would
          * stop on the same mutex, so nothing better can be done than asking) */
-        fprintf(stderr, "[news] launcher page \"%s\": asked the running launcher\n", page);
+        LOG_I(news, "launcher page \"%s\": asked the running launcher", page);
         return 1;
     }
     return start_launcher(page);
 #else
     if (rename(NEWS_DIR "open_page.txt.tmp", NEWS_DIR "open_page.txt")) return 0;
-    fprintf(stderr, "[news] launcher page \"%s\": asked (a running launcher only)\n", page);
+    LOG_I(news, "launcher page \"%s\": asked (a running launcher only)", page);
     return 1;
 #endif
 }

@@ -32,6 +32,7 @@
  * fps with ~250-320 frames over 25 ms in 2 minutes, against a flat 60.0 and none with them off; at 240, 178-195 fps
  * against 226. Making their bookkeeping lock-free changed nothing (the cost is the hooked calls themselves). Off,
  * every page is in the savestates (correct by construction; a save copies the built-in sites' pages too). */
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #if defined(_WIN32) || defined(__APPLE__)
 #define _CRT_SECURE_NO_WARNINGS
@@ -234,7 +235,7 @@ static void read_list(void) {
     nwant = 0;
     if (f && *f && strcmp(f, "0")) {
         FILE *h = fopen(f, "r");
-        if (!h) { fprintf(stderr, "[rb] state map: site list %s not found: nothing left out\n", f); want = buf; return; }
+        if (!h) { LOG_I(rb, "state map: site list %s not found: nothing left out", f); want = buf; return; }
         char ln[256];
         unsigned long long a, b;
         while (fgets(ln, sizeof ln, h) && nwant < 4096) {
@@ -258,7 +259,7 @@ void rb_map_install(void) {
     int census_asked = cz && *cz && *cz != '0';
     if (!rb_on || (e && *e == '0') || (!(e && *e) && !census_asked)) {
         if (rb_on && !(e && *e))
-            fprintf(stderr, "[rb] state map by owner: off (SSBU_RB_MAP=1 turns its allocator hooks on: they cost offline frames, 0.5.6)\n");
+            LOG_I(rb, "state map by owner: off (SSBU_RB_MAP=1 turns its allocator hooks on: they cost offline frames, 0.5.6)");
         return;
     }
     if (cz && *cz && *cz != '0') {
@@ -269,17 +270,17 @@ void rb_map_install(void) {
         census_on = 1;
     }
     read_list();
-    if (!nwant && !census_on) { fprintf(stderr, "[rb] state map by owner: no site left out (SSBU_RB_MAP_SKIP / the built-in list empty): no hooks\n"); return; }
+    if (!nwant && !census_on) { LOG_I(rb, "state map by owner: no site left out (SSBU_RB_MAP_SKIP / the built-in list empty): no hooks"); return; }
     site_hash = calloc(2 * SITE_MAX, sizeof *site_hash);
     site_out = calloc(SITE_MAX, 1);
-    if (!site_hash || !site_out || !tab_init(&out, 1u << 16) || (census_on && !tab_init(&all, 1u << 23))) { fprintf(stderr, "[rb] state map by owner: out of memory: off\n"); census_on = 0; return; }
+    if (!site_hash || !site_out || !tab_init(&out, 1u << 16) || (census_on && !tab_init(&all, 1u << 23))) { LOG_I(rb, "state map by owner: out of memory: off"); census_on = 0; return; }
     orig_aa = rt_hook_function(JE_ALIGNED_ALLOC, rt_native(hook_aa, "rollback map: aligned_alloc"));
     orig_pm = rt_hook_function(JE_POSIX_MEMALIGN, rt_native(hook_pm, "rollback map: posix_memalign"));
     orig_ra = rt_hook_function(JE_REALLOC, rt_native(hook_ra, "rollback map: realloc"));
     orig_fr = rt_hook_function(JE_FREE, rt_native(hook_fr, "rollback map: free"));
     map_on = orig_aa && orig_pm && orig_ra && orig_fr;
-    fprintf(stderr, "[rb] state map by owner: allocator hooks %s; %u sites left out (%s)%s\n", map_on ? "on" : "MISSED (nothing left out)", nwant,
-            setting(SSBU_RB_MAP_SKIP) ? setting(SSBU_RB_MAP_SKIP) : "the built-in list", census_on ? "; census on" : "");
+    LOG_I(rb, "state map by owner: allocator hooks %s; %u sites left out (%s)%s", map_on ? "on" : "MISSED (nothing left out)", nwant,
+          setting(SSBU_RB_MAP_SKIP) ? setting(SSBU_RB_MAP_SKIP) : "the built-in list", census_on ? "; census on" : "");
     if (!map_on) { nwant = 0; census_on = 0; }
 }
 
@@ -420,9 +421,9 @@ void rb_map_census_end(void) {
     qsort(ag, SITE_MAX + 1, sizeof *ag, agg_cmp);
     FILE *f = fopen(census_file, "w");
     char d1[96], d2[96];
-    fprintf(stderr, "[rb] state map census, %lld saves: %llu hot pages (%.0f a save, %.0f written a save; %llu in GPU memory); %llu live blocks of %u sites; file %s (%.0f ms)\n",
-            c_saves, total[0], (double)total[1] / c_saves, (double)total[2] / c_saves, total[3], nb, nsites, census_file, (double)GetTickCount64() - t0);
-    fprintf(stderr, "[rb] state map census: %lld page visits steady, %lld written\n", c_st_calls, c_wr_calls);
+    LOG_I(rb, "state map census, %lld saves: %llu hot pages (%.0f a save, %.0f written a save; %llu in GPU memory); %llu live blocks of %u sites; file %s (%.0f ms)",
+          c_saves, total[0], (double)total[1] / c_saves, (double)total[2] / c_saves, total[3], nb, nsites, census_file, (double)GetTickCount64() - t0);
+    LOG_I(rb, "state map census: %lld page visits steady, %lld written", c_st_calls, c_wr_calls);
     if (f) fprintf(f, "# site lr lr2 | pages hot a save | written a save | steady a save | distinct pages | GPU pages | left out | live blocks | MB | lr | lr2 | pages wholly in one block | of them in a block older than the window | their hot a save\n");
     for (u32 i = 0; i <= SITE_MAX; i++) {
         Agg *x = &ag[i];
@@ -432,8 +433,8 @@ void rb_map_census_end(void) {
                        (double)x->steady / c_saves, x->pages, x->gpu, x->out, x->blocks, x->bytes / 1048576.0,
                        lr ? rt_describe(lr, d1, sizeof d1) : "(no live block)", lr2 ? rt_describe(lr2, d2, sizeof d2) : "-",
                        x->whole, x->whole_old, (double)x->whole_hot / c_saves);
-        if (i < 40) fprintf(stderr, "[rb]   site %llx %llx: %.0f hot a save, %.0f written, %llu pages (%llu GPU, %llu left out), %llu blocks %.1f MB\n", lr, lr2,
-                            (double)x->hot / c_saves, (double)x->wr / c_saves, x->pages, x->gpu, x->out, x->blocks, x->bytes / 1048576.0);
+        if (i < 40) LOG_I(rb, "  site %llx %llx: %.0f hot a save, %.0f written, %llu pages (%llu GPU, %llu left out), %llu blocks %.1f MB", lr, lr2,
+                          (double)x->hot / c_saves, (double)x->wr / c_saves, x->pages, x->gpu, x->out, x->blocks, x->bytes / 1048576.0);
     }
     if (f) fclose(f);
     free(ag); free(bl);
@@ -442,8 +443,8 @@ void rb_map_census_end(void) {
 /* (the fight's end line) */
 void rb_map_report(void) {
     if (map_on <= 0) return;
-    fprintf(stderr, "[rb] state map by owner: %lld blocks made, %lld freed; left out: %llu live blocks now (%lld made, %lld freed), %u sites known%s\n",
-            n_alloc, n_free, out.n, n_out_alloc, n_out_free, nsites, out.full || all.full ? " (a block table was full: some blocks not tracked)" : "");
+    LOG_I(rb, "state map by owner: %lld blocks made, %lld freed; left out: %llu live blocks now (%lld made, %lld freed), %u sites known%s",
+          n_alloc, n_free, out.n, n_out_alloc, n_out_free, nsites, out.full || all.full ? " (a block table was full: some blocks not tracked)" : "");
 }
 #else
 /* (Linux: the by-owner state map is not ported yet. No block is left out, so every call says "nothing",

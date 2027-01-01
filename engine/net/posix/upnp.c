@@ -18,6 +18,7 @@
 #include <sys/time.h>
 #include <time.h>
 #include <unistd.h>
+#include "include/engine/log.h"
 
 typedef unsigned short u16;
 
@@ -27,8 +28,8 @@ typedef unsigned short u16;
 static void refused(const char *where, int err) {
     static int told;
     if ((err == EHOSTUNREACH || err == EPERM) && !__atomic_exchange_n(&told, 1, __ATOMIC_RELAXED))
-        fprintf(stderr, "[net] UPnP: macOS keeps the game off your local network (%s: %s): allow OpenSmash in System Settings > "
-                        "Privacy & Security > Local Network\n", where, strerror(err));
+        LOG_I(net, "UPnP: macOS keeps the game off your local network (%s: %s): allow OpenSmash in System Settings > "
+                   "Privacy & Security > Local Network", where, strerror(err));
 }
 #define REFUSED(where) refused(where, errno)
 #else

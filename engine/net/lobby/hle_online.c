@@ -39,6 +39,7 @@ typedef int SOCKET;
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/host.h"
 #include "net/net.h"
@@ -118,9 +119,9 @@ HLE_WRAP(7100249190) {
         if (data && capacity > strlen(host)) {
             memcpy(G2W(data, strlen(host) + 1), host, strlen(host) + 1);
             st16(facade + 616, port);
-            if (net_log()) fprintf(stderr, "[online] NEX login to %s:%u\n", host, port);
+            if (net_log()) LOG_I(online, "NEX login to %s:%u", host, port);
         } else if (net_log()) {
-            fprintf(stderr, "[online] NEX server address left as the game's: no room for \"%s\"\n", host);
+            LOG_I(online, "NEX server address left as the game's: no room for \"%s\"", host);
         }
     }
     f_7100249190_orig(c);
@@ -133,7 +134,7 @@ HLE_WRAP(71001becd0) {
     const char *name = c->x[1] ? P(const char, c->x[1]) : NULL;
     int ours = nintendo_name(name);
     u32 ip = ours ? online_ip() : dotted_ip(name);
-    if (net_log() && ours) fprintf(stderr, "[online] NEX resolves \"%s\"%s\n", name, ip ? " -> the online server" : "");
+    if (net_log() && ours) LOG_I(online, "NEX resolves \"%s\"%s", name, ip ? " -> the online server" : "");
     if (ip) {
         st32(c->x[0] + 12, _byteswap_ulong(ip));
         c->x[0] = 1;
@@ -152,7 +153,7 @@ HLE_WRAP(71000ba850) {
     int ours = nintendo_name(name);
     u32 ip = ours ? online_ip() : dotted_ip(name);
     if (ip && ours && !strncmp(name, "nncs2", 5)) ip = (ip & 0xFFFF0000) | 0xFFFE;
-    if (net_log() && ours) fprintf(stderr, "[online] Pia resolves \"%s\"%s\n", name, ip ? " -> the online server" : "");
+    if (net_log() && ours) LOG_I(online, "Pia resolves \"%s\"%s", name, ip ? " -> the online server" : "");
     if (ip) {
         if (c->x[4]) {
             memset(G2W(c->x[4] + 8, 16), 0, 16);
@@ -332,7 +333,7 @@ static void nex_powers_changed(void *ctx) {   /* (under nex_lock) */
     ok &= fclose(f) == 0;
     if (ok) MoveFileExA(tmp, path, MOVEFILE_REPLACE_EXISTING);
 }
-static void nex_log_line(void *ctx, int level, const char *line) { (void)ctx; (void)level; if (net_log()) fprintf(stderr, "[nex] %s\n", line); }
+static void nex_log_line(void *ctx, int level, const char *line) { (void)ctx; (void)level; if (net_log()) LOG_I(nex, "%s", line); }
 /* the server, under nex_lock, its clock set (NULL: none could be made) */
 static NexServer *nex_enter(void) {
     AcquireSRWLockExclusive(&nex_lock);
@@ -347,7 +348,7 @@ static NexServer *nex_enter(void) {
          * in the middle of a fight (error 2306-0332). */
         if (nex_srv) nex_server_set_idle_timeout(nex_srv, 0);
         if (nex_srv) nex_powers_load(nex_srv);
-        if (net_log()) fprintf(stderr, "[online] the game server is in the game (SSBU_NEX_LOCAL)\n");
+        if (net_log()) LOG_I(online, "the game server is in the game (SSBU_NEX_LOCAL)");
     }
     if (nex_srv) {
         static u64 ticked;
@@ -466,7 +467,7 @@ static DWORD WINAPI stream_thread(void *arg) {
     if (ok) { st->s = s; st->state = S_OPEN; }
     else { st->state = S_FAILED; st->err = E_CONNREFUSED_; if (s != INVALID_SOCKET) closesocket(s); s = INVALID_SOCKET; }
     ReleaseSRWLockExclusive(&stream_lock);
-    if (net_log()) fprintf(stderr, "[online] stream %d to port %u: %s\n", fd, dport, ok ? "connected to the lobby" : "the lobby did not answer");
+    if (net_log()) LOG_I(online, "stream %d to port %u: %s", fd, dport, ok ? "connected to the lobby" : "the lobby did not answer");
     changed();
     if (!ok) return 0;
     char chunk[16384];
@@ -477,7 +478,7 @@ static DWORD WINAPI stream_thread(void *arg) {
         if (n <= 0) {
             st->eof = 1;
             ReleaseSRWLockExclusive(&stream_lock);
-            if (net_log()) fprintf(stderr, "[online] stream %d to port %u: the lobby closed it (%s)\n", fd, dport, n < 0 ? "error" : "end of stream");
+            if (net_log()) LOG_I(online, "stream %d to port %u: the lobby closed it (%s)", fd, dport, n < 0 ? "error" : "end of stream");
             changed();
             break;
         }
@@ -544,7 +545,7 @@ int online_stream_connect(i32 fd, u32 ip, u16 port, u32 my_ip, u16 my_port, int 
             online_stream_close(fd);
             return E_CONNREFUSED_;
         }
-        if (net_log()) fprintf(stderr, "[online] stream %d to port %u: the game server in the game\n", fd, port);
+        if (net_log()) LOG_I(online, "stream %d to port %u: the game server in the game", fd, port);
         changed();
         return nonblock ? E_INPROGRESS_ : 0;
     }
@@ -579,7 +580,7 @@ i64 online_stream_send(i32 fd, const void *data, u64 len, int nonblock) {
         while (left && st->resend < st->sent) {
             if (st->shist && (u8)*p == st->shist[st->resend % HIST]) { p++; left--; st->resend++; rb_resent_left_out++; continue; }
             rb_resend_differ++;
-            if (rb_resend_differ <= 5) fprintf(stderr, "[online] stream %d: after a load the game sends other bytes than before (%llu of %llu again matched): the rest goes\n",
+            if (rb_resend_differ <= 5) LOG_I(online, "stream %d: after a load the game sends other bytes than before (%llu of %llu again matched): the rest goes",
                                               fd, (unsigned long long)(st->resend), (unsigned long long)st->sent);
             st->resend = st->sent;
             if (st->local) { p = data; left = len; }   /* (the server in the game takes this call's bytes whole again - a
@@ -602,7 +603,7 @@ i64 online_stream_send(i32 fd, const void *data, u64 len, int nonblock) {
             ReleaseSRWLockExclusive(&stream_lock);
             changed();
         }
-        if (net_log() > 1) fprintf(stderr, "[online] stream %d: sent %llu bytes to the game server in the game\n", fd, (unsigned long long)len);
+        if (net_log() > 1) LOG_I(online, "stream %d: sent %llu bytes to the game server in the game", fd, (unsigned long long)len);
         return (i64)len;
     }
     while (left) {   /* (the host socket blocks: everything goes, in order) */
@@ -611,7 +612,7 @@ i64 online_stream_send(i32 fd, const void *data, u64 len, int nonblock) {
         p += n;
         left -= (u64)n;
     }
-    if (net_log() > 1) fprintf(stderr, "[online] stream %d: sent %llu bytes\n", fd, (unsigned long long)len);
+    if (net_log() > 1) LOG_I(online, "stream %d: sent %llu bytes", fd, (unsigned long long)len);
     return (i64)len;
 }
 
@@ -637,7 +638,7 @@ i64 online_stream_recv(i32 fd, void *buf, u64 len, int peek, int nonblock) {
     else if (st->state == S_FAILED) r = -st->err;
     else r = -E_AGAIN_;
     ReleaseSRWLockExclusive(&stream_lock);
-    if (net_log() > 1 && r > 0) fprintf(stderr, "[online] stream %d: received %lld bytes\n", fd, (long long)r);
+    if (net_log() > 1 && r > 0) LOG_I(online, "stream %d: received %lld bytes", fd, (long long)r);
     return r;
 }
 
@@ -716,7 +717,7 @@ void online_rb_load(const OnlineRb *o) {
             for (u64 k = 0; k < back; k++) st->buf[k] = st->hist[(o->s[i].taken + k) % HIST];
             st->len += (u32)back; st->taken = o->s[i].taken;
             rb_back_bytes += (long long)back; any = 1;
-        } else if (back) fprintf(stderr, "[online] stream %d: a load %llu bytes back: more than kept, not read again\n", st->fd, (unsigned long long)back);
+        } else if (back) LOG_I(online, "stream %d: a load %llu bytes back: more than kept, not read again", st->fd, (unsigned long long)back);
         if (o->s[i].sent < st->sent && st->sent - o->s[i].sent <= HIST) st->resend = o->s[i].sent;
     }
     ReleaseSRWLockExclusive(&stream_lock);

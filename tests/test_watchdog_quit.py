@@ -55,7 +55,7 @@ class WatchdogQuit(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='wdquit ') as tmp:
             src, exe = os.path.join(tmp, 'wdquit.c'), os.path.join(tmp, 'wdquit.exe')
             Path(src).write_text(SOURCE)
-            r = subprocess.run([cc.CLANG, '/nologo', '-D_CRT_SECURE_NO_WARNINGS', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src,
+            r = subprocess.run([cc.CLANG, '/nologo', '-DLOG_ALONE', '-D_CRT_SECURE_NO_WARNINGS', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src,
                                 str(ROOT / 'engine' / 'diag/debug_watchdog.c'), '/Fe' + exe, '/Fo' + tmp + os.sep, '/link',
                                 *cc.LINK_OPTIONS], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)

@@ -13,6 +13,7 @@
  * again, so the animation never covers a Vulkan (or OpenGL) frame. gdiplus.dll is loaded at run time (no link change);
  * no PNG, no gdiplus.dll, a test window off-screen or SSBU_LOADING_ANIM=0: the window stays black as before. Host only:
  * nothing the game reads changes. */
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 
 /* ---- the art, as the owner approved it (2026-10-21; his reference: Pictures\OpenSmash\loading\kong_arm_v4_fast.gif):
@@ -118,7 +119,7 @@ static void la_note(const char *note) {
 static void la_start(HWND h, int visible) {
     QueryPerformanceCounter(&LA.t0);
     g_la_t_window = LA.t0.QuadPart;
-    printf("display: window made %.2f s after the process started\n", la_since_process_start());
+    LOG_BARE(display, "display: window made %.2f s after the process started\n", la_since_process_start());
     const char *e = setting(SSBU_LOADING_ANIM);
     if (!visible || (e && atoi(e) == 0) || setting(SSBU_VK_SELFTEST)) { InterlockedExchange(&g_la_off, 1); return; }
     HMODULE g = LoadLibraryA("gdiplus.dll");
@@ -135,7 +136,7 @@ static void la_start(HWND h, int visible) {
     LA.del = g ? (la_del_t)(void *)GetProcAddress(g, "GdipDeleteGraphics") : NULL;
     LA.reset = g ? (la_reset_t)(void *)GetProcAddress(g, "GdipResetWorldTransform") : NULL;
     if (!startup || !load || !LA.from_hdc || !LA.smoothing || !LA.interp || !LA.pixoff || !LA.translate || !LA.scale || !LA.rotate || !LA.draw || !LA.del || !LA.reset) {
-        printf("display: loading animation off: gdiplus.dll not usable\n"); InterlockedExchange(&g_la_off, 1); return;
+        LOG_BARE(display, "display: loading animation off: gdiplus.dll not usable\n"); InterlockedExchange(&g_la_off, 1); return;
     }
     ULONG_PTR token; LaGdipInput in = {1, NULL, FALSE, FALSE};
     WCHAR p[MAX_PATH + 32]; DWORD n = GetModuleFileNameW(NULL, p, MAX_PATH);
@@ -151,7 +152,7 @@ static void la_start(HWND h, int visible) {
             wcscpy(q + m, L"loading_kong_back.png"); if (load(q, &LA.back)) LA.back = NULL;
         }
     }
-    if (!LA.kong || !LA.arm || !LA.back) { printf("display: loading animation off: loading_kong.png / loading_arm.png / loading_kong_back.png not beside the exe\n"); InterlockedExchange(&g_la_off, 1); return; }
+    if (!LA.kong || !LA.arm || !LA.back) { LOG_BARE(display, "display: loading animation off: loading_kong.png / loading_arm.png / loading_kong_back.png not beside the exe\n"); InterlockedExchange(&g_la_off, 1); return; }
     if (la_fast()) { LA.kong = la_pargb(g, LA.kong); LA.arm = la_pargb(g, LA.arm); LA.back = la_pargb(g, LA.back); }
     if (la_fast() == 2) {
         LA.bitmap = (la_bitmap_t)(void *)GetProcAddress(g, "GdipCreateBitmapFromScan0");
@@ -300,7 +301,7 @@ static int la_wndproc(HWND h, UINT msg, WPARAM w) {
         if (g_la_off) { KillTimer(h, LA_TIMER); LA.on = 0; return 1; }
         if (la_stop_unshown() && (IsIconic(h) || !IsWindowVisible(h))) {   /* (SSBU_LOADING_ANIM_STOP: nobody sees it) */
             static int told;
-            if (!told++) printf("display: loading animation not painted while the window is %s\n", IsIconic(h) ? "minimised" : "hidden");
+            if (!told++) LOG_BARE(display, "display: loading animation not painted while the window is %s\n", IsIconic(h) ? "minimised" : "hidden");
             return 1;
         }
         InvalidateRect(h, LA.last.right ? &LA.last : NULL, FALSE);      /* the bottom-right part painted last (a resize repaints it all) */
@@ -326,8 +327,7 @@ static void la_stop(void) {
     ReleaseSRWLockExclusive(&g_la_lock);
     if (!InterlockedExchange(&g_la_first, 1)) {
         LARGE_INTEGER now, fq; QueryPerformanceCounter(&now); QueryPerformanceFrequency(&fq);
-        printf("display: the game's first present %.2f s after the process started, %.2f s after the window was made (the loading animation %s)\n", la_since_process_start(),
-               g_la_t_window ? (double)(now.QuadPart - g_la_t_window) / (double)fq.QuadPart : 0.0, was ? "was not shown" : "stops here");
-        fflush(stdout);
+        LOG_BARE(display, "display: the game's first present %.2f s after the process started, %.2f s after the window was made (the loading animation %s)\n", la_since_process_start(),
+                 g_la_t_window ? (double)(now.QuadPart - g_la_t_window) / (double)fq.QuadPart : 0.0, was ? "was not shown" : "stops here");
     }
 }

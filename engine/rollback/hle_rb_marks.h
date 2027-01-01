@@ -12,6 +12,7 @@
  * Without marks: stores at SP plus a constant. Thread stacks are outside the alias area (the system's write watch, as before); a
  * guest fiber's stack is in it, and its pages always count as marked (rb_fiber_stack). */
 #pragma once
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #define MK_PAGE (0x1000u >> RT_MARK_SHIFT)     /* blocks of a page: 16 */
 static int mk_on;                              /* this save or load goes by the marks */
@@ -53,7 +54,7 @@ static int mk_use(void) {   /* (sync's start) */
 #endif
             if (!mk_diff || (mk_check && !mk_had)) want = 0;
         }
-        fprintf(stderr, "[rb] store marks: %s%s%s\n", want && rt_marks_refused ? "not used: " : want ? "on" : rt_marks_on ? "off (SSBU_RB_MARKS=0)" : "none in this game library", want && rt_marks_refused ? rt_marks_refused : "", mk_check ? ", checked at every save" : "");
+        LOG_I(rb, "store marks: %s%s%s", want && rt_marks_refused ? "not used: " : want ? "on" : rt_marks_on ? "off (SSBU_RB_MARKS=0)" : "none in this game library", want && rt_marks_refused ? rt_marks_refused : "", mk_check ? ", checked at every save" : "");
     }
     if (want && rt_marks_refused) {   /* (rt_marks.h: memory may be written without a mark, now or since the last sync. An open page is compared
                                        * whole again, a cold one still opens by its fault: nothing is missed. The hashes were not kept meanwhile) */

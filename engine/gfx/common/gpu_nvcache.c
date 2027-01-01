@@ -25,6 +25,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "gfx/common/gpu_nvcache.h"
 
@@ -159,7 +160,7 @@ int nv_cache_taken(void) { return taken; }
 void nv_cache_vulkan_setup(const char *shader_cache_dir) {
     const char *on = setting(SSBU_NV_CACHE);
     if (on && !strcmp(on, "0")) {
-        fprintf(stderr, "[vulkan] NVIDIA's shader cache: left in %%LOCALAPPDATA%%\\NVIDIA\\GLCache (SSBU_NV_CACHE=0)\n");
+        LOG_I(vulkan, "NVIDIA's shader cache: left in %%LOCALAPPDATA%%\\NVIDIA\\GLCache (SSBU_NV_CACHE=0)");
         return;
     }
     if (vk_dir[0]) return;   /* (done: this process has a set of its own open by now) */
@@ -175,9 +176,9 @@ void nv_cache_vulkan_setup(const char *shader_cache_dir) {
     const char *pass = setting(SSBU_VK_WARM_ONLY);   /* (the preparation: it may run beside the game that asked for it, and fills a set of its own) */
     if (!(pass && *pass == '1'))
         for (int ms = 0; (taken = nv_cache_in_use(dir)) && ms < NV_CACHE_WAIT_MS; ms += 50) Sleep(50);
-    if (taken) fprintf(stderr, "[vulkan] NVIDIA's shader cache: another game has it open, so this one begins with an empty one\n");
+    if (taken) LOG_I(vulkan, "NVIDIA's shader cache: another game has it open, so this one begins with an empty one");
     const char *prepared = setting(SSBU_SHADERS_PREPARED);   /* (gpu_vk.c start_again) */
-    if (nv_cache_first(dir, prepared && *prepared == '1')) fprintf(stderr, "[vulkan] NVIDIA's shader cache: what was prepared while another game was open is put where this one looks for it\n");
+    if (nv_cache_first(dir, prepared && *prepared == '1')) LOG_I(vulkan, "NVIDIA's shader cache: what was prepared while another game was open is put where this one looks for it");
     uint64_t cap = 3072ull << 20;
     const char *mb = setting(SSBU_NV_CACHE_MB);
     if (mb && *mb) cap = strtoull(mb, NULL, 10) << 20;
@@ -188,11 +189,11 @@ void nv_cache_vulkan_setup(const char *shader_cache_dir) {
     char most[32];
     if (cap) snprintf(most, sizeof most, "%.0f MB", cap / 1048576.0);
     else snprintf(most, sizeof most, "no limit");
-    fprintf(stderr, "[vulkan] NVIDIA's shader cache: the game's own folder %s (%.0f MB; at most %s, SSBU_NV_CACHE_MB)\n", dir,
-            left / 1048576.0, most);
+    LOG_I(vulkan, "NVIDIA's shader cache: the game's own folder %s (%.0f MB; at most %s, SSBU_NV_CACHE_MB)", dir,
+          left / 1048576.0, most);
     if (removed)
-        fprintf(stderr, "[vulkan] NVIDIA's shader cache: %u old sets removed (%.0f MB): other builds' or folders' (the driver keeps one per program path)\n",
-                removed, removed_bytes / 1048576.0);
+        LOG_I(vulkan, "NVIDIA's shader cache: %u old sets removed (%.0f MB): other builds' or folders' (the driver keeps one per program path)",
+              removed, removed_bytes / 1048576.0);
 }
 
 /* ---- the driver's setting: NvAPI's driver settings (DRS), read only ----------------------------------------- */
@@ -249,7 +250,7 @@ static DWORD WINAPI check_main(void *arg) {
     int found = 0, off = 0;
     uint32_t size = 0;
     if (!nv_read_settings(&found, &size, &off)) {
-        fprintf(stderr, "[gfx] NVIDIA shader cache: the driver's settings could not be read (NvAPI)\n");
+        LOG_I(gfx, "NVIDIA shader cache: the driver's settings could not be read (NvAPI)");
         return 0;
     }
     char base[MAX_PATH], path[MAX_PATH + 32];
@@ -265,22 +266,22 @@ static DWORD WINAPI check_main(void *arg) {
     if (off) snprintf(words, sizeof words, "Disabled");
     char own_words[MAX_PATH + 64] = "";
     if (vk_dir[0]) snprintf(own_words, sizeof own_words, "; the game's own Vulkan set %.0f MB (%s)", own / 1048576.0, vk_dir);
-    fprintf(stderr, "[gfx] NVIDIA shader cache: Shader Cache Size = %s (NVIDIA Control Panel); the driver's folders hold %.1f GB (DXCache, Direct3D) "
-                    "and %.1f GB (GLCache, Vulkan)%s\n",
-            words, dx / 1073741824.0, gl / 1073741824.0, own_words);
+    LOG_I(gfx, "NVIDIA shader cache: Shader Cache Size = %s (NVIDIA Control Panel); the driver's folders hold %.1f GB (DXCache, Direct3D) "
+               "and %.1f GB (GLCache, Vulkan)%s",
+          words, dx / 1073741824.0, gl / 1073741824.0, own_words);
     /* What the renderer in use fills: DXCache for Direct3D; GLCache for Vulkan unless the game's folder holds its set. */
     uint64_t used = vulkan ? (vk_dir[0] ? 0 : gl) : dx;
     const char *folder = vulkan ? "GLCache" : "DXCache";
     const char *fix = "NVIDIA Control Panel > Manage 3D settings > Shader Cache Size: larger (100 GB or Unlimited)";
     if (off)
-        fprintf(stderr, "[gfx] warning: NVIDIA's shader cache is Disabled: every start compiles the game's shaders again (hitches). %s\n", fix);
+        LOG_I(gfx, "warning: NVIDIA's shader cache is Disabled: every start compiles the game's shaders again (hitches). %s", fix);
     else if (found && size && size != 0xFFFFFFFFu && used > (uint64_t)size << 20)
-        fprintf(stderr, "[gfx] warning: NVIDIA's %s holds %.1f GB, over its Shader Cache Size of %s: the driver throws shaders away and compiles them "
-                        "again during play (stutter). %s; or empty %%LOCALAPPDATA%%\\NVIDIA\\%s with no game open (every game rebuilds its own)\n",
-                folder, used / 1073741824.0, words, fix, folder);
+        LOG_I(gfx, "warning: NVIDIA's %s holds %.1f GB, over its Shader Cache Size of %s: the driver throws shaders away and compiles them "
+                   "again during play (stutter). %s; or empty %%LOCALAPPDATA%%\\NVIDIA\\%s with no game open (every game rebuilds its own)",
+              folder, used / 1073741824.0, words, fix, folder);
     else if ((!found || !size) && used > (4ull << 30))
-        fprintf(stderr, "[gfx] note: NVIDIA's %s holds %.1f GB at the driver's default Shader Cache Size: if the game stutters, %s\n",
-                folder, used / 1073741824.0, fix);
+        LOG_I(gfx, "note: NVIDIA's %s holds %.1f GB at the driver's default Shader Cache Size: if the game stutters, %s",
+              folder, used / 1073741824.0, fix);
     return 0;
 }
 
@@ -337,7 +338,7 @@ void nv_cache_vulkan_setup(const char *shader_cache_dir) {
             snprintf(said, sizeof said, "at most %llu GB, SSBU_NV_CACHE_GB", n);
         } else snprintf(said, sizeof said, "no limit: the game's programs only");
     }
-    fprintf(stderr, "[gfx] NVIDIA's shader cache: the game's own folder %s (%s)\n", dir, said);
+    LOG_I(gfx, "NVIDIA's shader cache: the game's own folder %s (%s)", dir, said);
 }
 void nv_cache_check(int vulkan) { (void)vulkan; }
 uint64_t nv_cache_trim(const char *dir, uint64_t cap, uint64_t keep_ms, uint32_t *removed, uint64_t *removed_bytes) {

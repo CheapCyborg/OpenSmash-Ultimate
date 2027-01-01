@@ -79,8 +79,8 @@ class BrokenStackTests(unittest.TestCase):
                 + part("#define CRASH_OUT out", "/* (v0.5.5) The last chance"))
         with tempfile.TemporaryDirectory() as d:
             src, exe = Path(d) / "report.c", Path(d) / "report.exe"
-            src.write_text(SETTING_H + HEAD + code + TAIL, encoding="utf-8")
-            built = subprocess.run([cc.CLANG, "/nologo", "/O2", "-Wno-everything", *cc.LINK_FLAGS, "/I", str(ROOT / "engine"), str(src),
+            src.write_text(SETTING_H + HEAD + "static void report_log(void);\n" + code + "\nstatic void report_log(void) { out(\"the log's lines\\n\"); }\n" + TAIL, encoding="utf-8")
+            built = subprocess.run([cc.CLANG, "/nologo", "-DLOG_ALONE", "/O2", "-Wno-everything", *cc.LINK_FLAGS, "/I", str(ROOT / "engine"), str(src),
                                     "/Fo" + d + os.sep, "/Fe" + str(exe), "/link", *cc.LINK_OPTIONS], capture_output=True, text=True)
             self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
             env = {k: v for k, v in os.environ.items() if not k.startswith("SSBU_")}

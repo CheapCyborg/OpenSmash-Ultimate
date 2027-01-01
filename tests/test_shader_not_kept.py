@@ -11,6 +11,7 @@ NEEDS = ("cc", "windows")
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 import cc
+from log_h import LOG_H
 
 PROGRAM = r'''
 #include <windows.h>
@@ -81,8 +82,8 @@ class NotKept(unittest.TestCase):
         body = source[begin:source.index('\n}\n', source.index('static int ready_lost(void) {', begin)) + 3]
         cls.folder = tempfile.TemporaryDirectory()
         c, cls.exe = Path(cls.folder.name, 't.c'), Path(cls.folder.name, 't.exe')
-        c.write_text(PROGRAM % body, encoding='utf-8')
-        made = subprocess.run([cc.CLANG, '/nologo', '/O1', '-w', '-I' + str(ROOT / 'engine'), *cc.LINK_FLAGS, str(c), str(ROOT / 'engine/gfx/vk/gpu_vk_ready.c'),
+        c.write_text(LOG_H + PROGRAM % body, encoding='utf-8')
+        made = subprocess.run([cc.CLANG, '/nologo', '-DLOG_ALONE', '/O1', '-w', '-I' + str(ROOT / 'engine'), *cc.LINK_FLAGS, str(c), str(ROOT / 'engine/gfx/vk/gpu_vk_ready.c'),
                                '/Fo' + cls.folder.name + os.sep, '/Fe' + str(cls.exe), '/link', *cc.LINK_OPTIONS], capture_output=True, text=True)
         if made.returncode:
             raise AssertionError(made.stdout + made.stderr)

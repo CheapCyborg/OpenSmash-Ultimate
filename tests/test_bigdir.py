@@ -223,7 +223,7 @@ class BigFolderTests(unittest.TestCase):
     def test_game_both_ways(self):
         with tempfile.TemporaryDirectory(prefix="bigdir test ") as d:
             Path(d, "t.c").write_text(C_TEST, encoding="utf-8")
-            r = subprocess.run([cc.CLANG, "/nologo", "/O1", *cc.LINK_FLAGS, *cc.CFLAGS, "/I" + str(ROOT / "engine"), os.path.join(d, "t.c"),
+            r = subprocess.run([cc.CLANG, "/nologo", "-DLOG_ALONE", "/O1", *cc.LINK_FLAGS, *cc.CFLAGS, "/I" + str(ROOT / "engine"), os.path.join(d, "t.c"),
                                 "/Fe" + os.path.join(d, "t.exe"), "/Fo" + d + os.sep, "/link", *cc.LINK_OPTIONS], cwd=ROOT, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             for pattern, files in ((f"{self.cache}/v1002_*.dxbc", 2), (f"{self.cache}\\*", 710), (f"{self.cache}\\none*", 0)):

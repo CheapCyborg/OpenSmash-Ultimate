@@ -16,6 +16,7 @@
 #include <string.h>
 #include <windows.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "diag/debug_profile.h"
 #include "kernel/freeze_schedule.h"
@@ -84,9 +85,9 @@ static void write_report(const char *what, U64 since, int first) {   /* (what: N
     int dumped = first && rt_write_dump(dump, 0, NULL, 100000);
     snprintf(text, sizeof text, "[watchdog] %s for %.0f s: report in %s%s%s\n", what ? what : "no frame presented", since / 1000.0, path, dumped ? ", minidump " : "",
              dumped ? dump : "");
-    fputs(text, stderr);
+    LOG_BARE(watchdog, "%s", text);
     {   const char *note = main_note;
-        if (note) fprintf(stderr, "[watchdog] the game's thread, as the runtime names it: %s\n", note);
+        if (note) LOG_I(watchdog, "the game's thread, as the runtime names it: %s", note);
     }
 }
 
@@ -95,7 +96,7 @@ static DWORD WINAPI watchdog(void *unused) {
     SetThreadDescription(GetCurrentThread(), L"freeze watchdog");
     FreezeSchedule s;   /* (freeze_schedule.h: SSBU_FREEZE_CONFIRM, the first report after 15 s; 0: after 5 s, as before) */
     freeze_schedule_init(&s, setting(SSBU_FREEZE_CONFIRM));
-    if (!s.old) fprintf(stderr, "[watchdog] a freeze report after %.0f s with no frame (SSBU_FREEZE_CONFIRM; 0: after 5 s, as before)\n", s.at[0] / 1000.0);
+    if (!s.old) LOG_I(watchdog, "a freeze report after %.0f s with no frame (SSBU_FREEZE_CONFIRM; 0: after 5 s, as before)", s.at[0] / 1000.0);
     U64 stalls = 0, prev = wd_now();
     for (;;) {
         Sleep(500);
@@ -105,19 +106,19 @@ static DWORD WINAPI watchdog(void *unused) {
         /* (v0.5.7) this look came seconds late: the process was paused (Modern Standby, whose time the clock counts), not frozen */
         if (freeze_schedule_late(&s, gap)) {
             last_present = now;
-            fprintf(stderr, "[watchdog] the game was paused for %.1f s (the PC in standby?): not a freeze\n", gap / 1000.0);
+            LOG_I(watchdog, "the game was paused for %.1f s (the PC in standby?): not a freeze", gap / 1000.0);
             continue;
         }
         if (paused || IsDebuggerPresent()) continue;
         switch (freeze_schedule_tick(&s, now, last_present, &len)) {
         case FREEZE_REPORT: write_report(NULL, len, s.reports == 1); prev = wd_now(); break;   /* (the report's own time is no gap) */
         case FREEZE_RESUMED:
-            if (s.old) fprintf(stderr, "[watchdog] frames are presented again\n");
-            else fprintf(stderr, "[watchdog] frames are presented again (after %.1f s without)\n", len / 1000.0);
+            if (s.old) LOG_I(watchdog, "frames are presented again");
+            else LOG_I(watchdog, "frames are presented again (after %.1f s without)", len / 1000.0);
             break;
         case FREEZE_STALL_ENDED:
-            fprintf(stderr, "[watchdog] a stall: no frame presented for %.1f s, then frames again - no report (%llu so far; SSBU_FREEZE_CONFIRM: "
-                            "a report after %.0f s)\n", len / 1000.0, ++stalls, s.at[0] / 1000.0);
+            LOG_I(watchdog, "a stall: no frame presented for %.1f s, then frames again - no report (%llu so far; SSBU_FREEZE_CONFIRM: "
+                            "a report after %.0f s)", len / 1000.0, ++stalls, s.at[0] / 1000.0);
             break;
         }
     }
@@ -137,7 +138,7 @@ void watchdog_present(void) {
     if (!t0) t0 = GetTickCount64();
     if (freeze_at >= 0 && GetTickCount64() - t0 >= (U64)(freeze_at * 1000)) {
         freeze_at = -2;
-        fprintf(stderr, "[test] SSBU_FREEZE_TEST: the vsync thread stops for 7 s\n");
+        LOG_I(test, "SSBU_FREEZE_TEST: the vsync thread stops for 7 s");
         Sleep(7000);
     }
 }
@@ -166,10 +167,10 @@ void watchdog_disarm(void) {
     if (v && *v == '0') return;
     U64 since = wd_now() - last_present;
     if (started > 0 && since > 2000) {   /* (a close of a game already frozen - the player gave up on it: its report is wanted) */
-        fprintf(stderr, "[watchdog] stays on: no frame for %.1f s before the close\n", since / 1000.0);
+        LOG_I(watchdog, "stays on: no frame for %.1f s before the close", since / 1000.0);
         return;
     }
-    if (!InterlockedExchange(&disarmed, 1) && started > 0) fprintf(stderr, "[watchdog] off: the game is closing\n");
+    if (!InterlockedExchange(&disarmed, 1) && started > 0) LOG_I(watchdog, "off: the game is closing");
 }
 
 /* A dialog the game waits on (the software keyboard): not a freeze. */

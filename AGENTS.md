@@ -55,6 +55,7 @@ Today's layout; the target is in section 6 of the architecture.
 | Build and run | `dev build`, `dev run`; in the desktop app: `dev app` |
 | Test what you changed | `dev test tests/<file>`; everything: `dev test` |
 | Add a switch to the engine | A row in `engine/include/engine/settings.inc`, then `python tools/repo/settings.py --write` |
+| Say something in the log | `LOG_I(tag, "...")` (`engine/include/engine/log.h`); a new tag: a row in `log_tags.inc` |
 | Compare performance | `dev bench match`, `dev bench compare` |
 
 ## Before you finish

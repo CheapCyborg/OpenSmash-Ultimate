@@ -24,7 +24,7 @@ class ClockTests(unittest.TestCase):
         cls.exe = {}
         for name, extra in (('plain', []), ('slow', ['/DSLOW_QPC'])):
             exe = os.path.join(cls.dir, 'clocktest_%s.exe' % name)
-            r = subprocess.run([cc.CLANG, '/nologo', '/O2', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, *extra, str(ROOT / 'tools' / 'dev' / 'clocktest.c'),
+            r = subprocess.run([cc.CLANG, '/nologo', '-DLOG_ALONE', '/O2', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, *extra, str(ROOT / 'tools' / 'dev' / 'clocktest.c'),
                                 '/Fe' + exe, '/Fo' + os.path.join(cls.dir, name + '.obj'), '/link', *cc.LINK_OPTIONS],
                                capture_output=True, text=True)
             if r.returncode:

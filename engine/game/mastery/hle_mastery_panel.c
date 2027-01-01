@@ -23,6 +23,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/host.h"
 #include "game/discord/net_discord.h"
@@ -56,8 +57,8 @@ static DWORD WINAPI panel_fetch(LPVOID arg) {
     static int said;
     if (said < 3) {
         said++;
-        fprintf(stderr, "[mastery] select panel: the player's points %s\n",
-                ok ? "came from the lobbies" : "are not known (no ticket, or no lobby answered): the panel shows ---");
+        LOG_I(mastery, "select panel: the player's points %s",
+              ok ? "came from the lobbies" : "are not known (no ticket, or no lobby answered): the panel shows ---");
     }
     InterlockedExchange(&panel_asking, 0);
     return 0;
@@ -110,8 +111,8 @@ HLE_WRAP(7101a1c070) {
     static int said;
     if (said < 8) {
         said++;
-        fprintf(stderr, "[mastery] select panel: row %d (fighter %016llx): the game's %u -> %s%lld\n", row, (unsigned long long)chara,
-                ld32(vals + 16), shown ? "" : "--- ", shown ? pts : 0);
+        LOG_I(mastery, "select panel: row %d (fighter %016llx): the game's %u -> %s%lld", row, (unsigned long long)chara,
+              ld32(vals + 16), shown ? "" : "--- ", shown ? pts : 0);
     }
     /* The copy goes to the guest's stack, below its sp, and x1 is its GUEST address: a host pointer is no guest address
      * on macOS (RT_MEMBASE: the guest's memory sits 1 TiB up), where the setter read the static copy's host address as

@@ -1,3 +1,4 @@
+#include "include/engine/log.h"
 /* The refresh rate of the window's monitor, asked on a thread of its own (gpu_display.c, Windows).
  * It was asked once a second on the thread that shows the pictures. Windows can keep that call waiting: once some 390 ms in
  * a match (2026-12-24), while the main thread waited for a free picture. The thread asks when the window has moved or
@@ -25,7 +26,7 @@ static int monitor_rate_get(MonitorRate *m) {   /* (and a line when the call was
     QueryPerformanceCounter(&b);
     double ms = (double)(b.QuadPart - a.QuadPart) * 1000 / (double)f.QuadPart;
     if (ms > 20 && InterlockedIncrement(&m->slow) <= 20)
-        fprintf(stderr, "[display] Windows took %.0f ms to say the monitor's rate (%d Hz)\n", ms, hz);
+        LOG_I(display, "Windows took %.0f ms to say the monitor's rate (%d Hz)", ms, hz);
     return hz;
 }
 

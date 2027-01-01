@@ -15,6 +15,7 @@
  * fighter's battle object (app::sv_battle_object::kind) - on that guest thread, its registers
  * kept, then makes the call it wrapped. Calls into the game made here go to the functions
  * themselves, not the wrappers. */
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/events.h"
 #include "core/host.h"
@@ -226,7 +227,7 @@ static void *presence(void *unused) {
             if (!was_fighting) since = (long long)time(NULL);
             char kinds[128] = "";
             for (int i = 0, o = 0; i < m.n; i++) o += snprintf(kinds + o, sizeof kinds - (size_t)o, " %d%s", m.p[i].kind, m.p[i].cpu ? "c" : "");
-            if (strcmp(kinds, lineup)) { fprintf(stderr, "[discord] match: %s (kinds%s)\n", details, kinds); snprintf(lineup, sizeof lineup, "%s", kinds); }
+            if (strcmp(kinds, lineup)) { LOG_I(discord, "match: %s (kinds%s)", details, kinds); snprintf(lineup, sizeof lineup, "%s", kinds); }
         } else {
             snprintf(details, sizeof details, "In the menus");
             snprintf(state, sizeof state, "%s", setting(SSBU_NET_RELAY) && *setting(SSBU_NET_RELAY) ? "Online" : "Offline");
@@ -267,11 +268,11 @@ static void discord_init(const void *none) {
     client_id[n] = 0;
     if (n < 15) return;   /* (no file, "off", or not an application ID) */
     for (int f = 0; f < F_COUNT; f++)
-        if (!rt_symbol(SYMS[f])) { fprintf(stderr, "[discord] off: this game version has no %s\n", SYMS[f]); return; }
+        if (!rt_symbol(SYMS[f])) { LOG_I(discord, "off: this game version has no %s", SYMS[f]); return; }
     GuestFn *wraps[F_WRAPPED] = {wrap_entry_count, wrap_entry_id, wrap_info, wrap_entry, wrap_result};
     for (int f = 0; f < F_COUNT; f++) real[f] = f < F_WRAPPED ? rt_wrap_symbol(SYMS[f], wraps[f]) : rt_symbol(SYMS[f]);
     pthread_t t;
     if (pthread_create(&t, NULL, presence, NULL) == 0) pthread_detach(t);
-    fprintf(stderr, "[discord] rich presence on (application %s)\n", client_id);
+    LOG_I(discord, "rich presence on (application %s)", client_id);
 }
 ON_EVENT(EV_EXPORTS, 10, discord_init)

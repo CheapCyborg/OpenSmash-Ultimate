@@ -21,6 +21,7 @@
 
 #include <windows.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "gfx/common/display.h"
 #include "ui/gpu_menu.h"
@@ -64,8 +65,8 @@ static void set_mode(int m) {
     mode = m;
     display_note_mode(m);
     if (SDL_SetWindowFullscreen(window, m == DISPLAY_WINDOWED ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP))
-        fprintf(stderr, "[display] cannot switch to %s: %s\n", mode_name(m), SDL_GetError());
-    else fprintf(stderr, "[display] %s\n", mode_name(m));
+        LOG_W(display, "cannot switch to %s: %s", mode_name(m), SDL_GetError());
+    else LOG_I(display, "%s", mode_name(m));
 }
 
 /* (every turn of the event loop) the pointer hides over the focused window after 2 s still */
@@ -192,7 +193,7 @@ static void video_hints(void) {
 int rt_video_init(void) {
     video_hints();
     if (SDL_InitSubSystem(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
-        fprintf(stderr, "[warm] SDL could not start the video system: %s\n", SDL_GetError());
+        LOG_I(warm, "SDL could not start the video system: %s", SDL_GetError());
         return 0;
     }
     return 1;
@@ -208,10 +209,10 @@ int rt_window_init(void) {
     SDL_SetHint(SDL_HINT_AUTO_UPDATE_JOYSTICKS, "0");              /* hle_pad.c's input thread updates the pads */
     SDL_SetHint(SDL_HINT_ENABLE_SCREEN_KEYBOARD, "0");   /* (Steam Deck: SDL_StartTextInput would open Steam's keyboard with the menu; Steam + X opens it) */
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS)) {
-        fprintf(stderr, "[gfx] SDL could not start the video system: %s\n", SDL_GetError());
+        LOG_I(gfx, "SDL could not start the video system: %s", SDL_GetError());
         return 0;
     }
-    if (SDL_InitSubSystem(SDL_INIT_AUDIO)) fprintf(stderr, "[audio] SDL could not start audio: %s\n", SDL_GetError());
+    if (SDL_InitSubSystem(SDL_INIT_AUDIO)) LOG_I(audio, "SDL could not start audio: %s", SDL_GetError());
     SDL_GameControllerEventState(SDL_IGNORE);   /* (the pads' state is read, not their events) */
     SDL_JoystickEventState(SDL_IGNORE);
     int width, height;
@@ -222,18 +223,18 @@ int rt_window_init(void) {
                               SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI |
                               (warm_only() || setting(SSBU_MAKES_SAVE) ? SDL_WINDOW_HIDDEN : mode == DISPLAY_WINDOWED ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP));
     if (!window) {
-        fprintf(stderr, "[gfx] cannot create the window: %s\n", SDL_GetError());
+        LOG_W(gfx, "cannot create the window: %s", SDL_GetError());
         return 0;
     }
     SDL_SetWindowMinimumSize(window, 640, 360);
-    if (mode != DISPLAY_WINDOWED) fprintf(stderr, "[display] %s\n", mode_name(mode));
+    if (mode != DISPLAY_WINDOWED) LOG_I(display, "%s", mode_name(mode));
     mouse_moved_at = SDL_GetTicks64();
     note_size();
     note_refresh();
     keys = SDL_GetKeyboardState(&nkeys);
     focused = 1;
     text_input(0);
-    fprintf(stderr, "[gfx] window ready (SDL %s video driver)\n", SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "?");
+    LOG_I(gfx, "window ready (SDL %s video driver)", SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "?");
 #ifdef __linux__
     {   void rt_power_profile_hold(void); rt_power_profile_hold(); }   /* (power_profile.c: the performance profile while the game is open) */
 #endif
@@ -253,7 +254,7 @@ void rt_window_loop(int every, void (*status)(void)) {
         while (got) {
             switch (e.type) {
             case SDL_QUIT:
-                fprintf(stderr, "[gfx] window closed\n");
+                LOG_I(gfx, "window closed");
                 return;
             case SDL_WINDOWEVENT:
                 if (e.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) focused = 1;
@@ -335,7 +336,7 @@ int rt_vulkan_surface_ext(const char **name) {
 }
 int rt_vulkan_surface(void *instance, void *out) {
     if (SDL_Vulkan_CreateSurface(window, (VkInstance)instance, (VkSurfaceKHR *)out)) return 1;
-    fprintf(stderr, "[vulkan] no surface: %s\n", SDL_GetError());
+    LOG_I(vulkan, "no surface: %s", SDL_GetError());
     return 0;
 }
 void rt_window_pixels(int *w, int *h) {

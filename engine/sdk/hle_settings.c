@@ -18,6 +18,7 @@ extern char **environ;
 const char *rt_exe_path(void);   /* (macos/platform.c: the program, from _NSGetExecutablePath) */
 #endif
 
+#include "include/engine/log.h"
 #include "core/exit.h"
 #include "core/host.h"
 #include "core/settings.h"
@@ -139,7 +140,7 @@ static int replace_with_tmp(const char *tmp, const char *path, int ok) {
 #else
     ok = ok && rename(tmp, path) == 0;
 #endif
-    if (!ok) { fprintf(stderr, "[settings] cannot replace %s\n", path); remove(tmp); }
+    if (!ok) { LOG_W(settings, "cannot replace %s", path); remove(tmp); }
     return ok;
 }
 
@@ -147,7 +148,7 @@ static int text_save(const char *path, const Text *t) {
     char tmp[1024];
     snprintf(tmp, sizeof tmp, "%s.tmp", path);
     FILE *f = fopen(tmp, "wb");
-    if (!f) { fprintf(stderr, "[settings] cannot write %s\n", tmp); return 0; }
+    if (!f) { LOG_W(settings, "cannot write %s", tmp); return 0; }
     int ok = 1;
     for (int i = 0; i < t->n && ok; i++)
         ok = fputs(t->line[i], f) >= 0 && fputs(t->crlf ? "\r\n" : "\n", f) >= 0;
@@ -161,7 +162,7 @@ int settings_file_write(const char *path, const void *data, size_t size) {
     AcquireSRWLockExclusive(&lock);
     FILE *f = fopen(tmp, "wb");
     int ok = 0;
-    if (!f) fprintf(stderr, "[settings] cannot write %s\n", tmp);
+    if (!f) LOG_W(settings, "cannot write %s", tmp);
     else {
         ok = fwrite(data, 1, size, f) == size;
         ok = replace_with_tmp(tmp, path, fclose(f) == 0 && ok);
@@ -291,8 +292,8 @@ int settings_ini_write(const char *path, const char *section, const char *key, c
     if (changed) ok = text_save(path, &t);
     ReleaseSRWLockExclusive(&lock);
     text_free(&t);
-    if (changed && ok) fprintf(stderr, "[settings] %s: %s%s%s%s = %s\n", path, section ? "[" : "", section ? section : "", section ? "] " : "", key,
-                               value ? value : "(removed)");
+    if (changed && ok) LOG_I(settings, "%s: %s%s%s%s = %s", path, section ? "[" : "", section ? section : "", section ? "] " : "", key,
+                             value ? value : "(removed)");
     return ok;
 }
 
@@ -333,7 +334,7 @@ int settings_line_write(const char *path, const char *line) {
     if (ok > 0) ok = text_save(path, &t);
     ReleaseSRWLockExclusive(&lock);
     text_free(&t);
-    if (ok > 0) fprintf(stderr, "[settings] %s: %s\n", path, line);
+    if (ok > 0) LOG_I(settings, "%s: %s", path, line);
     return ok != 0;
 }
 
@@ -392,17 +393,14 @@ void settings_restart(void) {
     char me[16];
     snprintf(me, sizeof me, "%lu", GetCurrentProcessId());
     SetEnvironmentVariableA("SSBU_RESTART_FROM", me);   /* (the new game waits for this one to end: host.c) */
-    fprintf(stderr, "[settings] starting the game again\n");
-    fflush(stderr);
-    fflush(stdout);
+    LOG_I(settings, "starting the game again");
     if (!start_with(std, exe, cmd, &si, &pi)) {
-        fprintf(stderr, "[settings] could not start the game again (error %lu)\n", GetLastError());
+        LOG_W(settings, "could not start the game again (error %lu)", GetLastError());
         free(cmd);
         return;
     }
     /* (0.6.4: the launcher follows it - OpenSmash.Launcher GameFolder.StartLogged - for its exit code: this process's is 0) */
-    fprintf(stderr, "[settings] started again as process %lu\n", pi.dwProcessId);
-    fflush(stderr);
+    LOG_I(settings, "started again as process %lu", pi.dwProcessId);
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
     rt_exit(RT_EXIT_OK, "the game goes on in the new process");
@@ -415,7 +413,7 @@ void settings_restart(void) {
     if (online_files && !restart_as_is)
         for (u32 i = 0; i < sizeof NET_VARS / sizeof *NET_VARS; i++) unsetenv(NET_VARS[i]);
     const char *exe = rt_exe_path();
-    if (!start_argv || !start_argv[0] || !exe[0]) { fprintf(stderr, "[settings] could not start the game again (no command line)\n"); return; }
+    if (!start_argv || !start_argv[0] || !exe[0]) { LOG_W(settings, "could not start the game again (no command line)"); return; }
     unsetenv("SSBU_LOG");
     posix_spawnattr_t attr;
     posix_spawn_file_actions_t files;
@@ -426,12 +424,12 @@ void settings_restart(void) {
     posix_spawnattr_setsigmask(&attr, &none);   /* (this thread's blocked signals would be the new main thread's) */
     posix_spawn_file_actions_init(&files);
     for (int fd = 0; fd < 3; fd++) posix_spawn_file_actions_addinherit_np(&files, fd);
-    fprintf(stderr, "[settings] starting the game again\n");
+    LOG_I(settings, "starting the game again");
     rt_stages_stop("the game starts again in this process");
     int err = posix_spawn(NULL, exe, &files, &attr, start_argv, environ);   /* (returns only when it failed) */
     posix_spawn_file_actions_destroy(&files);
     posix_spawnattr_destroy(&attr);
-    fprintf(stderr, "[settings] could not start the game again (error %d)\n", err);
+    LOG_W(settings, "could not start the game again (error %d)", err);
     rt_exit(RT_EXIT_STOPPED, "it could not start again");
 }
 #else
@@ -447,11 +445,11 @@ void settings_restart(void) {
     buf[n] = 0;
     for (size_t p = 0; p < n && argc < 255; p += strlen(buf + p) + 1) argv[argc++] = buf + p;
     argv[argc] = NULL;
-    if (!argc) { fprintf(stderr, "[settings] could not start the game again (no command line)\n"); return; }
-    fprintf(stderr, "[settings] starting the game again\n");
+    if (!argc) { LOG_W(settings, "could not start the game again (no command line)"); return; }
+    LOG_I(settings, "starting the game again");
     rt_stages_stop("the game starts again in this process");
     execv("/proc/self/exe", argv);
-    fprintf(stderr, "[settings] could not start the game again (errno %d)\n", errno);
+    LOG_W(settings, "could not start the game again (errno %d)", errno);
     rt_exit(RT_EXIT_STOPPED, "it could not start again");
 }
 #endif

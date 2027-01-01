@@ -32,6 +32,7 @@
 #include <string.h>
 #include <math.h>
 
+#include "include/engine/log.h"
 #include "core/host.h"
 #include "gfx/common/display.h"
 
@@ -112,15 +113,15 @@ static void picture_done(void) {
         static u64 said;
         if (active && pictures - said >= 240 * 60) {
             said = pictures;
-            fprintf(stderr, "[motion] %s: %llu buffers blended, %llu left alone (faster than the logic), %llu jumps drawn as they are; %u kept\n",
-                    display_motion() == 2 ? "extrapolate" : "interpolate", (unsigned long long)stat_blended, (unsigned long long)stat_live,
-                    (unsigned long long)stat_cut, entries);
+            LOG_I(motion, "%s: %llu buffers blended, %llu left alone (faster than the logic), %llu jumps drawn as they are; %u kept",
+                  display_motion() == 2 ? "extrapolate" : "interpolate", (unsigned long long)stat_blended, (unsigned long long)stat_live,
+                  (unsigned long long)stat_cut, entries);
         }
     }
     int was = active;
     decide();
-    if (was != active) fprintf(stderr, "[motion] %s\n", active ? (display_motion() == 2 ? "on: the in-between pictures extrapolated" : "on: the in-between pictures interpolated")
-                                                              : "off");
+    if (was != active) LOG_I(motion, "%s", active ? (display_motion() == 2 ? "on: the in-between pictures extrapolated" : "on: the in-between pictures interpolated")
+                                                            : "off");
 }
 
 /* (the GPU thread, before submission number jobs_done) the pictures whose submissions have all run */

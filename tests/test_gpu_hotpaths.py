@@ -24,7 +24,7 @@ def compile_and_run(source):
         exe_file = path / 'harness.exe'
         c_file.write_text(source, encoding='utf-8')
         compile_cmd = [
-            cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS,
+            cc.CLANG, '/nologo', '-DLOG_ALONE', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS,
             str(c_file), '/Fo' + directory + os.sep, '/Fe' + str(exe_file),
             '/link', *cc.LINK_OPTIONS,
         ]

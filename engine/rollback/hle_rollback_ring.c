@@ -31,6 +31,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/log.h"
 #include "core/frame_hooks.h"
 #include "core/host.h"
 #include "kernel/kernel_watch.h"
@@ -403,16 +404,16 @@ static void ring_at_frame_end(Cpu *c, const u64 args[8], void *unused) {
     if (!started) {   /* (here, not at start-up: by now stderr is where SSBU_LOG puts it) */
         started = 1;
         rollback_ring_open(ring_switch_frames);   /* (0 if open already: tools/dev/ringtest.c) */
-        fprintf(stderr, "[ring] SSBU_ROLLBACK_RING: the guest's writable memory saved at each frame end, the last %d frames kept; "
-                        "never put back in a run (that needs the game's threads stopped first)\n", ring_switch_frames);
+        LOG_I(ring, "SSBU_ROLLBACK_RING: the guest's writable memory saved at each frame end, the last %d frames kept; "
+                    "never put back in a run (that needs the game's threads stopped first)", ring_switch_frames);
     }
     u64 n = rollback_ring_save();
     RingStats s;
     rollback_ring_stats(&s);
     if (n == 1) {
-        fprintf(stderr, "[ring] frame 1: %llu writable pages (%.1f MiB), %llu of them not zeros, saved in %.1f ms; %.1f MiB held\n",
-                (unsigned long long)s.pages, (double)s.pages * RING_PAGE / (1 << 20), (unsigned long long)s.changed, (double)s.save_ns / 1e6,
-                (double)s.bytes / (1 << 20));
+        LOG_I(ring, "frame 1: %llu writable pages (%.1f MiB), %llu of them not zeros, saved in %.1f ms; %.1f MiB held",
+              (unsigned long long)s.pages, (double)s.pages * RING_PAGE / (1 << 20), (unsigned long long)s.changed, (double)s.save_ns / 1e6,
+              (double)s.bytes / (1 << 20));
         return;
     }
     ring_window.saves++;
@@ -425,11 +426,11 @@ static void ring_at_frame_end(Cpu *c, const u64 args[8], void *unused) {
     if (s.save_ns > ring_window.ns_max) ring_window.ns_max = s.save_ns;
     if (ring_window.saves < RING_REPORT) return;
     double k = (double)ring_window.saves;
-    fprintf(stderr, "[ring] frames %llu-%llu: a frame %.0f pages written (at most %llu), %.0f changed (at most %llu), %.0f compared; "
-                    "a save %.2f ms (at most %.2f); %.1f MiB held for %llu frames of %llu writable pages\n",
-            (unsigned long long)(n - ring_window.saves + 1), (unsigned long long)n, ring_window.written / k, (unsigned long long)ring_window.written_max,
-            ring_window.changed / k, (unsigned long long)ring_window.changed_max, ring_window.checked / k, ring_window.ns / k / 1e6,
-            (double)ring_window.ns_max / 1e6, (double)s.bytes / (1 << 20), (unsigned long long)s.frames, (unsigned long long)s.pages);
+    LOG_I(ring, "frames %llu-%llu: a frame %.0f pages written (at most %llu), %.0f changed (at most %llu), %.0f compared; "
+                "a save %.2f ms (at most %.2f); %.1f MiB held for %llu frames of %llu writable pages",
+          (unsigned long long)(n - ring_window.saves + 1), (unsigned long long)n, ring_window.written / k, (unsigned long long)ring_window.written_max,
+          ring_window.changed / k, (unsigned long long)ring_window.changed_max, ring_window.checked / k, ring_window.ns / k / 1e6,
+          (double)ring_window.ns_max / 1e6, (double)s.bytes / (1 << 20), (unsigned long long)s.frames, (unsigned long long)s.pages);
     memset(&ring_window, 0, sizeof ring_window);
 }
 

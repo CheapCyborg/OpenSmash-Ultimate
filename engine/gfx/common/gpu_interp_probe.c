@@ -27,6 +27,7 @@
 #include <string.h>
 #include <math.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/host.h"
 
@@ -76,8 +77,8 @@ int interp_probe_on(void) {
             dt_key = calloc(HASH, 8); dt_gen = calloc(HASH, 4);
             ok &= occ_key && occ_n && occ_gen && ht_key && ht_val && ht_gen && dt_key && dt_gen;
             if (ok) state = 1;
-            else fprintf(stderr, "[probe] SSBU_INTERP_PROBE: out of memory\n");
-            if (state) fprintf(stderr, "[probe] SSBU_INTERP_PROBE (2): the constant buffers of every picture, draws paired by what they draw, into %s\n", p);
+            else LOG_I(probe, "SSBU_INTERP_PROBE: out of memory");
+            if (state) LOG_I(probe, "SSBU_INTERP_PROBE (2): the constant buffers of every picture, draws paired by what they draw, into %s", p);
         }
     }
     return state;

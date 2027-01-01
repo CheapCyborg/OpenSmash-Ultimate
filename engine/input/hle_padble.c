@@ -27,6 +27,7 @@
 #include <string.h>
 #include <math.h>
 
+#include "include/engine/log.h"
 #include "input/padble.h"
 
 #ifndef _WIN32
@@ -415,7 +416,7 @@ static void write_rate_desc(Link *l) {
             SUCCEEDED(S_GET2(d, DESC_WRITE, b, &op)) && async_ok(op, 5000))
             what = "written";
     }
-    if (trace) fprintf(stderr, "[input] Switch 2 controller %012llX: report-rate descriptor %s\n", (unsigned long long)l->addr, what);
+    if (trace) LOG_I(input, "Switch 2 controller %012llX: report-rate descriptor %s", (unsigned long long)l->addr, what);
     release(b); release(d); release(v); release(r); release(c3);
 }
 
@@ -426,8 +427,8 @@ static void log_conn(void *dev, uint64_t addr, const char *when) {
     if (SUCCEEDED(S_GET(d6, LEDEV6_PARAMS, &p)) && p) {
         UINT16 iv = 0, lat = 0, to = 0;
         S_GET(p, CONN_TIMEOUT, &to); S_GET(p, CONN_LATENCY, &lat); S_GET(p, CONN_INTERVAL, &iv);
-        fprintf(stderr, "[input] Switch 2 controller %012llX %s: connection interval %.2f ms, latency %u, timeout %u ms\n",
-                (unsigned long long)addr, when, iv * 1.25, lat, to * 10u);
+        LOG_I(input, "Switch 2 controller %012llX %s: connection interval %.2f ms, latency %u, timeout %u ms",
+              (unsigned long long)addr, when, iv * 1.25, lat, to * 10u);
         release(p);
     }
     release(d6);
@@ -441,8 +442,8 @@ static void *prefer_fast(void *dev, uint64_t addr) {
     if (SUCCEEDED(factory(CLS_PREFS, &IID_PrefsStatics, &st)) && SUCCEEDED(S_GET(st, PREFS_THROUGHPUT, &pp)) && pp &&
         SUCCEEDED(S_GET2(d6, LEDEV6_PREFER, pp, &req)) && req)
         S_GET(req, PREFREQ_STATUS, &status);
-    fprintf(stderr, "[input] Switch 2 controller %012llX: throughput-optimized connection %s\n", (unsigned long long)addr,
-            status == 1 ? "asked for" : status == 2 ? "refused (device not available)" : status == 3 ? "refused (access denied)" : "not asked (call failed)");
+    LOG_I(input, "Switch 2 controller %012llX: throughput-optimized connection %s", (unsigned long long)addr,
+          status == 1 ? "asked for" : status == 2 ? "refused (device not available)" : status == 3 ? "refused (access denied)" : "not asked (call failed)");
     release(pp); release(st); release(d6);
     if (status != 1 && req) release(req), req = NULL;
     return req;
@@ -480,7 +481,7 @@ static int command(Sess *s, uint8_t cmd, uint8_t sub, const uint8_t *payload, si
     s->want = cmd, s->got = 0;
     if (!len || !write_value(s->link->cmd, f, len)) return s->want = 0, 0;
     for (uint64_t end = now_ns() + 2000000000ull; !s->got && now_ns() < end;) pump(10);
-    if (!s->got) fprintf(stderr, "[input] %s: command 0x%02x timed out\n", kind(s->pid), cmd);
+    if (!s->got) LOG_I(input, "%s: command 0x%02x timed out", kind(s->pid), cmd);
     s->want = 0;
     return s->got;
 }
@@ -528,8 +529,8 @@ static void bond(Sess *s) {
         ok = command(s, S2_CMD_PAIR, i ? S2_SUB_PAIR_KEY2 : S2_SUB_PAIR_KEY1, key, sizeof key);
     }
     ok = ok && command(s, S2_CMD_PAIR, S2_SUB_PAIR_DONE, &zero, 1);
-    fprintf(stderr, "[input] %s %s\n", kind(s->pid), ok ? "paired with this PC: from now on a press of any of its buttons connects it"
-                                                         : "not paired (no answer): it plays now, but needs Sync again next time");
+    LOG_I(input, "%s %s", kind(s->pid), ok ? "paired with this PC: from now on a press of any of its buttons connects it"
+                                                      : "not paired (no answer): it plays now, but needs Sync again next time");
 }
 
 static void set_leds(Sess *s) {
@@ -596,7 +597,7 @@ static Sess *handshake(Link *l) {
     s2_cal_default(&s->cal[1]);
     l->s = s;
     if (!read_memory(s, sizeof info, S2_ADDR_INFO, info) || !s2_info_parse(info, sizeof info, &vid, &real, s->serial) || vid != S2_VENDOR_ID) {
-        fprintf(stderr, "[input] %s: it did not answer the identity read\n", kind(s->pid));
+        LOG_I(input, "%s: it did not answer the identity read", kind(s->pid));
         return NULL;
     }
     s->pid = real;
@@ -606,7 +607,7 @@ static Sess *handshake(Link *l) {
     uint8_t feat[4] = {S2_FEATURES, 0, 0, 0};
     command(s, S2_CMD_FEATURE, S2_SUB_FEATURE_SET, feat, 4);
     if (!command(s, S2_CMD_FEATURE, S2_SUB_FEATURE_ENABLE, feat, 4)) {
-        fprintf(stderr, "[input] %s: enabling its reports was refused\n", kind(s->pid));
+        LOG_I(input, "%s: enabling its reports was refused", kind(s->pid));
         return NULL;
     }
     AcquireSRWLockExclusive(&pads_lock);
@@ -617,20 +618,20 @@ static Sess *handshake(Link *l) {
         if (joined) p->gen = (unsigned)InterlockedIncrement(&next_gen);   /* (a lone Joy-Con became a pair: another pad) */
     }
     ReleaseSRWLockExclusive(&pads_lock);
-    if (!p) { fprintf(stderr, "[input] %s: all %d Bluetooth ports are taken\n", kind(s->pid), PADBLE_PORTS); return NULL; }
+    if (!p) { LOG_I(input, "%s: all %d Bluetooth ports are taken", kind(s->pid), PADBLE_PORTS); return NULL; }
     set_leds(s);
     s->next_led = now_ns() + 1000000000ull;
     write_rate_desc(l);
-    if (!subscribe(l->input, l->id, 1, &l->t_input)) fprintf(stderr, "[input] %s: its reports could not be subscribed\n", kind(s->pid));
-    fprintf(stderr, "[input] %s %.14s connected over Bluetooth (port %d)%s\n", kind(s->pid), s->serial, port_of(p) + 1,
-            joined ? ", with its other Joy-Con: one player" : s->pid != S2_PID_PRO ? ", alone: held sideways (connect the other Joy-Con to make a pair)" : "");
+    if (!subscribe(l->input, l->id, 1, &l->t_input)) LOG_I(input, "%s: its reports could not be subscribed", kind(s->pid));
+    LOG_I(input, "%s %.14s connected over Bluetooth (port %d)%s", kind(s->pid), s->serial, port_of(p) + 1,
+          joined ? ", with its other Joy-Con: one player" : s->pid != S2_PID_PRO ? ", alone: held sideways (connect the other Joy-Con to make a pair)" : "");
     return s;
 }
 
 static void sess_close(Sess *s) {
     if (!s) return;
     if (s->pad) {
-        fprintf(stderr, "[input] %s %.14s disconnected\n", kind(s->pid), s->serial);
+        LOG_I(input, "%s %.14s disconnected", kind(s->pid), s->serial);
         AcquireSRWLockExclusive(&pads_lock);
         pad_take(s);
         ReleaseSRWLockExclusive(&pads_lock);
@@ -656,7 +657,7 @@ static void gestures(Sess *s, uint64_t now) {
         p->solo = 1;
         pad_put(q, s);
         q->solo = 1;
-        fprintf(stderr, "[input] Joy-Con 2 pair split: each is a player of its own, held sideways (ports %d and %d)\n", port_of(p) + 1, port_of(q) + 1);
+        LOG_I(input, "Joy-Con 2 pair split: each is a player of its own, held sideways (ports %d and %d)", port_of(p) + 1, port_of(q) + 1);
         return;
     }
     if (g == S2_GESTURE_JOIN) {   /* the other side's lone Joy-Con, holding its own for as long */
@@ -671,7 +672,7 @@ static void gestures(Sess *s, uint64_t now) {
             pad_put(p, t);
             p->solo = 0;
             p->gen = (unsigned)InterlockedIncrement(&next_gen);
-            fprintf(stderr, "[input] Joy-Con 2s joined: one player again (port %d)\n", port_of(p) + 1);
+            LOG_I(input, "Joy-Con 2s joined: one player again (port %d)", port_of(p) + 1);
             return;
         }
     }
@@ -688,7 +689,7 @@ static void on_report(Sess *s, const uint8_t *d, size_t n, uint64_t at) {
     if (!s->rate_t0) s->rate_t0 = at;
     else if (!s->rate_done && at - s->rate_t0 >= 5000000000ull) {
         s->rate_done = 1;
-        fprintf(stderr, "[input] %s: %.1f reports a second over its first 5 s\n", kind(s->pid), s->rate_n / ((at - s->rate_t0) / 1e9));
+        LOG_I(input, "%s: %.1f reports a second over its first 5 s", kind(s->pid), s->rate_n / ((at - s->rate_t0) / 1e9));
         log_conn(s->link->dev, s->link->addr, "5 s into its reports");
     }
     s->rate_n++;
@@ -761,8 +762,8 @@ static void advert(const Event *e) {
     s2_advert a;
     int ours = company == S2_COMPANY_ID && s2_advert_parse(e->d, e->n, &a);
     if (trace && first_seen(e->addr))
-        fprintf(stderr, "[input] Switch 2 trace: %012llX company 0x%04x, %d bytes%s\n", (unsigned long long)e->addr, company, e->n,
-                company == S2_COMPANY_ID ? (ours ? ", a Switch 2 controller" : ", Nintendo, not a Switch 2 controller") : "");
+        LOG_I(input, "Switch 2 trace: %012llX company 0x%04x, %d bytes%s", (unsigned long long)e->addr, company, e->n,
+              company == S2_COMPANY_ID ? (ours ? ", a Switch 2 controller" : ", Nintendo, not a Switch 2 controller") : "");
     if (!ours) return;
     int use = s2_advert_use(&a, host);
     if (use == S2_ADV_IGNORE || link_by_addr(e->addr)) return;
@@ -796,7 +797,7 @@ static void pump(int ms) {
 }
 
 static void give_up(uint64_t addr, const char *why) {
-    fprintf(stderr, "[input] Switch 2 controller %012llX: %s\n", (unsigned long long)addr, why);
+    LOG_I(input, "Switch 2 controller %012llX: %s", (unsigned long long)addr, why);
     int slot = 0;
     for (int i = 1; i < MAX_PENDING; i++) if (failed[i].until < failed[slot].until) slot = i;
     failed[slot].addr = addr, failed[slot].until = now_ns() + 10000000000ull;
@@ -847,8 +848,8 @@ static int find_services(Link *l, const GUID want[6]) {
 }
 
 static void connect_one(void *devs, const GUID want[6], uint64_t addr, uint16_t pid, int use) {
-    fprintf(stderr, "[input] Switch 2 controller %012llX (%s) %s, connecting\n", (unsigned long long)addr, kind(pid),
-            use == S2_ADV_PAIR ? "in Sync" : "woke toward this PC");
+    LOG_I(input, "Switch 2 controller %012llX (%s) %s, connecting", (unsigned long long)addr, kind(pid),
+          use == S2_ADV_PAIR ? "in Sync" : "woke toward this PC");
     Link *l = calloc(1, sizeof *l);
     void *op = NULL;
     if (!l) { give_up(addr, "out of memory"); return; }
@@ -897,26 +898,26 @@ static DWORD WINAPI bt_main(LPVOID unused) {
     static const char *const uuids[6] = {S2_UUID_CMD_WR, S2_UUID_CMD_RSP, S2_UUID_INPUT, S2_UUID_VIB_PRO, S2_UUID_VIB_JOYCON_L, S2_UUID_VIB_JOYCON_R};
     GUID want[6];
     for (int i = 0; i < 6; i++) parse_guid(uuids[i], &want[i]);
-    if (!load_ro() || FAILED(ro.Initialize(RO_MULTITHREADED))) { fprintf(stderr, "[input] Switch 2 controllers over Bluetooth: off (no WinRT)\n"); return 0; }
+    if (!load_ro() || FAILED(ro.Initialize(RO_MULTITHREADED))) { LOG_I(input, "Switch 2 controllers over Bluetooth: off (no WinRT)"); return 0; }
     int le = find_adapter();
-    if (!le) { fprintf(stderr, "[input] Switch 2 controllers over Bluetooth: off (no Bluetooth adapter, or it is off)\n"); return 0; }
-    if (le < 0) { fprintf(stderr, "[input] Switch 2 controllers over Bluetooth: off (the adapter does not do Bluetooth LE)\n"); return 0; }
+    if (!le) { LOG_I(input, "Switch 2 controllers over Bluetooth: off (no Bluetooth adapter, or it is off)"); return 0; }
+    if (le < 0) { LOG_I(input, "Switch 2 controllers over Bluetooth: off (the adapter does not do Bluetooth LE)"); return 0; }
     void *devs = NULL, *watcher = NULL;
     if (FAILED(factory(CLS_CRYPTO, &IID_CryptoStatics, &bytes_to_buffer)) || FAILED(factory(CLS_LEDEVICE, &IID_LEDeviceStatics, &devs)) ||
         FAILED(activate(CLS_WATCHER, &IID_Watcher, &watcher))) {
-        fprintf(stderr, "[input] Switch 2 controllers over Bluetooth: off (Windows' Bluetooth LE classes are missing)\n");
+        LOG_I(input, "Switch 2 controllers over Bluetooth: off (Windows' Bluetooth LE classes are missing)");
         return 0;
     }
     S_I32(watcher, WATCHER_SCANMODE, SCAN_ACTIVE);   /* (active: the scan response too) */
     INT64 tok = 0;
     Handler *h = handler(&IID_OnReceived, on_advert, 0, 0);
     if (!h || FAILED(S_GET2(watcher, WATCHER_ADD_RECEIVED, h, &tok)) || FAILED(S_NONE(watcher, WATCHER_START))) {
-        fprintf(stderr, "[input] Switch 2 controllers over Bluetooth: off (scanning refused: is Bluetooth on?)\n");
+        LOG_I(input, "Switch 2 controllers over Bluetooth: off (scanning refused: is Bluetooth on?)");
         return 0;
     }
     h_release(h);
-    fprintf(stderr, "[input] Switch 2 controllers over Bluetooth: looking for them (adapter %02X:%02X:%02X:%02X:%02X:%02X); "
-                    "hold Sync on one until its lights sweep to pair it\n", host[5], host[4], host[3], host[2], host[1], host[0]);
+    LOG_I(input, "Switch 2 controllers over Bluetooth: looking for them (adapter %02X:%02X:%02X:%02X:%02X:%02X); "
+                 "hold Sync on one until its lights sweep to pair it", host[5], host[4], host[3], host[2], host[1], host[0]);
     for (uint64_t next_tick = 0;;) {
         pump(5);
         uint64_t now = now_ns();
@@ -936,7 +937,7 @@ int padble_start(int trace_on) {
     InitializeCriticalSection(&q_lock);
     q_ready = CreateEventW(NULL, FALSE, FALSE, NULL);
     HANDLE t = CreateThread(NULL, 0, bt_main, NULL, 0, NULL);
-    if (!t) { fprintf(stderr, "[input] Switch 2 controllers over Bluetooth: off (no thread)\n"); return 0; }
+    if (!t) { LOG_I(input, "Switch 2 controllers over Bluetooth: off (no thread)"); return 0; }
     CloseHandle(t);
     return 1;
 }

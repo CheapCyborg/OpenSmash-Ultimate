@@ -243,6 +243,7 @@ WORDS(SSBU_LOADING_ANIM_SHOT, DEV, "BMP file that the loading animation's 10th p
 FLAG(SSBU_LOADING_ANIM_STOP, 1, DEV, "Stops the loading animation when the game draws but cannot be seen; on unless 0")
 WORDS(SSBU_LOG_DISPATCH, DEV, "Logs the first n compute dispatches")
 WORDS(SSBU_LOG_HOST1X, DEV, "Logs the first n executes of each video engine with the methods set")
+WORDS(SSBU_LOG_LEVELS, DEV, "What the log takes: error, warn, info (the default), debug or trace, for all or by tag: warn, rb=debug")
 FLAG(SSBU_LOG_MOVIE_PACE, 1, DEV, "Logs how steadily video frames are decoded while a movie plays; on unless 0")
 WORDS(SSBU_LOG_STATS, DEV, "Set to also write the overlay's detailed statistics to the log every 5 seconds")
 WORDS(SSBU_LOG_STENCIL, DEV, "Logs the first n writes to the stencil registers")

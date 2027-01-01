@@ -4,6 +4,7 @@
  * else a text box (Windows' own dialog; an alert on macOS, zenity's on Linux); the others
  * don't exist, so each behaves as if the player opened it and immediately backed out. */
 #define _CRT_SECURE_NO_WARNINGS
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/host.h"
 #include "gfx/common/gpu_backend.h"
@@ -125,10 +126,10 @@ static int modes_are_on(Cpu *c) {              /* (HDR forgets them by itself: a
 static void modes_off(Cpu *c, const char *where) {
     if (!modes_are_on(c)) return;
     u64 fn = rt_symbol("hdr__game_modes__reset_custom_mode");
-    if (!fn) { fprintf(stderr, "[web] %s: this HDR has no way to switch its modes off\n", where); return; }
+    if (!fn) { LOG_I(web, "%s: this HDR has no way to switch its modes off", where); return; }
     Cpu at = *c;
     rt_call(&at, fn);
-    fprintf(stderr, "[web] %s: the modes are switched off (%s)\n", where, modes_names[0] ? modes_names : "not picked here");
+    LOG_I(web, "%s: the modes are switched off (%s)", where, modes_names[0] ? modes_names : "not picked here");
     menu_toast(MODES_OFF_TEXT);
 }
 void web_modes_online(Cpu *c) { modes_off(c, "a networked match is set up"); }
@@ -159,7 +160,7 @@ static void modes_answer(const WebPicks *w, int ok) {
     web_picks_url(w, ok, modes_on, modes_cycle, modes_url, sizeof modes_url);
     modes_names[0] = 0;
     if (ok) web_picks_names(w, modes_on, modes_cycle, modes_names, sizeof modes_names);
-    fprintf(stderr, "[web] %s: %s -> %s\n", w->title, ok ? "Play" : "backed out", modes_url);
+    LOG_I(web, "%s: %s -> %s", w->title, ok ? "Play" : "backed out", modes_url);
 }
 
 static void modes_press(int ask) {
@@ -189,7 +190,7 @@ static void css_loop(Cpu *c) {
     int up = css_up;
     if (has_modes && (!up || !was_up || hot != was_hot || ++frame >= 15)) {
         int on = modes_are_on(c);
-        if (on != was_on) fprintf(stderr, "[web] modes at the character select: %s\n", on ? modes_names : "none");
+        if (on != was_on) LOG_I(web, "modes at the character select: %s", on ? modes_names : "none");
         menu_corner(on ? modes_names : "", hot != 0);
         was_on = on; was_hot = hot; frame = 0;
     }
@@ -209,7 +210,7 @@ void web_modes_poll(void) {
         static int skip;
         if (skip++ % 20 || !rt_symbol("hdr__game_modes__is_custom_mode") || InterlockedExchange(&hooked, 1)) return;
         if (!frame_hook_add(FRAME_HOOK_RECORD, FRAME_ORDER_ROLLBACK - 50, modes_set_up, NULL, NULL))
-            fprintf(stderr, "[web] no room for the match set-up's hook: modes may stay on online\n");
+            LOG_I(web, "no room for the match set-up's hook: modes may stay on online");
         css_next = rt_hook_function(CSS_LOOP, rt_native(css_loop, "the character select's loop"));
         return;
     }
@@ -227,7 +228,7 @@ void web_modes_poll(void) {
     }
     LONG ask = modes_ask;
     if (ask && now - modes_ask_at > 2000 && InterlockedCompareExchange(&modes_ask, ASK_NONE, ask) == ask) {
-        fprintf(stderr, "[web] modes at the character select: HDR did not ask for its page\n");
+        LOG_I(web, "modes at the character select: HDR did not ask for its page");
         menu_toast(ask == ASK_SET ? "The modes did not change" : "Hold R while picking a ruleset to choose modes");
     }
 }
@@ -253,7 +254,7 @@ HLE(_ZN2nn3web19ShowOfflineHtmlPageEPNS0_26OfflineHtmlPageReturnValueERKNS0_22Sh
     c->x[0] = 0;
     const char *fixed = setting(SSBU_WEB);
     if (fixed && *fixed) {
-        fprintf(stderr, "[web] offline page answered with SSBU_WEB: %s\n", fixed);
+        LOG_I(web, "offline page answered with SSBU_WEB: %s", fixed);
         web_answer(ret, fixed);
         InterlockedExchange(&modes_ask, ASK_NONE);
         return;
@@ -267,7 +268,7 @@ HLE(_ZN2nn3web19ShowOfflineHtmlPageEPNS0_26OfflineHtmlPageReturnValueERKNS0_22Sh
     char *slash = strrchr(dir, '/');
     if (slash) slash[1] = 0;
     char *html = read_text_file(path);
-    if (!html) { fprintf(stderr, "[web] offline page %s: not found, closed\n", page); return; }
+    if (!html) { LOG_I(web, "offline page %s: not found, closed", page); return; }
     snprintf(path, sizeof path, "%stoggles.js", dir);
     char *js = read_text_file(path);
     if (css_running && menu_picks_busy()) {   /* (the list is open already) */
@@ -280,7 +281,7 @@ HLE(_ZN2nn3web19ShowOfflineHtmlPageEPNS0_26OfflineHtmlPageReturnValueERKNS0_22Sh
     int is_picks = web_picks_read(html, js, w);
     free(html);
     free(js);
-    if (!is_picks) { fprintf(stderr, "[web] offline page %s: no browser here, closed\n", page); return; }
+    if (!is_picks) { LOG_I(web, "offline page %s: no browser here, closed", page); return; }
     if (modes_barred()) {   /* (the game's thread is not held in an online room, for modes that would be switched off) */
         InterlockedExchange(&modes_ask, ASK_NONE);
         web_answer(ret, "http://localhost/");
@@ -299,7 +300,7 @@ HLE(_ZN2nn3web19ShowOfflineHtmlPageEPNS0_26OfflineHtmlPageReturnValueERKNS0_22Sh
     watchdog_pause(1);
     int ok = menu_picks_run(w->title, w->toggles, w->n, w->max_on, w->cycle, w->ncycle, modes_on, &modes_cycle);
     watchdog_pause(0);
-    if (ok < 0) { fprintf(stderr, "[web] %s: no frame to draw it over, closed\n", w->title); return; }
+    if (ok < 0) { LOG_I(web, "%s: no frame to draw it over, closed", w->title); return; }
     modes_answer(w, ok);
     web_answer(ret, modes_url);
 }
@@ -430,8 +431,8 @@ HLE(_ZN2nn5swkbd12ShowKeyboardEPNS0_6StringERKNS0_15ShowKeyboardArgE) {
         if (how[5]) MultiByteToWideChar(CP_UTF8, 0, how + 5, -1, k.text, 1024);
         char asked[200];
         WideCharToMultiByte(CP_UTF8, 0, k.header[0] ? k.header : k.guide, -1, asked, sizeof asked, NULL, NULL);
-        fprintf(stderr, "[swkbd] \"%s\" (%d to %d characters%s) answered with SSBU_SWKBD's text (%d characters)\n", asked,
-                k.min_len, k.max_len, k.multiline ? ", several lines" : "", (int)wcslen(k.text));
+        LOG_I(swkbd, "\"%s\" (%d to %d characters%s) answered with SSBU_SWKBD's text (%d characters)", asked,
+              k.min_len, k.max_len, k.multiline ? ", several lines" : "", (int)wcslen(k.text));
         ok = 1;
     } else if (!(how && !_stricmp(how, "dialog"))) {
         static char title[400], guide[800], initial[4096], typed[4096];
@@ -444,8 +445,8 @@ HLE(_ZN2nn5swkbd12ShowKeyboardEPNS0_6StringERKNS0_15ShowKeyboardArgE) {
         ok = menu_osk_run(title, guide, initial, k.min_len, k.max_len, typed, sizeof typed);
         watchdog_pause(0);
         if (ok == 1) MultiByteToWideChar(CP_UTF8, 0, typed, -1, k.text, 1024);
-        fprintf(stderr, "[swkbd] \"%s\" (%d to %d characters): %s\n", title[0] ? title : guide, k.min_len, k.max_len,
-                ok == 1 ? "typed on the on-screen keyboard" : ok == 0 ? "cancelled" : "no frame to draw it over: the dialog");
+        LOG_I(swkbd, "\"%s\" (%d to %d characters): %s", title[0] ? title : guide, k.min_len, k.max_len,
+              ok == 1 ? "typed on the on-screen keyboard" : ok == 0 ? "cancelled" : "no frame to draw it over: the dialog");
     }
     if (ok < 0) ok = ask_text(&k);
     /* the text (also on Cancel: what the box held, as the console's keyboard reports it) */
@@ -575,16 +576,16 @@ static int ask_text_now(const char *prompt, const char *initial, int multiline, 
     if (r == 1) return 0;
 #endif
     if (isatty(0)) {   /* no dialog program: the terminal the game runs in */
-        fprintf(stderr, "\n[keyboard] %s\n[keyboard] text (empty line keeps \"%s\"): ", prompt, initial);
+        LOG_MORE("\n[keyboard] %s\n[keyboard] text (empty line keeps \"%s\"): ", prompt, initial);
         if (!fgets(text, (int)cap, stdin)) return 0;
         text[strcspn(text, "\r\n")] = 0;
         if (!text[0]) snprintf(text, cap, "%s", initial);
         return 1;
     }
 #ifdef __APPLE__
-    fprintf(stderr, "[keyboard] no window or terminal: answering with the initial text\n");
+    LOG_I(keyboard, "no window or terminal: answering with the initial text");
 #else
-    fprintf(stderr, "[keyboard] no zenity, kdialog or terminal: answering with the initial text\n");
+    LOG_I(keyboard, "no zenity, kdialog or terminal: answering with the initial text");
 #endif
     snprintf(text, cap, "%s", initial);
     return 1;
@@ -633,7 +634,7 @@ HLE(_ZN2nn5swkbd12ShowKeyboardEPNS0_6StringERKNS0_15ShowKeyboardArgE) {
     for (;;) {
         if (how && !strncasecmp(how, "text:", 5)) {   /* (tests: answered at once, as on Windows) */
             snprintf(text8, sizeof text8, "%s", how[5] ? how + 5 : init8);
-            fprintf(stderr, "[swkbd] answered with SSBU_SWKBD's text (%d bytes)\n", (int)strlen(text8));
+            LOG_I(swkbd, "answered with SSBU_SWKBD's text (%d bytes)", (int)strlen(text8));
             ok = 1;
         } else {
             ok = -1;
@@ -649,8 +650,8 @@ HLE(_ZN2nn5swkbd12ShowKeyboardEPNS0_6StringERKNS0_15ShowKeyboardArgE) {
                 watchdog_pause(1);
                 ok = menu_osk_run(title, guide8, init8, min_len, max_len, text8, sizeof text8);
                 watchdog_pause(0);
-                fprintf(stderr, "[swkbd] \"%s\" (%d to %d characters): %s\n", title[0] ? title : guide8, min_len, max_len,
-                        ok == 1 ? "typed on the on-screen keyboard" : ok == 0 ? "cancelled" : "no frame to draw it over: the text box");
+                LOG_I(swkbd, "\"%s\" (%d to %d characters): %s", title[0] ? title : guide8, min_len, max_len,
+                      ok == 1 ? "typed on the on-screen keyboard" : ok == 0 ? "cancelled" : "no frame to draw it over: the text box");
             }
             if (ok < 0) ok = ask_text(prompt, init8, multiline, text8, sizeof text8);
         }

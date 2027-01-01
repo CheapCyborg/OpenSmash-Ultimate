@@ -44,7 +44,7 @@ class Leftovers(unittest.TestCase):
         d = temp.name
         src, cls.exe = Path(d, 't.c'), Path(d, 't.exe')
         src.write_text(SOURCE)
-        made = subprocess.run([cc.CLANG, '/nologo', '/W3', '/WX', *cc.LINK_FLAGS, '/I' + str(ROOT / 'engine'), str(src), '/Fo' + d + os.sep,
+        made = subprocess.run([cc.CLANG, '/nologo', '-DLOG_ALONE', '/W3', '/WX', *cc.LINK_FLAGS, '/I' + str(ROOT / 'engine'), str(src), '/Fo' + d + os.sep,
                                '/Fe' + str(cls.exe), '/link', *cc.LINK_OPTIONS], capture_output=True, text=True)
         assert made.returncode == 0, made.stdout + made.stderr
 

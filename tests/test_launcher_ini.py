@@ -289,7 +289,7 @@ class LauncherParityTests(unittest.TestCase):
         src = cls.dir / 'inidriver.c'
         src.write_text(DRIVER % (ROOT / 'engine' / 'sdk/hle_settings.c').as_posix())
         cls.exe = cls.dir / 'inidriver.exe'
-        r = subprocess.run([cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, str(src), '/Fe' + str(cls.exe),
+        r = subprocess.run([cc.CLANG, '/nologo', '-DLOG_ALONE', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, str(src), '/Fe' + str(cls.exe),
                             '/Fo' + str(cls.dir / 'inidriver.obj'), '/link', *cc.LINK_OPTIONS], capture_output=True, text=True)
         if r.returncode:
             shutil.rmtree(cls.dir, ignore_errors=True)

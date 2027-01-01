@@ -8,6 +8,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 
+#include "include/engine/log.h"
 #include "gfx/common/gpu_backend.h"
 #include "gfx/common/present.h"
 
@@ -15,7 +16,7 @@ void present_frame(const u8 *graphic_buffer, u32 size) {
     const u32 *w = (const u32 *)graphic_buffer;
     if (size < 34 * 4 || w[3] != 0x47424652) {
         static int warned;
-        if (!warned++) fprintf(stderr, "[present] unexpected graphic buffer layout (%u bytes)\n", size);
+        if (!warned++) LOG_I(present, "unexpected graphic buffer layout (%u bytes)", size);
         return;
     }
     u32 handle = w[32], offset = w[33];

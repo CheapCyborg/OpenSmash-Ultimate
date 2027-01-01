@@ -67,7 +67,7 @@ class FrameRatePlatformTests(unittest.TestCase):
             src, exe = Path(d) / 't.c', Path(d) / ('t.exe' if os.name == 'nt' else 't')
             src.write_text(SETTING_H + f'#define HIGH {int(high)}\n' + STUBS + off + on + fn + MAIN, encoding='utf-8')
             built = subprocess.run(
-                [cc.CLANG, '/nologo', *cc.LINK_FLAGS, str(src), '/Fo' + d + os.sep, '/Fe' + str(exe),
+                [cc.CLANG, '/nologo', '-DLOG_ALONE', *cc.LINK_FLAGS, str(src), '/Fo' + d + os.sep, '/Fe' + str(exe),
                  '/link', *cc.LINK_OPTIONS] if os.name == 'nt' else
                 ['cc', '-std=c11', str(src), '-o', str(exe)],
                 capture_output=True, text=True)

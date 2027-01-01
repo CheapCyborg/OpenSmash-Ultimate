@@ -170,9 +170,9 @@ class AskTests(unittest.TestCase):
             Path(folder, 't.c').write_text(f'#include "gfx/vk/gpu_vk_{part}.h"\n{before}\n#include <stdio.h>\nint main(void) {{\n' + body + '\n    return 0;\n}\n')
             exe = Path(folder, 't.exe')
             src, ask, runtime = Path(folder, 't.c'), ROOT / f'engine/gfx/vk/gpu_vk_{part}.c', str(ROOT / 'engine')
-            line = [cc.CLANG, '/nologo', '/O2', '-w', '-I' + runtime, *cc.LINK_FLAGS, str(src), str(ask), '/Fo' + folder + os.sep, '/Fe' + str(exe), '/link',
+            line = [cc.CLANG, '/nologo', '-DLOG_ALONE', '/O2', '-w', '-I' + runtime, *cc.LINK_FLAGS, str(src), str(ask), '/Fo' + folder + os.sep, '/Fe' + str(exe), '/link',
                     *cc.LINK_OPTIONS] if os.name == 'nt' else [
-                        'clang', '-O2', '-w', '-idirafter', runtime + '/platform/macos/include', '-I' + runtime + '/platform/posix/include', '-I' + runtime, str(src), str(ask), '-o', str(exe)]
+                        'clang', '-DLOG_ALONE', '-O2', '-w', '-idirafter', runtime + '/platform/macos/include', '-I' + runtime + '/platform/posix/include', '-I' + runtime, str(src), str(ask), '-o', str(exe)]
             made = subprocess.run(line, capture_output=True, text=True)
             self.assertEqual(made.returncode, 0, made.stdout + made.stderr)
             return subprocess.run([str(exe)], capture_output=True, text=True, env={**os.environ, **(env or {})})

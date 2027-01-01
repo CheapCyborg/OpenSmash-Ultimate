@@ -18,6 +18,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "gfx/common/gpu.h"
 #include "input/input_seq.h"
@@ -212,7 +213,7 @@ static BOOL CALLBACK start(PINIT_ONCE o, PVOID p, PVOID *ctx) {
         if (t) CloseHandle(t);
         else enabled = 0;
     }
-    fprintf(stderr, "[gpu] %s\n", enabled ? "submissions run on the GPU thread" : "submissions run in the submitting thread (SSBU_GPU_THREAD=0)");
+    LOG_I(gpu, "%s", enabled ? "submissions run on the GPU thread" : "submissions run in the submitting thread (SSBU_GPU_THREAD=0)");
     return TRUE;
 }
 

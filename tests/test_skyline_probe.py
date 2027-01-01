@@ -15,6 +15,7 @@ import cc
 import skyline
 import mods
 import os_mods
+from log_h import LOG_H  # noqa: E402
 
 
 class ProbeTests(unittest.TestCase):
@@ -250,8 +251,8 @@ int main(void) {
         with tempfile.TemporaryDirectory(prefix="skyline error ") as folder:
             path = Path(folder) / "test.c"
             exe = Path(folder) / "test.exe"
-            path.write_text(source, encoding="utf-8")
-            command = [cc.CLANG, "/nologo", "/O1", *cc.BASE_CFLAGS, '/I', cc.RUNTIME, str(path), "/Fe" + str(exe),
+            path.write_text(LOG_H + source, encoding="utf-8")
+            command = [cc.CLANG, "/nologo", "-DLOG_ALONE", "/O1", *cc.BASE_CFLAGS, '/I', cc.RUNTIME, str(path), "/Fe" + str(exe),
                        *cc.LINK_FLAGS, "/link", *cc.LINK_OPTIONS]
             ran = subprocess.run(command, cwd=folder, capture_output=True, text=True)
             self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
@@ -304,8 +305,8 @@ int main(void) {
         with tempfile.TemporaryDirectory(prefix="skyline UUID ") as folder:
             path = Path(folder) / "test.c"
             exe = Path(folder) / "test.exe"
-            path.write_text(source, encoding="utf-8")
-            command = [cc.CLANG, "/nologo", "/O1", *cc.BASE_CFLAGS, '/I', cc.RUNTIME, str(path), "/Fe" + str(exe),
+            path.write_text(LOG_H + source, encoding="utf-8")
+            command = [cc.CLANG, "/nologo", "-DLOG_ALONE", "/O1", *cc.BASE_CFLAGS, '/I', cc.RUNTIME, str(path), "/Fe" + str(exe),
                        *cc.LINK_FLAGS, "/link", *cc.LINK_OPTIONS]
             ran = subprocess.run(command, cwd=folder, capture_output=True, text=True)
             self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)

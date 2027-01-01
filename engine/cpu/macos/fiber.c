@@ -13,6 +13,7 @@
 #include <sys/mman.h>
 
 #include <windows.h>
+#include "include/engine/log.h"
 
 typedef uint8_t u8;
 typedef uint64_t u64;
@@ -36,7 +37,7 @@ void rt_fiber_trampoline(void);
 
 __attribute__((used)) void rt_fiber_entry(Fiber *f) {
     f->fn(f->param);
-    fprintf(stderr, "a fiber's start routine returned\n");
+    LOG_BARE(fiber, "a fiber's start routine returned\n");
     abort();
 }
 

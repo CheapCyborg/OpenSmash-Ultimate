@@ -11,6 +11,7 @@
  * not follow the copy in memory. Native texture pixel payloads are also replaced in their GPU
  * backing memory; the renderer's existing write watch uploads them again on their next use.
  */
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/play_state.h"
 #include "core/frame_hooks.h"
@@ -105,7 +106,7 @@ static void remember(const char *path, int kind) {
     if (snap_count == SNAP_MAX || snap_bytes + a.nFileSizeLow > snap_budget ||
         (!texture && (snap_count >= SNAP_MAX - 1024 || non_texture_bytes + a.nFileSizeLow > snap_budget - texture_reserve))) {
         snap_over++;
-        if (texture) fprintf(stderr, "[mods] loaded texture not watched: snapshot limit reached for %s; raise SSBU_MOD_REFRESH_MB%c", path, 10);
+        if (texture) LOG_PART(mods, "loaded texture not watched: snapshot limit reached for %s; raise SSBU_MOD_REFRESH_MB%c", path, 10);
         goto done;
     }
     u32 size = 0; FILETIME mtime;
@@ -116,9 +117,9 @@ static void remember(const char *path, int kind) {
     snap_bytes += size;
     if (!texture) non_texture_bytes += size;
     snaps[snap_count++] = (Snap){owned_path, bytes, size, size, mtime, kind};
-    if (texture) fprintf(stderr, "[mods] watching loaded texture %s (%u bytes)%c", path, size, 10);
+    if (texture) LOG_PART(mods, "watching loaded texture %s (%u bytes)%c", path, size, 10);
     else if (setting(SSBU_MOD_REFRESH_TRACE) && ext_is(path, "numatb"))
-        fprintf(stderr, "[mods] watching material %s (%u bytes)%c", path, size, 10);
+        LOG_PART(mods, "watching material %s (%u bytes)%c", path, size, 10);
 done:
     ReleaseSRWLockExclusive(&snapshot_lock);
 }
@@ -158,12 +159,12 @@ static DWORD WINAPI snap_main(void *unused) {
     (void)unused;
     char mods[PATH_MAX_], full[PATH_MAX_];
     if (!snap_budget) {
-        fprintf(stderr, "[mods] mid-match refresh off (SSBU_MOD_REFRESH_MB=0)\n");
+        LOG_I(mods, "mid-match refresh off (SSBU_MOD_REFRESH_MB=0)");
         return 0;   /* (snap_ready stays 0: a training reset says the folder is not read) */
     }
     snprintf(mods, sizeof mods, "%s\\..\\..\\mods", rt_data_dir ? rt_data_dir : ".");
     if (!GetFullPathNameA(mods, PATH_MAX_, full, NULL)) full[0] = 0;
-    fprintf(stderr, "[mods] hot reload folder: %s\n", full[0] ? full : mods);
+    LOG_I(mods, "hot reload folder: %s", full[0] ? full : mods);
     DWORD attr = full[0] ? GetFileAttributesA(full) : INVALID_FILE_ATTRIBUTES;
     if (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY)) {
         /* Reserve the bounded snapshot for editable materials before large meshes/textures. */
@@ -177,11 +178,11 @@ static DWORD WINAPI snap_main(void *unused) {
         if (snaps[i].kind == KIND_ANIM) anims++;
         else models++;
     }
-    fprintf(stderr, "[mods] watching %d animation file%s and %d model file%s for a mid-match refresh on the training reset (L+R+A)\n",
-            anims, anims == 1 ? "" : "s", models, models == 1 ? "" : "s");
+    LOG_I(mods, "watching %d animation file%s and %d model file%s for a mid-match refresh on the training reset (L+R+A)",
+          anims, anims == 1 ? "" : "s", models, models == 1 ? "" : "s");
     if (snap_over)
-        fprintf(stderr, "[mods] %d more not watched: snapshot index or non-texture budget exhausted (%llu MB total; half reserved for loaded textures)\n", snap_over,
-                (unsigned long long)(snap_budget >> 20));
+        LOG_I(mods, "%d more not watched: snapshot index or non-texture budget exhausted (%llu MB total; half reserved for loaded textures)", snap_over,
+              (unsigned long long)(snap_budget >> 20));
     ReleaseSRWLockExclusive(&snapshot_lock);
     InterlockedExchange(&snap_ready, 1);
     return 0;
@@ -298,7 +299,7 @@ static int asset_ambiguous(int target, int texture, ModAssetPayload payload) {
 static void refresh(Cpu *c) {
     if (!snap_ready) {
         if (!snap_budget) return;   /* (off: the press is only the training reset) */
-        fprintf(stderr, "[mods] still reading the mods folder; press the training reset again in a moment\n");
+        LOG_I(mods, "still reading the mods folder; press the training reset again in a moment");
         return;
     }
     LARGE_INTEGER t0, t1, freq;
@@ -315,11 +316,11 @@ static void refresh(Cpu *c) {
             char reason[200];
             int result = material_complete(&snaps[i], reason, sizeof reason);
             if (result == MOD_MATERIAL_PENDING) { material_pending++; continue; }
-            fprintf(stderr, "[mods] %s: %s\n", short_name(snaps[i].path), reason);
+            LOG_I(mods, "%s: %s", short_name(snaps[i].path), reason);
             if (result == MOD_MATERIAL_APPLIED) refreshed++;
         }
         if (snaps[i].material_partial) {
-            fprintf(stderr, "[mods] %s: previous material update partially applied; restart the game before retrying\n", short_name(snaps[i].path));
+            LOG_I(mods, "%s: previous material update partially applied; restart the game before retrying", short_name(snaps[i].path));
             material_pending++; continue;
         }
         WIN32_FILE_ATTRIBUTE_DATA a;
@@ -343,12 +344,12 @@ static void refresh(Cpu *c) {
             }
             char reason[200]; u32 updated = 0; u64 request = 0;
             if (mod_material_refresh(c, files, count, target, neu, size, &updated, &request, reason, sizeof reason)) {
-                fprintf(stderr, "[mods] %s: %s\n", short_name(snaps[i].path), reason);
+                LOG_I(mods, "%s: %s", short_name(snaps[i].path), reason);
                 snaps[i].material_request = request; snaps[i].material_bytes = neu;
                 snaps[i].material_size = size; snaps[i].material_mtime = mtime;
                 material_pending++;
             } else {
-                fprintf(stderr, "[mods] %s: %s (not applied; will retry on the next L+R+A)\n", short_name(snaps[i].path), reason);
+                LOG_I(mods, "%s: %s (not applied; will retry on the next L+R+A)", short_name(snaps[i].path), reason);
                 material_pending++;
                 free(neu);
             }
@@ -369,14 +370,14 @@ static void refresh(Cpu *c) {
         int texture = ext_is(snaps[i].path, "nutexb");
         int payload = texture || ext_is(snaps[i].path, "nuanmb");
         if (payload && !asset_pair(texture, snaps[i].bytes, snaps[i].size, neu, size, &old_payload, &new_payload)) {
-            fprintf(stderr, "[mods] %s: %s layout changed or file is invalid; reload the fighter (not applied)\n",
-                    short_name(snaps[i].path), texture ? "texture dimensions/format/mips" : "animation tracks/frame count");
+            LOG_I(mods, "%s: %s layout changed or file is invalid; reload the fighter (not applied)",
+                  short_name(snaps[i].path), texture ? "texture dimensions/format/mips" : "animation tracks/frame count");
             free(neu);
             continue;
         }
         if (payload && asset_ambiguous(i, texture, old_payload)) {
-            fprintf(stderr, "[mods] %s: another watched asset has identical payload bytes; reload the fighter (not applied)%c",
-                    short_name(snaps[i].path), 10);
+            LOG_PART(mods, "%s: another watched asset has identical payload bytes; reload the fighter (not applied)%c",
+                     short_name(snaps[i].path), 10);
             free(neu); continue;
         }
         u32 capacity = payload ? old_payload.size : snaps[i].capacity;
@@ -407,29 +408,29 @@ static void refresh(Cpu *c) {
     QueryPerformanceCounter(&t1);
     double ms = freq.QuadPart ? (double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)freq.QuadPart : 0;
     if (!refreshed && !grown && !missing && !already && !material_pending) {
-        fprintf(stderr, "[mods] training reset: no watched mod file has changed (%.0f ms)\n", ms);
+        LOG_I(mods, "training reset: no watched mod file has changed (%.0f ms)", ms);
         ReleaseSRWLockExclusive(&snapshot_lock);
         return;
     }
-    fprintf(stderr, "[mods] training reset: refreshed %d file%s in %.0f ms", refreshed, refreshed == 1 ? "" : "s", ms);
-    for (int n = 0; n < name_n; n++) fprintf(stderr, "%s%s", n ? ", " : " (", names[n]);
-    if (name_n) fprintf(stderr, "%s)", refreshed > name_n ? ", ..." : "");
-    fprintf(stderr, "\n");
+    LOG_PART(mods, "training reset: refreshed %d file%s in %.0f ms", refreshed, refreshed == 1 ? "" : "s", ms);
+    for (int n = 0; n < name_n; n++) LOG_MORE("%s%s", n ? ", " : " (", names[n]);
+    if (name_n) LOG_MORE("%s)", refreshed > name_n ? ", ..." : "");
+    LOG_MORE("\n");
     if (grown) {
-        fprintf(stderr, "[mods] %d file%s grew past the buffer this match loaded, so it keeps the old one until you leave and rejoin",
-                grown, grown == 1 ? "" : "s");
-        for (int n = 0; n < grown_n; n++) fprintf(stderr, "%s%s", n ? ", " : " (", grown_names[n]);
-        if (grown_n) fprintf(stderr, "%s)", grown > grown_n ? ", ..." : "");
-        fprintf(stderr, "\n");
+        LOG_PART(mods, "%d file%s grew past the buffer this match loaded, so it keeps the old one until you leave and rejoin",
+                 grown, grown == 1 ? "" : "s");
+        for (int n = 0; n < grown_n; n++) LOG_MORE("%s%s", n ? ", " : " (", grown_names[n]);
+        if (grown_n) LOG_MORE("%s)", grown > grown_n ? ", ..." : "");
+        LOG_MORE("\n");
     }
     if (missing)
-        fprintf(stderr, "[mods] %d changed file%s %s not in this match's memory (it has not been loaded, or the match copied it apart)\n",
-                missing, missing == 1 ? "" : "s", missing == 1 ? "is" : "are");
+        LOG_I(mods, "%d changed file%s %s not in this match's memory (it has not been loaded, or the match copied it apart)",
+              missing, missing == 1 ? "" : "s", missing == 1 ? "is" : "are");
     if (already)
-        fprintf(stderr, "[mods] %d file%s already the new bytes in this match\n", already, already == 1 ? "" : "s");
+        LOG_I(mods, "%d file%s already the new bytes in this match", already, already == 1 ? "" : "s");
     if (models)
-        fprintf(stderr, "[mods] %d of those %s a model or texture; one the graphics card already has stays as it was until the fighter loads again\n",
-                models, models == 1 ? "is" : "are");
+        LOG_I(mods, "%d of those %s a model or texture; one the graphics card already has stays as it was until the fighter loads again",
+              models, models == 1 ? "is" : "are");
     ReleaseSRWLockExclusive(&snapshot_lock);
 }
 

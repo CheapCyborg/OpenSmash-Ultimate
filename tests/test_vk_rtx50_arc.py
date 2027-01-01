@@ -38,7 +38,7 @@ class Card(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             src, exe = Path(d) / 't.c', Path(d) / ('t.exe' if os.name == 'nt' else 't')
             src.write_text(SETTING_H + '#define _CRT_SECURE_NO_WARNINGS\n#include <stdio.h>\n#include <stdlib.h>\ntypedef unsigned int u32;\ntypedef unsigned long long u64;\n' + code)
-            line = [cc.CLANG, '/nologo', '/O2', *cc.LINK_FLAGS, str(src), '/Fo' + d + os.sep, '/Fe' + str(exe), '/link', *cc.LINK_OPTIONS] if os.name == 'nt' else ['cc', '-O2', str(src), '-o', str(exe)]
+            line = [cc.CLANG, '/nologo', '-DLOG_ALONE', '/O2', *cc.LINK_FLAGS, str(src), '/Fo' + d + os.sep, '/Fe' + str(exe), '/link', *cc.LINK_OPTIONS] if os.name == 'nt' else ['cc', '-O2', str(src), '-o', str(exe)]
             made = subprocess.run(line, capture_output=True, text=True)
             self.assertEqual(made.returncode, 0, made.stdout + made.stderr)
             clean = {k: v for k, v in os.environ.items() if k != 'SSBU_VK_ZELDA_ARC'}

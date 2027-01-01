@@ -112,7 +112,7 @@ class FaultHandlerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             src, exe = Path(d, 't.c'), Path(d, 't')
             src.write_text('#include <setjmp.h>\n' + SRC % (ROOT / 'engine' / 'platform/posix/win32.c'))
-            r = subprocess.run(['clang', '-O1', '-w', '-D_GNU_SOURCE', '-I', str(ROOT / 'engine' / 'platform/macos/include'), '-I', str(ROOT / 'engine' / 'platform/posix/include'), '-I', str(ROOT / 'engine'),
+            r = subprocess.run(['clang', '-DLOG_ALONE', '-O1', '-w', '-D_GNU_SOURCE', '-I', str(ROOT / 'engine' / 'platform/macos/include'), '-I', str(ROOT / 'engine' / 'platform/posix/include'), '-I', str(ROOT / 'engine'),
                                 str(src), '-lpthread', '-o', str(exe)], capture_output=True, text=True, timeout=120)
             self.assertEqual(r.returncode, 0, r.stderr)
             r = subprocess.run([str(exe)], capture_output=True, text=True, timeout=60)

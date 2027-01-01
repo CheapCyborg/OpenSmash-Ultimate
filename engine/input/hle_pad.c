@@ -37,6 +37,7 @@
 #include <math.h>
 #include <stdio.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/config_folder.h"
 #include "input/pad.h"
@@ -345,12 +346,12 @@ static void config_line(DevCfg *dc, const char *key, char *value, int line) {
     if (!_stricmp(key, "layout")) {
         if (!_stricmp(value, "positional")) dc->layout = 0;
         else if (!_stricmp(value, "labels")) dc->layout = 1;
-        else fprintf(stderr, "[input] controllers.ini line %d: layout is positional or labels, not '%s'\n", line, value);
+        else LOG_I(input, "controllers.ini line %d: layout is positional or labels, not '%s'", line, value);
     } else if (!_stricmp(key, "style")) {
         if (!_stricmp(value, "auto")) dc->style = 0;
         else if (!_stricmp(value, "pro")) dc->style = 1;
         else if (!_stricmp(value, "gamecube")) dc->style = 2;
-        else fprintf(stderr, "[input] controllers.ini line %d: style is auto, pro or gamecube, not '%s'\n", line, value);
+        else LOG_I(input, "controllers.ini line %d: style is auto, pro or gamecube, not '%s'", line, value);
     } else if (!_stricmp(key, "deadzone")) dc->deadzone = atoi(value) < 0 ? 0 : atoi(value) > 50 ? 50 : atoi(value);
     else if (!_stricmp(key, "outer_zone")) dc->outer = atoi(value) < 50 ? 50 : atoi(value) > 100 ? 100 : atoi(value);
     else if (!_stricmp(key, "deadzone_right")) dc->deadzone_r = atoi(value) < 0 ? 0 : atoi(value) > 50 ? 50 : atoi(value);
@@ -358,12 +359,12 @@ static void config_line(DevCfg *dc, const char *key, char *value, int line) {
     else if (!_stricmp(key, "stick_taunts")) {
         if (!_stricmp(value, "on") || !_stricmp(value, "yes") || !_stricmp(value, "true") || !strcmp(value, "1")) dc->stick_taunts = 1;
         else if (!_stricmp(value, "off") || !_stricmp(value, "no") || !_stricmp(value, "false") || !strcmp(value, "0")) dc->stick_taunts = 0;
-        else fprintf(stderr, "[input] controllers.ini line %d: stick_taunts is on or off, not '%s'\n", line, value);
+        else LOG_I(input, "controllers.ini line %d: stick_taunts is on or off, not '%s'", line, value);
     }
     else if (!_stricmp(key, "dpad_moves")) {
         if (!_stricmp(value, "on") || !_stricmp(value, "yes") || !_stricmp(value, "true") || !strcmp(value, "1")) dc->dpad_moves = 1;
         else if (!_stricmp(value, "off") || !_stricmp(value, "no") || !_stricmp(value, "false") || !strcmp(value, "0")) dc->dpad_moves = 0;
-        else fprintf(stderr, "[input] controllers.ini line %d: dpad_moves is on or off, not '%s'\n", line, value);
+        else LOG_I(input, "controllers.ini line %d: dpad_moves is on or off, not '%s'", line, value);
     }
     else if (!_stricmp(key, "invert")) {
         dc->invert = 0;
@@ -372,7 +373,7 @@ static void config_line(DevCfg *dc, const char *key, char *value, int line) {
         for (char *t = strtok(value, ", \t"); t; t = strtok(NULL, ", \t")) {
             int known = !_stricmp(t, "none");
             for (int a = 0; a < 4; a++) if (!_stricmp(t, AXES[a]) || !_stricmp(t, LONG[a])) { dc->invert |= 1 << a; known = 1; }
-            if (!known) fprintf(stderr, "[input] controllers.ini line %d: invert takes lx, ly, rx, ry or none, not '%s'\n", line, t);
+            if (!known) LOG_I(input, "controllers.ini line %d: invert takes lx, ly, rx, ry or none, not '%s'", line, t);
         }
     }
     else if (!_stricmp(key, "left_calibration") || !_stricmp(key, "right_calibration")) {
@@ -382,7 +383,7 @@ static void config_line(DevCfg *dc, const char *key, char *value, int line) {
         ok = sscanf(value, "%d , %d , %d , %d , %d , %d", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5]) == PAD_CAL_N;
         for (int i = 0; i < PAD_CAL_N && ok; i++) ok = i < 2 ? abs(v[i]) <= CAL_OFF_CENTRE : v[i] >= CAL_REACH_LEAST && v[i] <= 65535;
         if (ok) { memcpy(dc->cal[k], v, sizeof v); dc->has_cal[k] = 1; }
-        else fprintf(stderr, "[input] controllers.ini line %d: %s is the centre's x and y, then the reach left, right, up and down, not '%s'\n", line, key, value);
+        else LOG_I(input, "controllers.ini line %d: %s is the centre's x and y, then the reach left, right, up and down, not '%s'", line, key, value);
     }
     else if (!_stricmp(key, "rumble")) dc->rumble = atoi(value) < 0 ? 0 : atoi(value) > 100 ? 100 : atoi(value);
     else if (!_stricmp(key, "trigger_threshold")) dc->trigger = atoi(value) < 1 ? 1 : atoi(value) > 99 ? 99 : atoi(value);
@@ -391,10 +392,10 @@ static void config_line(DevCfg *dc, const char *key, char *value, int line) {
         dc->nmap[b] = 0;
         for (char *t = strtok(value, ", \t"); t; t = strtok(NULL, ", \t")) {
             Source s = {0};
-            if (!parse_source(t, &s)) fprintf(stderr, "[input] controllers.ini line %d: no pad control '%s'\n", line, t);
+            if (!parse_source(t, &s)) LOG_I(input, "controllers.ini line %d: no pad control '%s'", line, t);
             else if (s.kind != SRC_NONE && dc->nmap[b] < MAXSRC) dc->map[b][dc->nmap[b]++] = s;
         }
-    } else fprintf(stderr, "[input] controllers.ini line %d: unknown setting '%s'\n", line, key);
+    } else LOG_I(input, "controllers.ini line %d: unknown setting '%s'", line, key);
 }
 
 /* ---- ssbu-recomp's controllers.ini -----------------------------------------------------------
@@ -735,7 +736,7 @@ static void kb_line(int set, int i, char *value, int line) {
         char *k = trim(t);
         if (!*k) continue;
         int vk = pad_key_parse(k);
-        if (vk < 0) fprintf(stderr, "[input] controllers.ini line %d: no key '%s' (a letter or digit, Left, Enter, F5, Num4, 0x..)\n", line, k);
+        if (vk < 0) LOG_I(input, "controllers.ini line %d: no key '%s' (a letter or digit, Left, Enter, F5, Num4, 0x..)", line, k);
         else if (vk && cfg.nkb[set][i] < PAD_KEY_MAX) cfg.kb[set][i][cfg.nkb[set][i]++] = vk;
     }
 }
@@ -960,7 +961,7 @@ static void config_set(const char *section, const char *key, char *value, int li
     else if (!_stricmp(section, "players")) {
         int n = atoi(key);
         if (n >= 1 && n <= PAD_SLOTS) snprintf(cfg.pin[n - 1], sizeof cfg.pin[n - 1], "%s", value);
-        else fprintf(stderr, "[input] controllers.ini line %d: players are 1-8, not '%s'\n", line, key);
+        else LOG_I(input, "controllers.ini line %d: players are 1-8, not '%s'", line, key);
     } else if (!_strnicmp(section, "device", 6) && (section[6] == ' ' || !section[6])) {
         DevCfg *dc = dev_cfg(section[6] ? section + 7 : "");
         if (dc) config_line(dc, key, value, line);
@@ -972,7 +973,7 @@ static void config_set(const char *section, const char *key, char *value, int li
         kb_line(KB_KEYBOARD, kb_index(KB_KEYBOARD, key), value, line);
     }
     else if (!_stricmp(section, "leverless") && kb_index(KB_LEVERLESS, key) >= 0) kb_line(KB_LEVERLESS, kb_index(KB_LEVERLESS, key), value, line);
-    else if (section[0]) fprintf(stderr, "[input] controllers.ini line %d: unknown setting '%s'\n", line, key);
+    else if (section[0]) LOG_I(input, "controllers.ini line %d: unknown setting '%s'", line, key);
 }
 
 static int known_section(const char *s) {
@@ -991,7 +992,7 @@ static void config_parse(FILE *f) {
             memcpy(buf, lines[i], sizeof buf);
             int kind = split_line(buf, &key, &value, section, sizeof section);
             if (kind == 2 && pass == 2 && !known_section(section))
-                fprintf(stderr, "[input] controllers.ini line %d: unknown section [%s]\n", i + 1, section);
+                LOG_I(input, "controllers.ini line %d: unknown section [%s]", i + 1, section);
             if (kind != 1 || (pass == 2 && !known_section(section) && section[0])) continue;
             SrSet set[SR_MAX];
             int nset;
@@ -1062,9 +1063,9 @@ int pad_ini_convert(const char *from, const char *to) {
     free(rest);
     free(lines);
     ok = ok && MoveFileExA(tmp, to, MOVEFILE_WRITE_THROUGH);
-    if (!ok) { fprintf(stderr, "[input] cannot write %s from %s\n", to, from); remove(tmp); return 0; }
-    fprintf(stderr, "[input] %s: ssbu-recomp's %s in this port's terms (%d setting%s; %d line%s kept as written)\n", to, from, carried,
-            carried == 1 ? "" : "s", kept, kept == 1 ? "" : "s");
+    if (!ok) { LOG_W(input, "cannot write %s from %s", to, from); remove(tmp); return 0; }
+    LOG_I(input, "%s: ssbu-recomp's %s in this port's terms (%d setting%s; %d line%s kept as written)", to, from, carried,
+          carried == 1 ? "" : "s", kept, kept == 1 ? "" : "s");
     return 1;
 }
 
@@ -1075,7 +1076,7 @@ static void config_load(void) {
     FILE *f = fopen(cfg.path, "r");
     if (!f && !(env && *env)) {
         FILE *w = fopen(cfg.path, "w");
-        if (w) { fputs(DEFAULT_INI, w); fclose(w); fprintf(stderr, "[input] wrote the default %s\n", cfg.path); }
+        if (w) { fputs(DEFAULT_INI, w); fclose(w); LOG_I(input, "wrote the default %s", cfg.path); }
         f = fopen(cfg.path, "r");
     }
     if (f) { config_parse(f); fclose(f); }
@@ -1162,7 +1163,7 @@ static int dev_ignored(Dev *d) {
     for (int i = 0; i < cfg.nignore; i++)
         if (dev_matches(d, cfg.ignore[i])) {
             d->slot = -1;
-            fprintf(stderr, "[input] \"%s\" (%s, GUID %s) ignored (controllers.ini: ignore = %s)\n", d->name, d->type, d->guid, cfg.ignore[i]);
+            LOG_I(input, "\"%s\" (%s, GUID %s) ignored (controllers.ini: ignore = %s)", d->name, d->type, d->guid, cfg.ignore[i]);
             return 1;
         }
     return 0;
@@ -1588,10 +1589,10 @@ static void log_connect(const Dev *d) {
     if (d->slot >= 0) {
         char tag[12] = "";
         if (*d->path) dev_path_tag(d->path, tag);
-        fprintf(stderr, "[input] player %d: \"%s\" (%s, GUID %s%s%s%s%s)%s\n", d->slot + 1, d->name, d->type, d->guid,
-                *d->serial ? ", serial " : "", d->serial, *tag ? ", path " : "", tag, d->gc ? ", as a GameCube controller" : "");
+        LOG_I(input, "player %d: \"%s\" (%s, GUID %s%s%s%s%s)%s", d->slot + 1, d->name, d->type, d->guid,
+              *d->serial ? ", serial " : "", d->serial, *tag ? ", path " : "", tag, d->gc ? ", as a GameCube controller" : "");
     }
-    else fprintf(stderr, "[input] \"%s\" (%s) connected, but all 8 players are taken\n", d->name, d->type);
+    else LOG_I(input, "\"%s\" (%s) connected, but all 8 players are taken", d->name, d->type);
 }
 
 /* ---- XInput, when SDL3 is missing ------------------------------------------------------ */
@@ -1640,7 +1641,7 @@ static void xinput_poll(PadState fresh[PAD_SLOTS], char names[PAD_SLOTS][48], Pa
         XState s;
         if (!d->used && now < retry[i]) continue;
         if (xinput_get_state((DWORD)i, &s)) {
-            if (d->used) { fprintf(stderr, "[input] player %d: \"%s\" disconnected\n", d->slot + 1, d->name); d->used = 0; }
+            if (d->used) { LOG_I(input, "player %d: \"%s\" disconnected", d->slot + 1, d->name); d->used = 0; }
             retry[i] = now + 500;
             continue;
         }
@@ -1691,7 +1692,7 @@ static void usb_poll(PadState fresh[PAD_SLOTS], char names[PAD_SLOTS][48], PadIn
     for (int i = 0; i < (int)(sizeof devs / sizeof *devs); i++) {   /* gone */
         Dev *d = &devs[i];
         if (!d->used || !d->usb || ports[d->usb - 1].connected) continue;
-        if (d->slot >= 0) fprintf(stderr, "[input] player %d: \"%s\" disconnected\n", d->slot + 1, d->name);
+        if (d->slot >= 0) LOG_I(input, "player %d: \"%s\" disconnected", d->slot + 1, d->name);
         d->used = 0;
     }
     for (int p = 0; p < PADUSB_PORTS; p++) {   /* came (devs 0-3 are XInput's when there is no SDL) */
@@ -1757,7 +1758,7 @@ static void ble_poll(PadState fresh[PAD_SLOTS], char names[PAD_SLOTS][48], PadIn
     for (int i = 0; i < (int)(sizeof devs / sizeof *devs); i++) {   /* gone, or its port another pad now */
         Dev *d = &devs[i];
         if (!d->used || !d->ble || (ports[d->ble - 1].connected && ports[d->ble - 1].gen == d->ble_gen)) continue;
-        if (d->slot >= 0) fprintf(stderr, "[input] player %d: \"%s\" disconnected\n", d->slot + 1, d->name);
+        if (d->slot >= 0) LOG_I(input, "player %d: \"%s\" disconnected", d->slot + 1, d->name);
         d->used = 0;
     }
     for (int p = 0; p < PADBLE_PORTS; p++) {   /* came (devs 0-3 are XInput's when there is no SDL) */
@@ -1838,11 +1839,11 @@ static int sdl_start(void) {
     if (!n || n + 9 >= MAX_PATH) return 0;
     wcscpy(path + n, L"SDL3.dll");
     HMODULE m = LoadLibraryExW(path, NULL, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
-    if (!m) { fprintf(stderr, "[input] no SDL3.dll beside the exe: XInput pads only\n"); return 0; }
+    if (!m) { LOG_I(input, "no SDL3.dll beside the exe: XInput pads only"); return 0; }
     const char *missing = NULL;
 #define SDL_LOAD(f) if (!(p_##f = (__typeof__(f) *)(void *)GetProcAddress(m, #f)) && !missing) missing = #f;
     SDL_FUNCS(SDL_LOAD)
-    if (missing) { fprintf(stderr, "[input] SDL3.dll has no %s: XInput pads only\n", missing); return 0; }
+    if (missing) { LOG_I(input, "SDL3.dll has no %s: XInput pads only", missing); return 0; }
 #endif
     p_SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
     if (usb_ignore) p_SDL_SetHint(SDL_HINT_HIDAPI_IGNORE_DEVICES, usb_ignore);       /* hle_padusb.c reads those */
@@ -1853,15 +1854,15 @@ static int sdl_start(void) {
     p_SDL_SetHint("SDL_JOYSTICK_HIDAPI_SWITCH", "0");   /* SDL 3.4: its HIDAPI Switch driver stalls under rumble over Bluetooth (libsdl-org/SDL#9441); Apple's GameController backend reads Pro Controllers fine. An SDL_JOYSTICK_HIDAPI_SWITCH set by the player still wins (#364) */
 #endif
     if (!p_SDL_Init(SDL_INIT_GAMEPAD)) {
-        fprintf(stderr, "[input] SDL_Init failed (%s): XInput pads only\n", p_SDL_GetError());
+        LOG_I(input, "SDL_Init failed (%s): XInput pads only", p_SDL_GetError());
         return 0;
     }
     p_SDL_SetGamepadEventsEnabled(false);   /* nothing reads SDL's event queue: read the state instead */
     p_SDL_SetJoystickEventsEnabled(false);
     int mapped = p_SDL_AddGamepadMappingsFromFile("gamecontrollerdb.txt");
     int v = p_SDL_GetVersion();
-    fprintf(stderr, "[input] SDL %d.%d.%d%s\n", SDL_VERSIONNUM_MAJOR(v), SDL_VERSIONNUM_MINOR(v), SDL_VERSIONNUM_MICRO(v),
-            mapped > 0 ? ", with gamecontrollerdb.txt" : "");
+    LOG_I(input, "SDL %d.%d.%d%s", SDL_VERSIONNUM_MAJOR(v), SDL_VERSIONNUM_MINOR(v), SDL_VERSIONNUM_MICRO(v),
+          mapped > 0 ? ", with gamecontrollerdb.txt" : "");
     return 1;
 }
 
@@ -1911,7 +1912,7 @@ static void sdl_poll(PadState fresh[PAD_SLOTS], char names[PAD_SLOTS][48], PadIn
             int present = 0;
             for (int k = 0; k < n && !present; k++) present = ids[k] == d->id;
             if (present && p_SDL_GamepadConnected(d->gp)) continue;
-            if (d->slot >= 0) fprintf(stderr, "[input] player %d: \"%s\" disconnected\n", d->slot + 1, d->name);
+            if (d->slot >= 0) LOG_I(input, "player %d: \"%s\" disconnected", d->slot + 1, d->name);
             p_SDL_CloseGamepad(d->gp);
             d->used = 0;
         }
@@ -1961,7 +1962,7 @@ static const char *(*p_SDL_GameControllerPath)(SDL_GameController *);   /* (SDL 
 
 static int sdl_start(void) {
     if (!SDL_WasInit(SDL_INIT_GAMECONTROLLER) && SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER)) {
-        fprintf(stderr, "[input] SDL could not start its game controllers (%s): keyboard only\n", SDL_GetError());
+        LOG_I(input, "SDL could not start its game controllers (%s): keyboard only", SDL_GetError());
         return 0;
     }
     SDL_GameControllerEventState(SDL_IGNORE);   /* (window.c says so too; this is in case it has no window) */
@@ -1970,7 +1971,7 @@ static int sdl_start(void) {
     int mapped = SDL_GameControllerAddMappingsFromFile("gamecontrollerdb.txt");
     SDL_version v;
     SDL_GetVersion(&v);
-    fprintf(stderr, "[input] SDL %d.%d.%d%s\n", v.major, v.minor, v.patch, mapped > 0 ? ", with gamecontrollerdb.txt" : "");
+    LOG_I(input, "SDL %d.%d.%d%s", v.major, v.minor, v.patch, mapped > 0 ? ", with gamecontrollerdb.txt" : "");
     return 1;
 }
 
@@ -2031,7 +2032,7 @@ static void sdl_poll(PadState fresh[PAD_SLOTS], char names[PAD_SLOTS][48], PadIn
         for (int i = 0; i < (int)(sizeof devs / sizeof *devs); i++) {
             Dev *d = &devs[i];
             if (!d->used || d->usb || d->ble || SDL_GameControllerGetAttached(d->gp)) continue;
-            if (d->slot >= 0) fprintf(stderr, "[input] player %d: \"%s\" disconnected\n", d->slot + 1, d->name);
+            if (d->slot >= 0) LOG_I(input, "player %d: \"%s\" disconnected", d->slot + 1, d->name);
             SDL_GameControllerClose(d->gp);
             d->used = 0;
         }
@@ -2110,7 +2111,7 @@ static void config_reload(int sdl) {
         if (d->slot != was[i]) log_connect(d);
     }
     (void)sdl;
-    fprintf(stderr, "[input] %s read again: %d pad%s set up again\n", cfg.path, n, n == 1 ? "" : "s");
+    LOG_I(input, "%s read again: %d pad%s set up again", cfg.path, n, n == 1 ? "" : "s");
 }
 
 void pad_reload(void) { pad_start(); InterlockedExchange(&reload_asked, 1); }
@@ -2157,12 +2158,12 @@ static DWORD WINAPI input_thread(LPVOID unused) {
     {   const char *e = setting(SSBU_SWITCH2);   /* (over controllers.ini's switch2_bluetooth) */
         int want = e && *e ? atoi(e) : cfg.switch2;
         ble_on = want > 0 && padble_start(want >= 2);
-        if (want <= 0) fprintf(stderr, "[input] Switch 2 controllers over Bluetooth: off (controllers.ini switch2_bluetooth = 0)\n"); }
+        if (want <= 0) LOG_I(input, "Switch 2 controllers over Bluetooth: off (controllers.ini switch2_bluetooth = 0)"); }
     pad_sdl_lock(1);
     int sdl = sdl_start();
     pad_sdl_lock(0);
     int xinput = !sdl && xinput_start();
-    if (!sdl && !xinput && !usb_ignore && !ble_on) { fprintf(stderr, "[input] no SDL and no XInput: keyboard only\n"); return 0; }
+    if (!sdl && !xinput && !usb_ignore && !ble_on) { LOG_I(input, "no SDL and no XInput: keyboard only"); return 0; }
     for (;;) {
         PadState fresh[PAD_SLOTS] = {0};
         char names[PAD_SLOTS][48] = {{0}};
@@ -2189,14 +2190,14 @@ static BOOL CALLBACK start_once(PINIT_ONCE once, PVOID param, PVOID *ctx) {
      * taken ("can't open it (error 5)") while that start ran. SSBU_WARM_STRICT=0: opened as before. */
     {   const char *w = setting(SSBU_VK_WARM_ONLY), *strict = setting(SSBU_WARM_STRICT);
         if (w && *w == '1' && !(strict && *strict == '0')) {
-            fprintf(stderr, "[input] warm-only start: no controller opened\n");
+            LOG_I(input, "warm-only start: no controller opened");
             return TRUE;
         } }
     /* (0.6.6) nor in the plugins' test start of a setup or an update (tools/skyline.py probe): nobody plays there, and a
      * controller or its driver must not be what stops one */
     {   const char *p = setting(SSBU_SKYLINE_PROBE);
         if (p && *p == '1') {
-            fprintf(stderr, "[input] the plugins' test start: no controller opened\n");
+            LOG_I(input, "the plugins' test start: no controller opened");
             return TRUE;
         } }
     CloseHandle(CreateThread(NULL, 0, input_thread, NULL, 0, NULL));

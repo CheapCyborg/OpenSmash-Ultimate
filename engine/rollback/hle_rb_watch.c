@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "net/net.h"
 #include "rollback/hle_rb_watch.h"
@@ -131,7 +132,7 @@ int rbw_sink(unsigned src, const void *data, unsigned len) {
             if (i == set.n && i < WATCHERS) {
                 set.ip[set.n] = src; set.sent[set.n++] = 0;
                 join_stream(&st[cur], src);
-                fprintf(stderr, "[rbw] a game in the arena watches this match (%d now)\n", set.n);
+                LOG_I(rbw, "a game in the arena watches this match (%d now)", set.n);
             }
             if (i < set.n && now - set.sent[i] >= 80) { set.sent[i] = now; answer = 1; }
         }
@@ -233,7 +234,7 @@ void rbw_host_fight(unsigned match, int players) {
     } else if (!st[cur].h.end) { st[cur].n = 0; st[cur].h.match = 0; }   /* (Quickplay after an arena's match left in the middle: nothing is kept) */
     int n = set.n;
     ReleaseSRWLockExclusive(&lock);
-    if (ok) { pump_start(); fprintf(stderr, "[rbw] this fight is kept for watchers (match %08x, %d so far)\n", match, n); }
+    if (ok) { pump_start(); LOG_I(rbw, "this fight is kept for watchers (match %08x, %d so far)", match, n); }
 }
 unsigned rbw_host_have(void) {
     AcquireSRWLockShared(&lock);
@@ -250,9 +251,9 @@ void rbw_host_end(unsigned frame) {
     if (say) { rbs_host_end(&t->h, frame); t->ended = clock_ms(); }
     ReleaseSRWLockExclusive(&lock);
     if (say) {
-        fprintf(stderr, "[rbw] this fight's stream ends at logic frame %u (%d watching)\n", frame, t->n);
-        for (int i = 0; i < t->n; i++) fprintf(stderr, "[rbw] watcher %d: has frame %u, plays %u; %lld messages, %lld bytes, %lld times again\n", i + 1, t->c[i].acked, t->c[i].played,
-                                               t->c[i].msgs, t->c[i].bytes, t->c[i].again);
+        LOG_I(rbw, "this fight's stream ends at logic frame %u (%d watching)", frame, t->n);
+        for (int i = 0; i < t->n; i++) LOG_I(rbw, "watcher %d: has frame %u, plays %u; %lld messages, %lld bytes, %lld times again", i + 1, t->c[i].acked, t->c[i].played,
+                                             t->c[i].msgs, t->c[i].bytes, t->c[i].again);
     }
 }
 
@@ -313,6 +314,6 @@ int rbw_watch_past(unsigned frame, unsigned by) {
 void rbw_watch_end(void) { AcquireSRWLockExclusive(&lock); watching = 0; ReleaseSRWLockExclusive(&lock); }
 void rbw_report(void) {
     AcquireSRWLockShared(&lock);
-    if (watching) fprintf(stderr, "[rbw] watched to logic frame %u of %u (end %u): ran dry %lld times, %lld frames came twice, %lld bad messages, %u frames kept in hand\n", w.played, w.have, w.end, w.stalls, w.dup, w.bad, w.hold);
+    if (watching) LOG_I(rbw, "watched to logic frame %u of %u (end %u): ran dry %lld times, %lld frames came twice, %lld bad messages, %u frames kept in hand", w.played, w.have, w.end, w.stalls, w.dup, w.bad, w.hold);
     ReleaseSRWLockShared(&lock);
 }

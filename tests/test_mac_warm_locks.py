@@ -53,7 +53,7 @@ class WarmTextLocks(unittest.TestCase):
             c, exe = os.path.join(d, "locks.c"), os.path.join(d, "locks")
             with open(c, "w") as f:
                 f.write(MAIN % own)
-            subprocess.run(["clang", "-O2", "-w", "-I", os.path.join(ROOT, "engine", "platform/macos/include"),
+            subprocess.run(["clang", "-DLOG_ALONE", "-O2", "-w", "-I", os.path.join(ROOT, "engine", "platform/macos/include"),
                             "-I", os.path.join(ROOT, "engine", "platform/posix/include"), c, "-o", exe], check=True)
             self.assertEqual(subprocess.run([exe], capture_output=True, text=True, timeout=60).stdout, "0 of 64 let two threads in at once\n")
 

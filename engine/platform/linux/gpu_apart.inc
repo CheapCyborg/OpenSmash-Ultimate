@@ -17,6 +17,7 @@
  * from before it: those pages are noted (ap_note), and the ones that differ from memory at the end count as written too.
  * SSBU_RB_LOAD_APART=0: off, the load waits. =2, tests: on, and the reads whose memory had been written again counted. */
 #include <sys/mman.h>
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #define AP_PAGES 4096
 #define AP_HASH 16384
@@ -83,7 +84,7 @@ int gpu_apart_hold(u64 mark) {
         ap_check = e && *e == '2';
         want = !(e && *e == '0') && gfx_renderer() == RENDERER_VULKAN;   /* (the other renderer's reads do not look for the copies) */
         if (want && (ap.data = mmap(NULL, (size_t)AP_PAGES << 12, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0)) == MAP_FAILED) want = 0;
-        if (want) fprintf(stderr, "[rb] loads do not wait for the frame just drawn (SSBU_RB_LOAD_APART)\n");
+        if (want) LOG_I(rb, "loads do not wait for the frame just drawn (SSBU_RB_LOAD_APART)");
     }
     if (!want) return 0;
     AcquireSRWLockExclusive(&lock);
@@ -163,7 +164,7 @@ static void ap_look(u64 g, u64 n) {
             int differs = memcmp(was + (a - pg), G2H(a), (size_t)(e - a)) != 0;
             ap_st.looked++;
             if (rb_apart_saves() != ap_saves) ap_st.after++;   /* (these are read from memory) */
-            else if (differs && ++ap_st.moved <= 20) fprintf(stderr, "[rb] the frame drawn apart read %#llx (%llu bytes), which the game had written again\n", (unsigned long long)a, (unsigned long long)(e - a));
+            else if (differs && ++ap_st.moved <= 20) LOG_I(rb, "the frame drawn apart read %#llx (%llu bytes), which the game had written again", (unsigned long long)a, (unsigned long long)(e - a));
         }
         a = e;
     }
@@ -210,7 +211,7 @@ void gpu_apart_missed(u64 g, u64 n) {
         u64 pg = a & ~0xFFFull, e = end < pg + 0x1000 ? end : pg + 0x1000;
         const u8 *own = ap_find(pg);
         if (own && memcmp(own + (a - pg), G2H(a), (size_t)(e - a))) {
-            if (++ap_st.missed <= 5) fprintf(stderr, "[rb] the frame drawn apart read %#llx (%llu bytes) from memory, not from its copy\n", (unsigned long long)g, (unsigned long long)n);
+            if (++ap_st.missed <= 5) LOG_I(rb, "the frame drawn apart read %#llx (%llu bytes) from memory, not from its copy", (unsigned long long)g, (unsigned long long)n);
             return;
         }
         a = e;

@@ -56,11 +56,11 @@ class Exit(unittest.TestCase):
         Path(src).write_text(SOURCE)
         files = [src, str(ROOT / 'engine/core/exit.c')]
         if os.name == 'nt':
-            cmd = [cc.CLANG, '/nologo', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), *files, '/Fe' + cls.exe, '/Fo' + cls.tmp.name + os.sep, '/link', *cc.LINK_OPTIONS]
+            cmd = [cc.CLANG, '/nologo', '-DLOG_ALONE', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), *files, '/Fe' + cls.exe, '/Fo' + cls.tmp.name + os.sep, '/link', *cc.LINK_OPTIONS]
         else:
             posix, mac = ROOT / 'engine/platform/posix', ROOT / 'engine/platform/macos'
             layer = [posix / 'win32.c', *((mac / 'memory.c', mac / 'platform.c') if sys.platform == 'darwin' else ())]
-            cmd = ['clang', '-O1', '-w', '-D_GNU_SOURCE', '-I' if sys.platform == 'darwin' else '-idirafter', str(mac / 'include'), '-I', str(posix / 'include'),
+            cmd = ['clang', '-DLOG_ALONE', '-O1', '-w', '-D_GNU_SOURCE', '-I' if sys.platform == 'darwin' else '-idirafter', str(mac / 'include'), '-I', str(posix / 'include'),
                    '-I', str(ROOT / 'engine'), *files, *map(str, layer), '-lpthread', '-lm', '-o', cls.exe]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:

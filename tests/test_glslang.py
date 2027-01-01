@@ -29,7 +29,7 @@ class GlslangTests(unittest.TestCase):
         if not glslang_lib.build(cls.dll, log=lambda *_: None):
             raise AssertionError('ssbu_glslang.dll did not build')
         cls.exe = os.path.join(cls.folder, 'glslangtest.exe')
-        r = subprocess.run([cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, 'tools/dev/glslangtest.c', 'engine/gfx/common/gpu_shader.c',
+        r = subprocess.run([cc.CLANG, '/nologo', '-DLOG_ALONE', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, 'tools/dev/glslangtest.c', 'engine/gfx/common/gpu_shader.c',
                             '/Fe' + cls.exe, '/Fo' + cls.folder + os.sep, '/link', *cc.LINK_OPTIONS, 'd3dcompiler.lib'],
                            cwd=ROOT, capture_output=True, text=True)
         if r.returncode:
@@ -62,7 +62,7 @@ int main(void) {
              __std_find_first_of_trivial_pos_4(wide, 3, wide + 2, 1) == 2);
 }
 ''')
-        r = subprocess.run([cc.CLANG, '/nologo', *cc.LINK_FLAGS, main, glslang_lib.STL_FALLBACK, '/Fe' + exe,
+        r = subprocess.run([cc.CLANG, '/nologo', '-DLOG_ALONE', *cc.LINK_FLAGS, main, glslang_lib.STL_FALLBACK, '/Fe' + exe,
                             '/Fo' + self.folder + os.sep, '/link', *cc.LINK_OPTIONS], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(subprocess.run([exe]).returncode, 0)

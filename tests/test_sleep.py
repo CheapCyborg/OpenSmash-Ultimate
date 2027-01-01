@@ -34,14 +34,14 @@ def build(out):
     """The command that builds sleeptest into the folder `out`, and the program it makes."""
     if os.name == 'nt':
         exe = os.path.join(out, 'sleeptest.exe')
-        return [cc.CLANG, '/nologo', '/O2', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, str(SRC), '/Fe' + exe,
+        return [cc.CLANG, '/nologo', '-DLOG_ALONE', '/O2', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, str(SRC), '/Fe' + exe,
                 '/Fo' + os.path.join(out, 'sleeptest.obj'), '/link', *cc.LINK_OPTIONS], exe
     exe = os.path.join(out, 'sleeptest')
     if sys.platform == 'darwin':
         rt = ROOT / 'engine'
-        return [POSIX_CLANG, '-O2', '-I', str(rt / 'platform/macos/include'), '-I', str(rt / 'platform/posix/include'), '-I', str(rt), str(SRC),
+        return [POSIX_CLANG, '-DLOG_ALONE', '-O2', '-I', str(rt / 'platform/macos/include'), '-I', str(rt / 'platform/posix/include'), '-I', str(rt), str(SRC),
                 str(rt / 'platform/macos/platform.c'), '-o', exe], exe
-    return [POSIX_CLANG, '-O2', '-I', str(ROOT / 'engine'), str(SRC), '-o', exe, '-pthread'], exe
+    return [POSIX_CLANG, '-DLOG_ALONE', '-O2', '-I', str(ROOT / 'engine'), str(SRC), '-o', exe, '-pthread'], exe
 
 
 @unittest.skipUnless(HAVE, WHY)

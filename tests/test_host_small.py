@@ -13,6 +13,7 @@ import unittest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 import cc  # noqa: E402
+from log_h import LOG_H  # noqa: E402
 
 SOURCE = r'''
 #include <windows.h>
@@ -54,9 +55,9 @@ class HostSmall(unittest.TestCase):
     def test_them(self):
         with tempfile.TemporaryDirectory(prefix='host small ') as tmp:
             src, exe, there = (os.path.join(tmp, n) for n in ('small.c', 'small.exe', 'there \u30b2.dll'))
-            Path(src).write_text(SOURCE.replace('/*FUNCTIONS*/', function('status_threads') + function('game_load_why')))
+            Path(src).write_text(LOG_H + SOURCE.replace('/*FUNCTIONS*/', function('status_threads') + function('game_load_why')))
             Path(there).write_bytes(b'x')
-            r = subprocess.run([cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, src, '/Fe' + exe, '/Fo' + os.path.join(tmp, 'small.obj'),
+            r = subprocess.run([cc.CLANG, '/nologo', '-DLOG_ALONE', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, src, '/Fe' + exe, '/Fo' + os.path.join(tmp, 'small.obj'),
                                 '/link', *cc.LINK_OPTIONS], cwd=ROOT, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             r = subprocess.run([exe, there, os.path.join(tmp, 'gone.dll')], capture_output=True, text=True, timeout=30)

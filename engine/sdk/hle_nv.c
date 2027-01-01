@@ -23,6 +23,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/host.h"
 u64 rb_gpu_ns(void);   /* (gpu.c: rt_now_ns, or the fixed clock in a rollback fight, SSBU_RB) */
@@ -84,10 +85,10 @@ static void as_check(const char *where) {
         int at = 0;
         const volatile u32 *w = (const volatile u32 *)((uintptr_t)&map_sizes - 64);   /* (the pointer from word 16 on: "|") */
         for (int i = 0; i < 24; i++) at += snprintf(words + at, sizeof words - (size_t)at, "%s%08x", i == 16 ? "|" : " ", w[i]);
-        fprintf(stderr, "[nvdrv] the GPU address space's list was overwritten (%s): pointer %#llx, count %u, size %u; kept %p, %u, %u "
-                        "- taken back (SSBU_NV_GUARD). Sync point ids made %u, opens %llu. The words from 64 bytes before the pointer:%s\n",
-                where, (unsigned long long)(uintptr_t)map_sizes, map_count, map_cap, as_keep.sizes, as_keep.count, as_keep.cap,
-                next_syncpoint, (unsigned long long)syncpt_opens, words);
+        LOG_I(nvdrv, "the GPU address space's list was overwritten (%s): pointer %#llx, count %u, size %u; kept %p, %u, %u "
+                     "- taken back (SSBU_NV_GUARD). Sync point ids made %u, opens %llu. The words from 64 bytes before the pointer:%s",
+              where, (unsigned long long)(uintptr_t)map_sizes, map_count, map_cap, as_keep.sizes, as_keep.count, as_keep.cap,
+              next_syncpoint, (unsigned long long)syncpt_opens, words);
     }
     map_sizes = as_keep.sizes; map_count = as_keep.count; map_cap = as_keep.cap;
 }
@@ -95,11 +96,11 @@ static u32 syncpt_free[SYNCPT_MAX], nsyncpt_free;   /* (SSBU_NV_GUARD) the ids o
 static u32 syncpt_take(void) {   /* (lock held) */
     if (!guard_on()) return next_syncpoint++;
     if (++syncpt_opens == SYNCPT_MAX - 20)
-        fprintf(stderr, "[nvdrv] %u channels and engines opened: before 0.5.4 the next one's sync point id would have been out of range\n", SYNCPT_MAX - 20);
+        LOG_I(nvdrv, "%u channels and engines opened: before 0.5.4 the next one's sync point id would have been out of range", SYNCPT_MAX - 20);
     if (nsyncpt_free) return syncpt_free[--nsyncpt_free];
     if (next_syncpoint < SYNCPT_MAX) return next_syncpoint++;
     static int told;
-    if (!told++) fprintf(stderr, "[nvdrv] all %u sync point ids held by open devices: the next ones share them\n", SYNCPT_MAX - 20);
+    if (!told++) LOG_I(nvdrv, "all %u sync point ids held by open devices: the next ones share them", SYNCPT_MAX - 20);
     return 20 + (u32)(syncpt_opens % (SYNCPT_MAX - 20));
 }
 
@@ -205,8 +206,8 @@ static void warn_once(const char *dev, u32 request) {
     static u32 seen[256], count;
     for (u32 i = 0; i < count; i++) if (seen[i] == request) return;
     if (count < 256) seen[count++] = request;
-    fprintf(stderr, "[nvdrv] %s: ioctl %#010x not handled (group %#x, nr %#x, size %#x) - succeeding\n",
-            dev, request, (request >> 8) & 0xFF, request & 0xFF, (request >> 16) & 0x3FFF);
+    LOG_I(nvdrv, "%s: ioctl %#010x not handled (group %#x, nr %#x, size %#x) - succeeding",
+          dev, request, (request >> 8) & 0xFF, request & 0xFF, (request >> 16) & 0x3FFF);
 }
 
 /* ---- devices --------------------------------------------------------------------- */
@@ -223,7 +224,7 @@ static u32 ctrl(u32 nr, u64 a, u32 request) {
             if (!gpu_syncpt_wait(id, value, timeout && timeout < 5000 ? timeout : 5000)) {
                 if (timeout && timeout < 5000) return NV_TIMEOUT;
                 static int warned;
-                if (warned++ < 4) fprintf(stderr, "[nvdrv] sync point %u: still short of %u after 5 s - going on\n", id, value);
+                if (warned++ < 4) LOG_I(nvdrv, "sync point %u: still short of %u after 5 s - going on", id, value);
             }
             st32(a + 12, gpu_syncpt_read(id));
             return NV_OK;
@@ -381,8 +382,8 @@ static u32 nvmap_new_handle(void) {
     if (!nvmap_nspare && nvmap_nfreed) {
         if (gpu_threaded()) { gpu_queue_drain(); gpu_stat_drains++; }
         static int told;
-        if (!told++) fprintf(stderr, "nvdrv: all %u nvmap handles used once: reusing the %u the game has freed\n",
-                             limit - 1, nvmap_nfreed);
+        if (!told++) LOG_BARE(nvdrv, "nvdrv: all %u nvmap handles used once: reusing the %u the game has freed\n",
+                              limit - 1, nvmap_nfreed);
         for (u32 i = 0; i < nvmap_nfreed; i++) {
             gpu_maps[nvmap_freed[i]] = (NvMap){0};
             nvmap_spare[nvmap_nspare++] = nvmap_freed[i];
@@ -538,7 +539,7 @@ static u32 ioctl(u32 fd, u32 request, u64 a, u64 in, u64 in_size, u64 out, u64 o
     default: warn_once("unknown device", request); r = NV_OK;
     }
     LeaveCriticalSection(&lock);
-    if (rt_trace) fprintf(stderr, "[nvdrv] fd %u ioctl %#010x -> %u\n", fd, request, r);
+    if (rt_trace) LOG_I(nvdrv, "fd %u ioctl %#010x -> %u", fd, request, r);
     return r;
 }
 
@@ -553,7 +554,7 @@ HLE(NvOsDrvOpen) {
     for (u32 i = 0; i < sizeof NODES / sizeof *NODES; i++)
         if (!strcmp(path, NODES[i].path)) { kind = NODES[i].kind; cls = NODES[i].cls; }
     if (!kind) {
-        fprintf(stderr, "[nvdrv] open %s: no such device here\n", path);
+        LOG_I(nvdrv, "open %s: no such device here", path);
         c->x[0] = 0xFFFFFFFFu;
         return;
     }
@@ -565,7 +566,7 @@ HLE(NvOsDrvOpen) {
     files[fd].cls = cls;
     if (kind == DEV_CHANNEL || kind == DEV_HOST1X) files[fd].syncpoint = syncpt_take();
     LeaveCriticalSection(&lock);
-    if (rt_trace) fprintf(stderr, "[nvdrv] open %s -> %u\n", path, fd);
+    if (rt_trace) LOG_I(nvdrv, "open %s -> %u", path, fd);
     c->x[0] = fd;
 }
 
@@ -593,7 +594,7 @@ void nv_rb_closed_drop(void) {
     if (!closing_n) return;
     EnterCriticalSection(&lock);
     for (u32 fd = 0; fd < 256; fd++) if (files[fd].closing) { files[fd].closing = 0; file_close(fd); }
-    fprintf(stderr, "[rb] late end: %u device file(s) the game closed in the fight closed now; %u open again by a load, %u closed at once (over %u)\n", closing_n, closing_loaded, closing_full, CLOSING_MOST);
+    LOG_I(rb, "late end: %u device file(s) the game closed in the fight closed now; %u open again by a load, %u closed at once (over %u)", closing_n, closing_loaded, closing_full, CLOSING_MOST);
     closing_n = closing_loaded = closing_full = 0;
     LeaveCriticalSection(&lock);
 }
@@ -615,7 +616,7 @@ HLE(NvOsDrvClose) {
         EnterCriticalSection(&lock);
         int keep = files[fd].closing || closing_n < CLOSING_MOST;
         if (keep && !files[fd].closing) { files[fd].closing = 1; closing_n++; }
-        if (!keep && !closing_full++) fprintf(stderr, "[rb] late end: %u device files closed in this fight already: this one (%u) and later ones close at once, and a load to before that finds them closed\n", closing_n, fd);
+        if (!keep && !closing_full++) LOG_I(rb, "late end: %u device files closed in this fight already: this one (%u) and later ones close at once, and a load to before that finds them closed", closing_n, fd);
         LeaveCriticalSection(&lock);
         if (keep) { c->x[0] = NV_OK; return; }
     }

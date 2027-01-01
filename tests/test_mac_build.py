@@ -768,7 +768,7 @@ class TestProgramTests(unittest.TestCase):
     INCLUDES = ['-I', 'engine/platform/macos/include', '-I', 'engine/platform/posix/include', '-I', 'engine', '-I', 'engine/include/engine']
 
     def build(self, *cmd):
-        r = subprocess.run(['clang', *cmd], cwd=ROOT, capture_output=True, text=True)
+        r = subprocess.run(['clang', '-DLOG_ALONE', *cmd], cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def run_program(self, exe, *args, cwd=None, env=None, timeout=600):

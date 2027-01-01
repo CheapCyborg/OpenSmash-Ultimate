@@ -22,7 +22,7 @@ class AlbumTests(unittest.TestCase):
         d = tempfile.mkdtemp()
         try:
             exe = os.path.join(d, 'albumtest.exe')
-            r = subprocess.run([cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, str(ROOT / 'tools' / 'dev' / 'albumtest.c'),
+            r = subprocess.run([cc.CLANG, '/nologo', '-DLOG_ALONE', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, str(ROOT / 'tools' / 'dev' / 'albumtest.c'),
                                 '/Fe' + exe, '/Fo' + os.path.join(d, 'albumtest.obj'), '/link', *cc.LINK_OPTIONS],
                                capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, 'albumtest.c did not build:\n' + r.stdout + r.stderr)

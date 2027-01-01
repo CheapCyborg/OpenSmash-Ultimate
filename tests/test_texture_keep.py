@@ -83,7 +83,7 @@ class TextureKeep(unittest.TestCase):
         tmp = cls.dir.name
         src, cls.exe = os.path.join(tmp, 't.c'), os.path.join(tmp, 't.exe')
         Path(src).write_text(SOURCE)
-        r = subprocess.run([cc.CLANG, '/nologo', '/O2', '/W3', '-D_CRT_SECURE_NO_WARNINGS', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src,
+        r = subprocess.run([cc.CLANG, '/nologo', '-DLOG_ALONE', '/O2', '/W3', '-D_CRT_SECURE_NO_WARNINGS', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src,
                             '/Fe' + cls.exe, '/Fo' + tmp + os.sep, '/link', *cc.LINK_OPTIONS], capture_output=True, text=True)
         assert r.returncode == 0, r.stdout + r.stderr
         assert 'warning' not in r.stdout + r.stderr, r.stdout + r.stderr

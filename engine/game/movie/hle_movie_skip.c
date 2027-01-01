@@ -20,6 +20,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/events.h"
 #include "core/host.h"
@@ -58,7 +59,7 @@ static void seek(Cpu *c) {
     AcquireSRWLockExclusive(&skip_lock);
     int ended = skip_seek(&skip, c->x[0]);
     ReleaseSRWLockExclusive(&skip_lock);
-    if (ended) fprintf(stderr, "[movie] SSBU_SKIP_MOVIES: the game seeks a stream that ended early; if the movie stops here, a larger count lets it start first\n");
+    if (ended) LOG_I(movie, "SSBU_SKIP_MOVIES: the game seeks a stream that ended early; if the movie stops here, a larger count lets it start first");
     call_library(c, EXT_SEEK);
 }
 
@@ -68,7 +69,7 @@ static int spent(u64 extractor) {
     AcquireSRWLockExclusive(&skip_lock);
     int end = skip_ended(&skip, extractor, &first);
     ReleaseSRWLockExclusive(&skip_lock);
-    if (first) fprintf(stderr, "[movie] SSBU_SKIP_MOVIES: end of the stream after %ld samples\n", skip.keep);
+    if (first) LOG_I(movie, "SSBU_SKIP_MOVIES: end of the stream after %ld samples", skip.keep);
     return end;
 }
 
@@ -101,14 +102,14 @@ static void movie_test_start(const void *none) {
     const char *v = setting(SSBU_SKIP_MOVIES);
     long keep;
     int seq = input_seq_on();   /* (main's call: a sequence that does not parse stops the program now) */
-    if (!skip_movies_parse(v, &keep)) fprintf(stderr, "[movie] SSBU_SKIP_MOVIES is a number of samples (1: 12), not '%s': movies play\n", v);
+    if (!skip_movies_parse(v, &keep)) LOG_I(movie, "SSBU_SKIP_MOVIES is a number of samples (1: 12), not '%s': movies play", v);
     if (!keep && !seq) return;
     u64 vtable = rt_symbol("_ZTVN5movie9ExtractorE");
     const char *why = vtable ? NULL : "no module exports movie::Extractor's vtable";
     for (u32 i = 0; i < sizeof TAKEN / sizeof *TAKEN && !why; i++)
         if (!rt_symbol_at(ld64(vtable + 0x10 + TAKEN[i].slot), TAKEN[i].name)) why = "its vtable is not as expected";
     if (why) {
-        fprintf(stderr, "[movie] %s: %s, movies are left alone\n", keep ? "SSBU_SKIP_MOVIES" : "SSBU_SEQ's mark movie", why);
+        LOG_I(movie, "%s: %s, movies are left alone", keep ? "SSBU_SKIP_MOVIES" : "SSBU_SEQ's mark movie", why);
         return;
     }
     skip.keep = keep;
@@ -117,6 +118,6 @@ static void movie_test_start(const void *none) {
         library[TAKEN[i].slot / 8] = ld64(at);
         st64(at, rt_native(TAKEN[i].fn, TAKEN[i].name));
     }
-    if (keep) fprintf(stderr, "[movie] SSBU_SKIP_MOVIES: each movie's stream ends after %ld samples\n", keep);
+    if (keep) LOG_I(movie, "SSBU_SKIP_MOVIES: each movie's stream ends after %ld samples", keep);
 }
 ON_EVENT(EV_MODULES, 30, movie_test_start)

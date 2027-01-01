@@ -21,6 +21,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "core/events.h"
 #include "core/host.h"
@@ -59,7 +60,7 @@ static DWORD WINAPI tag_fetch(LPVOID arg) {
     AcquireSRWLockExclusive(&tag_lock);
     if (ok && gen == tag.gen) { tag.points = got; tag.fetched = 1; }
     ReleaseSRWLockExclusive(&tag_lock);
-    fprintf(stderr, "[mastery] tag: the player's points %s\n", ok ? "came from the lobbies" : "are not known (no ticket, or no lobby answered): the tag shows the game's own number");
+    LOG_I(mastery, "tag: the player's points %s", ok ? "came from the lobbies" : "are not known (no ticket, or no lobby answered): the tag shows the game's own number");
     InterlockedExchange(&tag_fetching, 0);
     return 0;
 }
@@ -96,8 +97,8 @@ static void mastery_tag_match_end(const void *what) {
         if (th) CloseHandle(th);
         else InterlockedExchange(&tag_fetching, 0);
     }
-    fprintf(stderr, "[mastery] tag: this match, player %d (%s): +%d points by the lobbies' formula (mode %d, %d players, %d s)%s\n",
-            x->me + 1, x->p[x->me].fighter, gained, m->mode, m->players, m->seconds, fetched ? "" : "; the points before not here yet");
+    LOG_I(mastery, "tag: this match, player %d (%s): +%d points by the lobbies' formula (mode %d, %d players, %d s)%s",
+          x->me + 1, x->p[x->me].fighter, gained, m->mode, m->players, m->seconds, fetched ? "" : "; the points before not here yet");
 }
 ON_EVENT(EV_MATCH_END, 10, mastery_tag_match_end)
 /* the tag of this match, 1 when it can be shown (the points before here) */
@@ -130,7 +131,7 @@ HLE_WRAP(71017d1480) {
             int k = 0; while (k < nseen && seen[k] != ret) k++;
             if (k == nseen && nseen < 24) {
                 seen[nseen++] = ret;
-                fprintf(stderr, "[mastery] a fighter's GSP asked from %llx: %u (kept)\n", (unsigned long long)ret, (u32)c->x[0]);
+                LOG_I(mastery, "a fighter's GSP asked from %llx: %u (kept)", (unsigned long long)ret, (u32)c->x[0]);
             }
         }
         return;
@@ -152,9 +153,9 @@ HLE_WRAP(71017d1480) {
     static int said;
     if (said < 12) {
         said++;
-        fprintf(stderr, "[mastery] tag: the results' %s number of player %d: the game's %u (rating %u)%s\n", after ? "after" : "before",
-                slot + 1, (u32)c->x[0], game_rating, mine ? "" : " - kept (not this game's player, or its points not known)");
-        if (mine) fprintf(stderr, "[mastery] tag: shown as %u mastery points (%s, %lld before, +%d)\n", shown, t.key, t.before, t.gained);
+        LOG_I(mastery, "tag: the results' %s number of player %d: the game's %u (rating %u)%s", after ? "after" : "before",
+              slot + 1, (u32)c->x[0], game_rating, mine ? "" : " - kept (not this game's player, or its points not known)");
+        if (mine) LOG_I(mastery, "tag: shown as %u mastery points (%s, %lld before, +%d)", shown, t.key, t.before, t.gained);
     }
     /* a tag that is not this game's player's (the opponent's) or whose points are not known: its "after" number is its
      * "before" one, so the game's Global Smash Power never moves (it went down after a win: the game's own estimate) */

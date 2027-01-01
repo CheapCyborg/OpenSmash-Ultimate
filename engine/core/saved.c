@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "include/engine/log.h"
 #include "core/config_folder.h"
 #include "core/host.h"
 #include "core/saved.h"
@@ -112,16 +113,16 @@ void saved_carry_over(const char *path) {
     if (fresh && ok) ok = settings_file_write(path, text, (size_t)n);
     free(text);
     if (!ok) {
-        fprintf(stderr, "[config] cannot write %s: the settings are read from the old files\n", path);
+        LOG_W(config, "cannot write %s: the settings are read from the old files", path);
         return;
     }
-    if (count) fprintf(stderr, "[config] %s: %d setting%s carried over from the files before it\n", path, count, count == 1 ? "" : "s");
+    if (count) LOG_I(config, "%s: %d setting%s carried over from the files before it", path, count, count == 1 ? "" : "s");
     for (int i = 0; i < SAVED_SETTINGS; i++) {   /* (launcher.ini is the launcher's: it stays) */
         char from[80], to[80];
         snprintf(from, sizeof from, "config" SEP "%s", ROWS[i].file);
         if (!strcmp(ROWS[i].file, "launcher.ini") || !is_file(from)) continue;
         snprintf(to, sizeof to, "config" SEP "old" SEP "%s", ROWS[i].file);
         CreateDirectoryA("config" SEP "old", NULL);
-        if (!MoveFileExA(from, to, MOVEFILE_REPLACE_EXISTING)) fprintf(stderr, "[config] %s stays beside settings.ini and is not read any more\n", from);
+        if (!MoveFileExA(from, to, MOVEFILE_REPLACE_EXISTING)) LOG_I(config, "%s stays beside settings.ini and is not read any more", from);
     }
 }

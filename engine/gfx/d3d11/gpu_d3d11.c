@@ -10,6 +10,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "diag/debug_profile.h"
 #include "gfx/common/display.h"
@@ -266,7 +267,7 @@ static void warn_format(const char *what, u32 f) {
     static u32 seen[64], n;
     for (u32 i = 0; i < n; i++) if (seen[i] == (f | (what[0] << 24))) return;
     if (n < 64) seen[n++] = f | (what[0] << 24);
-    fprintf(stderr, "[gfx] unsupported %s format %#x\n", what, f);
+    LOG_I(gfx, "unsupported %s format %#x", what, f);
 }
 
 /* SSBU_SCALE_SKIP (testing): render targets kept at the game's size whatever the render scale,
@@ -415,7 +416,7 @@ static int make_final(u32 w, u32 h) {
 static ID3DBlob *compile_hlsl(const char *src, const char *entry, const char *target) {
     ID3DBlob *code = NULL, *errors = NULL;
     if (FAILED(D3DCompile(src, strlen(src), NULL, NULL, NULL, entry, target, D3DCOMPILE_OPTIMIZATION_LEVEL1, 0, &code, &errors))) {
-        fprintf(stderr, "[gfx] shader compile failed: %s\n", errors ? (char *)ID3D10Blob_GetBufferPointer(errors) : "?");
+        LOG_I(gfx, "shader compile failed: %s", errors ? (char *)ID3D10Blob_GetBufferPointer(errors) : "?");
         rt_fatal("cannot compile a built-in shader");
     }
     if (errors) ID3D10Blob_Release(errors);
@@ -562,7 +563,7 @@ static void driver_stacks(void) {
     LONG (NTAPI *reg)(ULONG, void (CALLBACK *)(ULONG, const DllLoaded *, void *), void *, void **) =
         (LONG (NTAPI *)(ULONG, void (CALLBACK *)(ULONG, const DllLoaded *, void *), void *, void **))(void *)GetProcAddress(
             GetModuleHandleW(L"ntdll.dll"), "LdrRegisterDllNotification");
-    if (!reg || reg(0, on_dll_loaded, NULL, &cookie) < 0) fprintf(stderr, "[gfx] note: the driver's threads keep their own stack size\n");
+    if (!reg || reg(0, on_dll_loaded, NULL, &cookie) < 0) LOG_I(gfx, "note: the driver's threads keep their own stack size");
 }
 #endif
 
@@ -683,9 +684,9 @@ static IDXGIAdapter1 *pick_adapter(int *warp) {
     }
     if (f6) IDXGIFactory6_Release(f6);
     IDXGIFactory1_Release(f1);
-    fprintf(stderr, "[gfx] graphics cards: %s\n", list[0] ? list : "none listed");
+    LOG_I(gfx, "graphics cards: %s", list[0] ? list : "none listed");
     if (any) return fastest;
-    if (!named) { fprintf(stderr, "[gfx] settings.ini: no graphics card's name contains '%s': using the fastest\n", want); return fastest; }
+    if (!named) { LOG_I(gfx, "settings.ini: no graphics card's name contains '%s': using the fastest", want); return fastest; }
     if (fastest) IDXGIAdapter1_Release(fastest);
     return named;
 }
@@ -730,8 +731,8 @@ static void debug_messages(void) {
             seen[h].id = m->ID;
             u32 c = ++seen[h].count;
             if (c <= 3 || c % 1000 == 0)
-                fprintf(stderr, "[d3d debug] %s #%d (%u so far): %.*s\n", m->Severity <= D3D11_MESSAGE_SEVERITY_ERROR ? "ERROR" : "warning",
-                        (int)m->ID, c, (int)m->DescriptionByteLength, m->pDescription);
+                LOG_I(d3d_debug, "%s #%d (%u so far): %.*s", m->Severity <= D3D11_MESSAGE_SEVERITY_ERROR ? "ERROR" : "warning",
+                      (int)m->ID, c, (int)m->DescriptionByteLength, m->pDescription);
         }
         free(m);
     }
@@ -748,7 +749,7 @@ static BOOL CALLBACK init(PINIT_ONCE o, PVOID p, PVOID *c) {
     driver_stacks();   /* (before Direct3D loads the driver) */
 #endif
     window = (HWND)gfx_window_open();
-    if (!window) { fprintf(stderr, "[gfx] cannot create the window\n"); return TRUE; }
+    if (!window) { LOG_W(gfx, "cannot create the window"); return TRUE; }
 #ifdef _WIN32
     /* (WARM_GAME from here, not once Direct3D is ready: Prepare Shaders (tools/shader_aot.py) pauses its
      * compile for it, and its workers on every core left a 4-core laptop's start nothing: it stopped
@@ -780,8 +781,8 @@ static BOOL CALLBACK init(PINIT_ONCE o, PVOID p, PVOID *c) {
     if (FAILED(made) && (chosen || warp))   /* (then the system's default) */
         made = D3D11CreateDevice(NULL, D3D_DRIVER_TYPE_HARDWARE, NULL, flags | render_flags, levels, 2, D3D11_SDK_VERSION, &dev, NULL, &ctx);
     if (FAILED(made)) {
-        fprintf(stderr, "[gfx] cannot create a Direct3D 11 device (%#lx)%s\n", (unsigned long)made,
-                flags & D3D11_CREATE_DEVICE_DEBUG ? ": SSBU_D3D_DEBUG needs Windows' optional Graphics Tools feature" : "");
+        LOG_W(gfx, "cannot create a Direct3D 11 device (%#lx)%s", (unsigned long)made,
+              flags & D3D11_CREATE_DEVICE_DEBUG ? ": SSBU_D3D_DEBUG needs Windows' optional Graphics Tools feature" : "");
         return TRUE;
     }
 #ifdef _WIN32
@@ -820,21 +821,21 @@ static BOOL CALLBACK init(PINIT_ONCE o, PVOID p, PVOID *c) {
         ID3D11Device_CheckFeatureSupport(dev, D3D11_FEATURE_THREADING, &th, sizeof th);
         IDXGIAdapter_CheckInterfaceSupport(adapter, &IID_IDXGIDevice, &umd);
         unsigned fl = (unsigned)ID3D11Device_GetFeatureLevel(dev);
-        fprintf(stderr, "[gfx] drawing with %s (vendor %#x, driver %u.%u.%u.%u, feature level %u.%u, concurrent creates %s, command lists %s)\n",
-                name, ad.VendorId, (unsigned)(umd.HighPart >> 16), (unsigned)(umd.HighPart & 0xFFFF), (unsigned)((u32)umd.LowPart >> 16),
-                (unsigned)(umd.LowPart & 0xFFFF), fl >> 12 & 15, fl >> 8 & 15, th.DriverConcurrentCreates ? "yes" : "no",
-                th.DriverCommandLists ? "yes" : "no");
+        LOG_I(gfx, "drawing with %s (vendor %#x, driver %u.%u.%u.%u, feature level %u.%u, concurrent creates %s, command lists %s)",
+              name, ad.VendorId, (unsigned)(umd.HighPart >> 16), (unsigned)(umd.HighPart & 0xFFFF), (unsigned)((u32)umd.LowPart >> 16),
+              (unsigned)(umd.LowPart & 0xFFFF), fl >> 12 & 15, fl >> 8 & 15, th.DriverConcurrentCreates ? "yes" : "no",
+              th.DriverCommandLists ? "yes" : "no");
         /* (Intel's Direct3D 11 driver draws the main menu's panels, tiles and art black - only the labels show - and the
          * fight with red light and stretched shapes; its Vulkan driver draws both right: renderer = auto picks Vulkan there) */
         if (ad.VendorId == 0x8086)
-            fprintf(stderr, "[gfx] WARNING: Direct3D 11 on Intel graphics: this driver draws the menus' backgrounds and the stages black or "
-                            "wrong (#333, #81); Vulkan draws them right - Settings > Display > Renderer: auto or vulkan, then restart\n");
+            LOG_I(gfx, "WARNING: Direct3D 11 on Intel graphics: this driver draws the menus' backgrounds and the stages black or "
+                       "wrong (#333, #81); Vulkan draws them right - Settings > Display > Renderer: auto or vulkan, then restart");
     }
 #else
     {   /* (DXVK: which Vulkan device it chose) */
-        fprintf(stderr, "[gfx] Direct3D 11 through DXVK on %s (vendor %#x)\n", name, ad.VendorId);
+        LOG_I(gfx, "Direct3D 11 through DXVK on %s (vendor %#x)", name, ad.VendorId);
         if (ad.VendorId == 0x10005 || strstr(name, "llvmpipe") || strstr(name, "lavapipe"))
-            fprintf(stderr, "[gfx] note: this is a software renderer (no Vulkan GPU driver found): expect a low frame rate\n");
+            LOG_I(gfx, "note: this is a software renderer (no Vulkan GPU driver found): expect a low frame rate");
     }
     nvidia = 0;   /* (the compile device is for NVIDIA's Direct3D driver: see below) */
 #endif
@@ -883,7 +884,7 @@ static BOOL CALLBACK init(PINIT_ONCE o, PVOID p, PVOID *c) {
     DXGI_SWAP_CHAIN_DESC1 sd = {0, 0, DXGI_FORMAT_R8G8B8A8_UNORM, FALSE, {1, 0}, DXGI_USAGE_RENDER_TARGET_OUTPUT, 2,
                                 DXGI_SCALING_STRETCH, DXGI_SWAP_EFFECT_FLIP_DISCARD, DXGI_ALPHA_MODE_UNSPECIFIED, swapchain_flags};
     if (FAILED(IDXGIFactory2_CreateSwapChainForHwnd(factory, (IUnknown *)dev, window, &sd, NULL, NULL, &swapchain))) {
-        fprintf(stderr, "[gfx] cannot create the swap chain\n");
+        LOG_W(gfx, "cannot create the swap chain");
         return TRUE;
     }
     /* full screen is gpu_display.c's (a borderless window), never DXGI's own */
@@ -924,12 +925,12 @@ static BOOL CALLBACK init(PINIT_ONCE o, PVOID p, PVOID *c) {
     u32 pw, ph;
     scaled_size(1920, 1080, &pw, &ph);
     if (!make_final(pw, ph)) {
-        fprintf(stderr, "[gfx] cannot create the picture's texture\n");
+        LOG_W(gfx, "cannot create the picture's texture");
         return TRUE;
     }
     if (pw != 1920 || ph != 1080)
-        fprintf(stderr, "[gfx] render scale %.3g%s: the game's 1920x1080 drawn at %ux%u\n", render_scale,
-                display_render_scale() == 0 ? " (auto)" : "", pw, ph);
+        LOG_I(gfx, "render scale %.3g%s: the game's 1920x1080 drawn at %ux%u", render_scale,
+              display_render_scale() == 0 ? " (auto)" : "", pw, ph);
     start_compilers();
     if (warm_mode) warm_start();
     /* The prewarm is for a driver that compiles a shader when it is created (NVIDIA's Direct3D:
@@ -945,13 +946,13 @@ static BOOL CALLBACK init(PINIT_ONCE o, PVOID p, PVOID *c) {
         HANDLE t = CreateThread(NULL, 0, prewarm_main, NULL, 0, NULL);
         if (t) CloseHandle(t); else prewarm_listed = 2;
     }
-    else if (!prewarm) fprintf(stderr, "[gfx] prewarm: off (SSBU_SHADER_PREWARM=1 turns it on)\n");
+    else if (!prewarm) LOG_I(gfx, "prewarm: off (SSBU_SHADER_PREWARM=1 turns it on)");
 #ifdef __linux__
     on_exit(exit_now, NULL);
 #endif
     gfx_card_ask = card_now;
     ready = 1;
-    fprintf(stderr, "[gfx] Direct3D 11 ready%s\n", compile_dev ? " (shaders compile on a device of their own first)" : "");
+    LOG_I(gfx, "Direct3D 11 ready%s", compile_dev ? " (shaders compile on a device of their own first)" : "");
     if (nvidia) nv_cache_check(0);   /* (the driver's cache size against its setting, in the log: gpu_nvcache.c) */
     return TRUE;
 }
@@ -1006,10 +1007,10 @@ void d3d11_clear(const u32 *regs, u32 arg) {
     gfx_stat_clears++;
     u32 rt = (arg >> 6) & 0xF;
     if (draw_logging)
-        fprintf(stderr, "[draw] clear rt %u (%#llx %ux%u fmt %#x) channels %#x%s, zt %#llx: color %g %g %g %g depth %g stencil %#x\n", rt,
-                gpu_va_to_guest((u64)RT(rt & 7, 0) << 32 | RT(rt & 7, 1)), RT(rt & 7, 2), RT(rt & 7, 3), RT(rt & 7, 4), (arg >> 2) & 0xF,
-                arg & 3 ? (arg & 1 ? " +depth" : " +stencil") : "", gpu_va_to_guest((u64)regs[0x3F8] << 32 | regs[0x3F9]),
-                f32_of(regs[0x360]), f32_of(regs[0x361]), f32_of(regs[0x362]), f32_of(regs[0x363]), f32_of(regs[0x364]), regs[0x368] & 0xFF);
+        LOG_I(draw, "clear rt %u (%#llx %ux%u fmt %#x) channels %#x%s, zt %#llx: color %g %g %g %g depth %g stencil %#x", rt,
+              gpu_va_to_guest((u64)RT(rt & 7, 0) << 32 | RT(rt & 7, 1)), RT(rt & 7, 2), RT(rt & 7, 3), RT(rt & 7, 4), (arg >> 2) & 0xF,
+              arg & 3 ? (arg & 1 ? " +depth" : " +stencil") : "", gpu_va_to_guest((u64)regs[0x3F8] << 32 | regs[0x3F9]),
+              f32_of(regs[0x360]), f32_of(regs[0x361]), f32_of(regs[0x362]), f32_of(regs[0x363]), f32_of(regs[0x364]), regs[0x368] & 0xFF);
     if (arg & 0x3C && rt < 8) {   /* any of R, G, B, A */
         u64 va = (u64)RT(rt, 0) << 32 | RT(rt, 1);
         Surface *s = surface(gpu_va_to_guest(va), RT(rt, 2), RT(rt, 3), RT(rt, 4), 0);
@@ -1041,8 +1042,8 @@ static void dump_shaders(const u32 *regs) {
     static int shown;
     if (shown++ < 0)
         for (u32 j = 0; j < 6; j++)
-            fprintf(stderr, "[gfx] pipeline %u: %08x %08x %08x %08x %08x (region %#llx)\n", j, regs[M_PIPELINE(j)],
-                    regs[M_PIPELINE(j) + 1], regs[M_PIPELINE(j) + 2], regs[M_PIPELINE(j) + 3], regs[M_PIPELINE(j) + 4], region);
+            LOG_I(gfx, "pipeline %u: %08x %08x %08x %08x %08x (region %#llx)", j, regs[M_PIPELINE(j)],
+                  regs[M_PIPELINE(j) + 1], regs[M_PIPELINE(j) + 2], regs[M_PIPELINE(j) + 3], regs[M_PIPELINE(j) + 4], region);
     for (u32 j = 0; j < 6; j++) {
         if (j != 1 && !(regs[M_PIPELINE(j)] & 1)) continue;   /* vertex stage B is always on */
         u64 g = gpu_va_to_guest(region + regs[M_PIPELINE(j) + 1]);
@@ -1277,7 +1278,7 @@ static void compute_first_launch(const void *code, size_t size) {
         u64 ms = GetTickCount64() - t0;
         if (ms > 50) {
             Sleep(100);   /* (Mesa writes its disk cache on a thread of its own) */
-            fprintf(stderr, "[gfx] a compute program's driver code took %llu ms, made beside the game\n", (unsigned long long)ms);
+            LOG_I(gfx, "a compute program's driver code took %llu ms, made beside the game", (unsigned long long)ms);
         }
         ID3D11ComputeShader_Release(cs);
     }
@@ -1565,7 +1566,7 @@ static void prewarm_job(struct Compiler *me, Shader *s) {
         obj = NULL;
     }
     ReleaseSRWLockExclusive(&prewarm_lock);
-    if (failed) fprintf(stderr, "[gfx] prewarm: %s failed; left to first use\n", s->name);
+    if (failed) LOG_I(gfx, "prewarm: %s failed; left to first use", s->name);
     if (obj) IUnknown_Release((IUnknown *)obj);   /* the game loaded its own meanwhile */
     if (InterlockedIncrement(&prewarm_done) == prewarm_total) {
         prewarm_finished_at = GetTickCount64();
@@ -1581,17 +1582,17 @@ static void prewarm_job(struct Compiler *me, Shader *s) {
                 else prewarm_ready_at = prewarm_finished_at;
             }
             if (prewarm_over)
-                fprintf(stderr, "[gfx] prewarm: the cache was tried once (%ld left: raise SSBU_SHADER_PREWARM_MB); later starts prewarm what this PC's memory allows\n", (long)prewarm_over);
+                LOG_I(gfx, "prewarm: the cache was tried once (%ld left: raise SSBU_SHADER_PREWARM_MB); later starts prewarm what this PC's memory allows", (long)prewarm_over);
             else
-                fprintf(stderr, "[gfx] prewarm: the whole cache was prepared once; later starts prewarm what this PC's memory allows\n");
+                LOG_I(gfx, "prewarm: the whole cache was prepared once; later starts prewarm what this PC's memory allows");
             if (prewarm_whole && prewarm_settle_ms)
-                fprintf(stderr, "[gfx] prewarm: shaders ready; settling while the title screen's demo match makes DXVK's pipeline states "
-                                "(up to %llu s; a new or slow state resets a %.0f s quiet timer); the game's input is held\n",
-                        (unsigned long long)(prewarm_settle_ms / 1000), PIPELINE_QUIET_MS / 1000.0);
+                LOG_I(gfx, "prewarm: shaders ready; settling while the title screen's demo match makes DXVK's pipeline states "
+                           "(up to %llu s; a new or slow state resets a %.0f s quiet timer); the game's input is held",
+                      (unsigned long long)(prewarm_settle_ms / 1000), PIPELINE_QUIET_MS / 1000.0);
         }
-        fprintf(stderr, "[gfx] prewarm: %ld of %ld shaders ready in %.1f s (%ld left to first use: over SSBU_SHADER_PREWARM_MB %llu); private memory %.0f -> %.0f MB\n",
-                (long)prewarm_ready, (long)prewarm_total, (GetTickCount64() - prewarm_t0) / 1000.0, (long)prewarm_over,
-                (unsigned long long)(prewarm_budget >> 20), prewarm_bytes0 / 1048576.0, private_bytes() / 1048576.0);
+        LOG_I(gfx, "prewarm: %ld of %ld shaders ready in %.1f s (%ld left to first use: over SSBU_SHADER_PREWARM_MB %llu); private memory %.0f -> %.0f MB",
+              (long)prewarm_ready, (long)prewarm_total, (GetTickCount64() - prewarm_t0) / 1000.0, (long)prewarm_over,
+              (unsigned long long)(prewarm_budget >> 20), prewarm_bytes0 / 1048576.0, private_bytes() / 1048576.0);
     }
 }
 
@@ -1621,8 +1622,8 @@ static LONG make_ready(struct Compiler *me, Shader *s) {
         if (f) { fwrite(ID3D10Blob_GetBufferPointer(code), 1, ID3D10Blob_GetBufferSize(code), f); fclose(f); }
         state = 1;
     } else {
-        fprintf(stderr, "[gfx] shader %s failed to compile:\n%.2000s\n", s->name,
-                errors ? (char *)ID3D10Blob_GetBufferPointer(errors) : SUCCEEDED(hr) ? "(the driver refused its bytecode)" : "?");
+        LOG_I(gfx, "shader %s failed to compile:\n%.2000s", s->name,
+              errors ? (char *)ID3D10Blob_GetBufferPointer(errors) : SUCCEEDED(hr) ? "(the driver refused its bytecode)" : "?");
     }
     if (code) ID3D10Blob_Release(code);
     if (errors) ID3D10Blob_Release(errors);
@@ -1683,10 +1684,10 @@ static DWORD WINAPI compiler_main(void *arg) {
             LONG n = InterlockedIncrement(&logged);
             u64 ms = GetTickCount64() - s->asked_ms;
             if (n <= 200)
-                fprintf(stderr, "[gfx] first use: %s %s in %llu ms%s\n", s->name, s->cached ? "loaded from the disk cache" : "compiled",
-                        (unsigned long long)ms, state == 1 ? "" : " (FAILED)");
+                LOG_I(gfx, "first use: %s %s in %llu ms%s", s->name, s->cached ? "loaded from the disk cache" : "compiled",
+                      (unsigned long long)ms, state == 1 ? "" : " (FAILED)");
             else if (n == 201)
-                fprintf(stderr, "[gfx] first use: more than 200 programs made at their first draw; no more lines\n");
+                LOG_I(gfx, "first use: more than 200 programs made at their first draw; no more lines");
         }
     }
 }
@@ -1710,7 +1711,7 @@ static void start_compilers(void) {
         ncompilers++;
     }
     if (!ncompilers) rt_fatal("cannot start the shader compiler threads (error %lu)", (unsigned long)GetLastError());
-    fprintf(stderr, "[gfx] %u shader compiler threads\n", ncompilers);
+    LOG_I(gfx, "%u shader compiler threads", ncompilers);
 }
 
 typedef struct { char name[96]; u64 written; } Found;
@@ -1784,7 +1785,7 @@ static int prewarm_queue_file(const char *fname, Shader **head, Shader **tail, P
     if (stage < 0) return 0;
     if (*queued >= PREWARM_SLOTS / 2) {
         static int said;
-        if (!said++) fprintf(stderr, "[gfx] prewarm: the queue is full at %u programs; the rest load at first use\n", *queued);
+        if (!said++) LOG_I(gfx, "prewarm: the queue is full at %u programs; the rest load at first use", *queued);
         return 0;
     }
     Shader *s = calloc(1, sizeof *s);
@@ -1952,9 +1953,9 @@ static void prewarm_gate(void) {
 #endif
     display_loading_note(NULL);
     watchdog_pause(0);
-    fprintf(stderr, "[gfx] shader loading: the first frame waited %.1f s for %ld shaders (%ld of %ld made, %ld ready), on %u threads%s\n",
-            (GetTickCount64() - t0) / 1000.0, (long)(prewarm_done - done0), (long)prewarm_done, (long)prewarm_total, (long)prewarm_ready,
-            ncompilers - 1 + nhelp, prewarm_done < prewarm_total ? " (SSBU_SHADER_PREWARM_WAIT: the rest go on behind the game)" : "");
+    LOG_I(gfx, "shader loading: the first frame waited %.1f s for %ld shaders (%ld of %ld made, %ld ready), on %u threads%s",
+          (GetTickCount64() - t0) / 1000.0, (long)(prewarm_done - done0), (long)prewarm_done, (long)prewarm_total, (long)prewarm_ready,
+          ncompilers - 1 + nhelp, prewarm_done < prewarm_total ? " (SSBU_SHADER_PREWARM_WAIT: the rest go on behind the game)" : "");
 }
 
 /* (a thread of its own, at start) every file of the disk cache into the prewarm queue */
@@ -2068,11 +2069,11 @@ static DWORD WINAPI prewarm_main(void *unused) {
     const char *mode = unplayed == UNPLAYED_ALL ? "every program"
                      : unplayed == UNPLAYED_VS ? "the played programs and the unused vertex ones"
                      : "the played programs";
-    fprintf(stderr, "[gfx] prewarm: %u shaders the menus draw first (%u listed), %u from the disk cache (%s), %u more from the shipped list (%u programs played), on %u threads, %ld during a fight after the first %d s\n",
-            first, first_listed, queued - shipped - common - first, mode, shipped + common, listed, ncompilers - 1, (long)prewarm_after, PREWARM_FULL_MS / 1000);
+    LOG_I(gfx, "prewarm: %u shaders the menus draw first (%u listed), %u from the disk cache (%s), %u more from the shipped list (%u programs played), on %u threads, %ld during a fight after the first %d s",
+          first, first_listed, queued - shipped - common - first, mode, shipped + common, listed, ncompilers - 1, (long)prewarm_after, PREWARM_FULL_MS / 1000);
     if (common_listed)
-        fprintf(stderr, "[gfx] prewarm: %u of the shipped list's are the ones any fight draws, made before the rest (%u listed; SSBU_SHADER_PREWARM_COMMON=0: not first)\n",
-                common, common_listed);
+        LOG_I(gfx, "prewarm: %u of the shipped list's are the ones any fight draws, made before the rest (%u listed; SSBU_SHADER_PREWARM_COMMON=0: not first)",
+              common, common_listed);
     if (warm_mode >= 2) warm_prewarmed(order, queued);
     free(order);
     return 0;
@@ -2097,9 +2098,9 @@ static int prewarm_status(char *out, size_t n, float *progress) {
         if ((demo && now - last >= PIPELINE_QUIET_MS) || now >= prewarm_settle_end) {
             prewarm_settling = 0;
             prewarm_ready_at = now;
-            fprintf(stderr, "[gfx] prewarm: settling done after %.1f s: %ld draw states (%ld new over %.0f ms, longest %.1f ms); %s\n",
-                    (now - prewarm_settle_start) / 1000.0, (long)pipeline_states, (long)pipeline_slow, PIPELINE_SLOW_MS,
-                    pipeline_longest_ms, demo ? "the title screen's demo match ran" : "the longest wait was reached");
+            LOG_I(gfx, "prewarm: settling done after %.1f s: %ld draw states (%ld new over %.0f ms, longest %.1f ms); %s",
+                  (now - prewarm_settle_start) / 1000.0, (long)pipeline_states, (long)pipeline_slow, PIPELINE_SLOW_MS,
+                  pipeline_longest_ms, demo ? "the title screen's demo match ran" : "the longest wait was reached");
         } else {
             snprintf(out, n, "Settling title screen... %ld states", (long)pipeline_states);
             *progress = prewarm_settle_end > prewarm_settle_start
@@ -2310,13 +2311,13 @@ static int render_warmer_ok;
  * ssbu --warm-shaders did */
 static void warm_start(void) {
     render_warmer_ok = warm_mode >= 2 && warmer_init(&render_warmer, dev, ctx);
-    fprintf(stderr, "[gfx] this driver makes a shader's GPU code on its own threads: when the game closes, the shader cache is drawn "
-                    "once for the driver's own cache, in the background%s (SSBU_SHADER_WARM=0 turns this off)\n",
-            warm_mode >= 2 ? "; the prewarm draws each of its shaders once now too" : "");
+    LOG_I(gfx, "this driver makes a shader's GPU code on its own threads: when the game closes, the shader cache is drawn "
+               "once for the driver's own cache, in the background%s (SSBU_SHADER_WARM=0 turns this off)",
+          warm_mode >= 2 ? "; the prewarm draws each of its shaders once now too" : "");
     char path[1100], line[512];
     snprintf(path, sizeof path, "%s/warm.log", cache_dir());
     FILE *f = fopen(path, "r");
-    if (f && fgets(line, sizeof line, f)) fprintf(stderr, "[gfx] the shader warm pass last said: %s%s", line, strchr(line, '\n') ? "" : "\n");
+    if (f && fgets(line, sizeof line, f)) LOG_PART(gfx, "the shader warm pass last said: %s%s", line, strchr(line, '\n') ? "" : "\n");
     if (f) fclose(f);
 }
 
@@ -2374,10 +2375,10 @@ static void warm_prewarmed(Prewarm **order, u32 n) {
         if (ms > WARM_SLOW_MS) { slow++; slow_run++; } else slow_run = 0;
         Sleep((DWORD)(ms * 3));   /* (a quarter of the time at most) */
     }
-    fprintf(stderr, "[gfx] prewarm: %u shaders drawn once on the rendering device in %.1f s (%.1f ms each on average, longest %.0f ms; %u over %.0f ms)%s\n",
-            drawn, (GetTickCount64() - t0) / 1000.0, drawn ? total / drawn : 0.0, longest, slow, WARM_SLOW_MS,
-            slow_run >= 3 || slow >= 10 ? ": stopped - the driver had not compiled them yet; the game's draws compile the rest, "
-                                          "and they are drawn for its cache when the game closes" : "");
+    LOG_I(gfx, "prewarm: %u shaders drawn once on the rendering device in %.1f s (%.1f ms each on average, longest %.0f ms; %u over %.0f ms)%s",
+          drawn, (GetTickCount64() - t0) / 1000.0, drawn ? total / drawn : 0.0, longest, slow, WARM_SLOW_MS,
+          slow_run >= 3 || slow >= 10 ? ": stopped - the driver had not compiled them yet; the game's draws compile the rest, "
+                                     "and they are drawn for its cache when the game closes" : "");
 }
 
 /* What ssbu --warm-shaders has drawn: warm.done's first record (WarmDone), then the FNV-1a hashes
@@ -2485,7 +2486,7 @@ static DWORD WINAPI warm_worker(void *arg) {
                 SIZE_T len = 0;
                 D3D11_MESSAGE *msg = SUCCEEDED(ID3D11InfoQueue_GetMessage(iq, m, NULL, &len)) && len ? malloc(len) : NULL;
                 if (msg && SUCCEEDED(ID3D11InfoQueue_GetMessage(iq, m, msg, &len)) && msg->Severity <= D3D11_MESSAGE_SEVERITY_ERROR) {
-                    fprintf(stderr, "[warm] %s: %.*s\n", r->files[i].name, (int)msg->DescriptionByteLength, msg->pDescription);
+                    LOG_I(warm, "%s: %.*s", r->files[i].name, (int)msg->DescriptionByteLength, msg->pDescription);
                     ok = 0;
                 }
                 free(msg);
@@ -2584,7 +2585,7 @@ int gfx_warm_shaders_main(const char *dir, const char *luid) {
     int automatic = !strcmp(luid, "auto");
     u64 want = automatic ? warm_auto_adapter(any) : strtoull(luid, NULL, 16);
     if (automatic && !want) {   /* (a LUID of 0 from the game still means the default card, as before) */
-        printf("[warm] the game's graphics card is not an AMD one: nothing to draw (SSBU_SHADER_WARM=1 draws with any card)\n");
+        LOG_I(warm, "the game's graphics card is not an AMD one: nothing to draw (SSBU_SHADER_WARM=1 draws with any card)");
         return 0;
     }
     WarmRun r;
@@ -2874,8 +2875,8 @@ static int warm_device(WarmRun *r) {
                                  flags & ~(UINT)D3D11_CREATE_DEVICE_DEBUG, levels, 2, D3D11_SDK_VERSION, &d, NULL, &c);
     if (FAILED(made)) {
         if (InterlockedIncrement(&r->device_failures) == 1)
-            fprintf(stderr, "[warm] cannot create a Direct3D 11 device (Vulkan): %#lx%s\n", (unsigned long)made,
-                    debug ? " (tried with SSBU_D3D_DEBUG too)" : "");
+            LOG_W(warm, "cannot create a Direct3D 11 device (Vulkan): %#lx%s", (unsigned long)made,
+                  debug ? " (tried with SSBU_D3D_DEBUG too)" : "");
         return 0;
     }
     InterlockedIncrement(&r->devices);
@@ -2930,7 +2931,7 @@ static int warm_device(WarmRun *r) {
                 SIZE_T len = 0;
                 D3D11_MESSAGE *msg = SUCCEEDED(ID3D11InfoQueue_GetMessage(iq, m, NULL, &len)) && len ? malloc(len) : NULL;
                 if (msg && SUCCEEDED(ID3D11InfoQueue_GetMessage(iq, m, msg, &len)) && msg->Severity <= D3D11_MESSAGE_SEVERITY_ERROR) {
-                    fprintf(stderr, "[warm] %s: %.*s\n", r->files[i].name, (int)msg->DescriptionByteLength, msg->pDescription);
+                    LOG_I(warm, "%s: %.*s", r->files[i].name, (int)msg->DescriptionByteLength, msg->pDescription);
                     ok = 0;
                 }
                 free(msg);
@@ -2998,13 +2999,13 @@ static void warm_done_write(const WarmRun *r, WarmDone *head, const char *path, 
 
 int gfx_warm_shaders_main(const char *dir, const char *arg) {
     int lock = warm_lock(dir);
-    if (lock == -2) { fprintf(stderr, "[warm] another warm pass is running in %s; skipping\n", dir); return 0; }
-    if (lock < 0) fprintf(stderr, "[warm] cannot make %s/warm.lock (%s): going on without it\n", dir, strerror(errno));
+    if (lock == -2) { LOG_I(warm, "another warm pass is running in %s; skipping", dir); return 0; }
+    if (lock < 0) LOG_W(warm, "cannot make %s/warm.lock (%s): going on without it", dir, strerror(errno));
     nv_cache_vulkan_setup(dir);   /* (NVIDIA: the GPU code it compiles goes where the game will read it, gpu_nvcache.c) */
 #ifdef __linux__
     mesa_cache_setup(1);          /* (and Mesa's: the game uses the folder once this pass has made it) */
     if (!dxvk_cache_open(15000)) {
-        fprintf(stderr, "[warm] not warmed now: what it made would not be kept\n");
+        LOG_I(warm, "not warmed now: what it made would not be kept");
         if (lock >= 0) close(lock);
         return 1;
     }
@@ -3017,7 +3018,7 @@ int gfx_warm_shaders_main(const char *dir, const char *arg) {
      * that starts meanwhile stops it: game_running) */
     setpriority(PRIO_PROCESS, 0, 10);
     if (!rt_video_init()) {   /* (DXVK's SDL window system, without a window) */
-        fprintf(stderr, "[warm] not warmed: DXVK needs SDL's video system, which could not start\n");
+        LOG_I(warm, "not warmed: DXVK needs SDL's video system, which could not start");
         if (lock >= 0) close(lock);
         return 1;
     }
@@ -3040,7 +3041,7 @@ int gfx_warm_shaders_main(const char *dir, const char *arg) {
     r.n = cache_files(dir, &r.files, 1);
     r.done = calloc(r.n + 1, 1);
     if (!r.done) {
-        fprintf(stderr, "[warm] not enough memory for %u shaders: the cache was not warmed\n", r.n);
+        LOG_I(warm, "not enough memory for %u shaders: the cache was not warmed", r.n);
         free(r.files);
         if (r.adapter) IDXGIAdapter1_Release(r.adapter);
         if (lock >= 0) close(lock);
@@ -3065,10 +3066,10 @@ int gfx_warm_shaders_main(const char *dir, const char *arg) {
     }
     if (f) fclose(f);
     free(names);
-    if (rewarm) fprintf(stderr, "[warm] rewarm: drawing every shader again\n");
-    else if (before) fprintf(stderr, "[warm] %u shaders drawn by an earlier run\n", before);
+    if (rewarm) LOG_I(warm, "rewarm: drawing every shader again");
+    else if (before) LOG_I(warm, "%u shaders drawn by an earlier run", before);
     if (!r.n) {
-        fprintf(stderr, "[warm] no v%u shaders in %s\n", SHADER_CACHE_DXBC_VERSION, dir);
+        LOG_I(warm, "no v%u shaders in %s", SHADER_CACHE_DXBC_VERSION, dir);
         free(r.done);
         free(r.files);
         if (r.adapter) IDXGIAdapter1_Release(r.adapter);
@@ -3097,17 +3098,17 @@ int gfx_warm_shaders_main(const char *dir, const char *arg) {
     for (u32 i = 0; i < nthreads && before + i < r.n && !r.stop; i++)
         if ((threads[started] = CreateThread(NULL, 16 << 20, warm_worker, &r, STACK_SIZE_PARAM_IS_A_RESERVATION, NULL))) started++;
     if (!started) {
-        if (before >= r.n) fprintf(stderr, "[warm] all %u shaders were drawn by an earlier run\n", r.n);
-        else if (r.stop) fprintf(stderr, "[warm] a game is running: %u shaders left for once it has closed\n", r.n - before);
-        else fprintf(stderr, "[warm] cannot start the warm threads: the cache was not warmed\n");
+        if (before >= r.n) LOG_I(warm, "all %u shaders were drawn by an earlier run", r.n);
+        else if (r.stop) LOG_I(warm, "a game is running: %u shaders left for once it has closed", r.n - before);
+        else LOG_W(warm, "cannot start the warm threads: the cache was not warmed");
         free(r.done);
         free(r.files);
         if (r.adapter) IDXGIAdapter1_Release(r.adapter);
         if (lock >= 0) close(lock);
         return before >= r.n ? 0 : r.stop ? 3 : 1;
     }
-    fprintf(stderr, "[warm] %u shaders to draw on %s (%u already done), up to %u threads%s%s\n", r.n - before, name, before, started,
-            rewarm ? " - rewarming" : "", env || later_pass ? "" : " - a full pass: one thread while the caches are written");
+    LOG_I(warm, "%u shaders to draw on %s (%u already done), up to %u threads%s%s", r.n - before, name, before, started,
+          rewarm ? " - rewarming" : "", env || later_pass ? "" : " - a full pass: one thread while the caches are written");
     /* No WaitForMultipleObjects here: wait on each thread in turn, checking the count meanwhile, so
      * the Prepare Shaders window keeps showing progress without a line for every shader. */
     u32 last = 0;
@@ -3125,11 +3126,11 @@ int gfx_warm_shaders_main(const char *dir, const char *arg) {
         if (!live) break;
         if (!r.stop && game_running(dir)) {   /* (as on Windows: the threads stop after the programs they are drawing) */
             InterlockedExchange(&r.stop, 1);
-            fprintf(stderr, "[warm] a game started: stopping; the rest is drawn once it has closed\n");
+            LOG_I(warm, "a game started: stopping; the rest is drawn once it has closed");
         }
         if (!r.stop && warm_stop_asked) {
             InterlockedExchange(&r.stop, 1);
-            fprintf(stderr, "[warm] asked to stop: keeping what is drawn\n");
+            LOG_I(warm, "asked to stop: keeping what is drawn");
         }
         LONG at = r.next;
         if (at > (LONG)r.n) at = (LONG)r.n;
@@ -3150,13 +3151,13 @@ int gfx_warm_shaders_main(const char *dir, const char *arg) {
         }
         if ((u32)done >= last + 500 || now >= next_ms) {
             if (done >= (LONG)r.n)
-                fprintf(stderr, "[warm] all %ld drawn; writing the shader caches (%.0f s, %ld failed)\n", (long)r.n,
-                        (now - releasing_since) / 1000.0, (long)r.failed);
+                LOG_I(warm, "all %ld drawn; writing the shader caches (%.0f s, %ld failed)", (long)r.n,
+                      (now - releasing_since) / 1000.0, (long)r.failed);
             else if (at >= (LONG)r.n)
-                fprintf(stderr, "[warm] all %ld drawn; waiting for the last batch (%ld finished, %ld failed, %.0f s)\n", (long)r.n,
-                        (long)done, (long)r.failed, (now - waiting_since) / 1000.0);
+                LOG_I(warm, "all %ld drawn; waiting for the last batch (%ld finished, %ld failed, %.0f s)", (long)r.n,
+                      (long)done, (long)r.failed, (now - waiting_since) / 1000.0);
             else
-                fprintf(stderr, "[warm] %ld/%u drawn (%ld finished, %ld failed)\n", (long)at, r.n, (long)done, (long)r.failed);
+                LOG_I(warm, "%ld/%u drawn (%ld finished, %ld failed)", (long)at, r.n, (long)done, (long)r.failed);
             last = (u32)(done < 0 ? 0 : done);
             next_ms = now + 5000;
         }
@@ -3183,10 +3184,10 @@ int gfx_warm_shaders_main(const char *dir, const char *arg) {
         fclose(out);
     }
     if (no_device)
-        fprintf(stderr, "[warm] not warmed: no Direct3D 11 device (is a Vulkan GPU driver there?)\n");
+        LOG_I(warm, "not warmed: no Direct3D 11 device (is a Vulkan GPU driver there?)");
     else
-        fprintf(stderr, "[warm] done: %ld shaders drawn in %.1f s (%ld failed, %ld slow to create or draw), %u already done, %u left\n",
-                (long)r.drawn, (GetTickCount64() - t0) / 1000.0, (long)r.failed, (long)r.slow, before, r.n - ndone);
+        LOG_I(warm, "done: %ld shaders drawn in %.1f s (%ld failed, %ld slow to create or draw), %u already done, %u left",
+              (long)r.drawn, (GetTickCount64() - t0) / 1000.0, (long)r.failed, (long)r.slow, before, r.n - ndone);
     free(r.done);
     free(r.files);
     if (r.adapter) IDXGIAdapter1_Release(r.adapter);
@@ -3220,7 +3221,7 @@ void d3d11_closing(void) {
         CreateProcessW(exe, cmd, NULL, NULL, FALSE, how, NULL, NULL, &si, &pi)) {
         CloseHandle(pi.hThread);
         CloseHandle(pi.hProcess);
-        fprintf(stderr, "[gfx] the shader cache is drawn once for the driver's own cache, in the background (warm.log in the cache says how far it got)\n");
+        LOG_I(gfx, "the shader cache is drawn once for the driver's own cache, in the background (warm.log in the cache says how far it got)");
     }
 #endif
 }
@@ -3307,8 +3308,8 @@ static void driver_threads_line(void) {
     nseen = nnow;
     last = t;
     if (threads)
-        fprintf(stderr, "[status] graphics driver's own threads (%ls): %u, %.1f CPU-s in the last %.0f s, %u of them busy over half of it\n",
-                module, threads, total / 1e7, (t - since) / 1e7, busy);
+        LOG_I(status, "graphics driver's own threads (%ls): %u, %.1f CPU-s in the last %.0f s, %u of them busy over half of it",
+              module, threads, total / 1e7, (t - since) / 1e7, busy);
 }
 #endif
 
@@ -3358,8 +3359,8 @@ static void dxvk_threads_line(void) {
     }
     globfree(&g);
     if (seen_at > 0)
-        fprintf(stderr, "[status] DXVK: its shader compilers took %.1f CPU-seconds and its command thread %.1f in the last %.0f s\n",
-                now[0] > seen[0] ? now[0] - seen[0] : 0.0, now[1] > seen[1] ? now[1] - seen[1] : 0.0, at - seen_at);
+        LOG_I(status, "DXVK: its shader compilers took %.1f CPU-seconds and its command thread %.1f in the last %.0f s",
+              now[0] > seen[0] ? now[0] - seen[0] : 0.0, now[1] > seen[1] ? now[1] - seen[1] : 0.0, at - seen_at);
     memcpy(seen, now, sizeof seen);
     seen_at = at;
 }
@@ -3372,16 +3373,16 @@ void d3d11_status_lines(void) {
 #endif
     u64 vram, shared;
     video_memory(&vram, &shared);
-    fprintf(stderr, "[status] memory: %.0f MB private, graphics %.0f MB on the card + %.0f MB in RAM; %llu shaders made (%llu put away so far), prewarm %ld made / %ld taken by the game / %ld over its budget; %u textures, %u surfaces, %u GPU-resident buffers\n",
-            private_bytes() / 1048576.0, vram / 1048576.0, shared / 1048576.0, gfx_stat_shaders, shaders_put_away, (long)prewarm_ready, (long)prewarm_taken,
-            (long)prewarm_over, ntextures, nsurfaces, nresidents);
+    LOG_I(status, "memory: %.0f MB private, graphics %.0f MB on the card + %.0f MB in RAM; %llu shaders made (%llu put away so far), prewarm %ld made / %ld taken by the game / %ld over its budget; %u textures, %u surfaces, %u GPU-resident buffers",
+          private_bytes() / 1048576.0, vram / 1048576.0, shared / 1048576.0, gfx_stat_shaders, shaders_put_away, (long)prewarm_ready, (long)prewarm_taken,
+          (long)prewarm_over, ntextures, nsurfaces, nresidents);
     if (gfx_stat_standin_draws || gfx_stat_mixed_left)
-        fprintf(stderr, "[status] draws into targets of different sizes: %llu through stand-ins, %llu left as they were\n",
-                gfx_stat_standin_draws, gfx_stat_mixed_left);
+        LOG_I(status, "draws into targets of different sizes: %llu through stand-ins, %llu left as they were",
+              gfx_stat_standin_draws, gfx_stat_mixed_left);
     if (!gfx_stat_first_draws) return;
     EnterCriticalSection(&lock);
-    fprintf(stderr, "[status] first draws with a shader: %llu, %llu of them over 4 ms (%.0f ms in all); longest %.1f ms (%s)\n",
-            gfx_stat_first_draws, gfx_stat_first_slow, first_slow_ms, first_longest_ms, first_longest);
+    LOG_I(status, "first draws with a shader: %llu, %llu of them over 4 ms (%.0f ms in all); longest %.1f ms (%s)",
+          gfx_stat_first_draws, gfx_stat_first_slow, first_slow_ms, first_longest_ms, first_longest);
     LeaveCriticalSection(&lock);
 #ifdef __linux__
     dxvk_threads_line();
@@ -3389,9 +3390,9 @@ void d3d11_status_lines(void) {
 #endif
     u64 last = pipeline_last_new;
     if (pipeline_last_slow > last) last = pipeline_last_slow;
-    fprintf(stderr, "[status] pipeline states: %ld distinct draw states, %ld new over %.0f ms (longest %.1f ms); last new %.1f s ago\n",
-            (long)pipeline_states, (long)pipeline_slow, PIPELINE_SLOW_MS, pipeline_longest_ms,
-            last ? (GetTickCount64() - last) / 1000.0 : -1.0);
+    LOG_I(status, "pipeline states: %ld distinct draw states, %ld new over %.0f ms (longest %.1f ms); last new %.1f s ago",
+          (long)pipeline_states, (long)pipeline_slow, PIPELINE_SLOW_MS, pipeline_longest_ms,
+          last ? (GetTickCount64() - last) / 1000.0 : -1.0);
 }
 
 /* Hand a shader to the compiler threads. A compute program's cache load goes to the front:
@@ -3579,8 +3580,8 @@ static void evict_shaders(void) {
     if (gone) {
         static int logged;
         if (logged++ < 20)
-            fprintf(stderr, "[gfx] shaders put away: %u now (%llu so far); %u live (game %u, prewarm %ld untaken), keep %u; draws skipped so far %llu\n",
-                    gone, (unsigned long long)shaders_put_away, live, made, (long)pw, keep, (unsigned long long)gfx_stat_skipped);
+            LOG_I(gfx, "shaders put away: %u now (%llu so far); %u live (game %u, prewarm %ld untaken), keep %u; draws skipped so far %llu",
+                  gone, (unsigned long long)shaders_put_away, live, made, (long)pw, keep, (unsigned long long)gfx_stat_skipped);
     }
 }
 
@@ -3631,8 +3632,8 @@ static u32 wait_samples_n;
 static void wait_logged(u64 waited_ms, int stage, const char *name) {
     { void perf_shader_wait(double ms); perf_shader_wait((double)waited_ms); }   /* (debug_perf_session.c) */
     if (waited_ms > 4)
-        fprintf(stderr, "[gfx] waited %llu ms for cached %s %s\n", (unsigned long long)waited_ms,
-                stage == SHADER_COMPUTE ? "cs" : stage == SHADER_VERTEX ? "vs" : "ps", name);
+        LOG_I(gfx, "waited %llu ms for cached %s %s", (unsigned long long)waited_ms,
+              stage == SHADER_COMPUTE ? "cs" : stage == SHADER_VERTEX ? "vs" : "ps", name);
     u64 now = GetTickCount64();
     u32 keep = 0;
     for (u32 i = 0; i < wait_samples_n; i++)
@@ -3642,7 +3643,7 @@ static void wait_logged(u64 waited_ms, int stage, const char *name) {
     double total = 0;
     for (u32 i = 0; i < wait_samples_n; i++) total += wait_samples[i].ms;
     if (total > 20) {
-        fprintf(stderr, "[gfx] %u shader waits took %.0f ms within 200 ms: a first use's hitch\n", wait_samples_n, total);
+        LOG_I(gfx, "%u shader waits took %.0f ms within 200 ms: a first use's hitch", wait_samples_n, total);
         wait_samples_n = 0;   /* (this burst is logged; the next one starts fresh) */
     }
 }
@@ -3700,27 +3701,27 @@ static Shader *find_shader_ex(u64 g, int stage, u32 vs_outputs, const CbBinding 
         if (f) { static const u8 zero[0x50]; fwrite(zero, 1, 0x50, f); fwrite(p + 0x50, 1, size - 0x50, f); fclose(f); }
     }
     s->table_hash = table_hash(&s->info, &src);
-    if (s->info.unsupported[0]) fprintf(stderr, "[gfx] %s: %s\n", s->name, s->info.unsupported);
+    if (s->info.unsupported[0]) LOG_I(gfx, "%s: %s", s->name, s->info.unsupported);
     const char *find = setting(SSBU_GFX_FIND);   /* debug: other copies of this program in guest memory */
     if (find && strstr(s->name, find) && size > 0x90) {
-        fprintf(stderr, "[find] %s at %#llx, %#x bytes; around it:", s->name, g, size);
+        LOG_PART(find, "%s at %#llx, %#x bytes; around it:", s->name, g, size);
         for (u32 i = 0; i < 0x1000 / 4; i++) {
             u32 v = ((const u32 *)((g & ~0xFFFull)))[i];
-            if (i % 8 == 0) fprintf(stderr, "\n[find]   %#llx:", (g & ~0xFFFull) + i * 4);
-            fprintf(stderr, " %08x", v);
+            if (i % 8 == 0) LOG_MORE("\n[find]   %#llx:", (g & ~0xFFFull) + i * 4);
+            LOG_MORE(" %08x", v);
         }
-        fprintf(stderr, "\n");
+        LOG_MORE("\n");
         MEMORY_BASIC_INFORMATION mbi;
         for (u64 a = ALIAS_BASE; a < HEAP_BASE + HEAP_LIMIT && VirtualQuery((void *)a, &mbi, sizeof mbi); a = (u64)mbi.BaseAddress + mbi.RegionSize) {
             if (mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD))) continue;
             const u8 *r = mbi.BaseAddress;
             for (u64 o = 0; o + 64 <= mbi.RegionSize; o += 16)
                 if (!memcmp(r + o, p + 0x50, 64) && (u64)(r + o) != g + 0x50) {
-                    fprintf(stderr, "[find]   copy at %#llx; bytes after its end:", (u64)(r + o) - 0x50);
+                    LOG_PART(find, "  copy at %#llx; bytes after its end:", (u64)(r + o) - 0x50);
                     const u32 *after = (const u32 *)(r + o - 0x50 + size);
                     for (u32 i = 0; i < 0x180 / 4 && o - 0x50 + size + i * 4 + 4 <= mbi.RegionSize; i++)
-                        fprintf(stderr, "%s%08x", i % 8 ? " " : "\n[find]     ", after[i]);
-                    fprintf(stderr, "\n");
+                        LOG_MORE("%s%08x", i % 8 ? " " : "\n[find]     ", after[i]);
+                    LOG_MORE("\n");
                 }
         }
     }
@@ -3795,8 +3796,8 @@ static void wait_cached_shader(Shader *s, int stage) {
         for (u32 i = 0; i < nseen && i < 64; i++)
             if (!memcmp(seen[i], s->name, sizeof seen[i])) return;
         if (nseen < 64) { memcpy(seen[nseen++], s->name, sizeof seen[0]); }
-        fprintf(stderr, "[gfx] %s %s is not in the shader cache: a full compile; its first draws are skipped\n",
-                stage == SHADER_VERTEX ? "vs" : "ps", s->name);
+        LOG_I(gfx, "%s %s is not in the shader cache: a full compile; its first draws are skipped",
+              stage == SHADER_VERTEX ? "vs" : "ps", s->name);
         return;
     }
     u64 t0 = GetTickCount64();
@@ -3844,8 +3845,8 @@ static int rings_init(void) {
     memset(&o, 0, sizeof o);
     if (setting(SSBU_NO_UPLOAD_RINGS) || FAILED(ID3D11Device_CheckFeatureSupport(dev, D3D11_FEATURE_D3D11_OPTIONS, &o, sizeof o)) ||
         !o.MapNoOverwriteOnDynamicBufferSRV) {
-        fprintf(stderr, "[gfx] upload rings off (%s): every upload renames a buffer\n",
-                setting(SSBU_NO_UPLOAD_RINGS) ? "SSBU_NO_UPLOAD_RINGS" : "the driver does not allow writing a buffer the GPU reads through a view");
+        LOG_I(gfx, "upload rings off (%s): every upload renames a buffer",
+              setting(SSBU_NO_UPLOAD_RINGS) ? "SSBU_NO_UPLOAD_RINGS" : "the driver does not allow writing a buffer the GPU reads through a view");
         return 0;
     }
     for (u32 c = 0; c < RING_CLASSES; c++) {
@@ -3862,7 +3863,7 @@ static int rings_init(void) {
         }
         rings[c].next = ring_count[c];   /* (the first upload discards) */
     }
-    fprintf(stderr, "[gfx] upload rings ready\n");
+    LOG_I(gfx, "upload rings ready");
     return 1;
 }
 
@@ -4654,8 +4655,8 @@ static void warn_texture(const TextureDesc *d) {
     u32 key = d->format | d->type << 8 | d->header_version << 12;
     for (u32 i = 0; i < n; i++) if (seen[i] == key) return;
     if (n < 64) seen[n++] = key;
-    fprintf(stderr, "[gfx] unsupported texture: format %#x, type %u, layout %u (%ux%u)\n", d->format, d->type, d->header_version,
-            d->width, d->height);
+    LOG_I(gfx, "unsupported texture: format %#x, type %u, layout %u (%ux%u)", d->format, d->type, d->header_version,
+          d->width, d->height);
 }
 
 /* The texture cache, indexed by guest address and texture header (draws look up thousands a
@@ -4802,7 +4803,7 @@ static int decode_rgba8_parallel(int nf, const u8 *src, int w, int h, u8 *dst, u
         if (ref && !tex_decode_rgba8(nf, src, w, h, ref)) {
             ms_ser += (rt_now_ns() - t_ser) / 1e6; ms_par += t_par / 1e6;
             LONG n = InterlockedIncrement(&checked), d = memcmp(ref, dst, (size_t)w * h * 4) ? InterlockedIncrement(&differed) : differed;
-            if (n <= 3 || (n % 50) == 0 || d && n == d) fprintf(stderr, "[gfx] SSBU_DECODE_CHECK: %ld textures decoded in %d bands, %ld differed (last %dx%d); %.1f ms in bands vs %.1f ms whole\n", (long)n, bands, (long)d, w, h, ms_par, ms_ser);
+            if (n <= 3 || (n % 50) == 0 || d && n == d) LOG_I(gfx, "SSBU_DECODE_CHECK: %ld textures decoded in %d bands, %ld differed (last %dx%d); %.1f ms in bands vs %.1f ms whole", (long)n, bands, (long)d, w, h, ms_par, ms_ser);
         }
         free(ref);
     }
@@ -5139,7 +5140,7 @@ static ID3D11ShaderResourceView *get_texture(const u32 *tic, u32 shader_type, fl
     ID3D11Texture2D *exact = unpack ? unpack_texture(t->tex, &d, levels, layers, td.MiscFlags, &unpacked) : NULL;
     if (unpack) {
         double ms = (double)(rt_clock_ns() - unpack_t0) / 1e6;
-        if (ms > 8) fprintf(stderr, "[gfx] texture unpack took %.0f ms: %ux%u, %u mips, %u layers\n", ms, d.width, d.height, levels, layers);
+        if (ms > 8) LOG_I(gfx, "texture unpack took %.0f ms: %ux%u, %u mips, %u layers", ms, d.width, d.height, levels, layers);
     }
     if (exact) {   /* (else the padded one, as before) */
         ID3D11Texture2D_Release(t->tex);
@@ -5459,8 +5460,8 @@ static ID3D11ShaderResourceView *kept_cb(u64 va, u32 size) {
             u32 o = 0;
             while (o + 4 <= e->mapped && !memcmp(e->shadow + o, P(u8, g) + o, 4)) o += 4;
             if (gfx_stat_kept_mismatches++ < 200)
-                fprintf(stderr, "[kept] va %#llx (%#x bytes) +%#x: kept %08x, memory %08x (submission %llu)\n", va, e->mapped, o,
-                        ld32((u64)(e->shadow + o)), ld32(g + o), gpu_stat_batches);
+                LOG_I(kept, "va %#llx (%#x bytes) +%#x: kept %08x, memory %08x (submission %llu)", va, e->mapped, o,
+                      ld32((u64)(e->shadow + o)), ld32(g + o), gpu_stat_batches);
         }
         return e->srv;
     }
@@ -5638,8 +5639,8 @@ static void cam_hunt_cb(const Shader *s, u32 b, u64 va, u32 size) {
             if (dup || nseen >= 128) continue;
             seen[nseen++] = key;
             u64 g = gpu_va_to_guest(va) + o;
-            fprintf(stderr, "[hunt] %s cb%u +%#x (%s) guest %#llx: x %g y %g w %g\n", s->name, b, o, t ? "columns" : "rows",
-                    (unsigned long long)g, n0, n1, n3);
+            LOG_I(hunt, "%s cb%u +%#x (%s) guest %#llx: x %g y %g w %g", s->name, b, o, t ? "columns" : "rows",
+                  (unsigned long long)g, n0, n1, n3);
             camera_hunt_watch(g);
         }
     }
@@ -5701,20 +5702,20 @@ static void bind_resources(const u32 *regs, const CbBinding cb[STAGES][18], int 
         if (size < 32) memset(data + size, 0, 32 - size);   /* (not the previous buffer's words: the log shows 8) */
         if (draw_logging) {
             const float *f = (const float *)data;
-            fprintf(stderr, "[draw]   %s cb%u: va %#llx size %#x guest %#llx: %g %g %g %g | %g %g %g %g\n",
-                    stage == SHADER_VERTEX ? "vs" : "ps", b, cb[mstage][b].address, cb[mstage][b].size,
-                    gpu_va_to_guest(cb[mstage][b].address), f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7]);
+            LOG_I(draw, "  %s cb%u: va %#llx size %#x guest %#llx: %g %g %g %g | %g %g %g %g",
+                  stage == SHADER_VERTEX ? "vs" : "ps", b, cb[mstage][b].address, cb[mstage][b].size,
+                  gpu_va_to_guest(cb[mstage][b].address), f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7]);
             const char *more = setting(SSBU_GFX_LOG_CB);   /* this bank in full (first 64 words) */
             if (more && (!strcmp(more, "all") || strtoul(more, NULL, 0) == b)) {   /* ("all": every bank) */
                 u32 before[64];
                 read_gpu(cb[mstage][b].address - 0x100, 0x100, before);
                 for (u32 i = 0; i < 64; i += 8)
-                    fprintf(stderr, "[draw]     -%03x: %08x %08x %08x %08x %08x %08x %08x %08x\n", 0x100 - i * 4, before[i], before[i + 1],
-                            before[i + 2], before[i + 3], before[i + 4], before[i + 5], before[i + 6], before[i + 7]);
+                    LOG_I(draw, "    -%03x: %08x %08x %08x %08x %08x %08x %08x %08x", 0x100 - i * 4, before[i], before[i + 1],
+                          before[i + 2], before[i + 3], before[i + 4], before[i + 5], before[i + 6], before[i + 7]);
                 const u32 *u = (const u32 *)data;
                 for (u32 i = 0; i < 64 && i * 4 < size; i += 8)
-                    fprintf(stderr, "[draw]     +%03x: %08x %08x %08x %08x %08x %08x %08x %08x\n", i * 4, u[i], u[i + 1], u[i + 2], u[i + 3],
-                            u[i + 4], u[i + 5], u[i + 6], u[i + 7]);
+                    LOG_I(draw, "    +%03x: %08x %08x %08x %08x %08x %08x %08x %08x", i * 4, u[i], u[i + 1], u[i + 2], u[i + 3],
+                          u[i + 4], u[i + 5], u[i + 6], u[i + 7]);
             }
         }
         srv[b] = upload_raw(stage, b, data, size);
@@ -5737,8 +5738,8 @@ static void bind_resources(const u32 *regs, const CbBinding cb[STAGES][18], int 
             params->sb[stage][k][1] = desc[1];
             params->sb[stage][k][2] = size;
             if (draw_logging)
-                fprintf(stderr, "[draw]   %s storage buffer %u (cb0+%#x): va %#llx size %#x\n", stage == SHADER_VERTEX ? "vs" : "ps", k,
-                        s->info.sb_offset[k], va, desc[2]);
+                LOG_I(draw, "  %s storage buffer %u (cb0+%#x): va %#llx size %#x", stage == SHADER_VERTEX ? "vs" : "ps", k,
+                      s->info.sb_offset[k], va, desc[2]);
             if (!va || !size) continue;
             Resident *res = (va & 3) == 0 ? resident_covering(va, va + size) : NULL;   /* written by compute: the GPU's copy */
             u32 skip;
@@ -5758,8 +5759,8 @@ static void bind_resources(const u32 *regs, const CbBinding cb[STAGES][18], int 
             if (draw_logging) {
                 const u32 *u = (const u32 *)gdata;
                 for (u32 i = 0; i < 32 && i * 4 < size; i += 8)
-                    fprintf(stderr, "[draw]     +%03x: %08x %08x %08x %08x %08x %08x %08x %08x\n", i * 4, u[i], u[i + 1], u[i + 2], u[i + 3],
-                            u[i + 4], u[i + 5], u[i + 6], u[i + 7]);
+                    LOG_I(draw, "    +%03x: %08x %08x %08x %08x %08x %08x %08x %08x", i * 4, u[i], u[i + 1], u[i + 2], u[i + 3],
+                          u[i + 4], u[i + 5], u[i + 6], u[i + 7]);
             }
             gm[k] = upload_raw(stage, 96 + k, gdata, size);
         }
@@ -5795,11 +5796,11 @@ static void bind_resources(const u32 *regs, const CbBinding cb[STAGES][18], int 
             int ok = tic_decode(tic, &d);
             int rt = 0;
             for (u32 i = 0; i < nsurfaces && !rt; i++) rt = surfaces[i].tex && surfaces[i].guest == gpu_va_to_guest(d.address);
-            fprintf(stderr, "[draw]   %s tex%u: cb%u+%#x handle %#x -> tic %u tsc %u: fmt %#x %ux%u type %u layout %u va %#llx swz %#x srgb %u "
-                            "wrap %u/%u filter %#x %s%s%s\n",
-                    stage == SHADER_VERTEX ? "vs" : "ps", k, tex_cb, s->info.tex[k].handle_offset, handle, tic_index, tsc_index,
-                    d.format, d.width, d.height, d.type, d.header_version, d.address, (tic[0] >> 19) & 0xFFF, d.srgb, tsc[0] & 7,
-                    (tsc[0] >> 3) & 7, tsc[1] & 0xFF, ok ? "" : "(format unknown) ", tex[k] ? "bound" : "NOT BOUND", rt ? " (render target)" : "");
+            LOG_I(draw, "  %s tex%u: cb%u+%#x handle %#x -> tic %u tsc %u: fmt %#x %ux%u type %u layout %u va %#llx swz %#x srgb %u "
+                        "wrap %u/%u filter %#x %s%s%s",
+                  stage == SHADER_VERTEX ? "vs" : "ps", k, tex_cb, s->info.tex[k].handle_offset, handle, tic_index, tsc_index,
+                  d.format, d.width, d.height, d.type, d.header_version, d.address, (tic[0] >> 19) & 0xFFF, d.srgb, tsc[0] & 7,
+                  (tsc[0] >> 3) & 7, tsc[1] & 0xFF, ok ? "" : "(format unknown) ", tex[k] ? "bound" : "NOT BOUND", rt ? " (render target)" : "");
         }
     }
     if (s->info.ntex) {
@@ -5854,7 +5855,7 @@ static void gpu_times_frame(void) {
     ID3D11DeviceContext_End(ctx, (ID3D11Asynchronous *)gpu_times_disjoint);
     D3D11_QUERY_DATA_TIMESTAMP_DISJOINT dj;
     while (ID3D11DeviceContext_GetData(ctx, (ID3D11Asynchronous *)gpu_times_disjoint, &dj, sizeof dj, 0) == S_FALSE) Sleep(1);
-    if (dj.Disjoint || !dj.Frequency) { fprintf(stderr, "[gpu times] the GPU clock changed during the frame: not timed\n"); return; }
+    if (dj.Disjoint || !dj.Frequency) { LOG_I(gpu_times, "the GPU clock changed during the frame: not timed"); return; }
     UINT64 *t = calloc(GPU_TIMES_MAX + 2, sizeof *t);
     for (u32 i = 0; i < gpu_times_n; i++) ID3D11DeviceContext_GetData(ctx, (ID3D11Asynchronous *)gpu_times_q[i], &t[i], sizeof t[i], 0);
     for (u32 i = GPU_TIMES_MAX; i < GPU_TIMES_MAX + 2; i++) ID3D11DeviceContext_GetData(ctx, (ID3D11Asynchronous *)gpu_times_q[i], &t[i], sizeof t[i], 0);
@@ -5875,13 +5876,13 @@ static void gpu_times_frame(void) {
         g[j].count++;
         g[j].us += d;
     }
-    fprintf(stderr, "[gpu times] one frame: %.0f us on the GPU from start to present, %u draws taking %.0f us; costliest:\n", total, gpu_times_n / 2, drawn);
+    LOG_I(gpu_times, "one frame: %.0f us on the GPU from start to present, %u draws taking %.0f us; costliest:", total, gpu_times_n / 2, drawn);
     for (u32 shown = 0; shown < 25 && shown < ng; shown++) {
         u32 best = 0;
         for (u32 j = 1; j < ng; j++) if (g[j].us > g[best].us) best = j;
         u32 f = g[best].first;
-        fprintf(stderr, "[gpu times]   %8.0f us  %4u draws  %s %s  %ux%u\n", g[best].us, g[best].count, gpu_times_what[f].vs, gpu_times_what[f].ps,
-                gpu_times_what[f].w, gpu_times_what[f].h);
+        LOG_I(gpu_times, "  %8.0f us  %4u draws  %s %s  %ux%u", g[best].us, g[best].count, gpu_times_what[f].vs, gpu_times_what[f].ps,
+              gpu_times_what[f].w, gpu_times_what[f].h);
         g[best].us = -1;
     }
     free(g);
@@ -5902,7 +5903,7 @@ static Standin standins[8];   /* (a draw takes at most 7: one target is the smal
 
 static void mixed_note(const char *what, u32 w, u32 h) {
     static u32 told;
-    if (told++ < 8) fprintf(stderr, "[gfx] a draw's targets differ in size (%ux%u the smallest): %s\n", w, h, what);
+    if (told++ < 8) LOG_I(gfx, "a draw's targets differ in size (%ux%u the smallest): %s", w, h, what);
 }
 
 /* A stand-in of w x h for surface s, not yet taken by this draw (`draw`). */
@@ -5930,7 +5931,7 @@ static Standin *standin_for(const Surface *s, u32 w, u32 h, u64 draw) {
     if (FAILED(hr)) {
         memset(lru, 0, sizeof *lru);
         static u32 told;
-        if (told++ < 4) fprintf(stderr, "[gfx] cannot make a %ux%u stand-in target (format %u): %#lx\n", w, h, (unsigned)s->view, (unsigned long)hr);
+        if (told++ < 4) LOG_W(gfx, "cannot make a %ux%u stand-in target (format %u): %#lx", w, h, (unsigned)s->view, (unsigned long)hr);
         return NULL;
     }
     lru->storage = s->storage; lru->view = s->view; lru->w = w; lru->h = h; lru->used = ++clock; lru->taken = draw;
@@ -5983,8 +5984,8 @@ static void mixed_targets(Surface *const rts[8], const Surface *zsf, ID3D11Rende
         rtv[i] = standin[i]->rtv;
         static u32 told;
         if (told++ < 4)
-            fprintf(stderr, "[gfx] colour target %u (%#llx, %ux%u) drawn through a %ux%u stand-in: the draw's targets differ in size\n", i,
-                    rts[i]->guest, rts[i]->width, rts[i]->height, w, h);
+            LOG_I(gfx, "colour target %u (%#llx, %ux%u) drawn through a %ux%u stand-in: the draw's targets differ in size", i,
+                  rts[i]->guest, rts[i]->width, rts[i]->height, w, h);
     }
     gfx_stat_standin_draws++;
 }
@@ -6209,29 +6210,29 @@ void d3d11_draw(const u32 *regs, const CbBinding cb[STAGES][18], int indexed) {
         memcpy(cur.blend_factor, blend_const, sizeof blend_const);
     }
     if (draw_logging)
-        fprintf(stderr, "[draw] programs: region %#llx vs +%#x ps +%#x\n", region, regs[M_PIPELINE(1) + 1], regs[M_PIPELINE(5) + 1]);
+        LOG_I(draw, "programs: region %#llx vs +%#x ps +%#x", region, regs[M_PIPELINE(1) + 1], regs[M_PIPELINE(5) + 1]);
     if (draw_logging)
-        fprintf(stderr, "[draw] %s %s rt0 %#llx %ux%u fmt %#x (ct sel %#x) zt %d | vp %.0f,%.0f %.0fx%.0f fix %.2f %.2f %.2f %.2f | "
-                "%s %u (first %u) topo %u | mask %#x blend %d | depth %d/%d func %#x | cull %d (en %#x face %#x front %#x origin %#x scale %g %g)\n",
-                vs->name, ps ? ps->name : "(no ps)", gpu_va_to_guest((u64)regs[M_CT(sel >> 4 & 7)] << 32 | regs[M_CT(sel >> 4 & 7) + 1]), rt_w, rt_h, regs[M_CT(sel >> 4 & 7) + 4], sel, dsv != NULL,
-                vp.TopLeftX, vp.TopLeftY, vp.Width, vp.Height, params.fix[0], params.fix[1], params.fix[2], params.fix[3],
-                indexed ? "indexed" : "arrays", indexed ? regs[M_DRAW_INDEX_COUNT] : regs[M_VERTEX_ARRAY_COUNT],
-                indexed ? regs[M_INDEX_BUFFER + 5] : regs[M_VERTEX_ARRAY_START], begin & 0xFFFF, regs[M_CT_WRITE(0)],
-                bd.RenderTarget[0].BlendEnable, dd.DepthEnable, regs[M_DEPTH_WRITE] & 1, regs[M_DEPTH_FUNC], rd.CullMode,
-                regs[M_CULL_ENABLE], regs[M_CULL_FACE], regs[M_FRONT_FACE], regs[M_WINDOW_ORIGIN],
-                f32_of(regs[M_VIEWPORT_SCALE(0)]), f32_of(regs[M_VIEWPORT_SCALE(0) + 1]));
+        LOG_I(draw, "%s %s rt0 %#llx %ux%u fmt %#x (ct sel %#x) zt %d | vp %.0f,%.0f %.0fx%.0f fix %.2f %.2f %.2f %.2f | "
+              "%s %u (first %u) topo %u | mask %#x blend %d | depth %d/%d func %#x | cull %d (en %#x face %#x front %#x origin %#x scale %g %g)",
+              vs->name, ps ? ps->name : "(no ps)", gpu_va_to_guest((u64)regs[M_CT(sel >> 4 & 7)] << 32 | regs[M_CT(sel >> 4 & 7) + 1]), rt_w, rt_h, regs[M_CT(sel >> 4 & 7) + 4], sel, dsv != NULL,
+              vp.TopLeftX, vp.TopLeftY, vp.Width, vp.Height, params.fix[0], params.fix[1], params.fix[2], params.fix[3],
+              indexed ? "indexed" : "arrays", indexed ? regs[M_DRAW_INDEX_COUNT] : regs[M_VERTEX_ARRAY_COUNT],
+              indexed ? regs[M_INDEX_BUFFER + 5] : regs[M_VERTEX_ARRAY_START], begin & 0xFFFF, regs[M_CT_WRITE(0)],
+              bd.RenderTarget[0].BlendEnable, dd.DepthEnable, regs[M_DEPTH_WRITE] & 1, regs[M_DEPTH_FUNC], rd.CullMode,
+              regs[M_CULL_ENABLE], regs[M_CULL_FACE], regs[M_FRONT_FACE], regs[M_WINDOW_ORIGIN],
+              f32_of(regs[M_VIEWPORT_SCALE(0)]), f32_of(regs[M_VIEWPORT_SCALE(0) + 1]));
     if (draw_logging) {
         const D3D11_RENDER_TARGET_BLEND_DESC *t = &bd.RenderTarget[0];
         u32 sh = regs[M_SCISSOR(0) + 1], sv = regs[M_SCISSOR(0) + 2];
-        fprintf(stderr, "[draw]   scissor %s x %u-%u y %u-%u | stencil %d func %#x ref %#x mask %#x/%#x ops %#x %#x %#x | "
-                "two-sided %u: back func %#x ref %#x mask %#x/%#x ops %#x %#x %#x | "
-                "blend src %d dst %d op %d, alpha src %d dst %d op %d | alpha test %u func %#x ref %g\n",
-                regs[M_SCISSOR(0)] & 1 ? "on" : "off", sh & 0xFFFF, sh >> 16, sv & 0xFFFF, sv >> 16, dd.StencilEnable, regs[M_STENCIL_FUNC],
-                regs[M_STENCIL_REF] & 0xFF, regs[M_STENCIL_FUNC_MASK] & 0xFF, regs[M_STENCIL_MASK] & 0xFF, regs[M_STENCIL_OP_FAIL],
-                regs[M_STENCIL_OP_ZFAIL], regs[M_STENCIL_OP_ZPASS], regs[M_TWO_SIDED_STENCIL] & 1, regs[M_BACK_STENCIL_FUNC],
-                regs[M_BACK_STENCIL_REF] & 0xFF, regs[M_BACK_STENCIL_FUNC_MASK] & 0xFF, regs[M_BACK_STENCIL_MASK] & 0xFF,
-                regs[M_BACK_STENCIL_OP_FAIL], regs[M_BACK_STENCIL_OP_ZFAIL], regs[M_BACK_STENCIL_OP_ZPASS], t->SrcBlend, t->DestBlend, t->BlendOp,
-                t->SrcBlendAlpha, t->DestBlendAlpha, t->BlendOpAlpha, regs[M_ALPHA_TEST] & 1, regs[M_ALPHA_FUNC], f32_of(regs[M_ALPHA_REF]));
+        LOG_I(draw, "  scissor %s x %u-%u y %u-%u | stencil %d func %#x ref %#x mask %#x/%#x ops %#x %#x %#x | "
+              "two-sided %u: back func %#x ref %#x mask %#x/%#x ops %#x %#x %#x | "
+              "blend src %d dst %d op %d, alpha src %d dst %d op %d | alpha test %u func %#x ref %g",
+              regs[M_SCISSOR(0)] & 1 ? "on" : "off", sh & 0xFFFF, sh >> 16, sv & 0xFFFF, sv >> 16, dd.StencilEnable, regs[M_STENCIL_FUNC],
+              regs[M_STENCIL_REF] & 0xFF, regs[M_STENCIL_FUNC_MASK] & 0xFF, regs[M_STENCIL_MASK] & 0xFF, regs[M_STENCIL_OP_FAIL],
+              regs[M_STENCIL_OP_ZFAIL], regs[M_STENCIL_OP_ZPASS], regs[M_TWO_SIDED_STENCIL] & 1, regs[M_BACK_STENCIL_FUNC],
+              regs[M_BACK_STENCIL_REF] & 0xFF, regs[M_BACK_STENCIL_FUNC_MASK] & 0xFF, regs[M_BACK_STENCIL_MASK] & 0xFF,
+              regs[M_BACK_STENCIL_OP_FAIL], regs[M_BACK_STENCIL_OP_ZFAIL], regs[M_BACK_STENCIL_OP_ZPASS], t->SrcBlend, t->DestBlend, t->BlendOp,
+              t->SrcBlendAlpha, t->DestBlendAlpha, t->BlendOpAlpha, regs[M_ALPHA_TEST] & 1, regs[M_ALPHA_FUNC], f32_of(regs[M_ALPHA_REF]));
     }
 
     /* vertex streams: each attribute the shader reads gets its stream's data at t18 + n */
@@ -6265,7 +6266,7 @@ void d3d11_draw(const u32 *regs, const CbBinding cb[STAGES][18], int indexed) {
             u32 skip;
             ID3D11ShaderResourceView *v = resident_view(res, start, (u32)size, &skip);
             if (draw_logging)
-                fprintf(stderr, "[draw]   attr%u: stream %u at %#llx (+%#llx) from resident %#llx + %#x\n", n, j, start, size, res->va, res->size);
+                LOG_I(draw, "  attr%u: stream %u at %#llx (+%#llx) from resident %#llx + %#x", n, j, start, size, res->va, res->size);
             if (v && off + skip <= 0x3FFF) {   /* (a view starting before the stream: so do the offsets) */
                 vsrv[n] = stream_srv[j] = v;
                 stream_skip[j] = skip;
@@ -6280,16 +6281,16 @@ void d3d11_draw(const u32 *regs, const CbBinding cb[STAGES][18], int indexed) {
         read_gpu(start, (u32)size, stream_data);
         vsrv[n] = stream_srv[j] = part ? upload_composed(SHADER_VERTEX, 18 + n, start, stream_data, (u32)size) : NULL;
         if (part && draw_logging)
-            fprintf(stderr, "[draw]   attr%u: stream %u at %#llx (+%#llx) partly in resident %#llx + %#x\n", n, j, start, size, part->va, part->size);
+            LOG_I(draw, "  attr%u: stream %u at %#llx (+%#llx) partly in resident %#llx + %#x", n, j, start, size, part->va, part->size);
         if (!vsrv[n]) vsrv[n] = stream_srv[j] = upload_raw(SHADER_VERTEX, 18 + n, stream_data, (u32)size);
         if (draw_logging) {
             u32 off = (fmt >> 7) & 0x3FFF, stride = st & 0xFFF;
             float f[6] = {0};
             for (u32 v = 0; v < 3; v++)
                 if (off + stride * v + 8 <= size) memcpy(&f[2 * v], stream_data + off + stride * v, 8);
-            fprintf(stderr, "[draw]   attr%u: fmt %#x (stream %u, offset %u, size %#x, type %u) stride %u, %llu bytes at %#llx: v0 %g %g v1 %g %g v2 %g %g\n",
-                    n, fmt, j, off, (fmt >> 21) & 0x3F, (fmt >> 27) & 7, stride, size, start,
-                    f[0], f[1], f[2], f[3], f[4], f[5]);
+            LOG_I(draw, "  attr%u: fmt %#x (stream %u, offset %u, size %#x, type %u) stride %u, %llu bytes at %#llx: v0 %g %g v1 %g %g v2 %g %g",
+                  n, fmt, j, off, (fmt >> 21) & 0x3F, (fmt >> 27) & 7, stride, size, start,
+                  f[0], f[1], f[2], f[3], f[4], f[5]);
         }
     }
     set_srvs(SHADER_VERTEX, 18, 32, vsrv);
@@ -6348,7 +6349,7 @@ void d3d11_draw(const u32 *regs, const CbBinding cb[STAGES][18], int indexed) {
         }
         if (memcmp(&cur.scissor, &sr, sizeof sr)) { ID3D11DeviceContext_RSSetScissorRects(ctx, 1, &sr); cur.scissor = sr; }
     }
-    if (draw_logging && rt_wide > 1.0f) fprintf(stderr, "[draw]   aspect: x %g (reads wide %d, depth %d)\n", params.fix[0], draw_reads_wide, (int)((regs[M_DEPTH_TEST] & 1) && dsv));
+    if (draw_logging && rt_wide > 1.0f) LOG_I(draw, "  aspect: x %g (reads wide %d, depth %d)", params.fix[0], draw_reads_wide, (int)((regs[M_DEPTH_TEST] & 1) && dsv));
 
     /* per-draw parameters */
     if (!params_buffer) {
@@ -6464,7 +6465,7 @@ void d3d11_draw(const u32 *regs, const CbBinding cb[STAGES][18], int indexed) {
             if (draw_logging) {
                 u32 ix[6] = {0};
                 for (u32 i = 0; i < 6 && i < n; i++) ix[i] = isz == 4 ? ((u32 *)m.pData)[i] : ((u16 *)m.pData)[i];
-                fprintf(stderr, "[draw]   indices (%u-byte): %u %u %u %u %u %u\n", isz, ix[0], ix[1], ix[2], ix[3], ix[4], ix[5]);
+                LOG_I(draw, "  indices (%u-byte): %u %u %u %u %u %u", isz, ix[0], ix[1], ix[2], ix[3], ix[4], ix[5]);
             }
             ID3D11DeviceContext_Unmap(ctx, (ID3D11Resource *)index_buffer, 0);
         }
@@ -6600,8 +6601,8 @@ static void note_sampled(Surface *s) {
     sampled_saved[nsampled_saved++].used = s->used;
     sampled_seq_of[nsampled_pending] = sampled_seq;
     sampled_pending[nsampled_pending++] = s;
-    fprintf(stderr, "[draw]   (samples render target %#llx %ux%u fmt %#x: saved as in_%03d, %ux%u on the host)\n", s->guest, s->width,
-            s->height, s->format, sampled_seq++, s->hw, s->hh);
+    LOG_I(draw, "  (samples render target %#llx %ux%u fmt %#x: saved as in_%03d, %ux%u on the host)", s->guest, s->width,
+          s->height, s->format, sampled_seq++, s->hw, s->hh);
 }
 
 static void save_sampled(void) {
@@ -6704,7 +6705,7 @@ static void capture(ID3D11Texture2D *back, ID3D11Texture2D *window) {
     char path[1024];
     snprintf(path, sizeof path, "%s/frame_%03d.bmp", dir, count);
     save_bmp(back, path);
-    if (game_fight_frame) fprintf(stderr, "[capture] frame_%03d.bmp at fight frame %lld\n", count, game_fight_frame);
+    if (game_fight_frame) LOG_I(capture, "frame_%03d.bmp at fight frame %lld", count, game_fight_frame);
     if (window && setting(SSBU_CAPTURE_WINDOW)) {
         snprintf(path, sizeof path, "%s/window_%03d.bmp", dir, count);
         save_bmp(window, path);
@@ -6836,8 +6837,8 @@ static ID3D11UnorderedAccessView *input_uav(u64 va, u32 size) {
             u32 o = 0;
             while (o < size && b->shadow[o] == P(u8, g)[o]) o++;
             if (reported++ < 200)
-                fprintf(stderr, "[input] va %#llx (%#x bytes) +%#x: kept %02x, memory %02x (submission %llu)\n", va, size, o, b->shadow[o], P(u8, g)[o],
-                        gpu_stat_batches);
+                LOG_I(input, "va %#llx (%#x bytes) +%#x: kept %02x, memory %02x (submission %llu)", va, size, o, b->shadow[o], P(u8, g)[o],
+                      gpu_stat_batches);
             memcpy(b->shadow, P(void, g), size);
         }
         b->used = ++input_clock;
@@ -6982,8 +6983,8 @@ void d3d11_dispatch(const u32 *regs, const u32 *q) {
         u64 va = (u64)desc[1] << 32 | desc[0];
         u32 size = desc[2] > (64u << 20) ? 64u << 20 : desc[2];
         if (logging)
-            fprintf(stderr, "[cs] %s grid %ux%ux%u: buffer %u (cb0+%#x) %#llx + %#x%s\n", cs->name, grid[0], grid[1], grid[2], k,
-                    cs->info.sb_offset[k], va, desc[2], cs->written_mask >> k & 1 ? " written" : "");
+            LOG_I(cs, "%s grid %ux%ux%u: buffer %u (cb0+%#x) %#llx + %#x%s", cs->name, grid[0], grid[1], grid[2], k,
+                  cs->info.sb_offset[k], va, desc[2], cs->written_mask >> k & 1 ? " written" : "");
         params.sb[0][k][0] = desc[0];
         params.sb[0][k][1] = desc[1];
         params.sb[0][k][2] = size;
@@ -7028,9 +7029,9 @@ void d3d11_dispatch(const u32 *regs, const u32 *q) {
     gfx_stat_dispatched++;
     if (!first_dispatch_ns) first_dispatch_ns = rt_now_ns();
     if (draw_logging)
-        fprintf(stderr, "[draw] dispatch %s grid %ux%ux%u, buffers %#llx+%#x %#llx+%#x %#llx+%#x (written %#x)\n", cs->name, grid[0], grid[1],
-                grid[2], (u64)params.sb[0][0][1] << 32 | params.sb[0][0][0], params.sb[0][0][2], (u64)params.sb[0][1][1] << 32 | params.sb[0][1][0],
-                params.sb[0][1][2], (u64)params.sb[0][2][1] << 32 | params.sb[0][2][0], params.sb[0][2][2], cs->written_mask);
+        LOG_I(draw, "dispatch %s grid %ux%ux%u, buffers %#llx+%#x %#llx+%#x %#llx+%#x (written %#x)", cs->name, grid[0], grid[1],
+              grid[2], (u64)params.sb[0][0][1] << 32 | params.sb[0][0][0], params.sb[0][0][2], (u64)params.sb[0][1][1] << 32 | params.sb[0][1][0],
+              params.sb[0][1][2], (u64)params.sb[0][2][1] << 32 | params.sb[0][2][0], params.sb[0][2][2], cs->written_mask);
 
     /* while learning, what it wrote goes back to guest memory; the buffers written are noted */
     if (cs->info.stores && !learned) cs->learn_runs++;
@@ -7152,9 +7153,9 @@ void d3d11_blit2d(const u32 *regs) {
         if (surfaces[i].tex && !surfaces[i].depth && surfaces[i].guest == src_g) src = &surfaces[i];
     Surface *dst = surface(dst_g, regs[0x86], regs[0x87], regs[0x80], 0);
     if (draw_logging)
-        fprintf(stderr, "[draw] 2D blit %#llx (%ux%u fmt %#x, %s) -> %#llx (%ux%u fmt %#x): dst rect %u,%u %ux%u\n", src_g, regs[0x92],
-                regs[0x93], regs[0x8C], src ? "on the host" : "in memory", dst_g, regs[0x86], regs[0x87], regs[0x80], regs[0x22C],
-                regs[0x22D], regs[0x22E], regs[0x22F]);
+        LOG_I(draw, "2D blit %#llx (%ux%u fmt %#x, %s) -> %#llx (%ux%u fmt %#x): dst rect %u,%u %ux%u", src_g, regs[0x92],
+              regs[0x93], regs[0x8C], src ? "on the host" : "in memory", dst_g, regs[0x86], regs[0x87], regs[0x80], regs[0x22C],
+              regs[0x22D], regs[0x22E], regs[0x22F]);
     if (!src || !dst) { leave(); return; }   /* sources only in guest memory: not yet */
     double du = regs[0x231] + regs[0x230] / 4294967296.0, dv = regs[0x233] + regs[0x232] / 4294967296.0;
     double sx = regs[0x235] + regs[0x234] / 4294967296.0, sy = (i32)regs[0x237] + regs[0x236] / 4294967296.0;
@@ -7260,7 +7261,7 @@ static int frame_ts_ready(void) {
             frame_ts_failed = 1;
             for (u32 j = 0; j <= i; j++)
                 for (u32 k = 0; k < 3; k++) if (frame_ts[j][k]) { ID3D11Query_Release(frame_ts[j][k]); frame_ts[j][k] = NULL; }
-            fprintf(stderr, "[gfx] GPU timestamps: cannot make the queries, frames not timed\n");
+            LOG_W(gfx, "GPU timestamps: cannot make the queries, frames not timed");
             return 0;
         }
     return 1;
@@ -7330,8 +7331,8 @@ static void check_device(HRESULT hr, const char *doing) {
         if (now - recent_firsts[k].ns > 10000000000ull) break;
         n += (size_t)snprintf(recent + n, sizeof recent - n, "%s%s (%.1f s)", i ? ", " : "", recent_firsts[k].name, (double)(now - recent_firsts[k].ns) / 1e9);
     }
-    fprintf(stderr, "[gfx] the graphics device was lost while %s (%#lx): %s (%#lx); programs first run in the 10 s before: %s\n", doing,
-            (unsigned long)hr, removed_why(why), (unsigned long)why, recent);
+    LOG_I(gfx, "the graphics device was lost while %s (%#lx): %s (%#lx); programs first run in the 10 s before: %s", doing,
+          (unsigned long)hr, removed_why(why), (unsigned long)why, recent);
     rt_fatal("the graphics device was lost (%s, %#lx). Nothing can be drawn after that: start the game again.\n"
              "Programs first run in the 10 s before (GPU work that hangs is most likely theirs): %s",
              removed_why(why), (unsigned long)why, recent);
@@ -7361,7 +7362,7 @@ void d3d11_present(u64 guest, u32 width, u32 height) {
     float scale = scale_wanted();
     int new_scale = scale != render_scale && !(game_fight_on() && net_match_now());
     if (new_scale) {
-        fprintf(stderr, "[gfx] render scale now %.3g%s (was %.3g)\n", scale, display_render_scale() == 0 ? " (auto)" : "", render_scale);
+        LOG_I(gfx, "render scale now %.3g%s (was %.3g)", scale, display_render_scale() == 0 ? " (auto)" : "", render_scale);
         render_scale = scale;
     }
     if (new_shape || new_scale) {   /* (only the targets whose size changes: one the game drew once keeps its picture) */
@@ -7380,7 +7381,7 @@ void d3d11_present(u64 guest, u32 width, u32 height) {
     static const char *after_compute = (const char *)1;
     if (after_compute == (const char *)1) after_compute = setting(SSBU_GFX_LOG_AFTER_COMPUTE);
     if (draw_logging) {
-        fprintf(stderr, "[draw] -- frame presented from %#llx\n", guest);
+        LOG_I(draw, "-- frame presented from %#llx", guest);
         const char *n = setting(SSBU_GFX_LOG_FRAMES);   /* how many frames to log (1; F4: 2) */
         if (++frames_logged >= (n ? atoi(n) : frames_to_log ? frames_to_log : 1)) { draw_logging = 0; logged = 1; frames_to_log = 0; }
     }
@@ -7397,13 +7398,13 @@ void d3d11_present(u64 guest, u32 width, u32 height) {
             next++;
             draw_logging = 1;
             frames_logged = 0;
-            fprintf(stderr, "[draw] -- frame start (at %.1f s)\n", at[next - 1]);
+            LOG_I(draw, "-- frame start (at %.1f s)", at[next - 1]);
         }
     } else if (!logged && first_dispatch_ns && after_compute &&
                rt_now_ns() > first_dispatch_ns + strtoull(after_compute, NULL, 0) * 1000000000ull) {
         draw_logging = 1;
-        fprintf(stderr, "[draw] -- frame start (battle); %u resident regions:\n", nresidents);
-        for (u32 i = 0; i < nresidents; i++) fprintf(stderr, "[draw]    resident %#llx + %#x\n", residents[i].va, residents[i].size);
+        LOG_I(draw, "-- frame start (battle); %u resident regions:", nresidents);
+        for (u32 i = 0; i < nresidents; i++) LOG_I(draw, "   resident %#llx + %#x", residents[i].va, residents[i].size);
     }
     /* the window's new size (gpu_display.c), while nothing holds the back buffer */
     unsigned bw, bh;
@@ -7411,7 +7412,7 @@ void d3d11_present(u64 guest, u32 width, u32 height) {
         ID3D11DeviceContext_OMSetRenderTargets(ctx, 0, NULL, NULL);
         ID3D11DeviceContext_Flush(ctx);
         HRESULT hr = IDXGISwapChain1_ResizeBuffers(swapchain, 0, bw, bh, DXGI_FORMAT_UNKNOWN, swapchain_flags);
-        if (FAILED(hr)) fprintf(stderr, "[gfx] cannot resize the swap chain to %ux%u (%#lx)\n", bw, bh, (unsigned long)hr);
+        if (FAILED(hr)) LOG_W(gfx, "cannot resize the swap chain to %ux%u (%#lx)", bw, bh, (unsigned long)hr);
     }
     ID3D11Texture2D *back = NULL;
     ID3D11RenderTargetView *rtv = NULL;
@@ -7422,7 +7423,7 @@ void d3d11_present(u64 guest, u32 width, u32 height) {
         if (back) ID3D11Texture2D_Release(back);
         check_device(hr, "drawing the window");
         static int told;
-        if (!told++) fprintf(stderr, "[gfx] cannot draw into the window (%#lx): frame not shown\n", (unsigned long)hr);
+        if (!told++) LOG_W(gfx, "cannot draw into the window (%#lx): frame not shown", (unsigned long)hr);
         leave();
         return;
     }
@@ -7528,7 +7529,7 @@ void d3d11_present(u64 guest, u32 width, u32 height) {
         snprintf(path, sizeof path, "screenshots/ssbu_%04u%02u%02u_%02u%02u%02u_%03u.bmp", st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute,
                  st.wSecond, st.wMilliseconds);
         save_bmp(final_tex, path);
-        fprintf(stderr, "[gfx] screenshot: %s\n", path);
+        LOG_I(gfx, "screenshot: %s", path);
     }
     {   /* SSBU_F4_AT=<fight frame> (test runs, with SSBU_DEBUG_MATCH or SSBU_DEBUG_END): F4 at that frame of the fight */
         static long long f4_at = -1;
@@ -7545,7 +7546,7 @@ void d3d11_present(u64 guest, u32 width, u32 height) {
     static char f4_dir[160];   /* F4's render targets go here, once the logged frame is drawn */
     if (f4_dir[0] && !draw_logging) {
         capture_surfaces(f4_dir, 0);
-        fprintf(stderr, "[gfx] render targets of the logged frame: %s\n", f4_dir);
+        LOG_I(gfx, "render targets of the logged frame: %s", f4_dir);
         f4_dir[0] = 0;
         sampled_dir[0] = 0;
     }
@@ -7566,12 +7567,12 @@ void d3d11_present(u64 guest, u32 width, u32 height) {
         char screen[200];
         snprintf(screen, sizeof screen, "%s/screen.bmp", f4_dir);
         save_bmp(final_tex, screen);
-        fprintf(stderr, "[draw] -- frame start (F4)\n");
+        LOG_I(draw, "-- frame start (F4)");
     }
     if (keys & 16) {   /* F5: depth buffers sampled as textures, or not */
         if (depth_sampling < 0) depth_sampling = !setting(SSBU_NO_DEPTH_SAMPLING);
         depth_sampling = !depth_sampling;
-        fprintf(stderr, "[gfx] depth sampling %s (F5)\n", depth_sampling ? "on" : "off");
+        LOG_I(gfx, "depth sampling %s (F5)", depth_sampling ? "on" : "off");
     }
     static double profile_at = -1;   /* SSBU_PROFILE_AT: the second to start one at (debug runs) */
     if (profile_at == -1) profile_at = setting(SSBU_PROFILE_AT) ? atof(setting(SSBU_PROFILE_AT)) : -2;
@@ -7627,19 +7628,19 @@ void d3d11_present(u64 guest, u32 width, u32 height) {
             char line[1024];
             snprintf(line, sizeof line, "%s", detail);
             for (char *nl = strchr(line, '\n'); nl; nl = strchr(nl, '\n')) *nl = '|';
-            fprintf(stderr, "[stats] %.1f fps | %s | largest constants: %s cb%u, %#x bytes (extent %#x)\n", frames / secs, line,
-                    gfx_stat_biggest_cb.shader, gfx_stat_biggest_cb.bank, gfx_stat_biggest_cb.size, gfx_stat_biggest_cb.extent);
+            LOG_I(stats, "%.1f fps | %s | largest constants: %s cb%u, %#x bytes (extent %#x)", frames / secs, line,
+                  gfx_stat_biggest_cb.shader, gfx_stat_biggest_cb.bank, gfx_stat_biggest_cb.size, gfx_stat_biggest_cb.extent);
             memset(&gfx_stat_biggest_cb, 0, sizeof gfx_stat_biggest_cb);
             u32 nk = 0;
             for (u32 i = 0; i < KEPT_SETS * KEPT_WAYS; i++) nk += kept[i].srv != NULL;
-            fprintf(stderr, "[stats] kept constant buffers: %u; so far %llu made, %llu updated by the command stream, %llu taken again after CPU writes, %llu mismatches\n",
-                    nk, gfx_stat_kept_made, gfx_stat_kept_applied, gfx_stat_kept_reloaded, gfx_stat_kept_mismatches);
-            fprintf(stderr, "[stats] memory taken away: %llu unmaps heard, %llu resident regions, kept buffers and compute inputs dropped\n",
-                    gfx_stat_unmapped, gfx_stat_unmap_dropped);
+            LOG_I(stats, "kept constant buffers: %u; so far %llu made, %llu updated by the command stream, %llu taken again after CPU writes, %llu mismatches",
+                  nk, gfx_stat_kept_made, gfx_stat_kept_applied, gfx_stat_kept_reloaded, gfx_stat_kept_mismatches);
+            LOG_I(stats, "memory taken away: %llu unmaps heard, %llu resident regions, kept buffers and compute inputs dropped",
+                  gfx_stat_unmapped, gfx_stat_unmap_dropped);
             static u64 last_compared, compared_frames0;
-            fprintf(stderr, "[stats] state objects: %u rasterizer, %u depth/stencil, %u blend, %u samplers; reuse checks compared %.2f MB/frame\n",
-                    raster_state_count, depth_state_count, blend_state_count, nsamplers,
-                    (gfx_stat_reuse_compared - last_compared) / 1048576.0 / (double)(gfx_stat_presented - compared_frames0 ? gfx_stat_presented - compared_frames0 : 1));
+            LOG_I(stats, "state objects: %u rasterizer, %u depth/stencil, %u blend, %u samplers; reuse checks compared %.2f MB/frame",
+                  raster_state_count, depth_state_count, blend_state_count, nsamplers,
+                  (gfx_stat_reuse_compared - last_compared) / 1048576.0 / (double)(gfx_stat_presented - compared_frames0 ? gfx_stat_presented - compared_frames0 : 1));
             last_compared = gfx_stat_reuse_compared;
             compared_frames0 = gfx_stat_presented;
         }
@@ -7663,7 +7664,7 @@ void d3d11_present(u64 guest, u32 width, u32 height) {
         snprintf(path, sizeof path, "screenshots/ssbu_%04u%02u%02u_%02u%02u%02u_%03u_menu.bmp", st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute,
                  st.wSecond, st.wMilliseconds);
         save_bmp(back, path);
-        fprintf(stderr, "[gfx] screenshot: %s\n", path);
+        LOG_I(gfx, "screenshot: %s", path);
     }
 
     ID3D11RenderTargetView_Release(rtv);

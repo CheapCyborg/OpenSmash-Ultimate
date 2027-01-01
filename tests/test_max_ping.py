@@ -93,11 +93,11 @@ class MaxPingHeader(unittest.TestCase):
             Path(src).write_text(SOURCE)
             if os.name == 'nt':
                 exe = os.path.join(tmp, 'maxping.exe')
-                cmd = [cc.CLANG, '/nologo', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src, '/Fe' + exe, '/Fo' + tmp + os.sep,
+                cmd = [cc.CLANG, '/nologo', '-DLOG_ALONE', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src, '/Fe' + exe, '/Fo' + tmp + os.sep,
                        '/link', *cc.LINK_OPTIONS]
             else:
                 exe = os.path.join(tmp, 'maxping')
-                cmd = ['clang', '-O1', '-w', '-I', str(ROOT / 'engine'), src, '-o', exe]
+                cmd = ['clang', '-DLOG_ALONE', '-O1', '-w', '-I', str(ROOT / 'engine'), src, '-o', exe]
             r = subprocess.run(cmd, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             r = subprocess.run([exe], capture_output=True, text=True, timeout=30)

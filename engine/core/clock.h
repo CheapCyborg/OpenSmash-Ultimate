@@ -16,6 +16,7 @@
  * is always the one, and only x64 builds have the time stamp counter's part.
  *
  * Needs <windows.h> (or the Linux port's) first. */
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #ifndef SSBU_CLOCK_H
 #define SSBU_CLOCK_H
@@ -151,14 +152,14 @@ static BOOL CALLBACK clock_setup(PINIT_ONCE once, PVOID param, PVOID *context) {
 #define CLOCK_SLOW_WHY "the kernel's clock source, in /sys/devices/system/clocksource/clocksource0/current_clocksource, hpet or acpi_pm?"
 #endif
 #if CLOCK_TSC
-    fprintf(stderr, "[clock] system timer %.2f MHz, %.0f ns a read%s\n", qpc_hz / 1e6, clock_read_ns,
-            tsc ? (slow ? ": slow (" CLOCK_SLOW_WHY ") - timing from the CPU's counter instead"
-                        : ": timing from the CPU's counter (SSBU_CLOCK=tsc)")
-                : slow ? (clock_steady ? " (SSBU_CLOCK=qpc)" : ": slow, and this CPU's counter does not run at a constant rate - expect a lower frame rate")
-                       : want && !strcmp(want, "tsc") ? " (SSBU_CLOCK=tsc, but this CPU's counter does not run at a constant rate)" : "");
+    LOG_I(clock, "system timer %.2f MHz, %.0f ns a read%s", qpc_hz / 1e6, clock_read_ns,
+          tsc ? (slow ? ": slow (" CLOCK_SLOW_WHY ") - timing from the CPU's counter instead"
+                     : ": timing from the CPU's counter (SSBU_CLOCK=tsc)")
+              : slow ? (clock_steady ? " (SSBU_CLOCK=qpc)" : ": slow, and this CPU's counter does not run at a constant rate - expect a lower frame rate")
+                    : want && !strcmp(want, "tsc") ? " (SSBU_CLOCK=tsc, but this CPU's counter does not run at a constant rate)" : "");
 #else   /* (the system timer is the counter: nothing faster to take) */
-    fprintf(stderr, "[clock] system timer %.2f MHz, %.0f ns a read%s\n", qpc_hz / 1e6, clock_read_ns,
-            slow ? ": slow (" CLOCK_SLOW_WHY ")" : want && !strcmp(want, "tsc") ? " (SSBU_CLOCK=tsc: here the system timer is the processor's counter)" : "");
+    LOG_I(clock, "system timer %.2f MHz, %.0f ns a read%s", qpc_hz / 1e6, clock_read_ns,
+          slow ? ": slow (" CLOCK_SLOW_WHY ")" : want && !strcmp(want, "tsc") ? " (SSBU_CLOCK=tsc: here the system timer is the processor's counter)" : "");
 #endif
     __atomic_store_n(&clock_ready, 1, __ATOMIC_RELEASE);   /* (after all of the above, for readers that skip InitOnce) */
     return TRUE;

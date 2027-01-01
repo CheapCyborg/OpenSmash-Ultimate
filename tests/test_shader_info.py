@@ -85,7 +85,7 @@ class ShaderInfoTests(unittest.TestCase):
             Path(src).write_text(SOURCE, encoding='utf-8')
             inc = str(ROOT / 'engine')
             if os.name == 'nt':
-                cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I' + inc, src, '/Fe' + exe, '/Fo' + d + os.sep, '/link', *cc.LINK_OPTIONS]
+                cmd = [cc.CLANG, '/nologo', '-DLOG_ALONE', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I' + inc, src, '/Fe' + exe, '/Fo' + d + os.sep, '/link', *cc.LINK_OPTIONS]
             else:
                 # (the Windows types host.h names: the platform layer's own headers, as tests/test_fs_journal.py takes them)
                 cmd = [CLANG, '-O1', '-w', '-D_GNU_SOURCE', '-I' + os.path.join(inc, 'platform/macos/include'), '-I' + os.path.join(inc, 'platform/posix/include'), '-I' + inc, src, '-o', exe]

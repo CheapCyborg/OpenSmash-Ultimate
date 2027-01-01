@@ -45,6 +45,7 @@ typedef int SOCKET;
 #include <stdlib.h>
 #include <string.h>
 #include <windows.h>
+#include "include/engine/log.h"
 #include "include/engine/setting.h"
 #include "rollback/hle_rb_link.h"
 
@@ -149,13 +150,13 @@ static void upnp_remove(void) {
     SysFreeString(udp);
     IStaticPortMappingCollection_Release(upnp_maps);
     upnp_maps = NULL;
-    fprintf(stderr, "[rb] link: UPnP: the router's UDP port %d mapping %s\n", upnp_port, SUCCEEDED(r) ? "removed" : "could not be removed (the next start replaces it)");
+    LOG_I(rb, "link: UPnP: the router's UDP port %d mapping %s", upnp_port, SUCCEEDED(r) ? "removed" : "could not be removed (the next start replaces it)");
 }
 #else
 static void upnp_remove(void) {   /* (engine/net/posix/upnp.c: DeletePortMapping, once; it forgets the mapping there) */
     if (!upnp_port) return;
     rt_upnp_remove();
-    fprintf(stderr, "[rb] link: UPnP: the router's UDP port %d mapping removed (the next start replaces it)\n", upnp_port);
+    LOG_I(rb, "link: UPnP: the router's UDP port %d mapping removed (the next start replaces it)", upnp_port);
 }
 #endif
 /* (the program ends: core/host.c, the stage "rollback link") */
@@ -175,7 +176,7 @@ static void upnp_report(LONG state) {
                  "(%s) on the router by hand, and give them this PC's public address (search \"what is my IP\")",
                  upnp_lan, state == 2 ? "has no UPnP (or it is off)" : "refused to open the port (one forwarded by hand already works)",
                  upnp_port, upnp_lan);
-    fprintf(stderr, "[rb] link: UPnP: %s\n", line);
+    LOG_I(rb, "link: UPnP: %s", line);
 #ifdef _WIN32
     FILE *f = fopen("build\\rollback_address.txt", "w");
 #else
@@ -237,7 +238,7 @@ static DWORD WINAPI upnp_main(LPVOID unused) {   /* (engine/net/posix/upnp.c: th
 static void upnp_start(int port) {
     const char *e = setting(SSBU_RB_UPNP);
     if (!e || *e != '1') {   /* (opt-in: a program that opens a router's port unasked is not what a player expects) */
-        fprintf(stderr, "[rb] link: UPnP off: the router is left alone (forward UDP port %d by hand, or SSBU_RB_UPNP=1 to ask the router)\n", port);
+        LOG_I(rb, "link: UPnP off: the router is left alone (forward UDP port %d by hand, or SSBU_RB_UPNP=1 to ask the router)", port);
         return;
     }
     upnp_port = port;
@@ -287,7 +288,7 @@ int rbl_open(int local, int my_port, const char *host, int peer_port) {
     const char *bind_to = setting(SSBU_RB_BIND);   /* (an address of this PC to listen on only: tools/dev/rblinktest.c's 127.0.0.1) */
     if (bind_to && *bind_to && inet_pton(AF_INET, bind_to, &me.sin_addr) != 1) me.sin_addr.s_addr = htonl(INADDR_ANY);
     if (bind(sock, (struct sockaddr *)&me, sizeof me)) {
-        fprintf(stderr, "[rb] link: port %d is taken (error %d)\n", my_port, WSAGetLastError());
+        LOG_W(rb, "link: port %d is taken (error %d)", my_port, WSAGetLastError());
         closesocket(sock); sock = INVALID_SOCKET;
         return 0;
     }
@@ -297,8 +298,8 @@ int rbl_open(int local, int my_port, const char *host, int peer_port) {
     rx_thread = CreateThread(NULL, 0, rx_main, NULL, 0, NULL);
     if (rx_thread) SetThreadPriority(rx_thread, THREAD_PRIORITY_ABOVE_NORMAL);
     if (!host || !*host || !strcmp(host, "*")) {
-        if (!is_host) { fprintf(stderr, "[rb] link: only the host (player 1) can wait to be found: give the host's address\n"); rbl_close(); return 0; }
-        fprintf(stderr, "[rb] link: UDP port %d, waiting for the other games to find this one (its router must send UDP port %d here)\n", my_port, my_port);
+        if (!is_host) { LOG_I(rb, "link: only the host (player 1) can wait to be found: give the host's address"); rbl_close(); return 0; }
+        LOG_I(rb, "link: UDP port %d, waiting for the other games to find this one (its router must send UDP port %d here)", my_port, my_port);
         upnp_start(my_port);
         return 1;
     }
@@ -309,7 +310,7 @@ int rbl_open(int local, int my_port, const char *host, int peer_port) {
     struct addrinfo hints = {0}, *res = NULL;
     hints.ai_family = AF_INET; hints.ai_socktype = SOCK_DGRAM;
     if (getaddrinfo(name, NULL, &hints, &res) || !res) {
-        fprintf(stderr, "[rb] link: the other game's address \"%s\" is not one (error %d)\n", name, WSAGetLastError());
+        LOG_W(rb, "link: the other game's address \"%s\" is not one (error %d)", name, WSAGetLastError());
         rbl_close();
         return 0;
     }
@@ -319,7 +320,7 @@ int rbl_open(int local, int my_port, const char *host, int peer_port) {
     freeaddrinfo(res);
     have[k] = 1;
     char t[64]; show(&peers[k], t, sizeof t);
-    fprintf(stderr, "[rb] link: UDP port %d, %s %s (%s)\n", my_port, is_host ? "player 2 at" : "the host (player 1) at", t, host);
+    LOG_I(rb, "link: UDP port %d, %s %s (%s)", my_port, is_host ? "player 2 at" : "the host (player 1) at", t, host);
     return 1;
 }
 void rbl_close(void) {   /* (the link test: one link after another in one process) */
@@ -367,7 +368,7 @@ int rbl_recv(void *buf, int cap) {
             if (ms > 0) link_delay_ms = ms;
             sim_loss = loss > 0 ? (loss < 100 ? loss : 100) : 0;
             sim_jitter = jitter > 0 ? jitter : 0;
-            fprintf(stderr, "[rb] link: SSBU_NET_SIM: %.0f ms held, %.1f%% lost, up to %.0f ms jitter\n", link_delay_ms, sim_loss, sim_jitter);
+            LOG_I(rb, "link: SSBU_NET_SIM: %.0f ms held, %.1f%% lost, up to %.0f ms jitter", link_delay_ms, sim_loss, sim_jitter);
         }
     }
     for (;;) {
@@ -410,9 +411,9 @@ int rbl_accept(int p) {
     show(&last_from, now, sizeof now);
     static int moves[LP];
     if (have[k] && ++moves[k] == 3)   /* (a router moves a port once in a while; two games set up as the same player trade it back and forth) */
-        fprintf(stderr, "[rb] link: player %d keeps changing ports: are two games set up as player %d? Each PC needs its own player number\n", k + 1, k + 1);
-    if (have[k]) fprintf(stderr, "[rb] link: player %d's messages come from %s, not %s (its router gave it another port): answering there\n", k + 1, now, was);
-    else fprintf(stderr, "[rb] link: player %d found at %s\n", k + 1, now);
+        LOG_I(rb, "link: player %d keeps changing ports: are two games set up as player %d? Each PC needs its own player number", k + 1, k + 1);
+    if (have[k]) LOG_I(rb, "link: player %d's messages come from %s, not %s (its router gave it another port): answering there", k + 1, now, was);
+    else LOG_I(rb, "link: player %d found at %s", k + 1, now);
     peers[k] = last_from; have[k] = 1;
     return 1;
 }
@@ -429,7 +430,7 @@ void rbl_assign(int p) {
     if (rbl_relay) { rbl_relay->assign(p); return; }
     if (!is_host || p < 1 || p >= LP) return;
     char now[64]; show(&last_from, now, sizeof now);
-    fprintf(stderr, "[rb] link: a joining game at %s is player %d\n", now, p + 1);
+    LOG_I(rb, "link: a joining game at %s is player %d", now, p + 1);
     peers[p] = last_from; have[p] = 1;
 }
 void rbl_stats(long long *s, long long *r, long long *e) { if (rbl_relay) { rbl_relay->stats(s, r, e); return; } *s = sent; *r = received; *e = send_errors; }
