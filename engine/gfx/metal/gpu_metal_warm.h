@@ -817,7 +817,7 @@ static DWORD WINAPI prewarm_main(void *unused) {
     warm_left = 1;
     ReleaseSRWLockExclusive(&warm_lock);
     WakeAllConditionVariable(&jobs_cv);
-    if (setting(SSBU_WARM_USED)) CloseHandle(CreateThread(NULL, 0, warm_used_main, setting(SSBU_WARM_USED), 0, NULL));
+    if (setting(SSBU_WARM_USED)) CloseHandle(CreateThread(NULL, 0, warm_used_main, (void *)setting(SSBU_WARM_USED), 0, NULL));
     return 0;
 }
 

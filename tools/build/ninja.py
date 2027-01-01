@@ -52,8 +52,10 @@ class File:
 
 
 def run(out, jobs=None, targets=(), quiet=False):
-    """Ninja on out/build.ninja: its exit code. quiet: it speaks only of a failure."""
-    command = [toolchain.ninja(), "-C", out, *(["--quiet"] if quiet else []), *(["-j", str(jobs)] if jobs else []), *targets]
+    """Ninja on out/build.ninja: its exit code. quiet: it speaks only of a failure.
+    On GitHub (CI) it goes on past a failure, so that one run shows every source that does not compile: a Mac can be a day's wait."""
+    every = ["-k", "0"] if os.environ.get("CI") and not targets else []
+    command = [toolchain.ninja(), "-C", out, *every, *(["--quiet"] if quiet else []), *(["-j", str(jobs)] if jobs else []), *targets]
     if quiet:
         r = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace")
         if r.returncode:

@@ -229,7 +229,8 @@ Setup's page after that build, on the same PC, 2026-12-31: it stood at "100 / 10
 - **Shaders on AMD, Intel, a two-card laptop, Linux and the Steam Deck:** nothing of A2 was run there. It builds on Linux. What a review found wrong for these was mended (2027-01-01), from the code and not from a run. NVIDIA installs need one new preparation after it.
 - **B1 on macOS and on a real Linux PC.** macOS's source list is the same as before; nothing was compiled there. The real game was not run on Linux.
 - **macOS: never built with `dev`.** Only its commands were compared with the old build's.
-- `.github/workflows/foundation.yml` on macOS: GitHub gave the job no machine yet.
+- `.github/workflows/foundation.yml` on macOS: it got a machine twice (2026-12-31 and 2027-01-01), and the engine did not build: one line of phase C3, mended since. The build had stopped there, half way, so there may be more; it goes on past a failure now.
+  Most runs get no Mac from GitHub within 15 minutes, which fails the check by itself.
 - F5 debugging, `dev setup --accept-microsoft-licence`, and fetching the .NET SDK.
 
 ## Decisions
