@@ -230,7 +230,7 @@ Setup's page after that build, on the same PC, 2026-12-31: it stood at "100 / 10
 - **B1 on macOS and on a real Linux PC.** macOS's source list is the same as before; nothing was compiled there. The real game was not run on Linux.
 - **macOS: never built with `dev`.** Only its commands were compared with the old build's.
 - `.github/workflows/foundation.yml` on macOS: it got a machine twice (2026-12-31 and 2027-01-01), and the engine did not build: one line of phase C3, mended since. The build had stopped there, half way, so there may be more; it goes on past a failure now.
-  Most runs get no Mac from GitHub within 15 minutes, which fails the check by itself.
+  Most runs got no Apple Mac from GitHub within 15 minutes, which failed the check by itself: it is an Intel one now, which compiles for Apple's chips and runs nothing of it.
 - F5 debugging, `dev setup --accept-microsoft-licence`, and fetching the .NET SDK.
 
 ## Decisions
