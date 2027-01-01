@@ -79,6 +79,15 @@ checkout each time. Online play is off, and the official lobby, sign-in, updates
 looked for. Pages opened in the browser or under Browse mods do load. Close any other OpenSmash launcher first: only one opens at a time.
 `dev clean install` takes it away, and the next `dev app` prepares the shaders from nothing. In PowerShell it is `.\dev app`.
 
+## A test build for a friend
+
+`python tools/release/make_test_build.py --name test-1` makes `work/dist/OpenSmash-Next-test-1-Windows-x64.zip`: the committed sources, `OpenSmash.exe`, and
+`START HERE.txt`. Whoever gets it builds the game from their own copy, as with a release. It uploads nothing.
+
+Its file `tools/test_build.txt` closes it: no official lobby, ranked play, sign-in, reports, updates or news, and nothing noted outside its own folder, so an OpenSmash already
+on that PC opens as before. Two people play each other with **Private room** on the Play page; both need the same zip. Give a new name to each one you hand out.
+Its tag on GitHub must not begin with `v`: that starts the release workflow.
+
 ## Not there yet
 
 `dev package`; a Linux or macOS debugger set-up; sanitizer builds. Installers and packages still use the older scripts

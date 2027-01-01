@@ -23,7 +23,7 @@ public sealed class ArenaView
 
 public sealed partial class ClassicSurface
 {
-    internal bool ArenaSupported = OpenSmash.Core.ArenaEdition.Here;   // (macOS and Linux: ArenaEdition.OnMacAndLinux)
+    internal bool ArenaSupported = OpenSmash.Core.ArenaEdition.Here && !OpenSmash.Core.TestBuild.On;   // (macOS and Linux: ArenaEdition.OnMacAndLinux)
     public ArenaView Arena { get; } = new();
 
     /// <summary>the Ranked panel is on the Play page and SSBU Arena runs on this system</summary>

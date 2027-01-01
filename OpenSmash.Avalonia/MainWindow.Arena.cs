@@ -194,7 +194,7 @@ public sealed partial class MainWindow
 
     internal async Task ArenaAction(string id)
     {
-        if (_arena == null) return;
+        if (_arena == null || OpenSmash.Core.TestBuild.On) return;
         var s = Surface.Arena.State;
         switch (id)
         {

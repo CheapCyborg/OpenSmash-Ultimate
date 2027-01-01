@@ -1573,6 +1573,7 @@ function Step-Update {
     <# Brings this folder to the newest commit of GitHub's branch. $true when files changed. #>
     Write-Step '[1/10] Get the newest OpenSmash'
     if ($NoUpdate) { Write-Info 'not checking (-NoUpdate)'; return $false }
+    if (Test-Path -LiteralPath (Join-Path $Root 'tools\test_build.txt')) { Write-Info 'a test build: it stays the version it came as'; return $false }
     if (Test-Path -LiteralPath (Join-Path $Root '.git')) { return (Update-GitCheckout) }
     $local = Get-LocalCommit
     if (-not $local) {

@@ -47,7 +47,7 @@ public sealed partial class ClassicSurface
     PlayMenu NotHere(string id, string title)
     {
         if (id == "arena") (_rankedSays, _rankedJob) = (true, false);   // (PlayRanked.cs: room for the line)
-        string says = NotHereYet(title);
+        string says = OpenSmash.Core.TestBuild.On ? "Not in this test build." : NotHereYet(title);
         return new(id, title, says, says, [new("", "Not available yet", "", true)]);
     }
 

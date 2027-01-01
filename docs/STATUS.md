@@ -11,8 +11,11 @@ Where the project stands. This file says what is true now; history is in git, fi
 ## Phase
 
 **Phases A (build), A2 (shaders), B1 (engine source organisation) and C1 (start and stop of the engine) are finished. The owner played C1 and accepted
-it on 2026-12-31. C2 (events) and C3 (settings) are built and checked; no online match was played on them yet.** Phase C has five parts, in section 21 of the
+it on 2026-12-31. C2 (events) and C3 (settings) are built and checked; the only match between two games on them was on one PC.** Phase C has five parts, in section 21 of the
 architecture; C4 and C5 are not approved. A2 has not been run on other cards yet.
+
+**A test build for a friend can be made** (`tools/release/make_test_build.py`, [`dev/building.md`](dev/building.md)): a zip that is closed to the official
+servers and touches no other install. The first is the pre-release `next-test-1` on the fork. It is there for a first match between two PCs.
 
 C3: every switch and saved setting of the engine is in one table (`engine/include/engine/settings.inc`), and a switch without a row does not compile. What the
 player sets is in one file, `config/settings.ini`, instead of `display.ini` and a dozen `online_*.txt`; the game, both launchers, the web launcher and the scripts
@@ -115,11 +118,23 @@ A new person's start, on the same PC, 2026-12-31: a fresh clone and a plain Pyth
 - Before, `dev setup` needed Python 3.14 or the `zstandard` package. Now the project's own Python opens the compiler's archive.
 - `dev bench startup` names its renderer. Its short runs used to count as Vulkan failing, which sent later `dev run`s to Direct3D 11.
 
+The test build and a private-room match, on the same PC, 2026-12-31:
+
+- The package's setup, from a real dump on a network drive, with a compiler already there: 9 min with the shaders, 6.1 GB. Its audit finds no game data.
+- Two games of that build, through the real menus: one hosts, the other joins by room code, both pick a fighter, the host presses L+R. The fight is played with
+  rollback and in step: 2:20 of a 2:30 match, 8,260 frames compared, none different. That run saved a picture every 3 seconds and had no shaders
+  loaded: about 43 frames a second, with a stall at each picture. Without pictures and with the shaders loaded: 60 frames a second, no wait for the other game.
+- The app opens on the package's own folder, unpacked fresh and built, and asked no outside address in 12 seconds. Its Private room menu was not pressed.
+- Tests: `tests/core`, `tests/desktop`, `test_make_test_build.py`, `test_installer.py` (two of its tests need the project's own Python).
+
 ## Not verified
 
-- **C3:** only the benchmark match was played; the game's own menu was tried by tests alone, and no online match was played. The carry-over was not tried on a copy of a
+- **The test build:** a match between two PCs, a real router (UPnP), and the setup on a PC without a compiler. On one PC the
+  messages take no time, so how it plays over a real distance is not known. The end of a match and its results were not seen.
+
+- **C3:** only the benchmark match was played; the game's own menu was tried by tests alone. The carry-over was not tried on a copy of a
   real player's install. macOS was converted by script and not compiled. Nothing was run on Linux but tests.
-- **C2:** no online match was played on it. A match's end, its report, the mastery tag, the arena's note and Discord's room are events now, and only
+- **C2:** one match between two games on one PC was played on it. A match's end, its report, the mastery tag, the arena's note and Discord's room are events now, and only
   tests have seen them. macOS (Metal, its Discord) was not compiled, and nothing was linked or run on Linux.
 - **C1:** a real lobby told goodbye and a real router's port given back (only against a made-up lobby); a fatal error in the middle of a match; a save of shaders that takes
   long; macOS (not compiled); the real game on Linux.
@@ -163,6 +178,6 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
 
 ## Next action
 
-An online match between two PCs with C2 and C3, away from the official servers: set it up, then play it. Then the owner chooses: C4 (logs) or C5 (lifetimes, which
+Play a private-room match between two PCs with it, away from the official servers. Then the owner chooses: C4 (logs) or C5 (lifetimes, which
 C2 opened); B2 to B5 are independent of one another, but B4 needs B3. Still open
 from A2: runs on an AMD card, a two-card laptop and a Steam Deck.
