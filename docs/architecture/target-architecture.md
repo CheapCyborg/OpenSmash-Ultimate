@@ -675,7 +675,7 @@ a DLL's variables. Not decided yet.
 
 ## 11. Configuration architecture
 
-One table. Its engine part exists: `engine/include/engine/settings.inc` ("Phase C3 as built" says how it differs from this section). As planned:
+One table and one `config/settings.ini`, built in phase C3 ("Phase C3 as built" says how they differ from this section). As planned:
 
 ```
 #  key                 type   default  range/values   scope    apply    doc
@@ -698,6 +698,7 @@ Rules:
   `display.ini`, `launcher.ini`'s engine part, `online_*.txt`, `server_region*.txt`, `netplay_*.txt`.
 - `scope`: `player` (shown in the app), `dev` (never shown; refused in a release build unless a developer
   switch is on), `session` (passed per launch, never saved).
+- **No mode has a copy of a setting.** Ranked adds only what has a meaning there alone, under `[ranked]` in the same file (0010).
 - `apply`: `live` or `restart` (mkw's `LIVE|RESTART`).
 - `getenv` outside `engine/core/settings` and `engine/platform` fails a repository check.
 
@@ -1152,17 +1153,31 @@ C5 needs C2: a match's end is an event. It is likely the largest part: `rollback
 - **Left:** rollback's handshake still says "competitive" in its messages and in the name of one field. It compares a number and knows no rule.
 - **Changed in the log:** two lines about a match's start and its report begin with `[results]`, not `[rb]`.
 
-### Phase C3 as built (its first half)
+### Phase C3 as built
 
-- **Exists:** the table, with 671 switches and 42 saved settings; `engine/include/engine/setting.h`, through which the engine reads the switches; the check
+**The switches (first half)**
+
+- **Exists:** the table, with 671 switches and 40 saved settings; `engine/include/engine/setting.h`, through which the engine reads the switches; the check
   `tools/repo/settings.py`, run by the tests; the generated page [`../reference/settings.md`](../reference/settings.md). A switch without a row does not compile.
-- **The table is in the engine, not in `contracts/`.** C reads it as it is, so no step generates code, and nothing else reads it yet. `platform/` asks
-  too, which is why it is in `include/`. The app's schema comes from it in phase E.
+- **The table is in the engine, not in `contracts/`.** C reads it as it is, so no step generates code for the engine. `platform/` asks
+  too, which is why it is in `include/`. The app's whole schema, with its texts and choices, comes from it in phase E.
 - **Names are as they were** (`SSBU_RENDERER`, not `video.renderer`). Tests, scripts and the app keep working, and a merge from upstream is converted by `--convert`.
-- **Changed for players:** nothing but one line in the log, when a `SSBU_` name is set that the game does not know.
-- **Left, the second half:** the one `settings.ini` that replaces `display.ini`, `online_*.txt`, `server_region*.txt` and `launcher.ini`'s engine part. The
-  table's 42 saved rows list what it must take over, by file and key (0018). The menu, the app and the Linux and macOS scripts write those files too.
 - **Left, small:** `dev` switches still work in a release build; the 229 names that nothing outside the engine mentions are kept.
+
+**One `config/settings.ini` (second half)**
+
+- **It holds only what the player set.** A setting without a line is at its default, so a default can change later, and no default is written in two places. The
+  first launcher start writes `server = auto`, so the file is there from then on.
+- **Everything reads and writes it the same way:** the engine (`core/saved.h`), the app (`OpenSmash.Core/SavedSettings.cs`), the Python scripts and the web launcher
+  (`tools/saved_settings.py`), the start scripts of Linux and macOS, and the Windows installer for the online name. The app's and the scripts' names, old places
+  and defaults are generated from the table. A change touches only its own line. Everything after the `=` is the value, so a name may have a `#` in it.
+- **Old files are carried over once,** by whoever changes or starts something first: the game's start, or the first change in a launcher or script. They then lie in
+  `config/old/`. Until then they are read where they are; if `settings.ini` cannot be written, they go on being read. An older OpenSmash does not read
+  `settings.ini`: going back to one means putting `config/old/` back, which phase G's way back (0018) has to do.
+- **Stays a file of its own:** `controllers.ini` (its own sections, written by both), `launcher.ini` (what only the launcher remembers), `server_region_auto.txt` (a measurement,
+  not a setting), the app's own on/off files, and `online_server.txt` in the install's folder: the lobby a download comes with, used while none is set.
+- **Not carried over:** values of `display.ini` that are the default (the game wrote that file full of them, so they are no choice of the player's), `runahead`, which was not read any more, and `renderer_menu`, whose value became `renderer`'s where an old launcher had overwritten it.
+- **Left:** `tools/launcher.ps1`, the PowerShell window nothing starts any more, still writes the old files; it goes in B4. The launch file and `scope` are phase E's.
 
 ### Decided by the owner (2026-12-30)
 

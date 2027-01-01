@@ -2,7 +2,7 @@
 
 Written by `python tools/repo/settings.py --write` from [`settings.inc`](../../engine/include/engine/settings.inc): change that, not this page.
 
-Two kinds. **Saved settings** are in the files of `config/`, which the launcher and the game's own menu change. **Switches** are environment
+Two kinds. **Saved settings** are in `config/settings.ini` (and two smaller files), which the launcher and the game's own menu change. **Switches** are environment
 variables, for one start; one that names a saved setting wins over the file. Players need the first table only.
 
 The switches for developers are for tests, comparisons and finding faults. They can go away at any time, and some change how a fight runs: online,
@@ -10,35 +10,44 @@ both players need the same.
 
 ## Saved settings
 
-### `display.ini`
+### `settings.ini`
 
 | Setting | What it does | Values | Default | Counts | Switch |
 |---|---|---|---|---|---|
-| `window` | How the window covers the screen | windowed, borderless, fullscreen | `windowed` | from the next start | `SSBU_WINDOW` |
-| `width` | The window's inside, across | 320 and up | `1280` | from the next start |  |
-| `height` | The window's inside, down | 180 and up | `720` | from the next start |  |
-| `pacing` | What the frames are timed by | clock, vrr, display | `clock` | from the next start | `SSBU_PACING` |
-| `frame_rate` | Frames a second drawn in offline fights | 60, 120, 240 | `60` | at once | `SSBU_FRAME_RATE` |
-| `motion` | What the pictures between two steps of the fight show at 120 and 240 | off, interpolate, extrapolate |  | at once | `SSBU_MOTION` |
-| `latency` | Frames that may wait for the screen | 1 to 3 |  | from the next start |  |
-| `low_latency` | Shows a frame sooner | 0, 1 |  | from the next start | `SSBU_LOW_LATENCY` |
-| `runahead` | Not used any more: run-ahead is off for everyone | any |  | from the next start |  |
-| `hide_cursor` | Hides the mouse over the game | 0, 1 |  | from the next start |  |
-| `overlay` | The frame rate and other numbers over the picture | 0, 1, 2 |  | from the next start |  |
-| `overlay_scale` | How large those numbers are | 0.25 to 2 |  | from the next start |  |
-| `net_ping` | Shows the delay to the opponent online | 0, 1 |  | from the next start | `SSBU_NET_PING` |
-| `gpu` | Which graphics card draws | auto, a number, part of a card's name |  | from the next start | `SSBU_GPU` |
-| `render_scale` | How finely the picture is drawn | a factor |  | from the next start | `SSBU_RENDER_SCALE` |
-| `renderer` | What draws the game | auto, vulkan, direct3d11 |  | from the next start | `SSBU_RENDERER` |
-| `renderer_menu` | The game menu's last choice, kept from older launchers that write renderer | as renderer |  | from the next start |  |
-| `aspect` | The picture's shape | a picture's shape |  | from the next start | `SSBU_ASPECT` |
-| `view` | What a wider picture shows | a view's name |  | from the next start | `SSBU_VIEW` |
-| `timer` | Where the timer is in a wider picture | a timer's name |  | from the next start | `SSBU_TIMER` |
-| `volume` | The master volume | 0 to 100 |  | at once | `SSBU_VOLUME` |
-| `language` | The game's own language | auto, or a language | `auto` | from the next start | `SSBU_LANGUAGE` |
-| `ui_language` | The settings menu's language | auto, or a language |  | at once | `SSBU_UI_LANGUAGE` |
-| `show_advanced` | Shows the menu's advanced rows | 0, 1 | `0` | at once |  |
-| `experimental_ultrawide_online` | A wider picture online too | 0, 1 | `0` | from the next start |  |
+| `[general] language` | The game's own language | auto, or a language | `auto` | from the next start | `SSBU_LANGUAGE` |
+| `[general] menu_language` | The settings menu's language | auto, or a language | `auto` | at once | `SSBU_UI_LANGUAGE` |
+| `[general] show_advanced` | Shows the menu's advanced rows | 0, 1 | `0` | at once |  |
+| `[display] window` | How the window covers the screen | windowed, borderless, fullscreen | `windowed` | from the next start | `SSBU_WINDOW` |
+| `[display] width` | The window's inside, across | 320 and up | `1280` | from the next start |  |
+| `[display] height` | The window's inside, down | 180 and up | `720` | from the next start |  |
+| `[display] pacing` | What the frames are timed by | clock, vrr, display | `clock` | from the next start | `SSBU_PACING` |
+| `[display] frame_rate` | Frames a second drawn in offline fights | 60, 120, 240 | `60` | at once | `SSBU_FRAME_RATE` |
+| `[display] motion` | What the pictures between two steps of the fight show at 120 and 240 | off, interpolate, extrapolate | `off` | at once | `SSBU_MOTION` |
+| `[display] latency` | Frames that may wait for the screen | 1 to 3 | `3` | from the next start |  |
+| `[display] low_latency` | Shows a frame sooner | 0, 1 | `1` | from the next start | `SSBU_LOW_LATENCY` |
+| `[display] hide_cursor` | Hides the mouse over the game | 0, 1 | `1` | from the next start |  |
+| `[display] overlay` | The frame rate and other numbers over the picture | 0, 1, 2 | `1` | from the next start |  |
+| `[display] overlay_scale` | How large those numbers are | 0.25 to 2 | `1` | from the next start |  |
+| `[display] net_ping` | Shows the delay to the opponent online | 0, 1 | `1` | from the next start | `SSBU_NET_PING` |
+| `[display] gpu` | Which graphics card draws | auto, a number, part of a card's name | `auto` | from the next start | `SSBU_GPU` |
+| `[display] render_scale` | How finely the picture is drawn | a factor | `1` | from the next start | `SSBU_RENDER_SCALE` |
+| `[display] renderer` | What draws the game | auto, vulkan, direct3d11 | `auto` | from the next start | `SSBU_RENDERER` |
+| `[display] aspect` | The picture's shape | a picture's shape | `16:9` | from the next start | `SSBU_ASPECT` |
+| `[display] view` | What a wider picture shows | a view's name | `hybrid` | from the next start | `SSBU_VIEW` |
+| `[display] timer` | Where the timer is in a wider picture | a timer's name | `right` | from the next start | `SSBU_TIMER` |
+| `[display] ultrawide_online` | A wider picture online too | 0, 1 | `0` | from the next start |  |
+| `[audio] volume` | The master volume | 0 to 100 | `100` | at once | `SSBU_VOLUME` |
+| `[online] server` | The lobby. Not set: what the folder's own online_server.txt says, off without one | auto, off, lan, host, or a server; then a lobby code |  | from the next start | `SSBU_NET_RELAY` |
+| `[online] name` | The name others see | a name |  | from the next start | `SSBU_NET_NAME` |
+| `[online] direct` | Players may connect straight to each other | on, off | `on` | from the next start | `SSBU_NET_DIRECT` |
+| `[online] rooms_relay` | Rooms and arenas always go through the lobby's relay | on, off | `on` | from the next start |  |
+| `[online] protocol` | The version of the online play's messages | 2, 3 |  | from the next start | `SSBU_NET_PROTOCOL` |
+| `[online] rollback` | Rollback online | on, off | `on` | from the next start |  |
+| `[online] delay` | The game's own online delay, in frames | auto, 0 to 25 | `auto` | at once |  |
+| `[online] max_ping` | The most delay a Quickplay opponent may have, in ms | off, 25 to 200 | `off` | at once |  |
+| `[online] region` | The official server | auto, or a region | `auto` | from the next start |  |
+| `[online] official_lobby` | Another official lobby (tests) | an address |  | from the next start | `SSBU_OFFICIAL_LOBBY` |
+| `[mods] hot_reload_assets` | Mods' files are read again in training | 0, 1 | `0` | from the next start |  |
 
 ### `controllers.ini`
 
@@ -50,77 +59,11 @@ both players need the same.
 | `general.gc_switch` | A GameCube adapter's sticks are scaled as on the console | 0, 1 | `1` | at once | `SSBU_GC_SWITCH` |
 | `general.switch2_bluetooth` | Switch 2 controllers over Bluetooth (Windows) | 0, 1, 2 | `0` | from the next start |  |
 
-### `launcher.ini`
-
-| Setting | What it does | Values | Default | Counts | Switch |
-|---|---|---|---|---|---|
-| `opensmash.hot_reload_mod_assets` | Mods' files are read again in training | 0, 1 | `0` | from the next start |  |
-
-### `online_server.txt`
-
-| Setting | What it does | Values | Default | Counts | Switch |
-|---|---|---|---|---|---|
-| its first line | The lobby | auto, offline, or a server and its code | `auto` | from the next start | `SSBU_NET_RELAY` |
-
-### `online_name.txt`
-
-| Setting | What it does | Values | Default | Counts | Switch |
-|---|---|---|---|---|---|
-| its first line | The name others see | a name |  | from the next start | `SSBU_NET_NAME` |
-
-### `online_direct.txt`
-
-| Setting | What it does | Values | Default | Counts | Switch |
-|---|---|---|---|---|---|
-| its first line | Players may connect straight to each other | on, off | `on` | from the next start | `SSBU_NET_DIRECT` |
-
-### `online_rooms_relay.txt`
-
-| Setting | What it does | Values | Default | Counts | Switch |
-|---|---|---|---|---|---|
-| its first line | Rooms and arenas always go through the lobby's relay | on, off | `on` | from the next start |  |
-
-### `online_protocol.txt`
-
-| Setting | What it does | Values | Default | Counts | Switch |
-|---|---|---|---|---|---|
-| its first line | The version of the online play's messages | 2, 3 |  | from the next start | `SSBU_NET_PROTOCOL` |
-
-### `online_rollback.txt`
-
-| Setting | What it does | Values | Default | Counts | Switch |
-|---|---|---|---|---|---|
-| its first line | Rollback online | on, off |  | from the next start |  |
-
-### `online_delay.txt`
-
-| Setting | What it does | Values | Default | Counts | Switch |
-|---|---|---|---|---|---|
-| its first line | The game's own online delay, in frames | auto, 0 to 25 | `auto` | at once |  |
-
-### `online_max_ping.txt`
-
-| Setting | What it does | Values | Default | Counts | Switch |
-|---|---|---|---|---|---|
-| its first line | The most delay a Quickplay opponent may have, in ms | off, 25 to 200 | `off` | at once |  |
-
-### `server_region.txt`
-
-| Setting | What it does | Values | Default | Counts | Switch |
-|---|---|---|---|---|---|
-| its first line | The official server | auto, or a region | `auto` | from the next start |  |
-
 ### `server_region_auto.txt`
 
 | Setting | What it does | Values | Default | Counts | Switch |
 |---|---|---|---|---|---|
 | its first line | The region auto found last, and when | written by the game |  | from the next start |  |
-
-### `official_lobby.txt`
-
-| Setting | What it does | Values | Default | Counts | Switch |
-|---|---|---|---|---|---|
-| its first line | Another official lobby (tests) | an address |  | from the next start | `SSBU_OFFICIAL_LOBBY` |
 
 ## Switches: for players
 

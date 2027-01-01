@@ -419,7 +419,7 @@ static void gpu_write(GBuf *dst, u64 off, const void *data, u32 n) {
 }
 
 /* ---- surfaces: render targets on the host ------------------------------------------------- */
-/* Render scale (display.ini render_scale): every render target is made this many times the
+/* Render scale (settings.ini render_scale): every render target is made this many times the
  * game's size in each direction, and the draw state given in the game's pixels (viewports,
  * scissors, blits, the fragment position) is scaled to match. 1 = the game's own size. Fixed at
  * the device's start (see init; gfxtest changes it for the targets it makes next). */
@@ -4865,7 +4865,7 @@ static WINDOWS_BOOL CALLBACK init(PINIT_ONCE o, PVOID p, PVOID *c) {
         sd.minFilter = sd.magFilter = MTLSamplerMinMagFilterNearest;
         sd.mipFilter = MTLSamplerMipFilterNearest;
         point_sampler = [dev newSamplerStateWithDescriptor:sd];
-        /* The render scale (display.ini render_scale; auto: the picture's height in the window as it
+        /* The render scale (settings.ini render_scale; auto: the picture's height in the window as it
          * is now - in full screen the screen's, which the window is on its way to - over the
          * game's 1080), fixed from here on: render targets are made at it. */
         float scale = display_render_scale();

@@ -181,7 +181,7 @@ public sealed partial class ClassicSurface
             {
                 try{OpenSmash.Core.OnlineSettings.SaveRoomMode(Project.ConfigFile("launcher.ini"),true);}
                 catch(Exception error) when(error is IOException or UnauthorizedAccessException){Alert("Could not save",error.Message);return;}
-                _lobbyUnderRoom=GameLobby();_iniValues["lobby"]=YuzuLobby;   // (online_server.txt keeps the game's line, untouched)
+                _lobbyUnderRoom=GameLobby();_iniValues["lobby"]=YuzuLobby;   // (the game's own setting stays, untouched)
             }
             if(_editingKey!=null&&!OpenSmash.Core.OnlineSettings.Shown(_editingKey,YuzuLobby)){_editingKey=null;_settingEdit.IsVisible=false;}
             InvalidateVisual();return;
@@ -199,7 +199,7 @@ public sealed partial class ClassicSurface
         // (written at once and only on a choice here: closing after a game keeps the game's own language choice)
         if(key=="ui_language")
         {
-            try{SetIni(Project.ConfigFile("display.ini"),null,key,value);}catch(Exception error) when(error is IOException or UnauthorizedAccessException){Alert("Could not save",UiLocale.Format("Could not save interface language: {0}",error.Message));return;}
+            try{SettingDefaults.Set(Project.Root,key,value);}catch(Exception error) when(error is IOException or UnauthorizedAccessException){Alert("Could not save",UiLocale.Format("Could not save interface language: {0}",error.Message));return;}
             _iniValues[key]=value;UiLocale.Select(value);InvalidateVisual();return;
         }
         if(key=="lobby")

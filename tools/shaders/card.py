@@ -17,6 +17,8 @@ import subprocess
 import sys
 from typing import NamedTuple
 
+import saved_settings
+
 KEPT = "drawing_card.json"
 QUESTION = "--drawing-card"
 ASK_S = 15.0
@@ -56,18 +58,11 @@ def program(root):
 
 
 def chosen(root):
-    """display.ini's gpu as the game reads it, SSBU_GPU over it."""
+    """The graphics card that is set, as the game reads it, SSBU_GPU over it."""
     if os.environ.get("SSBU_GPU"):
         return os.environ["SSBU_GPU"].strip()
-    value = "auto"
-    try:
-        with open(os.environ.get("SSBU_DISPLAY") or os.path.join(root, "config", "display.ini"), encoding="utf-8", errors="replace") as f:
-            for line in f:
-                m = re.match(r"\s*gpu\s*=(.*)$", line, re.I)
-                if m:
-                    value = re.split(r"\s[;#]", m.group(1))[0].strip()
-    except OSError:
-        pass
+    test = os.environ.get("SSBU_DISPLAY")
+    value = saved_settings.of_display_ini(test, "gpu") if test else saved_settings.get(root, "display.gpu")
     return value or "auto"
 
 

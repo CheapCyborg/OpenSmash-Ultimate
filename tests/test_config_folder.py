@@ -1,6 +1,6 @@
 """The settings folder (engine/core/hle_config.c, config_folder.h): config/ with its version.ini, made on the
 first start from WindowSmash's files in the port's folder and an ssbu-recomp install's in its build
-folder, once; and controllers.ini read in either port's schema (hle_pad.c), rewritten from
+folder, once; what display.ini and the online_*.txt files say in settings.ini (engine/core/saved.c); and controllers.ini read in either port's schema (hle_pad.c), rewritten from
 ssbu-recomp's in this port's terms. Through tools/dev/configtest.c, on made-up folders: a new
 install, each old layout, both at once, a second start, a folder that cannot be written. Built
 with the platform's compiler as tests/test_kernel_threads.py builds kerneltest.c; skipped where
@@ -16,8 +16,10 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / 'tools'))
+sys.path[:0] = [str(ROOT / 'tools'), str(ROOT / 'tools' / 'repo')]
 import cc  # noqa: E402
+import saved_settings  # noqa: E402
+import settings  # noqa: E402
 
 if os.name == 'nt':
     HAVE_CLANG = os.path.exists(cc.CLANG) or shutil.which(cc.CLANG) is not None
@@ -116,7 +118,7 @@ SERVER = b'# the lobby (made up)\nlobby.example:39421\n'
 
 
 def build(folder):
-    srcs = ['tools/dev/configtest.c', 'engine/core/hle_config.c', 'engine/sdk/hle_settings.c']
+    srcs = ['tools/dev/configtest.c', 'engine/core/hle_config.c', 'engine/core/saved.c', 'engine/sdk/hle_settings.c']
     if os.name == 'nt':
         exe = os.path.join(folder, 'configtest.exe')
         cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, *srcs, '/Fe' + exe, '/Fo' + folder + os.sep,
@@ -179,6 +181,13 @@ class ConfigTestCase(unittest.TestCase):
     def dump(self, path):
         return self.run_test('dump', str(path)).stdout
 
+    def saved(self, *change, **env):
+        """{setting: value} of all that is set, as the game reads it."""
+        return dict(line.split('=', 1) for line in self.run_test('saved', *change, **env).stdout.splitlines())
+
+    def settings(self):
+        return (self.top / 'config' / 'settings.ini').read_text(encoding='utf-8')
+
     def version(self):
         return (self.top / 'config' / 'version.ini').read_text()
 
@@ -189,13 +198,10 @@ class FolderTests(ConfigTestCase):
 
     def test_new_install(self):
         got, _ = self.paths()
-        self.assertEqual(got, {'display': self.config('display.ini'), 'controllers': self.config('controllers.ini'),
-                               'launcher': self.config('launcher.ini'), 'online_server': 'online_server.txt',
-                               'online_name': self.config('online_name.txt'), 'online_direct': self.config('online_direct.txt'),
-                               'online_rooms_relay': self.config('online_rooms_relay.txt'),
-                               'online_protocol': self.config('online_protocol.txt'), 'online_rollback': self.config('online_rollback.txt'),
-                               'online_delay': self.config('online_delay.txt'), 'online_max_ping': self.config('online_max_ping.txt')})
-        self.assertEqual(sorted(tree(self.top)), ['config/version.ini'])
+        self.assertEqual(got, {'settings': self.config('settings.ini'), 'controllers': self.config('controllers.ini'), 'launcher': self.config('launcher.ini')})
+        self.assertEqual(sorted(tree(self.top)), ['config/settings.ini', 'config/version.ini'])
+        self.assertEqual(self.saved(), {})
+        self.assertNotIn('=', self.settings())   # (only what the player set)
         text = self.version()
         self.assertIn('\nversion = 1\n', text.replace('\r\n', '\n'))
         self.assertTrue(text.replace('\r\n', '\n').rstrip().endswith('[migrated]'), text)   # (nothing copied)
@@ -217,10 +223,15 @@ class FolderTests(ConfigTestCase):
         after = tree(self.top)
         for name in before:   # (the old files stay as they were)
             self.assertEqual(after[name], before[name], name)
-        for name, data in WS_FILES.items():
-            self.assertEqual(after['config/' + name], data, name)
-        self.assertNotIn('config/online_server.txt', after)   # (the port's own file, read where it is)
-        self.assertEqual(got['online_server'], 'online_server.txt')
+        for name in ('controllers.ini', 'launcher.ini'):
+            self.assertEqual(after['config/' + name], WS_FILES[name], name)
+        for name in ('display.ini', 'online_name.txt', 'online_direct.txt'):   # (in settings.ini now, and put away)
+            self.assertEqual(after['config/old/' + name], WS_FILES[name], name)
+            self.assertNotIn('config/' + name, after)
+        self.assertEqual(self.saved(), {'display.window': 'fullscreen', 'display.width': '1920', 'online.name': 'Made-up Player', 'online.direct': 'off',
+                                        'online.server': 'lobby.example:39421'})
+        self.assertNotIn('server', self.settings())   # (the port's own file, read where it is)
+        self.assertIn('settings.ini: 4 settings carried over', err)
         self.assertIn('windowsmash = display.ini, controllers.ini, launcher.ini, online_name.txt, online_direct.txt', self.version())
         self.assertIn('[config] copied display.ini, controllers.ini', err)
         self.assertIn('keyboard_player=3', self.run_test('load').stdout)
@@ -232,16 +243,78 @@ class FolderTests(ConfigTestCase):
         self.paths()
         first = tree(self.top)
         write(self.top / 'display.ini', b'window = windowed\n')   # (the old file edited: not copied again)
-        (self.top / 'config' / 'online_name.txt').unlink()          # (nor a file gone from the folder)
         got, err = self.paths()
         after = tree(self.top)
-        self.assertEqual(after['config/display.ini'], WS_FILES['display.ini'])
-        self.assertNotIn('config/online_name.txt', after)
+        self.assertEqual(after['config/settings.ini'], first['config/settings.ini'])
         self.assertEqual(after['config/version.ini'], first['config/version.ini'])
         self.assertNotIn('[config]', err)
-        write(self.top / 'config' / 'online_server.txt', b'off\n')   # (one of its own: that one from now on)
-        got, _ = self.paths()
-        self.assertEqual(got['online_server'], self.config('online_server.txt'))
+        self.assertEqual(self.saved('online.server', 'off')['online.server'], 'off')   # (one of its own: that one from now on)
+        self.assertEqual((self.top / 'online_server.txt').read_bytes(), SERVER)
+
+    def test_everything_an_install_had_is_carried_over(self):
+        """Each saved setting of the table, from the file and key it had, with a value of its own."""
+        rows = [p for kind, p in settings.table() if kind == 'SAVED']
+        files, want = {}, {}
+        for n, (section, key, file, old, *_rest) in enumerate(rows):
+            want[f'{section}.{key}'] = f'value {n}'
+            files.setdefault(file, []).append(f'{old} = value {n}   ; said here' if old else f'# a comment\nvalue {n}')
+        for file, lines in files.items():
+            head = '[opensmash]\n' if file == 'launcher.ini' else ''
+            write(self.top / 'config' / file, (head + '\n'.join(lines) + '\n').encode())
+        write(self.top / 'config' / 'version.ini', b'version = 1\n')
+        self.paths()
+        self.assertEqual(self.saved(), want)
+        self.assertEqual(sorted(p.name for p in (self.top / 'config').iterdir()), ['launcher.ini', 'old', 'settings.ini', 'version.ini'])
+        before = self.settings()
+        self.paths()
+        self.assertEqual(self.settings(), before)
+
+    def test_settings_the_launcher_wrote_first_stand(self):
+        write(self.top / 'config' / 'settings.ini', b'[display]\nwindow = borderless\n')
+        for name, data in WS_FILES.items():
+            write(self.top / name, data)
+        self.paths()
+        got = self.saved()
+        self.assertEqual((got['display.window'], got['display.width'], got['online.name']), ('borderless', '1920', 'Made-up Player'))
+
+    def test_old_files_as_the_game_read_them(self):
+        """A key that is there twice: the last. The v0.3.0 alphas' renderer = d3d11 under the menu's own choice (#429). Not used any more: left out."""
+        write(self.top / 'display.ini', b'width = 800\nwidth = 900\nrenderer = d3d11\nrenderer_menu = vulkan\nrunahead = 2\n')
+        self.assertEqual(self.saved(), {'display.width': '900', 'display.renderer': 'vulkan'})
+        self.assertNotIn('runahead', self.settings())
+        for text, want in (('renderer = d3d11\n', 'd3d11'), ('renderer_menu = direct3d11\nrenderer = D3D11\n', 'direct3d11'), ('renderer = auto\nrenderer_menu = direct3d11\n', 'auto'),
+                           ('renderer = vulkan\nrenderer_menu = direct3d11\n', 'vulkan')):
+            shutil.rmtree(self.top)
+            write(self.top / 'display.ini', text.encode())
+            self.assertEqual(self.saved().get('display.renderer', 'auto'), want, text)
+
+    def test_a_change_keeps_the_rest(self):
+        self.paths()
+        text = '; mine\n[display]\n; why\nwindow = windowed\nfuture = 1\n\n[online]\nname = A # B ; C\n'
+        write(self.top / 'config' / 'settings.ini', text.encode())
+        self.assertEqual(self.saved()['online.name'], 'A # B ; C')
+        self.saved('display.window', 'fullscreen')
+        self.saved('audio.volume', '40')
+        self.assertEqual(self.settings(), text.replace('windowed', 'fullscreen') + '\n[audio]\nvolume = 40\n')
+        self.saved('audio.volume', '-')
+        self.assertNotIn('volume', self.settings())
+
+    def test_a_tests_own_display_file(self):
+        write(self.top / 'mine.ini', b'window = borderless   ; here\n')
+        self.assertEqual(self.saved(SSBU_DISPLAY='mine.ini'), {'display.window': 'borderless'})
+        self.assertEqual(self.saved(), {})
+
+    def test_old_files_are_read_while_settings_cannot_be_written(self):
+        for name, data in WS_FILES.items():
+            write(self.top / name, data)
+        self.paths()
+        (self.top / 'config' / 'settings.ini').unlink()
+        (self.top / 'config' / 'settings.ini').mkdir()   # (what no program can replace with a file)
+        for name in ('display.ini', 'online_name.txt'):
+            write(self.top / 'config' / name, WS_FILES[name])
+        got = self.saved()
+        self.assertEqual((got['display.window'], got['online.name']), ('fullscreen', 'Made-up Player'))
+        self.assertTrue((self.top / 'config' / 'display.ini').exists(), 'put away only when settings.ini has it')
 
     def sr_install(self, folder='build'):
         write(self.top / folder / 'config' / 'controllers.ini', SR_PADS)
@@ -269,16 +342,10 @@ class FolderTests(ConfigTestCase):
                      '[type joystick]'):
             self.assertIn(kept, pads)
         self.assertNotIn('\nmap.A =', pads)   # (carried over: A = south)
-        # graphics.ini's keys in display.ini; the name and direct connections in their files
-        display = after['config/display.ini'].decode().replace('\r\n', '\n')
-        for line in ('window = borderless', 'width = 1600', 'height = 900', 'pacing = display', 'render_scale = 0.75', 'overlay = 0'):
-            self.assertIn('\n' + line + '\n', display)
-        self.assertNotIn('gpu =', display)    # (a number in ssbu-recomp's list of devices)
-        self.assertNotIn('lobby.example', display)
-        self.assertEqual(after['config/online_name.txt'].decode().strip(), 'Made Up Name')
-        self.assertEqual(after['config/online_direct.txt'].decode().strip(), 'off')
-        self.assertNotIn('config/online_server.txt', after)   # (ssbu-recomp's lobby talks another protocol)
-        self.assertEqual(got['online_server'], 'online_server.txt')
+        # graphics.ini's keys, the name and direct connections in settings.ini
+        self.assertEqual(self.saved(), {'display.window': 'borderless', 'display.width': '1600', 'display.height': '900', 'display.pacing': 'display',
+                                        'display.render_scale': '0.75', 'display.overlay': '0', 'online.name': 'Made Up Name', 'online.direct': 'off'})
+        # (not gpu, a number in ssbu-recomp's list of devices; not its lobby, which talks another protocol)
         # and once only
         self.paths()
         self.assertEqual(tree(self.top), after)
@@ -290,7 +357,7 @@ class FolderTests(ConfigTestCase):
         write(self.top / 'build_location.txt', f'"{other}"\r\n'.encode())
         self.paths()
         self.assertIn(f'ssbu-recomp = {other}{SEP}config: graphics.ini', self.version())
-        self.assertIn('width = 1600', (self.top / 'config' / 'display.ini').read_text())
+        self.assertEqual(self.saved()['display.width'], '1600')
         self.assertFalse((self.top / 'config' / 'controllers.ini').exists())   # (none there: written with the defaults later)
 
         shutil.rmtree(self.top / 'config')
@@ -307,11 +374,11 @@ class FolderTests(ConfigTestCase):
             write(self.top / name, WS_FILES[name])
         got, err = self.paths()
         after = tree(self.top)
-        self.assertEqual(after['config/display.ini'], WS_FILES['display.ini'])
+        self.assertEqual(self.saved(), {'display.window': 'fullscreen', 'display.width': '1920', 'online.name': 'Made Up Name',   # (WindowSmash had none)
+                                        'online.direct': 'off'})
         self.assertEqual(after['config/controllers.ini'], WS_FILES['controllers.ini'])
         self.assertEqual(after['config/ssbu-recomp/controllers.ini'], SR_PADS)   # (kept)
         self.assertIn('is the one in use; ssbu-recomp', err)
-        self.assertEqual(after['config/online_name.txt'].decode().strip(), 'Made Up Name')   # (WindowSmash had none)
         version = self.version()
         self.assertIn('windowsmash = display.ini, controllers.ini\n', version.replace('\r\n', '\n'))
         self.assertIn('ssbu-recomp = build', version)
@@ -320,7 +387,7 @@ class FolderTests(ConfigTestCase):
         write(self.top / 'config' / 'version.ini', b'version = 2\n')
         write(self.top / 'display.ini', WS_FILES['display.ini'])
         got, err = self.paths()
-        self.assertEqual(got['display'], self.config('display.ini'))
+        self.assertEqual(got['settings'], self.config('settings.ini'))
         self.assertIn('newer than this program', err)
         self.assertFalse((self.top / 'config' / 'display.ini').exists())
 
@@ -328,9 +395,11 @@ class FolderTests(ConfigTestCase):
         write(self.top / 'display.ini', WS_FILES['display.ini'])
         write(self.top / 'config', b'a file where the folder would go\n')
         got, err = self.paths()
-        self.assertEqual(got['display'], 'display.ini')   # (the old layout, this start)
-        self.assertEqual(got['online_name'], 'online_name.txt')
+        self.assertEqual(got['settings'], 'settings.ini')   # (the old layout, this start)
+        self.assertEqual(self.saved('audio.volume', '30')['display.window'], 'fullscreen')
         self.assertIn('the settings files stay where they were', err)
+        (self.top / 'config').unlink()   # (the next start can: what was set meanwhile comes along)
+        self.assertEqual(self.saved(), {'display.window': 'fullscreen', 'display.width': '1920', 'audio.volume': '30'})
 
     def test_half_done_is_taken_back(self):
         """A start that cannot finish removes what it copied, so the next one copies the files as they are then."""
@@ -355,15 +424,82 @@ class FolderTests(ConfigTestCase):
         self.top.chmod(0o555)
         self.addCleanup(self.top.chmod, 0o755)
         got, err = self.paths()
-        self.assertEqual(got['display'], 'display.ini')
+        self.assertEqual(got['settings'], 'settings.ini')
         self.assertEqual(tree(self.top), before)
         self.top.chmod(0o755)
         (self.top / 'config').mkdir()   # (a folder of its own that cannot be written)
         (self.top / 'config').chmod(0o555)
         self.addCleanup((self.top / 'config').chmod, 0o755)
         got, err = self.paths()
-        self.assertEqual(got['display'], 'display.ini')
+        self.assertEqual(got['settings'], 'settings.ini')
         self.assertEqual(list((self.top / 'config').iterdir()), [])
+
+
+@unittest.skipUnless(shutil.which('dotnet'), 'needs the .NET SDK')
+class AppAndGameTests(ConfigTestCase):
+    """The launcher (OpenSmash.Core/SavedSettings.cs, through tests/core's program), the scripts (tools/saved_settings.py) and the
+    game on one folder: any of them may carry the old files over, and each reads what another wrote."""
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        out = os.path.join(cls.build_dir, 'app')
+        r = subprocess.run(['dotnet', 'build', 'tests/core/OpenSmash.Core.Tests.csproj', '-v', 'q', '--nologo', '-o', out], cwd=ROOT, capture_output=True, text=True)
+        if r.returncode:
+            raise AssertionError('tests/core did not build:\n' + r.stdout + r.stderr)
+        cls.app = os.path.join(out, 'OpenSmash.Core.Tests.dll')
+
+    def app_saved(self, *change):
+        env = {k: v for k, v in os.environ.items() if not k.startswith('SSBU_')}
+        r = subprocess.run(['dotnet', self.app, 'saved', str(self.top), *change], cwd=self.top, capture_output=True, text=True, encoding='utf-8', env=env, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return dict(line.split('=', 1) for line in r.stdout.splitlines())
+
+    INSTALLS = {
+        'in config': {'config/version.ini': 'version = 1\n', 'online_server.txt': '# the lobby\nauto\n', 'config/online_name.txt': '# name\nBob #1 ; two\n',
+                      'config/display.ini': '; mine\nwindow = borderless   ; here\nwidth = 800\nwidth = 900\nui_language = de\nrenderer = d3d11\nrenderer_menu = vulkan\nrunahead = 2\nvolume = 60\nhide_cursor = 1\naspect = 16:9\n',
+                      'config/online_rooms_relay.txt': 'on\n', 'config/online_server.txt': 'my.host:39420 abc\n', 'config/online_direct.txt': 'off\n', 'config/server_region.txt': 'sa\n', 'config/online_delay.txt': '3\n',
+                      'config/launcher.ini': '[opensmash]\nhot_reload_mod_assets = 1\ncode = x\n', 'config/controllers.ini': '[general]\nrumble = 0\n'},
+        'before config': {'display.ini': 'window = fullscreen\noverlay = 2\n', 'online_server.txt': 'lan\n', 'online_name.txt': 'Ana\n'},
+        'new': {'online_server.txt': '# the lobby\nauto\n'},
+        'old files beside config': {'config/version.ini': 'version = 1\n', 'online_direct.txt': 'off\n', 'online_server.txt': 'lan\n', 'display.ini': 'window = fullscreen\n'},
+    }
+
+    def test_either_first(self):
+        for name, files in self.INSTALLS.items():
+            got = {}
+            for first in ('app', 'game', 'script'):
+                shutil.rmtree(self.top)
+                for file, text in files.items():
+                    write(self.top / file, text.encode())
+                if first == 'game':
+                    self.paths()   # (its start: carried over)
+                    self.saved('audio.volume', '40')
+                else:
+                    if first == 'app':
+                        self.app_saved('audio.volume', '40')
+                    else:
+                        saved_settings.put(str(self.top), 'audio.volume', '40')
+                    self.paths()
+                said = self.saved()
+                self.assertEqual({n: v for n in saved_settings.ROWS if (v := saved_settings.get(str(self.top), n))}, said, name)
+                self.assertEqual(self.app_saved(), said, f'{name}: read by both, {first} first')
+                self.assertEqual(said['audio.volume'], '40')
+                self.assertEqual('display.window' in said, name in ('in config', 'before config'))
+                got[first] = {f: data.replace(b'\r\n', b'\n') for f, data in tree(self.top).items()}
+            self.assertEqual(got['app'], got['game'], name)
+            self.assertEqual(got['script'], got['game'], name)
+            self.assertEqual([n in said for n in ('display.hide_cursor', 'display.aspect', 'online.rooms_relay')], [False, False, name == 'in config'])   # (the game wrote display.ini full of defaults: those are no choice)
+
+    def test_one_writes_the_other_reads(self):
+        self.saved('online.name', 'Ana # 2')
+        self.assertEqual(self.app_saved()['online.name'], 'Ana # 2')
+        self.app_saved('online.name', 'Bob ; 3')
+        self.app_saved('display.window', 'borderless')
+        self.saved('display.width', '900')
+        self.assertEqual(self.saved(), {'online.name': 'Bob ; 3', 'display.window': 'borderless', 'display.width': '900'})
+        self.assertEqual(self.app_saved(), self.saved())
+        self.app_saved('online.name', '-')
+        self.assertNotIn('online.name', self.saved())
 
 
 class ControllersTests(ConfigTestCase):

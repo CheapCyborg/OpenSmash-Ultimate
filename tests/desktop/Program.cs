@@ -63,6 +63,18 @@ if(args.Contains("--odd-pads"))
     try{OddPadChecks.Run(only);}finally{Directory.Delete(only,true);}
     return;
 }
+if(args.Contains("--settings"))   // (everything that reads or writes config/settings.ini, but for --option-edges and --row-states)
+{
+    string only=Directory.CreateTempSubdirectory("opensmash-settings-").FullName;
+    AppBuilder.Configure<App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing=false }).SetupWithoutStarting();
+    var failed=new List<string>();
+    foreach(var part in new Action<string>[]{SettingsChecks.Run,UpstreamChecks.Run,LookChecks.Run,AccountChecks.Region,RoomsChecks.Run,OldLauncherChecks.Run,NewPlayerChecks.Run,StabilityChecks.Run,StressChecksRun,CantUseChecks.Run})
+        try{part(Directory.CreateDirectory(Path.Combine(only,part.Method.DeclaringType!.Name.Trim('<','>','$'))).FullName);}catch(Exception e){failed.Add(part.Method.DeclaringType!.Name+": "+(e.InnerException??e));}
+    try{Directory.Delete(only,true);}catch(Exception e) when (e is IOException or UnauthorizedAccessException){}
+    foreach(string f in failed)Console.WriteLine("FAIL "+f);
+    Environment.ExitCode=failed.Count;return;
+    static void StressChecksRun(string root)=>StressChecks.Run(root);
+}
 if(args.Contains("--option-edges"))
 {   // (only Settings against files edited by hand, held or changed meanwhile, OptionEdgeChecks.cs)
     string only=Directory.CreateTempSubdirectory("opensmash-option-edges-").FullName;
@@ -465,13 +477,13 @@ try
     Check(Project.AtLauncherLocation(appFiles)==root&&Project.AtLauncherLocation(appFiles+Path.DirectorySeparatorChar)==root,"macOS app: the same from the folder of its files");
     string notApp=Path.Combine(root,"other","Resources","app");Directory.CreateDirectory(notApp);
     Check(Project.AtLauncherLocation(notApp)==null,"a folder Resources/app outside an app is no launcher's place");
-    Check(project.ConfigFile("display.ini") == Path.Combine(root, "display.ini"), "unmigrated configuration stays at root");
+    Check(project.ConfigFile("controllers.ini") == Path.Combine(root, "controllers.ini"), "unmigrated configuration stays at root");
     Directory.CreateDirectory(Path.Combine(root, "config"));
     File.WriteAllText(Path.Combine(root, "config", "version.ini"), "1");
-    Check(project.ConfigFile("display.ini") == Path.Combine(root, "config", "display.ini"), "migrated settings use config directory");
-    Check(project.ConfigFile("online_server.txt") == Path.Combine(root, "online_server.txt"), "lobby fallback preserved during migration");
-    File.WriteAllText(Path.Combine(root, "config", "online_server.txt"), "off");
-    Check(project.ConfigFile("online_server.txt") == Path.Combine(root, "config", "online_server.txt"), "migrated lobby takes precedence");
+    Check(project.ConfigFile("controllers.ini") == Path.Combine(root, "config", "controllers.ini"), "migrated settings use config directory");
+    File.WriteAllText(Path.Combine(root, "online_server.txt"), "auto\n"); Check(SavedSettings.Get(root, "online.server") == "auto", "the download's own lobby is read while none is set");
+    SavedSettings.Set(root, "online.server", "off");
+    Check(SavedSettings.Get(root, "online.server") == "off" && File.ReadAllText(Path.Combine(root, "online_server.txt")) == "auto\n", "the lobby that is set takes precedence, and the download's stays");
     var lines = new List<string>();
     string marker = "argument with ' quotes & spaces";
     int exit = await ProcessRunner.Run(new Command("dotnet",
@@ -559,7 +571,7 @@ try
     OpenSmash.Visuals.WindowFrame.UseCard(false);   // (no window opens on a black frame to ask for one: WindowFrameChecks.cs)
     AppBuilder.Configure<App>().With(OpenSmash.Program.OwnFont).UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions {
         UseHeadlessDrawing = false }).SetupWithoutStarting();
-    File.WriteAllText(project.ConfigFile("display.ini"),"renderer = auto\nwindow = windowed\nwidth = 1280\nheight = 720\npacing = clock\n");
+    SavedFile.SetDisplay(project.Root,"renderer = auto\nwindow = windowed\nwidth = 1280\nheight = 720\npacing = clock\n");
     var window = new MainWindow(["--project", root], root,enableBackgroundActions:false);
     window.Show(); window.Width=1440;window.Height=810;
     var surface=window.Surface;surface.FrozenTime=5;surface.HdrSupported=surface.ArenaSupported=true;   // (every panel, as on Windows, whatever this test runs on)
@@ -720,7 +732,7 @@ try
     surface.GameRunning=false;surface.StartingGame=false;
     surface.Navigate("settings");surface.FrozenTime=15;
     surface.ChangeSetting("volume","45");surface.ChangeSetting("window","borderless");
-    Check(surface.GetSetting("volume")=="45"&&File.ReadAllText(project.ConfigFile("display.ini")).Contains("volume = 45"),"original settings controls persist game configuration");
+    Check(surface.GetSetting("volume")=="45"&&SavedFile.Display(project.Root).Contains("volume = 45"),"original settings controls persist game configuration");
     Capture("launcher-settings");
     ShaderGateDesktopChecks.Run(window,project,Check,Capture);
     // (the tabs by name: Game, Display & Graphics, Controls, Online, Manage Install's Update and Storage)

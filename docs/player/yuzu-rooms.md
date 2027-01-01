@@ -6,7 +6,7 @@ The wire baseline is room protocol 1, as preserved in yuzu-era network/LDN sourc
 
 ## Launcher page (Windows)
 
-In **Settings → Online**, set **Online mode** to **Yuzu room**. The room's rows appear under it: **Room address**, **Room nickname**, **Room password** and **Room format**. The launcher remembers the choice in `launcher.ini` (`online_mode = yuzu`); `online_server.txt`, which the game reads, keeps its own line. Press **Play** to connect: the room page opens with the rows' values and shows the preparation, the connection and its logs. It returns to Settings with Back or Escape.
+In **Settings → Online**, set **Online mode** to **Yuzu room**. The room's rows appear under it: **Room address**, **Room nickname**, **Room password** and **Room format**. The launcher remembers the choice in `launcher.ini` (`online_mode = yuzu`); `server` in `settings.ini`, which the game reads, keeps its own value. Press **Play** to connect: the room page opens with the rows' values and shows the preparation, the connection and its logs. It returns to Settings with Back or Escape.
 
 - Enter the existing room's address and your nickname. Enter a password only when the room requires one; it is masked, kept only until the launcher closes, and never saved or put in command arguments.
 - Select **Eden / compatible** (default) or **Historical yuzu** for an older peer.

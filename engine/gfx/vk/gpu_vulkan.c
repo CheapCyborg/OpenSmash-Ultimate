@@ -1,9 +1,9 @@
 /* The Vulkan back end, in development (docs/dev/how-it-works.md, "A second back end: Vulkan").
  *
  * It will be a second implementation of gpu_backend.h beside gpu_d3d11.c, as macos/gpu_metal.m is
- * for Metal. For now it is the check that display.ini's renderer = vulkan asks for at the
+ * for Metal. For now it is the check that settings.ini's renderer = vulkan asks for at the
  * renderer's start (gpu_renderer.c): whether this PC can run it - the system's Vulkan loader, an
- * instance, the card display.ini's gpu names, a graphics queue that presents to the game's window,
+ * instance, the card settings.ini's gpu names, a graphics queue that presents to the game's window,
  * a device - with everything it made let go again before Direct3D 11 makes its own.
  *
  * Built with SSBU_HAVE_VULKAN (tools/cc.py, when the headers in third_party/vulkan-headers are
@@ -113,7 +113,7 @@ static const char *kind_name(VkPhysicalDeviceType t) {
     }
 }
 
-/* Fastest kind first, as display.ini's gpu = auto picks: discrete, integrated, virtual, other, software. */
+/* Fastest kind first, as settings.ini's gpu = auto picks: discrete, integrated, virtual, other, software. */
 static int kind_rank(VkPhysicalDeviceType t) {
     switch (t) {
     case VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU: return 4;
@@ -258,7 +258,7 @@ int vk_probe(void *window, char *what, size_t size) {
         goto done;
     }
 
-    /* The cards: logged, and one chosen as display.ini's gpu says (auto: the fastest kind) */
+    /* The cards: logged, and one chosen as settings.ini's gpu says (auto: the fastest kind) */
     uint32_t ndev = 0;
     if (vk.EnumeratePhysicalDevices(inst, &ndev, NULL) != VK_SUCCESS || !ndev) { snprintf(what, size, "Vulkan lists no graphics card"); goto done; }
     devs = calloc(ndev, sizeof *devs);
@@ -289,8 +289,8 @@ int vk_probe(void *window, char *what, size_t size) {
     }
     fprintf(stderr, "[vulkan] loader %u.%u.%u; graphics cards: %s\n", VK_API_VERSION_MAJOR(loader_version), VK_API_VERSION_MINOR(loader_version),
             VK_API_VERSION_PATCH(loader_version), list);
-    if (!any && named < 0) fprintf(stderr, "[vulkan] display.ini: no graphics card's name contains '%s': using the fastest\n", want);
-    if (!_stricmp(want ? want : "", "warp")) fprintf(stderr, "[vulkan] display.ini: gpu = warp is Direct3D's software renderer: using the fastest\n");
+    if (!any && named < 0) fprintf(stderr, "[vulkan] settings.ini: no graphics card's name contains '%s': using the fastest\n", want);
+    if (!_stricmp(want ? want : "", "warp")) fprintf(stderr, "[vulkan] settings.ini: gpu = warp is Direct3D's software renderer: using the fastest\n");
     VkPhysicalDevice pd = devs[named >= 0 ? named : best];
     VkPhysicalDeviceProperties props;
     vk.GetPhysicalDeviceProperties(pd, &props);

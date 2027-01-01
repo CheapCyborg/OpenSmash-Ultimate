@@ -30,22 +30,20 @@ namespace OpenSmash.Core
             _ => "EU",
         };
 
-        /// <summary>the region (tools/hdr_queue.py region): server_region.txt's, else Auto's last pick, else EU</summary>
+        /// <summary>the region (tools/hdr_queue.py region): the one chosen, else Auto's last pick, else EU</summary>
         public static string Region(string root)
         {
-            foreach (string name in new[] { ServerRegion.SettingFile, ServerRegion.AutoFile })
-            {
-                var r = ServerRegion.ById(FirstLine(Path.Combine(root, "config", name)).Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "");
-                if (r != null) return r.Id;
-            }
+            if (ServerRegion.ById(ServerRegion.Setting(root)) is { } chosen) return chosen.Id;
+            string kept = FirstLine(Path.Combine(root, "config", ServerRegion.AutoFile)).Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+            if (ServerRegion.ById(kept ?? "") is { } last) return last.Id;
             return ServerRegion.All[0].Id;
         }
 
-        /// <summary>the game's online_server.txt (the launcher's GameFolder.ConfigFile)</summary>
-        public static string ServerFile(string root)
+        /// <summary>the lobby and its code, as set ("" when they are not)</summary>
+        static string ServerLine(string root)
         {
-            string folder = Path.Combine(root, "config"), inFolder = Path.Combine(folder, "online_server.txt");
-            return File.Exists(Path.Combine(folder, "version.ini")) && File.Exists(inFolder) ? inFolder : Path.Combine(root, "online_server.txt");
+            try { return SavedSettings.Get(root, OnlineSettings.Server) ?? ""; }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return ""; }
         }
 
         static string FirstLine(string path)
@@ -60,11 +58,11 @@ namespace OpenSmash.Core
 
         static string MarkPath(string root) => Path.Combine(root, "dump", "hdr", "queue.json");
 
-        /// <summary>HDR mode's code is in online_server.txt now (tools/hdr_queue.py's dump/hdr/queue.json): a start that
+        /// <summary>HDR mode's code is set as the server's now (tools/hdr_queue.py's dump/hdr/queue.json): a start that
         /// isn't HDR's takes it back (os_mods.py hdr-only off)</summary>
         public static bool Set(string root) => File.Exists(MarkPath(root));
 
-        /// <summary>online_server.txt's line as the player chose it: while HDR's code is in the file (it stays there after an
+        /// <summary>the server as the player chose it: while HDR's code is there (it stays there after an
         /// HDR game, until a start that isn't HDR's), the line from before it, which that start puts back</summary>
         public static string PlayersLine(string root, string line)
         {
@@ -84,7 +82,7 @@ namespace OpenSmash.Core
             string region = Region(root);
             if (FirstLine(Path.Combine(root, "dump", "hdr", "quickplay.txt")).Equals("off", StringComparison.OrdinalIgnoreCase))
                 return (Kind.Off, "", region);
-            string line = FirstLine(ServerFile(root));
+            string line = ServerLine(root);
             var words = line.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
             try
             {

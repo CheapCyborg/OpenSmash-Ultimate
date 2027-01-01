@@ -325,7 +325,7 @@ def sign(nsa, what, player, t, payload=""):
 
 
 def lobbies(server_line="", root=None):
-    """The lobbies to ask: the public ones, and online_server.txt's own (its first line given) when it names another."""
+    """The lobbies to ask: the public ones, and the one that is set (its line given) when it names another."""
     out = server_region.official_lobbies(root)   # (the one played on first, then the other regions')
     words = (server_line or "").split()
     host = words[0] if words else ""

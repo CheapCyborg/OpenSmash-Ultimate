@@ -8,6 +8,9 @@
  * was copied: the copy is made once. Where the folder cannot be made or written (a read-only
  * folder), the files stay where they were for that start, as before.
  *
+ * Then what display.ini, the online_*.txt files, server_region.txt and official_lobby.txt say goes into settings.ini, and they into
+ * config/old (saved.h).
+ *
  * SSBU_DISPLAY and SSBU_CONTROLLERS still name a file of their own (test runs).
  *
  * (Not config.h: the builds compile third-party sources with -I runtime, and vkd3d's include a
@@ -15,17 +18,9 @@
 #pragma once
 
 enum ConfigFile {
-    CONFIG_DISPLAY,         /* display.ini (gpu_display.c) */
+    CONFIG_SETTINGS,        /* settings.ini (saved.h: read and written through it alone) */
     CONFIG_CONTROLLERS,     /* controllers.ini (hle_pad.c) */
-    CONFIG_LAUNCHER,        /* launcher.ini (tools/launcher.ps1 only) */
-    CONFIG_ONLINE_SERVER,   /* online_server.txt: config/'s once there is one, else the port's own */
-    CONFIG_ONLINE_NAME,     /* online_name.txt */
-    CONFIG_ONLINE_DIRECT,   /* online_direct.txt */
-    CONFIG_ONLINE_ROOMS_RELAY, /* online_rooms_relay.txt (net_relay.c: anything but "off" keeps Local Wireless rooms and Battle Arenas on the official lobby's relay) */
-    CONFIG_ONLINE_PROTOCOL, /* online_protocol.txt (net_relay.c: the netplay version) */
-    CONFIG_ONLINE_ROLLBACK, /* online_rollback.txt (net_relay.c: "on" turns rollback netplay on) */
-    CONFIG_ONLINE_DELAY,    /* online_delay.txt (hle_online_delay.c: the game's own netcode's input delay, "auto" or 0-25) */
-    CONFIG_ONLINE_MAX_PING, /* online_max_ping.txt (net_maxping.h: the ping accepted in the Quickplay search, "off" or 25-200) */
+    CONFIG_LAUNCHER,        /* launcher.ini (the launcher's own) */
     CONFIG_FILES
 };
 
@@ -38,6 +33,5 @@ const char *config_path(enum ConfigFile file);
 /* (hle_pad.c) An ssbu-recomp controllers.ini rewritten in this port's terms: what has an
  * equivalent here as this file's keys, the rest kept as it was. Returns 1 when written. */
 int pad_ini_convert(const char *from, const char *to);
-/* (gpu_display.c, hle_pad.c) the files as they are written when missing, with their help */
-const char *display_default_ini(void);
+/* (hle_pad.c) the file as it is written when missing, with its help */
 const char *pad_default_ini(void);

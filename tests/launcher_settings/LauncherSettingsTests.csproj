@@ -13,6 +13,7 @@
   <ItemGroup>
     <ProjectReference Include="../../OpenSmash.Launcher/OpenSmash.Launcher.csproj" />
     <Compile Include="Program.cs" />
+    <Compile Include="../desktop/SavedFile.cs" />
     <Compile Include="SetupReportTests.cs" />
     <Compile Include="ShaderGateTests.cs" />
     <Compile Include="UnconfirmedFilesTests.cs" />

@@ -1,4 +1,4 @@
-/* The ping overlay (SSBU_NET_PING, display.ini net_ping): in an online rollback fight, each other player's round trip
+/* The ping overlay (SSBU_NET_PING, settings.ini net_ping): in an online rollback fight, each other player's round trip
  * and the input delay the match plays with, drawn over the picture as SSBU Arena draws them (gpu_overlay.c draws it,
  * hle_rb_core.c measures). Plain C with no Windows calls: tests/test_net_ping.py checks this file alone.
  *

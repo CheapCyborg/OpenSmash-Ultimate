@@ -67,9 +67,7 @@ static char build_text[41];
 const char *rt_data_dir = ".";
 const RtModule rt_module_main = {.build_id = build_text};
 #include "../../engine/net/net_backend.h"
-static const char *const FILES[CONFIG_FILES] = {"display.ini", "controllers.ini", "launcher.ini", "online_server.txt",
-                                                "online_name.txt", "online_direct.txt", "online_rooms_relay.txt", "online_protocol.txt",
-                                                "online_rollback.txt", "online_delay.txt", "online_max_ping.txt"};
+static const char *const FILES[CONFIG_FILES] = {"settings.ini", "controllers.ini", "launcher.ini"};
 const char *config_path(enum ConfigFile file) { return (unsigned)file < CONFIG_FILES ? FILES[file] : NULL; }   /* (this folder's) */
 #ifdef _WIN32
 u64 rt_now_ns(void) {
@@ -102,7 +100,6 @@ void display_settings(DisplaySettings *out) {
     snprintf(out->gpu, sizeof out->gpu, "auto");
     out->renderer = renderer_saved;
 }
-const char *display_ini_path(void) { return FILES[CONFIG_DISPLAY]; }
 void display_set_mode(int mode) { (void)mode; }
 void display_set_pacing(Pacing pacing) { (void)pacing; }
 void display_set_hide_cursor(int on) { (void)on; }
@@ -423,7 +420,7 @@ int game_fight_on(void) { return fight; }      /* (hle_fight_test.c's, not linke
 int game_fight_stale(void) { return 0; }
 
 int main(int argc, char **argv) {
-    settings_args(argc, argv);   /* (--online: the lobby from online_server.txt, as Play SSBU.bat starts the game) */
+    settings_args(argc, argv);   /* (--online: the lobby from settings.ini, as Play SSBU.bat starts the game) */
     const char *b = getenv("LOBBYMENUTEST_BUILD");
     snprintf(build_text, sizeof build_text, "%s", b ? b : "");
     static const struct { const char *name; int key; } KEYS[] = {

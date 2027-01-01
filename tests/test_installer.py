@@ -700,14 +700,11 @@ class InstallerDecisionTests(unittest.TestCase):
         # (0.6.4: a wrong update of the game is said after Python's step, not after the compiler, SDL3 and the codecs)
         folder = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, folder, True)
-        name = os.path.join(folder, 'online_name.txt')
-        with open(name, 'w') as f:
-            f.write('Me')
         mocks = ("$global:did = [Collections.Generic.List[string]]::new(); $global:reads = 0; "
                  "function Start-Transcript { }; function Stop-Transcript { }; function Clear-PythonVariables { }; "
                  "function Step-Update { $false }; function Step-CheckPc { }; function Step-Python { $Script:Python = @('py') }; "
                  "function Get-DetectedFolders { @{ Game = $null; Keys = $null; Firmware = $null } }; function Get-FullDiskAdvice { }; "
-                 f"function Get-ConfigPath {{ '{name}' }}; "
+                 f"function Get-OnlineName {{ 'Me' }}; "
                  "function Test-KeysFolder { @{ Ok = $true; Text = 'keys' } }; function Test-FirmwareFolder { @{ Ok = $true; Text = 'none' } }; "
                  "function Test-GameFolder { $global:reads++; @{ Ok = $global:good; Text = 'this is the update 13.0.4' } }; "
                  "function Step-Extras { $global:did.Add('extras') }; function Step-Build { $global:did.Add('build'); $false }; "
@@ -1339,17 +1336,27 @@ class InstallerDecisionTests(unittest.TestCase):
         for k, (_l, _o, _n, want) in cases.items():
             self.assertEqual(got[k].replace('\r\n', '\n'), want, k)
 
-    def test_config_path(self):
-        """online_name.txt where the game reads it (engine/core/config_folder.h): config\\ once the game has made it."""
+    def test_online_name(self):
+        """The name where the game reads it (engine/core/saved.c): config\\settings.ini, before there is one online_name.txt."""
         with tempfile.TemporaryDirectory() as tmp:
-            expr = (f"$r = '{tmp}'; @(foreach ($n in 'online_name.txt', 'online_server.txt') "
-                    "{ (Get-ConfigPath $r $n).Substring($r.Length) })")
-            self.assertEqual(ps(expr), ['\\online_name.txt', '\\online_server.txt'])
+            def after(*names):
+                return ps('$(' + '; '.join(f"Set-OnlineName '{tmp}' '{n}'" for n in names) + f"; Get-OnlineName '{tmp}')")
+            self.assertEqual(after(), '')
+            self.assertEqual(after('Ana'), 'Ana')
+            self.assertEqual(Path(tmp, 'online_name.txt').read_text(), 'Ana\n')
             os.makedirs(os.path.join(tmp, 'config'))
             Path(tmp, 'config', 'version.ini').write_text('version = 1\n')
-            self.assertEqual(ps(expr), ['\\config\\online_name.txt', '\\online_server.txt'])
-            Path(tmp, 'config', 'online_server.txt').write_text('off\n')
-            self.assertEqual(ps(expr), ['\\config\\online_name.txt', '\\config\\online_server.txt'])
+            self.assertEqual(after(), '')   # (config\\ made: the old file beside it does not count)
+            self.assertEqual(after('Bob'), 'Bob')
+            self.assertEqual((Path(tmp, 'config', 'online_name.txt').read_text(), Path(tmp, 'online_name.txt').read_text()), ('Bob\n', 'Ana\n'))
+            ini = Path(tmp, 'config', 'settings.ini')
+            ini.write_text('; mine\n[display]\nname = no\n')
+            self.assertEqual(after(), '')
+            self.assertEqual(after('Ana # 1'), 'Ana # 1')
+            self.assertEqual(ini.read_text(), '; mine\n[display]\nname = no\n\n[online]\nname = Ana # 1\n')
+            ini.write_text('[online]\nserver = off\nname = Ana\n[audio]\nvolume = 3\n')
+            self.assertEqual(after('Bob'), 'Bob')
+            self.assertEqual(ini.read_text(), '[online]\nname = Bob\nserver = off\n[audio]\nvolume = 3\n')
 
     def test_command_line_round_trip(self):
         args = ['plain', 'with space', 'quote"inside', 'trailing\\', 'back\\"quote', 'C:\\My Dump\\', '']
@@ -1704,18 +1711,6 @@ class InstallerPatternTests(unittest.TestCase):
         for name, want in InstallerDecisionTests.SSE42_BY_NAME.items():
             got = False if any(re.search(family, name, re.I) for family in families) else None
             self.assertEqual(got, want, name)
-
-
-    def test_config_path_as_the_launcher(self):
-        """The installer finds online_name.txt by the launcher's rule (tests/test_launcher_ini.py runs that one)."""
-        def rule(text):
-            body = text[text.index('function Get-ConfigPath'):]
-            body = body[body.index('$inFolder ='):]
-            return body[:body.index('\n}\n')].replace('\r', '')
-        text = SCRIPT.read_text(encoding='utf-8')
-        self.assertEqual(rule(text), rule((ROOT / 'tools/launcher.ps1').read_text(encoding='utf-8')))
-        self.assertIn("$nameFile = Get-ConfigPath $Root 'online_name.txt'", text)
-        self.assertNotRegex(text, r"Join-Path \$Root '(display\.ini|controllers\.ini|launcher\.ini|online_name\.txt|online_direct\.txt)'")
 
 
 @unittest.skipUnless(PS.exists(), 'Windows PowerShell only')

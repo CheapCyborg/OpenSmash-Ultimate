@@ -378,7 +378,7 @@ int online_nex_datagram(u32 src_ip, u16 sport, u32 dst, u16 dport, const void *d
     return 1;
 }
 
-/* The lobby's real address: host[:port], from SSBU_NET_RELAY or online_server.txt (net_relay.c). */
+/* The lobby's real address: host[:port], from SSBU_NET_RELAY or [online] server (net_relay.c). */
 static int lobby_address(struct sockaddr_in *out) {
     const char *v = net_relay_address();
     char host[256];

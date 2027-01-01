@@ -53,6 +53,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, "tools"))   # (isa.py: what the game is compiled for)
 import isa  # noqa: E402
+import saved_settings  # noqa: E402
 sys.path.insert(1, HERE)
 import kit  # noqa: E402
 REPO_OWNER, REPO_NAME, BRANCH = "OpenSmash-Ultimate", "OpenSmash-Ultimate", "main"
@@ -775,17 +776,6 @@ def read_text(path):
         return ""
 
 
-def config_file(name, root=None):
-    """Where the game reads a settings file (engine/core/config_folder.h): config/ once the game has made it
-    (config/version.ini), else the folder itself; online_server.txt is config/'s only once there is
-    one there."""
-    root = root or ROOT
-    inside = os.path.join(root, "config", name)
-    if os.path.isfile(os.path.join(root, "config", "version.ini")) and (name != "online_server.txt" or os.path.isfile(inside)):
-        return inside
-    return os.path.join(root, name)
-
-
 def folder_gb(path):
     total = 0
     for root, _dirs, files in os.walk(path):
@@ -1456,16 +1446,20 @@ def questions_text(a):
                         "Enter alone keeps what stands in [brackets]."])
 
 
+def keep_name(name, root=None):
+    """The online name, kept where the game reads it; without one, the name that is there ("": none)."""
+    was = saved_settings.get(root or ROOT, "online.name") or ""
+    if name and name != was:
+        saved_settings.put(root or ROOT, "online.name", name)
+    return name or was
+
+
 def step_files(a):
     step("[6/8] Your game files")
     if not (a.game or a.keys or a.firmware) and not a.dry_run and os.path.isfile(venv_python()) and files_ready():
         info("already read from your game files (dump/): not asking for them again. To build from other game files, "
              "run: bash tools/linux/install.sh --game <folder>")
-        name_file = config_file("online_name.txt")
-        name = a.online_name or read_text(name_file).strip()
-        if name and name != read_text(name_file).strip():
-            with open(name_file, "w", encoding="utf-8", newline="\n") as f:
-                f.write(name + "\n")
+        name = keep_name(a.online_name)
         if name:
             info(f"online name: {name}")
         return {"game": None, "keys": None, "firmware": None, "name": name}
@@ -1478,8 +1472,7 @@ def step_files(a):
     interactive = sys.stdin.isatty() and not a.yes
     if interactive:
         info(questions_text(a))
-    name_file = config_file("online_name.txt")
-    default_name = a.online_name or read_text(name_file).strip() or f"Player{int.from_bytes(os.urandom(2), 'big') % 9000 + 1000}"
+    default_name = a.online_name or saved_settings.get(ROOT, "online.name") or f"Player{int.from_bytes(os.urandom(2), 'big') % 9000 + 1000}"
     if a.dry_run:
         for key in ("game", "keys", "firmware"):
             none = "none (optional: the open fonts without it)" if key == "firmware" else "not found on this PC (to be asked)"
@@ -1500,9 +1493,7 @@ def step_files(a):
     game = ask_folder("game", found["game"], lambda p: (False, "choose the folder with your game files")
                       if not p or not os.path.isdir(p) else scan_game(p, keys), interactive)
     name = a.online_name or (ask("Online name (what other players see)", default_name, True) if interactive else default_name)
-    if name != read_text(name_file).strip():
-        with open(name_file, "w", encoding="utf-8", newline="\n") as f:
-            f.write(name + "\n")
+    keep_name(name)
     info(f"online name: {name}")
     return {"game": game, "keys": keys, "firmware": firmware, "name": name}
 
@@ -1640,7 +1631,7 @@ def main(argv=None):
                                        "found or asked)")
     ap.add_argument("--no-firmware", dest="firmware", action="store_const", const="",
                     help="no firmware: the game uses the open fonts of third_party/fonts_open (no Chinese, Japanese or Korean text)")
-    ap.add_argument("--online-name", help="the name other players see online (asked; kept in online_name.txt)")
+    ap.add_argument("--online-name", help="the name other players see online (asked; kept in config/settings.ini)")
     ap.add_argument("--jobs", type=int, help="how many files to compile at a time (default: by the RAM)")
     ap.add_argument("--skip-build", action="store_true", help="everything but compiling the game")
     ap.add_argument("--no-update", action="store_true", help="don't look for a newer OpenSmash")

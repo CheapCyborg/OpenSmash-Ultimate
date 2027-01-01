@@ -816,7 +816,7 @@ class RebuildTests(unittest.TestCase):
     def test_not_asked_when_read(self):
         patches = [unittest.mock.patch.object(il, 'files_ready', return_value=True),
                    unittest.mock.patch.object(il, 'venv_python', return_value=sys.executable),
-                   unittest.mock.patch.object(il, 'read_text', return_value='Me\n'),
+                   unittest.mock.patch.object(il.saved_settings, 'get', return_value='Me'),
                    unittest.mock.patch.object(il, 'ask', side_effect=AssertionError('asked'))]
         with contextlib.ExitStack() as stack, contextlib.redirect_stdout(io.StringIO()):
             for p in patches:
@@ -825,8 +825,8 @@ class RebuildTests(unittest.TestCase):
         self.assertEqual(files, {'game': None, 'keys': None, 'firmware': None, 'name': 'Me'})
 
     def test_online_name_in_config_folder(self):
-        """online_name.txt where the game reads it (engine/core/config_folder.h): config/ once the game has made it
-        (config/version.ini), else the folder itself; online_server.txt stays the folder's own."""
+        """The name where the game reads it (tools/saved_settings.py): before there is a settings.ini in online_name.txt, in
+        config/ once the game has made it (config/version.ini), else in the folder itself."""
         with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.object(il, 'ROOT', tmp), \
                 unittest.mock.patch.object(il, 'detected_folders', lambda: {'game': None, 'keys': None, 'firmware': None}), \
                 unittest.mock.patch.object(il, 'files_ready', return_value=True), \
@@ -834,19 +834,18 @@ class RebuildTests(unittest.TestCase):
                 unittest.mock.patch.object(il, 'ask', side_effect=AssertionError('asked')), \
                 contextlib.redirect_stdout(io.StringIO()):
             Path(tmp, 'online_name.txt').write_text('Old Name\n')
-            self.assertEqual(il.config_file('online_name.txt'), os.path.join(tmp, 'online_name.txt'))
             self.assertEqual(il.step_files(self.args(dry_run=True))['name'], 'Old Name')
             os.makedirs(os.path.join(tmp, 'config'))
             Path(tmp, 'config', 'version.ini').write_text('version = 1\n')
             Path(tmp, 'config', 'online_name.txt').write_text('Made-up Name\n')
-            self.assertEqual(il.config_file('online_name.txt'), os.path.join(tmp, 'config', 'online_name.txt'))
-            self.assertEqual(il.config_file('online_server.txt'), os.path.join(tmp, 'online_server.txt'))
             self.assertEqual(il.step_files(self.args(dry_run=True))['name'], 'Made-up Name')
             self.assertEqual(il.step_files(self.args(online_name='New Name'))['name'], 'New Name')
-            self.assertEqual(Path(tmp, 'config', 'online_name.txt').read_text(), 'New Name\n')
+            self.assertIn('\n[online]\nname = New Name\n', Path(tmp, 'config', 'settings.ini').read_text())
             self.assertEqual(Path(tmp, 'online_name.txt').read_text(), 'Old Name\n')   # (the old file as it was)
-            Path(tmp, 'config', 'online_server.txt').write_text('off\n')
-            self.assertEqual(il.config_file('online_server.txt'), os.path.join(tmp, 'config', 'online_server.txt'))
+            Path(tmp, 'config', 'settings.ini').write_text('[online]\nname = Ana\n')
+            self.assertEqual(il.step_files(self.args(dry_run=True))['name'], 'Ana')
+            il.step_files(self.args(online_name='Bob'))
+            self.assertEqual(Path(tmp, 'config', 'settings.ini').read_text(), '[online]\nname = Bob\n')
 
     def test_a_named_game_folder_is_looked_at(self):
         with unittest.mock.patch.object(il, 'files_ready', side_effect=AssertionError('checked')),                 unittest.mock.patch.object(il, 'venv_python', return_value=sys.executable),                 unittest.mock.patch.object(il, 'check_keys', return_value=(False, 'no')),                 contextlib.redirect_stdout(io.StringIO()):
@@ -1173,7 +1172,7 @@ class LauncherTests(unittest.TestCase):
     def test_online_off_plays_offline(self):
         r = self.run_launcher('tools/linux/play.sh')
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn('Playing offline (no lobby in online_server.txt).', r.stdout)
+        self.assertIn('Playing offline (no lobby is set).', r.stdout)
 
     @needs_bash_4
     def test_online_files_in_config_folder(self):
@@ -1189,7 +1188,17 @@ class LauncherTests(unittest.TestCase):
         self.assertIn('Online: lobby lobby.example:39421 (lobby code FRIENDS), as Made-up Name.', r.stdout)
         (self.top / 'config' / 'online_server.txt').write_text('off\n', newline='\n')
         r = self.run_launcher('tools/linux/play.sh')
-        self.assertIn('Playing offline (no lobby in online_server.txt).', r.stdout)
+        self.assertIn('Playing offline (no lobby is set).', r.stdout)
+        ini = self.top / 'config' / 'settings.ini'   # (from here on this alone, and the lobby the download came with)
+        ini.write_text('; mine\n[display]\nname = no\n[online]\nname = Ana # 1\ndirect = off\n', newline='\n')
+        r = self.run_launcher('tools/linux/play.sh')
+        self.assertIn('Online: lobby lobby.example:39421 (lobby code FRIENDS), as Ana # 1.', r.stdout)
+        ini.write_text('[online]\r\nserver = own.example:1 abc\r\nname = Bob\r\n', newline='')
+        self.assertIn('Online: lobby own.example:1 (lobby code abc), as Bob.', self.run_launcher('tools/linux/play.sh').stdout)
+        ini.write_text('[online]\nserver = own.example:1\n', newline='\n')
+        said = self.run_launcher('tools/linux/play.sh').stdout   # (asked, nothing answered: one of its own, kept)
+        name = re.search(r'as (Player\d{4})\.', said)[1]
+        self.assertEqual(ini.read_text(), f'[online]\nname = {name}\nserver = own.example:1\n')
 
     def test_data_gone(self):
         (self.top / 'game.nca').unlink()

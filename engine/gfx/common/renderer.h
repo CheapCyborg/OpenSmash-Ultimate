@@ -1,4 +1,4 @@
-/* Which renderer draws the game: display.ini's renderer, SSBU_RENDERER (gpu_display.c reads them,
+/* Which renderer draws the game: settings.ini's renderer, SSBU_RENDERER (gpu_display.c reads them,
  * gpu_backend.c and gpu_renderer.c act on them at the renderer's start).
  *
  * The default is the system's own back end - Direct3D 11 through DXVK on Linux, Metal on macOS -
@@ -6,7 +6,7 @@
  * Vulkan") on an AMD, NVIDIA or Intel card, where it draws the game without Direct3D 11's first-use
  * stutter (and, on Intel's, without its driver's wrong colours: #81), and Direct3D 11 (gpu_d3d11.c)
  * on any other card and whenever Vulkan cannot start. vulkan and
- * direct3d11 choose one. "d3d11", which every default display.ini before auto was written with,
+ * direct3d11 choose one. "d3d11", which every default display.ini of before auto was written with,
  * counts as auto (so AMD players get Vulkan without editing it); direct3d11 (or dx11, direct3d)
  * is Direct3D 11 whatever the card.
  *
@@ -29,8 +29,8 @@ static inline int renderer_lower_eq(const char *a, const char *b) {
     return !*a && !*b;
 }
 
-/* A display.ini / SSBU_RENDERER value: RENDERER_*, or -1 for none of the names. Every system's
- * default name means the default here (a display.ini carried from another system keeps working):
+/* A settings.ini / SSBU_RENDERER value: RENDERER_*, or -1 for none of the names. Every system's
+ * default name means the default here (settings carried from another system keeps working):
  * the Linux build's Direct3D 11 is DXVK's, so d3d11 and dxvk are one renderer there. */
 static inline int renderer_parse(const char *v) {
     static const char *const DEFAULTS[] = {"auto", "default", "d3d11", "dxvk", "metal"};
@@ -48,5 +48,5 @@ static inline int renderer_parse(const char *v) {
     return -1;
 }
 
-/* The name display.ini is written with (the settings menu, the default file). */
+/* The name the settings menu writes. */
 static inline const char *renderer_name(int r) { return r == RENDERER_VULKAN ? "vulkan" : r == RENDERER_D3D11 ? "direct3d11" : RENDERER_DEFAULT_NAME; }

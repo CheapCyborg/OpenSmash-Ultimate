@@ -1,4 +1,4 @@
-/* display.ini's frame_rate (120 or 240): the game's logic kept at 60 frames a second while its main loop runs 2 or 4
+/* settings.ini's frame_rate (120 or 240): the game's logic kept at 60 frames a second while its main loop runs 2 or 4
  * times as often (ipc_vi.c's vsync thread gives it 120 / 240 refreshes a second: display_refresh_mult).
  *
  * The game's frame scheduler (in the main loop, main + 0x374a0e8 in 13.0.5) counts in sixtieths of a refresh. Each

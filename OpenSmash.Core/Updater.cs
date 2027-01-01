@@ -388,15 +388,13 @@ namespace OpenSmash.Core
             }
         }
 
-        /// <summary>the release's official lobby for the game (engine/net/net_relay.c reads config/official_lobby.txt)</summary>
+        /// <summary>the release's official lobby for the game (engine/net/net_relay.c reads [online] official_lobby)</summary>
         public static void WriteLobby(Release r, string root)
         {
             if (r?.Lobby == null || r.Lobby.Any(c => char.IsWhiteSpace(c) || char.IsControl(c)) || r.Lobby.Length > 200) return;
             try
             {
-                Directory.CreateDirectory(Path.Combine(root, "config"));
-                string f = Path.Combine(root, "config", "official_lobby.txt");
-                if (!File.Exists(f) || File.ReadAllText(f).Trim() != r.Lobby) File.WriteAllText(f, r.Lobby + "\n");
+                if (SavedSettings.Get(root, "online.official_lobby") != r.Lobby) SavedSettings.Set(root, "online.official_lobby", r.Lobby);
             }
             catch { }
         }

@@ -361,9 +361,8 @@ namespace OpenSmash.Core
         internal static List<string> Names(string root, IEnumerable<string> more)
         {
             var l = (more ?? Array.Empty<string>()).ToList();
-            foreach (string f in new[] { Path.Combine(root, "config", "online_name.txt"), Path.Combine(root, "online_name.txt") })
-                try { if (File.Exists(f)) l.AddRange(File.ReadAllLines(f).Select(x => x.Trim()).Where(x => x.Length > 0 && x[0] is not '#' and not ';').Take(1)); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            try { if (SavedSettings.Get(root, "online.name") is { } name) l.Add(name); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             // ("Player" and the like are what the game gives everybody: hidden, they would only blot out the log's own words)
             return l.Where(n => !string.IsNullOrWhiteSpace(n) && !n.Trim().Equals("player", StringComparison.OrdinalIgnoreCase)).ToList();
         }

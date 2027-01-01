@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 #ifdef VK_VERSION_1_0   /* (after the Vulkan headers, which each back end includes in its own way) */
-/* display.ini's gpu when a card's name has it, else the fastest kind: its place in devs, -1 for no card. */
+/* settings.ini's gpu when a card's name has it, else the fastest kind: its place in devs, -1 for no card. */
 int vk_card_pick(const VkPhysicalDevice *devs, uint32_t n, PFN_vkGetPhysicalDeviceProperties properties);
 /* Whether the card fetches the vertices itself, and the programs are the translation without the fetch (gpu_shader.h
  * shader_set_vertex_input): an NVIDIA card with all it needs, or any such card with SSBU_VK_VERTEX_INPUT=1; =0: no card.

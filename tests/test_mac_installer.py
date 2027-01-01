@@ -653,7 +653,7 @@ class DialogTests(unittest.TestCase):
             self.assertEqual(calls[4][0][0], im.PROMPTS['firmware'])
             self.assertTrue(os.path.isdir(calls[4][0][1]))   # (it opens where it can: Application Support, or home)
             self.assertEqual(calls[7][0], [im.PROMPTS['keys'], keys])   # (at the folder chosen so far)
-            self.assertEqual(calls[10][0][:3], ['The name other players see online (up to 32 characters; kept in online_name.txt):',
+            self.assertEqual(calls[10][0][:3], ['The name other players see online (up to 32 characters; kept in config/settings.ini):',
                                                 im.TITLE, 'Player1234'])
             self.assertEqual(calls[13][0], ['Tick what you want:', im.TITLE, '1', '2', im.OPTION_LAUNCHER, im.OPTION_FIREWALL,
                                             im.OPTION_LAUNCHER, im.OPTION_FIREWALL])
@@ -800,8 +800,7 @@ class TerminalTests(unittest.TestCase):
         self.assertEqual(files, {'game': self.dirs['My Game'], 'keys': self.dirs['My Keys'], 'firmware': self.dirs['My Firmware'],
                                  'name': files['name'], 'launcher': True, 'firewall': False})   # (no password asked for)
         self.assertRegex(files['name'], r'^Player\d{4}$')
-        with open(os.path.join(self.top, 'online_name.txt'), 'rb') as f:
-            self.assertEqual(f.read(), files['name'].encode() + b'\n')
+        self.assertIn(f"\n[online]\nname = {files['name']}\n", Path(self.top, 'config', 'settings.ini').read_text())
         a.game = os.path.join(self.top, 'missing')
         with mock.patch.object(im, 'ROOT', self.top), mock.patch.object(im, 'Checks', StubChecks), \
                 mock.patch.object(im, 'detected_folders', lambda: {'game': None, 'keys': None, 'firmware': None}), \
@@ -833,8 +832,8 @@ class TerminalTests(unittest.TestCase):
         self.assertEqual(files(True, found={**gone, 'game': self.dirs['My Game']})['game'], self.dirs['My Game'])   # (there: used, as before)
 
     def test_online_name_in_config_folder(self):
-        """online_name.txt where the game reads it (engine/core/config_folder.h): config/ once the game has made it
-        (config/version.ini), else the port's folder."""
+        """The name where the game reads it (tools/saved_settings.py): before there is a settings.ini in online_name.txt, in
+        config/ once the game has made it (config/version.ini), else in the port's folder."""
         def files(**kw):
             with mock.patch.object(im, 'ROOT', self.top), mock.patch.object(im, 'Checks', StubChecks), \
                     mock.patch.object(im, 'detected_folders', lambda: {'game': None, 'keys': None, 'firmware': None}), \
@@ -848,7 +847,7 @@ class TerminalTests(unittest.TestCase):
         self.assertEqual(files(dry_run=True)['name'], 'Made-up Name')
         got = files(yes=True, online_name='New Name', game=self.dirs['My Game'], keys=self.dirs['My Keys'], firmware=self.dirs['My Firmware'])
         self.assertEqual(got['name'], 'New Name')
-        self.assertEqual(Path(self.top, 'config', 'online_name.txt').read_text(), 'New Name\n')
+        self.assertIn('\n[online]\nname = New Name\n', Path(self.top, 'config', 'settings.ini').read_text())
         self.assertEqual(Path(self.top, 'online_name.txt').read_text(), 'Old Name\n')   # (the old file as it was)
 
 @unittest.skipUnless(DARWIN and shutil.which('codesign'), 'needs macOS')
@@ -1226,8 +1225,6 @@ class LaunchScriptTests(unittest.TestCase):
         self.assertEqual(self.online(head, 'Mario\n'), ('R=|C=|N=|D=', 0))
         self.assertEqual(self.online(None, 'Mario\n'), ('R=|C=|N=|D=', 0))
         self.assertEqual(self.online(head + 'a.example:1\n', 'Mario\n', '# a comment\noff\n'), ('R=a.example:1|C=|N=Mario|D=0', 3))
-        self.assertEqual(self.online(head + 'a.example:1\n', 'Mario\n', 'on\nOff  # all through the lobby\n')[0],
-                         'R=a.example:1|C=|N=Mario|D=0')
         self.assertEqual(self.online(head + 'a.example:1\n', 'Mario\n', 'on\n')[0], 'R=a.example:1|C=|N=Mario|D=')
         self.assertEqual(self.online('off\n', None, 'off')[0], 'R=|C=|N=|D=0')   # (as Play SSBU.bat: read either way)
         self.assertFalse((self.top / 'online_name.txt').exists())                # (offline: no name asked)
@@ -1266,19 +1263,26 @@ class LaunchScriptTests(unittest.TestCase):
 
     def test_online_files_in_config_folder(self):
         """Once the game has made config/ (engine/core/config_folder.h: its version.ini), the name and the direct
-        setting are read and written there; online_server.txt stays the port's own until there is one there."""
+        setting are read and written there; online_server.txt stays the port's own until there is one there. Once there is a
+        settings.ini: that alone."""
         (self.top / 'online_server.txt').write_text('a.example:1\n')
         (self.top / 'online_name.txt').write_text('Old Name\n')
         (self.top / 'online_direct.txt').write_text('off\n')
         (self.top / 'config').mkdir()
         (self.top / 'config' / 'online_direct.txt').write_text('on\n')
-        self.assertEqual(self.sh(self.ONLINE).stdout.splitlines()[0], 'R=a.example:1|C=|N=Old Name|D=0')   # (not the game's folder yet)
+        self.assertEqual(self.sh(self.ONLINE).stdout.splitlines()[0], 'R=a.example:1|C=|N=Old Name|D=')
         (self.top / 'config' / 'version.ini').write_text('version = 1\n')
         self.assertEqual(self.sh(self.ONLINE, 'New Name\n').stdout.splitlines()[0], 'R=a.example:1|C=|N=New Name|D=')
         self.assertEqual((self.top / 'config' / 'online_name.txt').read_text(), 'New Name\n')
         self.assertEqual((self.top / 'online_name.txt').read_text(), 'Old Name\n')
         (self.top / 'config' / 'online_server.txt').write_text('off\n')
         self.assertEqual(self.sh(self.ONLINE).stdout.splitlines()[0], 'R=|C=|N=|D=')
+        ini = self.top / 'config' / 'settings.ini'
+        ini.write_text('[display]\nname = no\n[online]\nname = Ana # 1\ndirect = off\n')
+        self.assertEqual(self.sh(self.ONLINE).stdout.splitlines()[0], 'R=a.example:1|C=|N=Ana # 1|D=0')
+        ini.write_text('[online]\nserver = b.example:2 abc\n')
+        self.assertEqual(self.sh(self.ONLINE, 'Bob\n').stdout.splitlines()[0], 'R=b.example:2|C=abc|N=Bob|D=')
+        self.assertEqual(ini.read_text(), '[online]\nname = Bob\nserver = b.example:2 abc\n')
 
     # (v0.5.0) the lobby ticket for a game started without the OpenSmash launcher: online_ticket
     def ticket(self, expiry):

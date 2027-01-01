@@ -1,4 +1,4 @@
-/* Display options (display.ini): the window's mode and size, the picture's place in it, and the
+/* Display options (settings.ini): the window's mode and size, the picture's place in it, and the
  * pacing of frames (gpu_display.c). */
 #pragma once
 #ifndef __OBJC__   /* (macOS's window and renderer are Objective-C, whose BOOL is not the shim's: they need none of it) */
@@ -18,7 +18,7 @@ void display_show_window(void);
 /* The window procedure offers every message here first: nonzero = handled, the answer in *result. */
 int display_message(HWND h, UINT msg, WPARAM w, LPARAM l, LRESULT *result);
 #else
-/* Linux and macOS: linux/window.c or macos/window.m makes the window with SDL from display.ini's
+/* Linux and macOS: linux/window.c or macos/window.m makes the window with SDL from settings.ini's
  * settings and reports to it. */
 int display_window_mode(void);
 void display_note_mode(int mode);   /* the window's thread: its mode changed (F11 too), for the settings menu */
@@ -29,14 +29,14 @@ void display_note_refresh(int hz);                /* the window's monitor refres
 #endif
 /* The renderer, at a present: the window's client size, when it changed since the last call. */
 int display_take_size(unsigned *w, unsigned *h);
-/* The picture's shape, width over height, as drawn now: 16:9 unless display.ini's aspect (SSBU_ASPECT)
+/* The picture's shape, width over height, as drawn now: 16:9 unless settings.ini's aspect (SSBU_ASPECT)
  * says otherwise, at most 32:9; 16:9 for online matches (gpu_display.c, display_aspect_take). */
 float display_aspect(void);
 /* 1: always 16:9 this session (macOS: Metal not ported yet). */
 int display_shape_locked(void);
 /* (the renderer, between two frames) 1 when a new shape is taken now (never in an online fight). */
 int display_aspect_take(void);
-/* The view (docs/dev/ultrawide.md): display.ini view, SSBU_VIEW over it. */
+/* The view (docs/dev/ultrawide.md): settings.ini view, SSBU_VIEW over it. */
 enum { VIEW_WIDE, VIEW_ZOOMED, VIEW_HYBRID };
 int display_view(void);
 /* (the settings menu) the picture shape as set, and a change to it; both are taken at once (the shape
@@ -44,7 +44,7 @@ int display_view(void);
 const char *display_aspect_setting(void);
 void display_set_aspect(const char *text);
 void display_set_view(int view);
-/* Where a fight's timer is drawn (display.ini timer; the settings menu changes it at once). */
+/* Where a fight's timer is drawn (settings.ini timer; the settings menu changes it at once). */
 enum { TIMER_RIGHT, TIMER_CENTER, TIMER_LEFT, TIMER_HIDDEN };
 int display_timer(void);
 void display_set_timer(int timer);
@@ -89,12 +89,12 @@ int display_pacing_vrr(void);
 int display_present_odd_rate(void);
 /* (#691) Vulkan without mailbox (AMD's, Intel's drivers on Windows): 1 when clock / display pacing should present with FIFO
  * instead of immediate - a borderless or full-screen window (immediate tears there) on a monitor clearly faster than
- * display.ini's frame_rate (FIFO then never queues frames up). SSBU_VK_TEARFREE=0: never. _hz: the monitor's rate looked at. */
+ * settings.ini's frame_rate (FIFO then never queues frames up). SSBU_VK_TEARFREE=0: never. _hz: the monitor's rate looked at. */
 int display_fifo_tearfree(void);
 int display_fifo_tearfree_hz(void);
 /* The vsync thread: returns when the next refresh the game sees is due. */
 void display_wait_tick(void);
-/* frame_rate = 60 | 120 | 240 (display.ini, SSBU_FRAME_RATE; the settings menu changes it at once): how many times a
+/* frame_rate = 60 | 120 | 240 (settings.ini, SSBU_FRAME_RATE; the settings menu changes it at once): how many times a
  * second the game's main loop runs, draws and reads the controllers; its logic stays at 60 a second (hle_frame_rate.c). */
 int display_frame_rate(void);
 void display_set_frame_rate(int fps);
@@ -103,7 +103,7 @@ void display_set_frame_rate(int fps);
  * thread's last display_wait_tick paced (what the game is shown now). */
 int display_refresh_mult(void);
 int display_tick_mult(void);
-/* motion = off | interpolate | extrapolate (display.ini, SSBU_MOTION; the settings menu changes it at once): with
+/* motion = off | interpolate | extrapolate (settings.ini, SSBU_MOTION; the settings menu changes it at once): with
  * frame_rate above 60, the pictures between two logic frames drawn with the motion blended (gpu_motion.c). 0, 1, 2. */
 int display_motion(void);
 void display_set_motion(int mode);
@@ -112,11 +112,10 @@ void display_set_motion(int mode);
 double display_speed(void);
 void display_speed_tick(void);
 
-/* The settings menu (gpu_menu.c), which saves display.ini itself: the settings in effect, and
+/* The settings menu (gpu_menu.c), which saves settings.ini itself: the settings in effect, and
  * changes that take effect now. The window's size and the graphics card count at the next start. */
 typedef struct DisplaySettings { int mode, width, height, latency, hide_cursor, overlay; Pacing pacing; char gpu[64]; float render_scale; int renderer; } DisplaySettings;
 void display_settings(DisplaySettings *out);
-const char *display_ini_path(void);
 int display_overlay(void);                /* overlay = 1: the frame-rate overlay shows from the start; 2: with its details (F2) */
 float display_overlay_scale(void);        /* overlay_scale = 0.25-2: the overlay's size */
 int display_net_ping(void);               /* net_ping = 1 (SSBU_NET_PING wins): the ping in online rollback fights (net_ping.h) */
@@ -133,7 +132,7 @@ int display_window_height_fits(int height);   /* whether that windowed height fi
 int display_take_window_size(int *w, int *h);   /* (linux/window.c's loop) 1: the windowed window takes this size now */
 #endif
 int display_window_sizing(void);   /* whether the window or its edge is being dragged now (Windows) */
-/* The settings' Experimental tab: the picture shape kept in online matches (display.ini
+/* The settings' Experimental tab: the picture shape kept in online matches (settings.ini
  * experimental_ultrawide_online, read at the start; docs/adr/0001, 0002). */
 int display_uw_online(void);         /* this session's */
 int display_uw_online_saved(void);   /* the one saved for the next start */

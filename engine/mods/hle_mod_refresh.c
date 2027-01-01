@@ -16,6 +16,7 @@
 #include "core/frame_hooks.h"
 #include "kernel/kernel_watch.h"
 #include "input/pad.h"
+#include "core/saved.h"
 #include "core/settings.h"
 #include "core/config_folder.h"
 #include "mods/mod_material.h"
@@ -438,8 +439,7 @@ static int mod_refresh_enabled(void) {
     if (enabled < 0 && game_alone()) enabled = 0;
     if (enabled < 0) {
         char value[32];
-        enabled = settings_ini_get(config_path(CONFIG_LAUNCHER), "opensmash",
-                                   "hot_reload_mod_assets", value, sizeof value) && !strcmp(value, "1");
+        enabled = saved_get(SAVED_mods_hot_reload_assets, value, sizeof value) && !strcmp(value, "1");
     }
     return enabled;
 }

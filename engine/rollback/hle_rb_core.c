@@ -196,12 +196,12 @@ __attribute__((constructor)) static void rb_init(void) {
 #ifdef __APPLE__
     {   void mac_folder(void); mac_folder(); }   /* (host.c: the settings files' folder, before the first of them is read) */
 #endif
-    /* (run-ahead, display.ini's runahead = 1-3, needs the savestates, with the write watch on from the first module;
+    /* (run-ahead, 1-3, needs the savestates, with the write watch on from the first module;
      * SSBU_RUNAHEAD, which kernel_rb_switch reads itself, wins, 0 included) */
     {   extern int kernel_rb_wanted; int display_runahead(void); const char *e = setting(SSBU_RUNAHEAD);
         if (!(e && *e) && display_runahead() > 0) kernel_rb_wanted = 1; }
     /* (rollback netplay on by default online: started with --online and a lobby or a room to play in, SSBU_RB not set,
-     * online_rollback.txt not "off"; its net mode then the game's own matches, Quickplay and Local Wireless rooms:
+     * [online] rollback not "off"; its net mode then the game's own matches, Quickplay and Local Wireless rooms:
      * SSBU_RB_NET=online's, below) */
     {   extern int kernel_rb_online; const char *e = setting(SSBU_RB);
         if (!(e && *e) && net_rollback_default()) kernel_rb_online = rb_by_default = 1; }
@@ -227,7 +227,7 @@ __attribute__((constructor)) static void rb_init(void) {
         fprintf(stderr, "[rb] rollback netplay on (SSBU_RB; savestates: F7 save, F8 load)\n");
     else if (rb_by_default)
         fprintf(stderr, "[rb] rollback netplay on (started online, Online > Rollback netcode on; off or SSBU_RB=0: the game's own netcode)\n");
-    else fprintf(stderr, "[rb] savestates on for run-ahead (SSBU_RUNAHEAD or display.ini's runahead)\n");
+    else fprintf(stderr, "[rb] savestates on for run-ahead (SSBU_RUNAHEAD)\n");
 }
 
 /* lib::Singleton<app::FighterManager>::instance_ -> FighterManager -> its impl; +0xd2 is set while a fight
@@ -708,7 +708,7 @@ void rb_pad(u32 id, u64 *buttons, i32 *lx, i32 *ly, i32 *rx, i32 *ry, i32 *lt, i
 /* In a fight: the logic frame on from a base above every number given before (monotonic). */
 int rb_pad_sampling(u64 *sampling) {
     if (!rb_on) return 0;
-    /* (display.ini's frame_rate 120/240, offline only: several passes of the main loop a logic frame, each reading the
+    /* (settings.ini's frame_rate 120/240, offline only: several passes of the main loop a logic frame, each reading the
      * pads, so each read is a new sample - as the console's HID gives the game's 120/240 FPS mods - and the number only
      * goes up whichever way it is counted next) */
     {   extern volatile LONG rt_refresh_mult;
@@ -8008,7 +8008,7 @@ __attribute__((noinline)) void rb_job_kick(Cpu *c, GuestFn *orig) {
 }
 
 /* ---- Run-ahead (local play) ------------------------------------------------------------------
- * SSBU_RUNAHEAD=<n> (0-3), or display.ini's runahead (the settings menu's Display page: off, 1, 2):
+ * SSBU_RUNAHEAD=<n> (0-3), or the settings menu's Display page for this run (off, 1, 2):
  * in a fight, each frame shown runs n frames ahead of the game's own pipeline (runahead.h has the
  * schedule): a real frame hidden, a save, n - 1 frames predicted on the controls held now, the frame
  * shown, a load back to the save. 1 predicts nothing (the picture shown is the real logic frame's, one

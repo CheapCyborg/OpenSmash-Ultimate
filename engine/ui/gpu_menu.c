@@ -1,4 +1,4 @@
-/* The settings menu (gpu_menu.h): display.ini, controllers.ini and the online_*.txt files,
+/* The settings menu (gpu_menu.h): settings.ini and controllers.ini,
  * changed from inside the game. Every change is saved at once (hle_settings.c keeps the files'
  * comments); the ones the game can take while running take effect at once, the others at its
  * next start, which the menu can do (Game > Restart).
@@ -45,6 +45,7 @@
 #include "core/net_maxping.h"
 #include "input/pad.h"
 #include "input/padusb.h"
+#include "core/saved.h"
 #include "core/settings.h"
 #include "core/sim_version.h"
 
@@ -86,7 +87,7 @@ static void notice(const void *what) { const EvNotice *n = what; toast_for(n->te
 ON_EVENT(EV_NOTICE, 10, notice)
 const char *menu_text(const char *source)
 {
-    if (!ui_locale_initialized) ui_locale_load(display_ini_path());
+    if (!ui_locale_initialized) ui_locale_load();
     return ui_text(source);
 }
 
@@ -133,7 +134,7 @@ int menu_too_old(void)
     char why[300], t[480];
     if (!net_too_old(why, sizeof why))
         return 0;
-    if (!ui_locale_initialized) ui_locale_load(display_ini_path());   /* (it can come before the menu's first frame) */
+    if (!ui_locale_initialized) ui_locale_load();   /* (it can come before the menu's first frame) */
     snprintf(t, sizeof t, "%s\n%s", ui_text("Your OpenSmash is too old to play online. Close the game and update it in the launcher."), why);
     toast_for(t, 12000);
     fprintf(stderr, "[net] said on screen: this OpenSmash is too old to play online (%s)\n", why);
@@ -147,7 +148,7 @@ int menu_lobby_refused(void)
         return 1;
     if (!net_sign_in_first(why, sizeof why))
         return 0;
-    if (!ui_locale_initialized) ui_locale_load(display_ini_path());
+    if (!ui_locale_initialized) ui_locale_load();
     /* (the lobby's own words below, where they are not these) */
     snprintf(t, sizeof t, "%s%s%s", ui_text("Sign in to OpenSmash in the launcher to play online."), strncmp(why, "sign in to OpenSmash", 20) ? "\n" : "",
              strncmp(why, "sign in to OpenSmash", 20) ? why : "");
@@ -434,14 +435,14 @@ static int picks_on[MENU_PICKS], picks_live;
 static struct { int mode; char custom[128], code[40], name[40], host_room[40]; int direct, rooms_relay, protocol, rollback; } net;
 enum { NET_PUBLIC, NET_PRIVATE, NET_CUSTOM, NET_OFFLINE, NET_LAN, NET_HOST, NET_MODE_COUNT };
 /* (the first choice is the official lobby: one server a region - net_region.c. OpenSmash 0.5.0: Epic Online
- * Services are gone, and an "eos" line in online_server.txt reads as the official lobby, net_relay.c. The names are the
+ * Services are gone, and an "eos" line in [online] server reads as the official lobby, net_relay.c. The names are the
  * launchers' own: OpenSmash.Launcher/SettingCatalog.cs, lobby) */
 static const char *const NET_MODES[NET_MODE_COUNT] = {"Official servers", "Private lobby", "Your own server", "Offline", "LAN", "Host a room"};
 
 static void net_load(void)
 {
     char line[256] = "", host[128] = "", code[40] = "";
-    settings_line_read(config_path(CONFIG_ONLINE_SERVER), line, sizeof line);
+    saved_get(SAVED_online_server, line, sizeof line);
     sscanf(line, "%127s %39s", host, code);
     memset(&net, 0, sizeof net);
     snprintf(net.code, sizeof net.code, "%s", code);
@@ -462,15 +463,15 @@ static void net_load(void)
         net.mode = NET_CUSTOM;
         snprintf(net.custom, sizeof net.custom, "%s", host);
     }
-    settings_line_read(config_path(CONFIG_ONLINE_NAME), net.name, sizeof net.name);
+    saved_get(SAVED_online_name, net.name, sizeof net.name);
     char direct[16] = "";
-    net.direct = !(settings_line_read(config_path(CONFIG_ONLINE_DIRECT), direct, sizeof direct) && !_strnicmp(direct, "off", 3));
+    net.direct = !(saved_get(SAVED_online_direct, direct, sizeof direct) && !_strnicmp(direct, "off", 3));
     char relay[16] = "";   /* (net_relay.c reads it the same way) */
-    net.rooms_relay = !(settings_line_read(config_path(CONFIG_ONLINE_ROOMS_RELAY), relay, sizeof relay) && !_strnicmp(relay, "off", 3));   /* (on until the player chose) */
+    net.rooms_relay = !(saved_get(SAVED_online_rooms_relay, relay, sizeof relay) && !_strnicmp(relay, "off", 3));   /* (on until the player chose) */
     char rollback[16] = "";   /* (net_relay.c's net_rollback_default reads it the same way) */
-    net.rollback = !(settings_line_read(config_path(CONFIG_ONLINE_ROLLBACK), rollback, sizeof rollback) && !_strnicmp(rollback, "off", 3));   /* (on by default: net_relay.c) */
+    net.rollback = !(saved_get(SAVED_online_rollback, rollback, sizeof rollback) && !_strnicmp(rollback, "off", 3));   /* (on by default: net_relay.c) */
     char protocol[16] = "";   /* (net_relay.c reads it the same way) */
-    int v = settings_line_read(config_path(CONFIG_ONLINE_PROTOCOL), protocol, sizeof protocol) ? atoi(protocol) : 0;
+    int v = saved_get(SAVED_online_protocol, protocol, sizeof protocol) ? atoi(protocol) : 0;
     net.protocol = v == NET_PROTOCOL || v == NET_PROTOCOL_V3 ? v : NET_PROTOCOL_DEFAULT;
 }
 
@@ -493,7 +494,7 @@ static void net_save_server(void)
     }
     else
         snprintf(line, sizeof line, "%s%s%s", net.custom[0] ? net.custom : "127.0.0.1:39420", net.code[0] ? " " : "", net.code);
-    settings_line_write(config_path(CONFIG_ONLINE_SERVER), line);
+    saved_set(SAVED_online_server, line);
 }
 
 /* the first line of <the port's folder>/<rel>, or "" */
@@ -598,7 +599,6 @@ static void changed(int when)
     }
 }
 
-static void set_display(const char *key, const char *value) { settings_ini_set(display_ini_path(), NULL, key, value); }
 
 /* The [device ...] a pad's settings go in: the most exact one it takes them from now, else its GUID's (that model of pad
  * on any port: a name such as "XInput Controller #1" changes with the port, issue #320; the launcher writes the same). */
@@ -1190,7 +1190,7 @@ static void set_pad_notes(const PadInfo *pad)
 
 static void build(void)
 {
-    if (!ui_locale_initialized) ui_locale_load(display_ini_path());
+    if (!ui_locale_initialized) ui_locale_load();
     /* (the Lobby page: the row under the cursor, by what it is, so the cursor stays on it when the
      * rooms or the search change around it) */
     int same = built_page == page, was = same && sel[page] < nrows ? rows[sel[page]].id : R_NONE;
@@ -1264,7 +1264,7 @@ static void build(void)
         r = add(R_CURSOR, K_CHOICE, W_NOW, "Hide mouse cursor", "Hides the cursor over the game after 2 seconds without moving it.");
         snprintf(r->value, sizeof r->value, "%s", ds.hide_cursor ? "When idle" : "Never");
         r = add(R_OVERLAY, K_CHOICE, W_NOW, "Show FPS", "The frame rate and a graph of frame times (F1 shows or hides it while playing; F2 adds details).");
-        {   /* (overlay = 0, 1, 2 in display.ini: off, the frame rate, with its details) */
+        {   /* (overlay = 0, 1, 2 in settings.ini: off, the frame rate, with its details) */
             int level = overlay_on ? (*overlay_on ? (overlay_details && *overlay_details ? 2 : 1) : 0) : ds.overlay;
             snprintf(r->value, sizeof r->value, "%s", ui_text(level == 2 ? "Details" : level ? "FPS" : "Off"));
         }
@@ -1679,7 +1679,7 @@ static void build(void)
             snprintf(r->value, sizeof r->value, "%s", net.custom[0] ? net.custom : "Not set");
         }
         if (net.mode == NET_PUBLIC || net.mode == NET_PRIVATE)
-        { /* (the official lobbies, one a region: net_region.c; config/server_region.txt, the launcher's too) */
+        { /* (the official lobbies, one a region: net_region.c; [online] region, the launcher's too) */
             int other = 0, region = net_region_setting(&other), ms = -1, pick = other || region >= 0 ? -1 : net_region_auto(&ms);
             r = add(R_NET_REGION, other ? K_INFO : K_CHOICE, other ? W_NONE : W_RESTART, "Server region",
                     other ? "This install names its own official server (config/official_lobby.txt or SSBU_OFFICIAL_LOBBY): no regions."
@@ -1709,7 +1709,7 @@ static void build(void)
             snprintf(r->value, sizeof r->value, "%s", on_off(net.rooms_relay));
         }
         if (net.mode == NET_PUBLIC || net.mode == NET_PRIVATE)
-        {   /* (net_maxping.h, config/online_max_ping.txt: the launchers' too) */
+        {   /* (net_maxping.h, [online] max_ping: the launchers' too) */
             int most = net_max_ping_setting();
             r = add(R_NET_MAX_PING, K_CHOICE, W_NOW, "Max ping in Quickplay",
                     "Only opponents whose own ping is up to this. After 5 minutes it opens to everyone.");
@@ -1733,7 +1733,7 @@ static void build(void)
                 r = add(R_NET_ROLLBACK, K_CHOICE, W_RESTART, "Rollback netcode",
                         "On: Quickplay and Local Wireless room matches are played with rollback when the other player has it on too (your inputs answer at once). Off: the game's own netcode.");
                 snprintf(r->value, sizeof r->value, "%s", on_off(net.rollback));
-            } else {   /* (Linux: off and not a choice, whatever online_rollback.txt says - kernel_rb_switch) */
+            } else {   /* (Linux: off and not a choice, whatever [online] rollback says - kernel_rb_switch) */
                 r = add(R_NET_ROLLBACK, K_INFO, W_NONE, "Rollback netcode",
                         "Off on this PC: it needs Linux 6.7 or newer, or SSBU_RB_LINUX=0 is set. Matches use the game's own netcode.");
                 snprintf(r->value, sizeof r->value, "%s", on_off(0));
@@ -1795,7 +1795,7 @@ static void build(void)
         note_env(r, SETTING_NAME(SSBU_UI_LANGUAGE));
         r = add(R_LANGUAGE, K_CHOICE, W_RESTART, "Game language",
                 "System language: the language Windows shows its menus in. Chinese, Japanese and Korean text needs your console's firmware fonts.");
-        if (!settings_ini_get(display_ini_path(), NULL, "language", lang, sizeof lang) || !lang[0])
+        if (!saved_get(SAVED_general_language, lang, sizeof lang) || !lang[0])
             snprintf(lang, sizeof lang, "auto");
         snprintf(r->value, sizeof r->value, "%s", _stricmp(lang, "auto") ? language_name(language_pick(lang)) : "System language");
         note_env(r, SETTING_NAME(SSBU_LANGUAGE));
@@ -1841,7 +1841,7 @@ static void build(void)
         {
             char sa[16] = "";
             adv_loaded = 1;
-            show_advanced = settings_ini_get(display_ini_path(), NULL, "show_advanced", sa, sizeof sa) && atoi(sa) == 1;
+            show_advanced = saved_get(SAVED_general_show_advanced, sa, sizeof sa) && atoi(sa) == 1;
         }
         memset(used, 0, sizeof used);
         int pending = -1; /* the section name not yet put down: it goes before the section's first row that exists */
@@ -1979,7 +1979,7 @@ static void finish_edit(void)
         if (*s)
         {
             snprintf(net.name, sizeof net.name, "%.32s", s);
-            settings_line_write(config_path(CONFIG_ONLINE_NAME), net.name);
+            saved_set(SAVED_online_name, net.name);
             changed(W_RESTART);
         }
     }
@@ -2037,7 +2037,7 @@ static void change(const Row *row, int dir)
     {
         int m = cycle(ds.mode, 3, dir);
         display_set_mode(m);
-        set_display("window", m == DISPLAY_BORDERLESS ? "borderless" : m == DISPLAY_FULLSCREEN ? "fullscreen"
+        saved_set(SAVED_display_window, m == DISPLAY_BORDERLESS ? "borderless" : m == DISPLAY_FULLSCREEN ? "fullscreen"
                                                                                                : "windowed");
         break;
     }
@@ -2045,7 +2045,7 @@ static void change(const Row *row, int dir)
     {
         Pacing p = (Pacing)cycle(ds.pacing, 3, dir);
         display_set_pacing(p);
-        set_display("pacing", p == PACING_VRR ? "vrr" : p == PACING_DISPLAY ? "display"
+        saved_set(SAVED_display_pacing, p == PACING_VRR ? "vrr" : p == PACING_DISPLAY ? "display"
                                                                             : "clock");
         break;
     }
@@ -2055,7 +2055,7 @@ static void change(const Row *row, int dir)
         int f = display_frame_rate(), i = cycle(f >= 240 ? 2 : f >= 120 ? 1 : 0, 3, dir);
         display_set_frame_rate(RATES[i]);
         snprintf(v, sizeof v, "%d", RATES[i]);
-        set_display("frame_rate", v);
+        saved_set(SAVED_display_frame_rate, v);
         break;
     }
     case R_MOTION:
@@ -2063,18 +2063,17 @@ static void change(const Row *row, int dir)
         static const char *const MODES[3] = {"off", "interpolate", "extrapolate"};
         int mo = cycle(display_motion(), 3, dir);
         display_set_motion(mo);
-        set_display("motion", MODES[mo]);
+        saved_set(SAVED_display_motion, MODES[mo]);
         break;
     }
     case R_LATENCY:
         snprintf(v, sizeof v, "%d", cycle(ds.latency - 1, 3, dir) + 1);
         display_set_latency(atoi(v));
-        set_display("latency", v);
+        saved_set(SAVED_display_latency, v);
         break;
-    case R_RUNAHEAD: /* off, 1, 2 (3 only by hand: display.ini or SSBU_RUNAHEAD) */
+    case R_RUNAHEAD: /* off, 1, 2 (3 only by hand: SSBU_RUNAHEAD) */
         snprintf(v, sizeof v, "%d", cycle(display_runahead() > 2 ? 2 : display_runahead(), 3, dir));
         display_set_runahead(atoi(v));
-        set_display("runahead", v);
         break;
     case R_VOLUME:
     { /* 0 to 100 in steps of 10 */
@@ -2082,7 +2081,7 @@ static void change(const Row *row, int dir)
         vol = cycle(vol, 11, dir) * 10;
         audio_set_master_volume(vol);
         snprintf(v, sizeof v, "%d", vol);
-        set_display("volume", v);
+        saved_set(SAVED_audio_volume, v);
         break;
     }
     case R_UI_LANGUAGE:
@@ -2090,7 +2089,7 @@ static void change(const Row *row, int dir)
         int i = ui_locale_match(ui_locale_preference, "auto") ? 0 : ui_locale_pick(ui_locale_preference) + 1;
         i = cycle(i, (int)UI_CATALOG_COUNT + 1, dir);
         const char *code = i ? ui_catalogs[i - 1].code : "auto";
-        if (settings_ini_set(display_ini_path(), NULL, "ui_language", code)) ui_locale_select(code);
+        if (saved_set(SAVED_general_menu_language, code)) ui_locale_select(code);
         else menu_toast(ui_text("Could not save interface language"));
         break;
     }
@@ -2098,21 +2097,21 @@ static void change(const Row *row, int dir)
     { /* auto, then the game's codes */
         char lang[32] = "";
         int i = -1;
-        if (settings_ini_get(display_ini_path(), NULL, "language", lang, sizeof lang) && lang[0] && _stricmp(lang, "auto"))
+        if (saved_get(SAVED_general_language, lang, sizeof lang) && lang[0] && _stricmp(lang, "auto"))
             for (int k = 0; k < LANGUAGE_COUNT; k++)
                 if (!strcmp(language_pick(lang), LANGUAGE_CODES[k]))
                     i = k;
         i = cycle(i + 1, LANGUAGE_COUNT + 1, dir) - 1;
-        set_display("language", i < 0 ? "auto" : LANGUAGE_CODES[i]);
+        saved_set(SAVED_general_language, i < 0 ? "auto" : LANGUAGE_CODES[i]);
         break;
     }
     case R_ADVANCED:
         show_advanced = !show_advanced;
-        set_display("show_advanced", show_advanced ? "1" : "0"); /* (remembered) */
+        saved_set(SAVED_general_show_advanced, show_advanced ? "1" : "0"); /* (remembered) */
         break;
     case R_CURSOR:
         display_set_hide_cursor(!ds.hide_cursor);
-        set_display("hide_cursor", ds.hide_cursor ? "0" : "1");
+        saved_set(SAVED_display_hide_cursor, ds.hide_cursor ? "0" : "1");
         break;
     case R_OVERLAY:
     {   /* off, the frame rate, with its details: as the launcher's row has them */
@@ -2122,7 +2121,7 @@ static void change(const Row *row, int dir)
             *overlay_on = level != 0;
         if (overlay_details)
             *overlay_details = level == 2;
-        set_display("overlay", level == 2 ? "2" : level ? "1" : "0");
+        saved_set(SAVED_display_overlay, level == 2 ? "2" : level ? "1" : "0");
         break;
     }
     case R_SIZE:
@@ -2147,9 +2146,9 @@ static void change(const Row *row, int dir)
         }
         display_set_window_height(fit[i]);
         snprintf(v, sizeof v, "%d", (int)((float)fit[i] * display_aspect() + 0.5f));
-        set_display("width", v);
+        saved_set(SAVED_display_width, v);
         snprintf(v, sizeof v, "%d", fit[i]);
-        set_display("height", v);
+        saved_set(SAVED_display_height, v);
         break;
     }
 #else
@@ -2168,9 +2167,9 @@ static void change(const Row *row, int dir)
             i = cycle(dir < 0 ? i - 1 : i, n, 0);
         }
         snprintf(v, sizeof v, "%d", SIZES[i][0]);
-        set_display("width", v);
+        saved_set(SAVED_display_width, v);
         snprintf(v, sizeof v, "%d", SIZES[i][1]);
-        set_display("height", v);
+        saved_set(SAVED_display_height, v);
         break;
     }
 #endif
@@ -2183,7 +2182,7 @@ static void change(const Row *row, int dir)
             if (VALUES[k] == ds.render_scale)
                 i = k;
         i = i < 0 ? (dir > 0 ? 0 : n - 1) : cycle(i, n, dir);
-        set_display("render_scale", SCALES[i]);
+        saved_set(SAVED_display_render_scale, SCALES[i]);
         display_set_render_scale(VALUES[i]); /* (Direct3D 11 and Vulkan take it at their next present; Metal at the next start) */
         break;
     }
@@ -2195,7 +2194,7 @@ static void change(const Row *row, int dir)
             if (!_stricmp(SHAPES[k], display_aspect_setting()))
                 i = k;
         i = i < 0 ? (dir > 0 ? 0 : n - 1) : cycle(i, n, dir);
-        set_display("aspect", SHAPES[i]);
+        saved_set(SAVED_display_aspect, SHAPES[i]);
         display_set_aspect(SHAPES[i]);   /* (taken at the next frame) */
         break;
     }
@@ -2203,14 +2202,14 @@ static void change(const Row *row, int dir)
     {
         int on = !display_uw_online_saved();
         display_set_uw_online(on);
-        set_display("experimental_ultrawide_online", on ? "1" : "0");
+        saved_set(SAVED_display_ultrawide_online, on ? "1" : "0");
         break;
     }
     case R_TIMER:
     {
         static const char *const TIMERS[] = {"right", "center", "left", "hidden"};
         int i = cycle(display_timer(), 4, dir);
-        set_display("timer", TIMERS[i]);
+        saved_set(SAVED_display_timer, TIMERS[i]);
         display_set_timer(i);
         break;
     }
@@ -2218,7 +2217,7 @@ static void change(const Row *row, int dir)
     {
         static const char *const VIEWS[] = {"wide", "zoomed", "hybrid"};
         int i = cycle(display_view(), 3, dir);
-        set_display("view", VIEWS[i]);
+        saved_set(SAVED_display_view, VIEWS[i]);
         display_set_view(i);
         break;
     }
@@ -2231,8 +2230,7 @@ static void change(const Row *row, int dir)
 #else
         int next = cycle(ds.renderer == RENDERER_VULKAN, 2, dir) ? RENDERER_VULKAN : RENDERER_DEFAULT;
 #endif
-        set_display("renderer", renderer_name(next));
-        set_display("renderer_menu", renderer_name(next)); /* (#429: kept over an older launcher's renderer = d3d11: gpu_display.c) */
+        saved_set(SAVED_display_renderer, renderer_name(next));
         display_set_renderer(next); /* (shown now; the renderer is chosen at the next start) */
         break;
     }
@@ -2246,7 +2244,7 @@ static void change(const Row *row, int dir)
         if (i < 0 && _stricmp(ds.gpu, "auto"))
             i = ngpus; /* (something typed by hand: next is auto) */
         i = cycle(i + 1, ngpus + 1, dir) - 1;
-        set_display("gpu", i < 0 ? "auto" : gpus[i]);
+        saved_set(SAVED_display_gpu, i < 0 ? "auto" : gpus[i]);
         display_set_gpu(i < 0 ? "auto" : gpus[i]); /* (shown now; the card is picked at the next start) */
         break;
     }
@@ -2335,18 +2333,18 @@ static void change(const Row *row, int dir)
     }
     case R_NET_DIRECT:
         net.direct = !net.direct;
-        settings_line_write(config_path(CONFIG_ONLINE_DIRECT), net.direct ? "on" : "off");
+        saved_set(SAVED_online_direct, net.direct ? "on" : "off");
         break;
     case R_NET_ROOMS_RELAY:
         net.rooms_relay = !net.rooms_relay;
-        settings_line_write(config_path(CONFIG_ONLINE_ROOMS_RELAY), net.rooms_relay ? "on" : "off");
+        saved_set(SAVED_online_rooms_relay, net.rooms_relay ? "on" : "off");
         break;
     case R_NET_MAX_PING: /* Off, 25 .. 200, round */
     {
         int most = max_ping_next(net_max_ping_setting(), dir);
         char v[8];
         snprintf(v, sizeof v, "%d", most);
-        settings_line_write(config_path(CONFIG_ONLINE_MAX_PING), most ? v : "off");
+        saved_set(SAVED_online_max_ping, most ? v : "off");
         break;
     }
     case R_NET_DELAY: /* Auto, 0 .. 25, round */
@@ -2358,16 +2356,16 @@ static void change(const Row *row, int dir)
             d = -1;
         char v[8];
         snprintf(v, sizeof v, "%d", d);
-        settings_line_write(config_path(CONFIG_ONLINE_DELAY), d < 0 ? "auto" : v);
+        saved_set(SAVED_online_delay, d < 0 ? "auto" : v);
         break;
     }
     case R_NET_ROLLBACK:
         net.rollback = !net.rollback;
-        settings_line_write(config_path(CONFIG_ONLINE_ROLLBACK), net.rollback ? "on" : "off");
+        saved_set(SAVED_online_rollback, net.rollback ? "on" : "off");
         break;
     case R_NET_PROTOCOL:
         net.protocol = net.protocol == NET_PROTOCOL_V3 ? NET_PROTOCOL : NET_PROTOCOL_V3;
-        settings_line_write(config_path(CONFIG_ONLINE_PROTOCOL), net.protocol == NET_PROTOCOL_V3 ? "3" : "2");
+        saved_set(SAVED_online_protocol, net.protocol == NET_PROTOCOL_V3 ? "3" : "2");
         break;
     default:
         return;
@@ -3631,7 +3629,7 @@ static int news_frame(u64 nb, int *toggle)
 
 int menu_frame(int *overlay, int f3)
 {
-    if (!ui_locale_initialized) ui_locale_load(display_ini_path());
+    if (!ui_locale_initialized) ui_locale_load();
     ULONGLONG now = GetTickCount64();
     overlay_on = overlay;
     for (u32 s = 0; s < PAD_SLOTS; s++)

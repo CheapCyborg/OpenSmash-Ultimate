@@ -2,11 +2,11 @@
 """The one table of settings, engine/include/engine/settings.inc (docs/adr/0010-one-table-of-settings.md).
 
     python tools/repo/settings.py            says what is wrong
-    python tools/repo/settings.py --write    puts the rows in order and writes docs/reference/settings.md
+    python tools/repo/settings.py --write    puts the rows in order, writes docs/reference/settings.md, and the app's and the scripts' list of the saved settings
     python tools/repo/settings.py --convert  the engine's getenv("SSBU_X") become setting(SSBU_X): after a merge from upstream
 
-Wrong is: a switch of ours asked of the environment past the table, a row nothing reads, a key of a player's settings file that the
-table or the file's reader does not have, a reference page older than the table. A name without a row does not compile, so it is
+Wrong is: a switch of ours asked of the environment past the table, a row nothing reads, a settings file beside
+settings.ini, a reference page or an app's list older than the table. A name without a row does not compile, so it is
 not looked for here. tests/test_engine_settings.py runs this."""
 import os
 import re
@@ -17,6 +17,8 @@ ENGINE = os.path.join(ROOT, "engine")
 TABLE = "include/engine/settings.inc"
 HEADER = "include/engine/setting.h"
 PAGE = os.path.join(ROOT, "docs", "reference", "settings.md")
+APP = os.path.join(ROOT, "OpenSmash.Core", "SavedSettings.generated.cs")
+SCRIPTS = os.path.join(ROOT, "tools", "saved_settings_table.py")
 SOURCES = (".c", ".cpp", ".h", ".inc", ".m", ".mm")
 SCOPES = {"PLAYER": "For players", "SESSION": "Given by the launcher or a script, for one start", "DEV": "For developers and tests"}
 # Other programs' and the system's own names, which the engine reads or hands on. None is a setting of ours.
@@ -28,7 +30,7 @@ OTHERS = {"HOME", "LANG", "LC_ALL", "LC_MESSAGES", "LOCALAPPDATA", "TEMP", "TMP"
 BY_VARIABLE = {("gfx/vk/gpu_vk.c", "own[i]")}
 # The game library's own read: its header is part of what a game library is made for, and has no engine behind it.
 IN_THE_LIBRARY = {"SSBU_UPPER_HALVES": "include/engine/upper_halves.h"}
-ROW = re.compile(r'^(FLAG|NUMBER|WORDS|SAVED)\((.*)\)$')
+ROW = re.compile(r'^(FLAG|NUMBER|WORDS|SAVED|KEPT)\((.*)\)$')
 ASKED = re.compile(r'\b(?:getenv|GetEnvironmentVariable[AW]?|secure_getenv)\s*\(\s*(L?"[^"]*"|[^,()]*)')
 CODE = re.compile(r"""/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'""", re.S)
 USED = re.compile(r"\b(?:setting|setting_on|setting_number|SETTING_NAME)\((\w+)\)")
@@ -49,7 +51,7 @@ def table(path=None):
         if line.strip():
             m = ROW.match(line.strip())
             parts = fields(m[2]) if m else []
-            if len(parts) != {"FLAG": 4, "NUMBER": 4, "WORDS": 3, "SAVED": 7}.get(m[1] if m else "", -1):
+            if len(parts) != {"FLAG": 4, "NUMBER": 4, "WORDS": 3, "SAVED": 9, "KEPT": 7}.get(m[1] if m else "", -1):
                 raise ValueError(f"{TABLE}: not a row: {line.strip()}")
             rows.append((m[1], parts))
     return rows
@@ -69,63 +71,90 @@ def sources(engine=ENGINE):
                     yield os.path.relpath(path, engine).replace(os.sep, "/"), path, f.read()
 
 
+def read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
 def page(rows):
     """docs/reference/settings.md"""
     def cell(text):
         return text.replace("|", "\\|")
     out = ["# Settings", "",
            "Written by `python tools/repo/settings.py --write` from [`settings.inc`](../../engine/include/engine/settings.inc): change that, not this page.", "",
-           "Two kinds. **Saved settings** are in the files of `config/`, which the launcher and the game's own menu change. **Switches** are environment",
+           "Two kinds. **Saved settings** are in `config/settings.ini` (and two smaller files), which the launcher and the game's own menu change. **Switches** are environment",
            "variables, for one start; one that names a saved setting wins over the file. Players need the first table only.", "",
            "The switches for developers are for tests, comparisons and finding faults. They can go away at any time, and some change how a fight runs: online,",
            "both players need the same.", ""]
-    saved = [p for kind, p in rows if kind == "SAVED"]
+    saved = [("settings.ini", f"[{p[0]}] {p[1]}", *p[4:]) if kind == "SAVED" else p for kind, p in rows if kind in ("SAVED", "KEPT")]
     out += ["## Saved settings", ""]
     for file in dict.fromkeys(p[0] for p in saved):
         out += [f"### `{file}`", "", "| Setting | What it does | Values | Default | Counts | Switch |", "|---|---|---|---|---|---|"]
-        out += [f"| {f'`{key}`' if key != 'LINE' else 'its first line'} | {cell(text)} | {cell(values)} | {f'`{otherwise}`' if otherwise else ''} | "
+        out += [f"| {f'`{key}`' if key != 'its first line' else key} | {cell(text)} | {cell(values)} | {f'`{otherwise}`' if otherwise else ''} | "
                 f"{'at once' if apply == 'LIVE' else 'from the next start'} | {f'`{env}`' if env != 'NONE' else ''} |"
                 for f_, key, env, values, otherwise, apply, text in saved if f_ == file]
         out.append("")
     for scope, title in SCOPES.items():
         out += [f"## Switches: {title[0].lower() + title[1:]}", "", "| Switch | What it does | Default |", "|---|---|---|"]
         for kind, p in rows:
-            if kind != "SAVED" and p[-2] == scope:
+            if kind not in ("SAVED", "KEPT") and p[-2] == scope:
                 default = {"FLAG": {"1": "on", "0": "off"}.get(p[1], "")}.get(kind, p[1] if kind == "NUMBER" else "")
                 out.append(f"| `{p[0]}` | {cell(p[-1])} | {default} |")
         out.append("")
     return "\n".join(out)
 
 
+def head():
+    """The lines a new settings.ini begins with."""
+    return re.findall(r'"(.*?)\\n"', re.search(r"HEAD\[\] =\n(.*?);\n", read(os.path.join(ENGINE, "core", "saved.c")), re.S)[1])
+
+
+def app(rows):
+    """OpenSmash.Core/SavedSettings.generated.cs: the same settings, for the launcher."""
+    lines = [f'            new("{p[0]}.{p[1]}", "{p[2]}", "{p[3]}", "{p[6]}"),' for kind, p in rows if kind == "SAVED"]
+    return "\n".join(["// Written by python tools/repo/settings.py --write from engine/include/engine/settings.inc: change that, not this file.",
+                      "namespace OpenSmash.Core", "{", "    static partial class SavedSettings", "    {",
+                      "        // (its name; the file and key before settings.ini, \"\" a file of one line; the game's own value)",
+                      "        static readonly Row[] Rows =", "        {", *lines, "        };", "        static readonly string[] Head =", "        {",
+                      *[f'            "{line}",' for line in head()], "        };", "    }", "}", ""])
+
+
+def scripts(rows):
+    """tools/saved_settings_table.py: the same settings, for the scripts."""
+    return "\n".join(["# Written by python tools/repo/settings.py --write from engine/include/engine/settings.inc: change that, not this file.",
+                      "# (its name: the file and key before settings.ini, \"\" a file of one line; the game's own value)", "ROWS = {",
+                      *[f'    "{p[0]}.{p[1]}": ("{p[2]}", "{p[3]}", "{p[6]}"),' for kind, p in rows if kind == "SAVED"], "}",
+                      "HEAD = [", *[f'    "{line}",' for line in head()], "]", ""])
+
+
+# A settings file of before settings.ini, asked for in the engine: a merge from upstream brings one. These two know them: they carry them over.
+OLD_FILE = re.compile(r"\bCONFIG_(?:DISPLAY|ONLINE_\w+)\b|\bdisplay_ini_path\b|settings_line_(?:read|write)\(\s*\"config/")
+CARRY_OVER = {"core/saved.c", "core/hle_config.c"}
+
+
 def saved_problems(rows, engine):
-    """The table's saved settings against what reads the files."""
-    def read(*path):
-        with open(os.path.join(engine, *path), encoding="utf-8") as f:
-            return without_comments(f.read())
-    in_table = {}
-    for kind, p in rows:
-        if kind == "SAVED":
-            in_table.setdefault(p[0], set()).add(p[1])
-    display = read("gfx", "common", "gpu_display.c")
-    known = set(re.findall(r'_stricmp\(key, "(\w+)"\)', display[display.index("load_once("):display.index("static void load(void)")]))
-    problems = [f"display.ini's {k} is read and has no SAVED row in {TABLE}" for k in sorted(known - in_table.get("display.ini", set()))]
-    asked = set(re.findall(r'settings_ini_get\(display_ini_path\(\), NULL, "(\w+)"', "".join(t for _r, _p, t in sources(engine))))
-    problems += [f"{TABLE}: display.ini has no {k} that is read" for k in sorted(in_table.get("display.ini", set()) - known - asked)]
-    names = re.search(r"NAMES\[CONFIG_FILES\] = \{(.*?)\};", read("core", "hle_config.c"), re.S)[1]
-    problems += [f"config/{f} is a settings file and has no SAVED row in {TABLE}" for f in re.findall(r'"([^"]+)"', names) if f not in in_table]
-    return problems
+    """The table's saved settings against what reads them."""
+    ours = [f"SAVED_{p[0]}_{p[1]}" for kind, p in rows if kind == "SAVED"]
+    problems = [f"{TABLE}: {n} is there twice" for n in sorted({n for n in ours if ours.count(n) > 1})]
+    used = set()
+    for rel, _path, text in sources(engine):
+        code = without_comments(text)
+        used |= set(re.findall(r"\bSAVED_\w+", code)) if rel not in CARRY_OVER else set()
+        problems += [f"engine/{rel}:{code.count(chr(10), 0, m.start()) + 1}: {m[0]}: a settings file of its own: give the setting a SAVED row in {TABLE} and "
+                     "read it with saved_get (core/saved.h)" for m in OLD_FILE.finditer(code) if rel not in CARRY_OVER]
+    return problems + [f"{TABLE}: nothing reads {n}: take the row out" for n in ours if n not in used]
 
 
-def check(engine=ENGINE, page_file=PAGE):
+def check(engine=ENGINE, page_file=PAGE, app_file=APP):
     """What is wrong, in words ([]: nothing)."""
     try:
         rows = table(os.path.join(engine, *TABLE.split("/")))
     except ValueError as e:
         return [str(e)]
-    names = [p[0] for kind, p in rows if kind != "SAVED"]
+    names = [p[0] for kind, p in rows if kind not in ("SAVED", "KEPT")]
     problems = [f"{TABLE}: {n} is there twice" for n in sorted({n for n in names if names.count(n) > 1})]
-    problems += [f"{TABLE}: {p[0]}: no scope {p[-2]}" for kind, p in rows if kind != "SAVED" and p[-2] not in SCOPES]
-    problems += [f"{TABLE}: {p[1]}: its switch {p[2]} has no row" for kind, p in rows if kind == "SAVED" and p[2] != "NONE" and p[2] not in names]
+    problems += [f"{TABLE}: {p[0]}: no scope {p[-2]}" for kind, p in rows if kind not in ("SAVED", "KEPT") and p[-2] not in SCOPES]
+    problems += [f"{TABLE}: {p[1]}: its switch {p[-5]} has no row" for kind, p in rows if kind in ("SAVED", "KEPT") and p[-5] not in ("NONE", *names)]
     used = set()
     for rel, _path, text in sources(engine):
         if rel == HEADER:
@@ -143,13 +172,10 @@ def check(engine=ENGINE, page_file=PAGE):
     problems += [f"{TABLE}: nothing reads {n}: take the row out" for n in names if n not in used]
     problems += saved_problems(rows, engine)
     if not problems:
-        try:
-            with open(page_file, encoding="utf-8") as f:
-                there = f.read()
-        except OSError:
-            there = ""
-        if there != page(rows):
-            problems.append("docs/reference/settings.md is older than the table: python tools/repo/settings.py --write")
+        for path, name, text in ((page_file, "docs/reference/settings.md", page(rows)), (app_file, "OpenSmash.Core/SavedSettings.generated.cs", app(rows)),
+                                 (SCRIPTS, "tools/saved_settings_table.py", scripts(rows))):
+            if not os.path.isfile(path) or read(path) != text:
+                problems.append(f"{name} is older than the table: python tools/repo/settings.py --write")
     return problems
 
 
@@ -171,6 +197,10 @@ def write():
         f.write("\n".join(out[:-1]))
     with open(PAGE, "w", encoding="utf-8", newline="\n") as f:
         f.write(page(rows))
+    with open(APP, "w", encoding="utf-8", newline="\n") as f:
+        f.write(app(rows))
+    with open(SCRIPTS, "w", encoding="utf-8", newline="\n") as f:
+        f.write(scripts(rows))
     return len(rows)
 
 
@@ -231,7 +261,7 @@ def with_include(text, rel):
 
 
 def convert_all(engine=ENGINE):
-    rows = {p[0]: (kind, p[1]) for kind, p in table(os.path.join(engine, *TABLE.split("/"))) if kind != "SAVED"}
+    rows = {p[0]: (kind, p[1]) for kind, p in table(os.path.join(engine, *TABLE.split("/"))) if kind not in ("SAVED", "KEPT")}
     defaults, changed = {n: v for n, v in rows.items() if v[0] != "WORDS"}, []
     for rel, path, text in sources(engine):
         new = convert(text, defaults)
@@ -248,7 +278,7 @@ def main(argv):
         print(f"{len(changed)} file(s) changed" + "".join(f"\n  {n}: {kind} {value}" for n, (kind, value) in sorted(new.items())))
         return 0
     if argv == ["--write"]:
-        print(f"{write()} rows written to docs/reference/settings.md")
+        print(f"{write()} rows written to docs/reference/settings.md and OpenSmash.Core/SavedSettings.generated.cs")
         return 0
     if argv:
         print(__doc__)

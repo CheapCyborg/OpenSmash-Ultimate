@@ -12,6 +12,11 @@
 #include "../../engine/net/lobby/net_region.c"
 #include "../../engine/sdk/hle_settings.c"
 #include "../../engine/core/hle_config.c"
+#undef SEP
+#undef NL
+#define is_file saved_is_file
+#include "../../engine/core/saved.c"
+#undef is_file
 
 #pragma comment(lib, "ws2_32.lib")
 #pragma comment(lib, "iphlpapi.lib")
@@ -29,7 +34,6 @@ int ldn_in_network(u32 ip) { return 0; }
 void ldn_listing(u32 seq, u32 owner, const u8 *info) {}
 void ldn_list_end(u32 seq) {}
 int pad_ini_convert(const char *from, const char *to) { return 0; }   /* (hle_config.c's, for an ssbu-recomp install: none here) */
-const char *display_default_ini(void) { return ""; }
 
 static int failures, checks;
 #define CHECK(cond, ...) do { checks++; if (!(cond)) { failures++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -222,7 +226,14 @@ int main(int argc, char **argv) {
         DeleteFileA(file);
         snprintf(file, sizeof file, "%s\\config\\online_rooms_relay.txt", dir);
         DeleteFileA(file);
-        snprintf(file, sizeof file, "%s\\config\\online_name.txt", dir);   /* (picked by the game when online) */
+        static const char *const PUT_AWAY[] = {"server_region.txt", "online_direct.txt", "online_rooms_relay.txt"};   /* (settings.ini has them) */
+        for (int r = 0; r < 3; r++) {
+            snprintf(file, sizeof file, "%s\\config\\old\\%s", dir, PUT_AWAY[r]);
+            DeleteFileA(file);
+        }
+        snprintf(file, sizeof file, "%s\\config\\old", dir);
+        RemoveDirectoryA(file);
+        snprintf(file, sizeof file, "%s\\config\\settings.ini", dir);   /* (with the name picked by the game when online) */
         DeleteFileA(file);
         snprintf(file, sizeof file, "%s\\config\\version.ini", dir);   /* (the settings folder, made at the first start) */
         DeleteFileA(file);

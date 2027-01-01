@@ -674,9 +674,9 @@ static void watch_decommitting(u64 base, u64 size) {
     ReleaseSRWLockExclusive(&watch_lock);
 }
 
-int kernel_rb_wanted;   /* (hle_rb_core.c, before its first kernel_rb_switch: display.ini's runahead) */
+int kernel_rb_wanted;   /* (hle_rb_core.c, before its first kernel_rb_switch: run-ahead) */
 /* (hle_rb_core.c, before its first kernel_rb_switch: rollback netplay on by default, the game started online - --online
- * with a lobby or a room, net.h's net_rollback_default - and SSBU_RB not set; SSBU_RB=0 or online_rollback.txt "off"
+ * with a lobby or a room, net.h's net_rollback_default - and SSBU_RB not set; SSBU_RB=0 or [online] rollback "off"
  * leave it off. Offline nothing changes: no write watch, no savestates) */
 int kernel_rb_online;
 /* Whether this system's game may turn rollback netplay on by itself (the Online setting, --online's default, run-ahead):
@@ -2526,7 +2526,7 @@ void kernel_init(void) {
  * made since that safe point, so a loop that waits for the tick to move still sees it move,
  * the same way in every replay. rb_vtick and the offset go in the savestate (KSnap). */
 volatile int rb_clock_fixed;
-/* The refreshes the game sees in a 60 Hz frame (display.ini's frame_rate / 60: 1, 2 or 4), as ipc_vi.c's vsync thread
+/* The refreshes the game sees in a 60 Hz frame (settings.ini's frame_rate / 60: 1, 2 or 4), as ipc_vi.c's vsync thread
  * paces them now. At 120/240 the main loop - and rollback's safe point with it - runs 2 or 4 times a logic frame. */
 volatile LONG rt_refresh_mult = 1;
 volatile u64 rb_vtick;

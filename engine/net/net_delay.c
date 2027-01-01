@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include "core/config_folder.h"
 #include "core/host.h"
+#include "core/saved.h"
 #include "core/settings.h"
 #include "net/net.h"
 
@@ -13,7 +14,7 @@ static volatile LONG last_auto = -1;   /* the game's own choice at the last set-
 /* -1: auto (the game's), else 0..25 */
 int online_delay_setting(void) {
     char line[32] = "";
-    if (!settings_line_read(config_path(CONFIG_ONLINE_DELAY), line, sizeof line) || !line[0]) return -1;
+    if (!saved_get(SAVED_online_delay, line, sizeof line) || !line[0]) return -1;
     if (line[0] < '0' || line[0] > '9') return -1;
     int v = atoi(line);
     return v < 0 ? -1 : v > DELAY_MAX ? DELAY_MAX : v;

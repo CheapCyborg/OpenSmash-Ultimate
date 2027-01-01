@@ -36,8 +36,8 @@ class Match(unittest.TestCase):
         self.assertIn('#if defined(_WIN32) || defined(__APPLE__)\n    return 1;', k)
         self.assertIn("return rt_ww_mode()[0] == 'k';", k)
         writers = [(p.name, x.strip()) for p in sorted((ROOT / 'engine').rglob('*.c')) for x in p.read_text(encoding='utf-8', errors='replace').splitlines()
-                   if 'settings_line_write(config_path(CONFIG_ONLINE_ROLLBACK)' in x]
-        self.assertEqual(writers, [('gpu_menu.c', 'settings_line_write(config_path(CONFIG_ONLINE_ROLLBACK), net.rollback ? "on" : "off");')])
+                   if 'saved_set(SAVED_online_rollback' in x]
+        self.assertEqual(writers, [('gpu_menu.c', 'saved_set(SAVED_online_rollback, net.rollback ? "on" : "off");')])
 
 
 if __name__ == '__main__':

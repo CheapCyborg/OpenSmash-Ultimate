@@ -1,5 +1,5 @@
 // A settings save that fails is said (it was silent: the change looked kept and was gone at the next start), once until a
-// save works again, and a later save that works is not blocked. The failure is made with a folder where display.ini's
+// save works again, and a later save that works is not blocked. The failure is made with a folder where settings.ini's
 // .tmp file would go.
 using System.Reflection;
 using OpenSmash.Launcher;
@@ -18,7 +18,7 @@ static partial class Tests
             var shown = new List<string>();
             typeof(LauncherForm).GetField("_showSaveError", flags)!.SetValue(form, (Action<string>)shown.Add);
             var changed = (HashSet<string>)typeof(LauncherForm).GetField("_changed", flags)!.GetValue(form)!;
-            string blocker = Path.Combine(repo, "config", "display.ini.tmp");
+            string blocker = Path.Combine(repo, "config", "settings.ini.tmp");
             Directory.CreateDirectory(blocker);
             values["window"] = "borderless"; changed.Add("window");
             call("PersistSettings");
@@ -28,7 +28,7 @@ static partial class Tests
             Check(shown.Count == 1, "save error: said once, not again on the next change while it still fails");
             Directory.Delete(blocker);
             call("PersistSettings");
-            Check(shown.Count == 1 && File.ReadAllText(Path.Combine(repo, "config", "display.ini")).Contains("window = fullscreen"), "save error: once the folder is writable the next save works");
+            Check(shown.Count == 1 && SavedFile.Display(repo).Contains("window = fullscreen"), "save error: once the folder is writable the next save works");
             Directory.CreateDirectory(blocker);
             values["window"] = "windowed"; changed.Add("window");   // (the working save cleared what was changed)
             call("PersistSettings");

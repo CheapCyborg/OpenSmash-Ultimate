@@ -220,12 +220,12 @@ void InitializeSettings() {
             return list.ToArray();
         }
 
-        // Online mode's Yuzu room (Windows only): the launcher's own choice, kept in launcher.ini and never in online_server.txt,
-        // which keeps the game's own line (_lobbyUnderRoom) - OpenSmash.Core.OnlineSettings.
+        // Online mode's Yuzu room (Windows only): the launcher's own choice, kept in launcher.ini and never set as the game's server,
+        // which stays (_lobbyUnderRoom) - OpenSmash.Core.OnlineSettings.
         const string YuzuLobby = OpenSmash.Core.OnlineSettings.YuzuRoom;
         string _lobbyUnderRoom;
         public bool RoomMode => RoomsSupported && _iniValues.GetValueOrDefault("lobby") == YuzuLobby;
-        // (the game's Online mode: what online_server.txt says, also while Yuzu room is chosen)
+        // (the game's Online mode: the server set, also while Yuzu room is chosen)
         string GameLobby() { string lobby = _iniValues.GetValueOrDefault("lobby", OpenSmash.Core.OnlineSettings.Official); return lobby == YuzuLobby ? _lobbyUnderRoom ?? OpenSmash.Core.OnlineSettings.Official : lobby; }
         static readonly string[] RoomFileKeys = { "room_server", "room_nickname", "room_format" };   // (room_password: never written)
         YuzuRoomSettings RoomRowSettings() => new() { Server = _iniValues.GetValueOrDefault("room_server", "").Trim(), Nickname = _iniValues.GetValueOrDefault("room_nickname", ""), Profile = _iniValues.GetValueOrDefault("room_format", "eden") };
@@ -253,21 +253,19 @@ void InitializeSettings() {
 
         // (the settings files' reader and writer: OpenSmash.Core/IniFile.cs, shared with the Windows launcher)
         static string IniValue(string path, string section, string key) => OpenSmash.Core.IniFile.Value(path, section, key, last: section == "general");   // (controllers.ini: the last of two, as hle_pad.c)
-        static string FirstLine(string path) => OpenSmash.Core.IniFile.FirstLine(path);
         static void SetIni(string path, string section, string key, string value) => OpenSmash.Core.IniFile.Set(path, section, key, value, every: true);
-        static void SetFirstLine(string path, string value) => OpenSmash.Core.IniFile.SetFirstLine(path, value);
 
         // The files the Settings page shows, newest change first: the game's settings menu (Esc) writes the same ones.
         // (as the Windows launcher's SettingsFilesStamp; config/'s own files: the region, Auto's pick, the reports' switches)
-        static readonly string[] SettingsFiles = { "display.ini", "controllers.ini", "online_server.txt", "online_direct.txt", "online_rooms_relay.txt", "online_name.txt", "online_delay.txt", "online_max_ping.txt", "launcher.ini" };
+        static readonly string[] SettingsFiles = { "controllers.ini", "launcher.ini" };
         int _settingsStamp;
 
         // (every file's date, not the newest one: an older copy put back or a file deleted is a change too)
         int SettingsFilesStamp()
         {
             var dates = new HashCode();
-            var paths = SettingsFiles.Select(Project.ConfigFile)
-                .Concat(new[] { "server_region.txt", "server_region_auto.txt", "crash_reports.txt", OpenSmash.Core.SetupReport.SettingFile, "yuzu_client.json",
+            var paths = SettingsFiles.Select(Project.ConfigFile).Concat(OpenSmash.Core.SavedSettings.Files(Project.Root))
+                .Concat(new[] { "server_region_auto.txt", "crash_reports.txt", OpenSmash.Core.SetupReport.SettingFile, "yuzu_client.json",
                     OpenSmash.Core.CompleteSave.SettingFile, OpenSmash.Core.CompleteSave.UnlockSettingFile }.Select(n => Path.Combine(Project.Root, "config", n)));
             foreach (string path in paths)
             {
@@ -326,11 +324,10 @@ void InitializeSettings() {
             var roomPending = RoomFileKeys.Where(_changedSettings.Contains).ToDictionary(k => k, k => _iniValues.GetValueOrDefault(k, ""));
             _iniValues.Clear();_changedSettings.Clear();_fileAnswers=null;
             _iniValues["room_password"] = roomPassword;
-            string display = Project.ConfigFile("display.ini");
             string pads = Project.ConfigFile("controllers.ini");
             // A value the files don't have is the game's own default (SettingDefaults.cs, checked against the runtime); one the
             // game cannot use shows as what the game does instead, and stays in the file until the row is changed (SettingsAsGame.cs).
-            string D(string key) => SettingsAsGame.Value(display, key);
+            string D(string key) => SettingsAsGame.Value(Project.Root, key);
             _iniValues["ui_language"] = D("ui_language");
             UiLocale.Select(_iniValues["ui_language"]);
             foreach (string key in new[] { "window", "width", "height", "pacing", "render_scale", "gpu", "hide_cursor", "overlay", "net_ping", "volume" })
@@ -341,31 +338,27 @@ void InitializeSettings() {
                 if (Array.IndexOf(SettingDefaults.Choices[key], _iniValues[key] = _iniValues[key].ToLowerInvariant()) < 0) _iniValues[key] = SettingDefaults.Of(key);
             foreach (var (key, least) in new[] { ("width", 320), ("height", 180) })
                 _iniValues[key] = Math.Max(least, int.TryParse(_iniValues[key], out int n) ? n : 0).ToString(System.Globalization.CultureInfo.InvariantCulture);
-            string volume = OpenSmash.Core.IniFile.Value(display, null, "volume") ?? "";
+            string volume = OpenSmash.Core.SavedSettings.Get(Project.Root, "audio.volume") ?? "";
             if (volume == "" && OpenSmash.Core.FirstVolume.Starts(Project)) _iniValues["volume"] = OpenSmash.Core.FirstVolume.Percent;   // (as Install will write it)
             _volumeUnset = volume == "" || _iniValues["volume"] == "100" && IniValue(Project.ConfigFile("launcher.ini"), "opensmash", "volume_set") != "1";   // (MenuSounds.cs)
             _iniValues["window_size"] = _iniValues["width"] + "x" + _iniValues["height"];
-            _iniValues["renderer"] = SettingDefaults.RendererShown(D("renderer"), OpenSmash.Core.IniFile.Value(display, null, "renderer_menu", last: true));   // (#429)
+            _iniValues["renderer"] = SettingDefaults.Renderer(D("renderer"));
             if (RowsOf == DesktopPlatform.MacOS && _iniValues["renderer"] == "direct3d11") _iniValues["renderer"] = "auto";   // (the same there)
-            // (the in-game menu's own settings: SettingDefaults.MenuTable)
             _iniValues["language"] = SettingDefaults.Language(D("language"));
             _iniValues["aspect"] = D("aspect");
-            _wideOnline = SettingsAsGame.Used("net_ping", OpenSmash.Core.IniFile.Value(display, null, "experimental_ultrawide_online", last: true) ?? "0") != "0";   // (a number that is not 0, as net_ping)
-            string delayFile = Project.ConfigFile("online_delay.txt");
-            _iniValues["online_delay"] = SettingDefaults.OnlineDelay(File.Exists(delayFile) ? FirstLine(delayFile) : SettingDefaults.OfFile("online_delay.txt"));
-            string maxPingFile = Project.ConfigFile("online_max_ping.txt");
-            _iniValues["max_ping"] = SettingDefaults.MaxPing(File.Exists(maxPingFile) ? FirstLine(maxPingFile) : SettingDefaults.OfFile("online_max_ping.txt"));
+            _wideOnline = SettingsAsGame.Used("net_ping", OpenSmash.Core.SavedSettings.Get(Project.Root, "display.ultrawide_online") ?? "0") != "0";   // (a number that is not 0, as net_ping)
+            _iniValues["online_delay"] = SettingDefaults.OnlineDelay(D("online_delay"));
+            _iniValues["max_ping"] = SettingDefaults.MaxPing(D("max_ping"));
             _iniValues["keyboard_player"] = SettingsAsGame.Used("keyboard_player", IniValue(pads, "general", "keyboard_player") ?? SettingDefaults.Of("keyboard_player"));
             // (controllers in the background: no row here; what the game's menu or an earlier launcher saved stays as it is)
             _iniValues["menu_sounds"] = SoundsOn ? "on" : "off";   // (MenuSounds.cs)
-            // online_server.txt is the truth (the game's settings menu writes it too); launcher.ini only remembers the
+            // The server that is set is the truth (the game's settings menu writes it too); launcher.ini only remembers the
             // code and the server typed here, for when that choice is picked again.
-            string serverFile = Project.ConfigFile("online_server.txt");
-            // (no file, or no line: the official lobby, the launchers' default - OpenSmash.Core.OnlineSettings; written below)
-            string line = File.Exists(serverFile) ? FirstLine(serverFile) : "";
+            // (none: the official lobby, the launchers' default - OpenSmash.Core.OnlineSettings; written below)
+            string line = OpenSmash.Core.SavedSettings.Get(Project.Root, OpenSmash.Core.OnlineSettings.Server) ?? "";
             bool unset = string.IsNullOrWhiteSpace(line);
             if (unset) line = OpenSmash.Core.OnlineSettings.Official;
-            // (HDR's Quickplay code is not a private lobby of the player's: after an HDR game it is in the file until the next other start)
+            // (HDR's Quickplay code is not a private lobby of the player's: after an HDR game it is set until the next other start)
             var (lobby, code, server) = SettingDefaults.LobbyFromLine(OpenSmash.Core.HdrQueue.PlayersLine(Project.Root, line));
             string launcherIni = Project.ConfigFile("launcher.ini");
             _iniValues["lobby"] = lobby;
@@ -373,14 +366,12 @@ void InitializeSettings() {
             string savedServer = IniValue(launcherIni, "opensmash", "server") ?? "";
             if (SettingDefaults.MeansPublicLobby(savedServer)) savedServer = "";   // (issue #389: an old public lobby, not "your own server")
             _iniValues["server"] = server != "" ? server : savedServer;
-            // (the gone North American lobby's address still in online_server.txt: written as what it means, so no launcher puts it back; issue #389)
-            if (File.Exists(serverFile) && SettingDefaults.IsOldLobbyLine(line))
-                try { SetFirstLine(serverFile, SettingDefaults.LineFromLobby(lobby, code, server)); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
-            string directFile = Project.ConfigFile("online_direct.txt");
-            string direct = File.Exists(directFile) ? FirstLine(directFile) : SettingDefaults.OfFile("online_direct.txt");
-            _iniValues["direct"] = direct.StartsWith("off", StringComparison.OrdinalIgnoreCase) ? "off" : "on";
-            _iniValues["rooms_relay"] = OpenSmash.Core.OnlineSettings.RoomsRelay(FirstLine(Project.ConfigFile(OpenSmash.Core.OnlineSettings.RoomsRelayFile)));
-            _iniValues["name"] = FirstLine(Project.ConfigFile("online_name.txt"));
+            // (the gone North American lobby's address still set: written as what it means, so no launcher puts it back; issue #389)
+            if (SettingDefaults.IsOldLobbyLine(line))
+                try { OpenSmash.Core.SavedSettings.Set(Project.Root, OpenSmash.Core.OnlineSettings.Server, SettingDefaults.LineFromLobby(lobby, code, server)); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+            _iniValues["direct"] = D("direct").StartsWith("off", StringComparison.OrdinalIgnoreCase) ? "off" : "on";
+            _iniValues["rooms_relay"] = OpenSmash.Core.OnlineSettings.RoomsRelay(D("rooms_relay"));
+            _iniValues["name"] = D("name");
             // ("auto", no file and a region that is none: Closest)
             _iniValues["region"] = OpenSmash.Core.ServerRegion.Setting(Project.Root);
             // (Privacy: config/crash_reports.txt and setup_reports.txt, "off" stops each; no file is on, as on Windows)
@@ -426,7 +417,7 @@ void InitializeSettings() {
 
         void WriteSettingsFiles()
         {
-            string lobby = GameLobby();   // (never Yuzu room: online_server.txt is the game's)
+            string lobby = GameLobby();   // (never Yuzu room: the server set is the game's)
             string code = _iniValues.GetValueOrDefault("code", "").Replace(" ", "");
             string host = _iniValues.GetValueOrDefault("server", "").Trim();
             // (a private lobby needs its code, a server of one's own its host:port: until then the game's file keeps the
@@ -434,20 +425,13 @@ void InitializeSettings() {
             bool serverReady = MissingOnline(lobby, code, host) == null;
             // Only what was changed here since the files were read: the game's own settings menu (Esc) writes these
             // files too, while the launcher waits for the game to close.
-            string display = Project.ConfigFile("display.ini"), pads = Project.ConfigFile("controllers.ini");
-            foreach (string key in new[] { "window", "width", "height", "pacing", "render_scale", "gpu", "renderer", "hide_cursor", "overlay", "net_ping", "volume", "language", "aspect" })
-                if (_changedSettings.Contains(key)) SetIni(display, null, key, _iniValues.GetValueOrDefault(key, SettingDefaults.Of(key)));
-            // (as the in-game menu writes it, so an older launcher's "renderer = d3d11" later still means this choice: engine/gfx/common/gpu_display.c, #429)
+            foreach (string key in new[] { "window", "width", "height", "pacing", "render_scale", "gpu", "renderer", "hide_cursor", "overlay", "net_ping", "volume", "language", "aspect", "online_delay", "max_ping", "direct", "rooms_relay" })
+                if (_changedSettings.Contains(key)) SettingDefaults.Set(Project.Root, key, _iniValues.GetValueOrDefault(key, SettingDefaults.Of(key)));
             if (_changedSettings.Contains("volume")) { SetIni(Project.ConfigFile("launcher.ini"), "opensmash", "volume_set", "1"); _volumeUnset = false; }   // (MenuSounds.cs)
-            if (_changedSettings.Contains("renderer")) SetIni(display, null, "renderer_menu", _iniValues.GetValueOrDefault("renderer", SettingDefaults.Of("renderer")));
-            if (_changedSettings.Contains("online_delay")) SetFirstLine(Project.ConfigFile("online_delay.txt"), _iniValues.GetValueOrDefault("online_delay", SettingDefaults.OfFile("online_delay.txt")));
-            if (_changedSettings.Contains("max_ping")) SetFirstLine(Project.ConfigFile("online_max_ping.txt"), _iniValues.GetValueOrDefault("max_ping", SettingDefaults.OfFile("online_max_ping.txt")));
-            if (_changedSettings.Contains("keyboard_player")) SetIni(pads, "general", "keyboard_player", _iniValues.GetValueOrDefault("keyboard_player", SettingDefaults.Of("keyboard_player")));
+            if (_changedSettings.Contains("keyboard_player")) SetIni(Project.ConfigFile("controllers.ini"), "general", "keyboard_player", _iniValues.GetValueOrDefault("keyboard_player", SettingDefaults.Of("keyboard_player")));
             bool serverChanged = _changedSettings.Overlaps(["lobby", "code", "server"]);
-            if (serverReady && serverChanged) SetFirstLine(Project.ConfigFile("online_server.txt"), SettingDefaults.LineFromLobby(lobby, code, host));
-            if (_changedSettings.Contains("name")) SetFirstLine(Project.ConfigFile("online_name.txt"), _iniValues.GetValueOrDefault("name", "").Trim());
-            if (_changedSettings.Contains("direct")) SetFirstLine(Project.ConfigFile("online_direct.txt"), _iniValues.GetValueOrDefault("direct", SettingDefaults.OfFile("online_direct.txt")));
-            if (_changedSettings.Contains("rooms_relay")) SetFirstLine(Project.ConfigFile(OpenSmash.Core.OnlineSettings.RoomsRelayFile), _iniValues.GetValueOrDefault("rooms_relay", OpenSmash.Core.OnlineSettings.RoomsRelayDefault));
+            if (serverReady && serverChanged) OpenSmash.Core.SavedSettings.Set(Project.Root, OpenSmash.Core.OnlineSettings.Server, SettingDefaults.LineFromLobby(lobby, code, host));
+            if (_changedSettings.Contains("name")) SettingDefaults.Set(Project.Root, "name", _iniValues.GetValueOrDefault("name", ""));
             if (_changedSettings.Contains("reports"))
             {
                 Directory.CreateDirectory(Path.Combine(Project.Root, "config"));

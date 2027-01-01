@@ -207,7 +207,7 @@ static class RealWindowChecks
                 await Part("files another program holds", async () =>
                 {
                     var held = new List<FileStream>();
-                    foreach (string f in new[] { "display.ini", "controllers.ini", "launcher.ini", "online_name.txt", "news_read.txt" }) { string file = In("config/" + f); if (!File.Exists(file)) File.WriteAllText(file, f.EndsWith(".ini") ? "[x]\n" : "x\n"); held.Add(new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None)); }
+                    foreach (string f in new[] { "settings.ini", "controllers.ini", "launcher.ini", "news_read.txt" }) { string file = In("config/" + f); if (!File.Exists(file)) File.WriteAllText(file, f.EndsWith(".ini") ? "[x]\n" : "x\n"); held.Add(new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None)); }
                     try { foreach (string page in new[] { "play", "mods", "news", "profile", "settings", "setup" }) { s.Navigate(page); await Task.Delay(350); } Check(true, "held files: every page opens"); }
                     finally { held.ForEach(h => h.Dispose()); }
                     if (s.HasPrompt) s.Activate("modal:no");

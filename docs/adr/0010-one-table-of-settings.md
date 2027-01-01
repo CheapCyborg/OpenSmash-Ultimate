@@ -22,11 +22,18 @@ app keeps a second one by hand, and an unknown or misspelt name is silently noth
 - `dev` settings are refused in a release build unless a developer switch is on.
 - A setting that changes the fight says so, and both players must have the same.
 - Secrets are not settings (0011).
+- **Ranked has no copy of a setting** (the owner, 2026-12-31). Vertical sync, the renderer, the picture, the sound, the controls and the online name are set once and
+  count in every mode. Only what has a meaning in ranked alone, such as the highest ping an opponent may have there, is a ranked setting: a row of the same table,
+  under `[ranked]` in the same `settings.ini`. The same goes for any later mode.
+- **The rules of a ranked match are not settings.** Stocks, time, stages and "no mods" belong to the mode and are the same for both players; nobody finds them in a
+  settings file. Where a mode must hold a value during a match, as online play holds the picture at 16:9 (0002), it does so for that match and the player's setting
+  stays as it is.
 
 ## As built so far (2026-12-31)
 
-The table is `engine/include/engine/settings.inc`: C reads it without a generator, and the app does not read it yet. The environment names are the old
-`SSBU_*` ones, not derived from a key. The single `settings.ini` and the refusal of `dev` settings in a release build are not built. More:
+The table is `engine/include/engine/settings.inc`: C reads it without a generator, and the app's and the scripts' lists of the saved settings are generated from it.
+The environment names are the old `SSBU_*` ones, not derived from a key. The single `config/settings.ini` exists and holds only what was set; the old files are
+carried over into it once. The refusal of `dev` settings in a release build and the launch file are not built. More:
 "Phase C3 as built" in the architecture.
 
 ## Considered

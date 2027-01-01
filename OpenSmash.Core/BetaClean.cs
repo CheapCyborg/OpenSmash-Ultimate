@@ -50,7 +50,7 @@ namespace OpenSmash.Core
                 @"\S+( \S+)?: the router forwards outside UDP port .*", @"a Discord join for another lobby was ignored .*",
                 @"lan: (cannot listen|no room on this network|\d+ rooms? on this network).*", @"match: (cancelled|no opponent found in time)",
                 @"hosting the relay on UDP port \d+, room (?<c>.*)", @"rooms of lobby code (?<c>.*): \d+ \(\d+ this game can join\)", @"match: searching for an opponent \(lobby code (?<c>.*)\)",
-                @"lobby server set by hand( in online_server\.txt)?: (?<a>.*?) \((SSBU_OFFICIAL_LOBBY|not the official lobby).*", @"the lobby (?<a>.*) has not answered in \d+ s .*", @"lost the relay (?<a>.*); reconnecting",
+                @"lobby server set by hand( in (online_server\.txt|settings\.ini))?: (?<a>.*?) \((SSBU_OFFICIAL_LOBBY|not the official lobby).*", @"the lobby (?<a>.*) has not answered in \d+ s .*", @"lost the relay (?<a>.*); reconnecting",
                 @"joined the lobby on (?<a>.*) as 10\.13\.\d+\.\d+ \(lobby code (?<c>.*)\)(, protocol 3)?", @"joined room (?<c>.*) on (?<a>.*) as 10\.13\.\d+\.\d+ \(\d+ players\)",
                 @"room code for friends( \(through STUN\))?: (?<c>.*)", @"joining from Discord: lobby (?<a>.*), (the room of|Battle Arena) (?<n>.*)",
                 @"online as (?<n>.*) \(change it in the settings: Esc\)", @"ping badge: \d+ players? \((?<n>.*): -?\d+ ms[a-z ,]{0,40}, quality -?\d+\)", @"the relay refused: (?<t>.*)",

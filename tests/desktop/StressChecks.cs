@@ -55,7 +55,7 @@ static class StressChecks
         var project = new Project(root, Project.CurrentPlatform); Directory.CreateDirectory(Path.GetDirectoryName(project.GameExecutable)!); File.WriteAllText(project.GameExecutable, "stand-in");
         var random = new Random(seed); var last = new Queue<string>(); var pads = new Pads();
         T One<T>(IReadOnlyList<T> of) => of[random.Next(of.Count)];
-        string[] files = ["display.ini", "controllers.ini", "launcher.ini", "online_server.txt", "online_name.txt", "online_direct.txt", "online_rooms_relay.txt", "online_delay.txt", "online_max_ping.txt", "server_region.txt", "yuzu_client.json", "launch_presets.json", "news_read.txt", "notices_seen.txt", "save_disk.txt", "crash_reports.txt", "../version.txt", "../build/launch_mode.txt", "../build/menu_sounds.txt", "../build/work/launcher_mods.json", "../dump/build_folders.txt", "../mods/one/info.toml"];
+        string[] files = ["settings.ini", "controllers.ini", "launcher.ini", "display.ini", "online_name.txt", "yuzu_client.json", "launch_presets.json", "news_read.txt", "notices_seen.txt", "save_disk.txt", "crash_reports.txt", "../version.txt", "../build/launch_mode.txt", "../build/menu_sounds.txt", "../build/work/launcher_mods.json", "../dump/build_folders.txt", "../mods/one/info.toml"];
         var window = new MainWindow([], root, enableBackgroundActions: false) { Width = 960, Height = 540 }; var s = window.Surface; s.PadSourceFactory = () => pads; window.Show();
         s.FrozenTime = 50; s.WipeWhenFrozen = true; s.HdrSupported = s.ArenaSupported = true;
         var hits = typeof(ClassicSurface).GetField("_hits", Any)!; var tick = typeof(ClassicSurface).GetMethod("Tick", Any)!; var ticked = typeof(ClassicSurface).GetField("_lastTick", Any)!; var pollPage = typeof(ClassicSurface).GetMethod("PollPads", Any)!;
@@ -95,7 +95,7 @@ static class StressChecks
             if (Directory.Exists(file)) { Directory.Delete(file); return; }
             byte[] noise = new byte[random.Next(1, 3000)]; random.NextBytes(noise);
             string junk = name.EndsWith(".json") ? One(["{", "[]", "null", "{\"presets\":null}", "{\"presets\":[null,1,{}]}", "\"\"", "{\"Server\":null,\"Nickname\":null}"])
-                : One(["[", "]", "=", "[general", "volume = NaN\nwidth = -5\nheight = 99999999999999\nrender_scale = x", "window = \nui_language = zz\nlanguage = \naspect = 0:0", "[device default]\nA = \nstyle=\ndeadzone_left = 1e999\nouter_left = -4", "keyboard_player = 77\n[keyboard]\nA = 0xffffffffff, , num\n[general]\nkeyboard_player = -1", "host:", ":::", "\n\n\n"]);
+                : One(["[", "]", "=", "[general", "volume = NaN\nwidth = -5\nheight = 99999999999999\nrender_scale = x", "window = \nmenu_language = zz\nlanguage = \naspect = 0:0", "[device default]\nA = \nstyle=\ndeadzone_left = 1e999\nouter_left = -4", "keyboard_player = 77\n[keyboard]\nA = 0xffffffffff, , num\n[general]\nkeyboard_player = -1", "host:", ":::", "\n\n\n"]);
             if (how == 0) File.Delete(file); else if (how == 1) File.WriteAllText(file, ""); else if (how <= 3) File.WriteAllBytes(file, noise); else if (how == 4) { File.Delete(file); Directory.CreateDirectory(file); } else File.WriteAllText(file, junk);
             if (File.Exists(file)) File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddSeconds(random.Next(-100000, 100000)));
         }

@@ -13,7 +13,7 @@
  * thread that started them). The pads of GameController.framework (Xbox and MFi pads over
  * Bluetooth) come and go through notifications on the main thread, which this loop runs.
  *
- * display.ini (gpu_display.c) sizes the window, in points, and picks its mode: windowed (kept
+ * settings.ini (gpu_display.c) sizes the window, in points, and picks its mode: windowed (kept
  * 16:9 while resized), or macOS's own full screen - a space of its own; the display keeps its
  * mode, and Game Mode turns on - for borderless and fullscreen alike. F11 or Option+Return
  * switches between the two, as F11 and Alt+Enter do on Windows; so do the Window menu's Toggle
@@ -60,7 +60,7 @@ static Uint64 mouse_moved_at;
 static id activity;                 /* (App Nap stays off while this is held: for good) */
 static volatile CGDirectDisplayID display_id;   /* the window's display, for display pacing */
 
-/* ---- display.ini's window ----------------------------------------------------------------- */
+/* ---- settings.ini's window ----------------------------------------------------------------- */
 /* The window's inside in pixels: the layer's drawables are made that size, and the renderer's
  * swap chain follows it (display.h). */
 static void note_size(void) {
@@ -349,7 +349,7 @@ void rt_window_loop(int every, void (*status)(void)) {
     }
 }
 
-/* ---- the display's refreshes (display.ini's pacing = display) ------------------------------- */
+/* ---- the display's refreshes (settings.ini's pacing = display) ------------------------------- */
 static pthread_mutex_t vblank_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t vblank_cond = PTHREAD_COND_INITIALIZER;
 static unsigned long long vblanks;

@@ -170,9 +170,9 @@ static class CantUseChecks
         Check(With("0", "on") == "Silent while Volume is 0.", "Menu sounds: on, with Volume at 0, the help bar says that they are silent", Help(p)); p.Shot("menu-sounds");
         // (an install from before the 25: the game's row says what the game does, the menus are at a quarter until Volume is set here)
         double Loud() => (double)p.S.GetType().GetProperty("SoundVolume", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(p.S)!;
-        string display = p.S.Project!.ConfigFile("display.ini"), was = File.Exists(display) ? File.ReadAllText(display) : "";
+        string install = p.S.Project!.Root, was = SavedFile.Display(install);
         string own = p.S.Project!.ConfigFile("launcher.ini"), wasOwn = File.Exists(own) ? File.ReadAllText(own) : ""; File.Delete(own);
-        void Reads(string ini) { File.WriteAllText(display, ini); p.Call("ReadSettings"); }
+        void Reads(string ini) { SavedFile.SetDisplay(install, ini); p.Call("ReadSettings"); }
         string Now() => Loud() + ", " + p.S.GetSetting("volume");
         foreach (string old in new[] { "overlay = 0\n", "volume = 100\n" }) { Reads(old); Check(Now() == .25 + ", 100", $"Menu sounds: a quarter as loud until Volume was set here once, and the game's Volume stays 100 ({old.Trim()})", Now()); }
         Reads("volume = 60\n"); Check(Loud() == .6, "Menu sounds: who had set a Volume keeps it", Now());
@@ -185,20 +185,20 @@ static class CantUseChecks
     static void NewVolume(string root)
     {
         Directory.CreateDirectory(Path.Combine(root, "tools")); Directory.CreateDirectory(Path.Combine(root, "engine")); File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), "");
-        var project = new Project(root, DesktopPlatform.Windows); string display = Path.Combine(root, "display.ini"); const System.Reflection.BindingFlags Any = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var project = new Project(root, DesktopPlatform.Windows); string display = SavedFile.At(root); string? Saved(string name) => SavedSettings.Get(root, name); const System.Reflection.BindingFlags Any = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
         (double Loud, string Shown) Opened() { var s = new ClassicSurface(); s.SetProject(new Project(root, DesktopPlatform.Windows)); return ((double)typeof(ClassicSurface).GetProperty("SoundVolume", Any)!.GetValue(s)!, s.GetSetting("volume")); }
         void Set(string volume) { var s = new ClassicSurface(); s.SetProject(new Project(root, DesktopPlatform.Windows)); s.ChangeSetting("volume", volume); }
-        Check(Opened() == (.25, "25") && !File.Exists(display), "Volume: 25 at the very first opening, before anything is there", Opened().ToString());
-        File.WriteAllText(display, "ui_language = it\n"); Check(Opened() == (.25, "25"), "Volume: and with a language chosen first", Opened().ToString());
-        FirstVolume.Write(project); Check(IniFile.Value(display, null, "volume") == "25" && IniFile.Value(display, null, "ui_language") == "it", "Volume: the setup writes 25 before the game starts, and keeps the rest", File.ReadAllText(display));
-        Set("80"); FirstVolume.Write(project); Check(IniFile.Value(display, null, "volume") == "80", "Volume: one set during the setup stays", File.ReadAllText(display));
-        // (the game started: it copied the file into config/)
-        string config = Path.Combine(root, "config"); Directory.CreateDirectory(config); File.WriteAllText(Path.Combine(config, "version.ini"), "version = 1\n"); File.WriteAllText(Path.Combine(config, "display.ini"), "volume = 25\n");
+        Check(Opened() == (.25, "25") && Saved("audio.volume") == null, "Volume: 25 at the very first opening, before anything is there", Opened().ToString());
+        SavedSettings.Set(root, "general.menu_language", "it"); Check(Opened() == (.25, "25"), "Volume: and with a language chosen first", Opened().ToString());
+        FirstVolume.Write(project); Check(Saved("audio.volume") == "25" && Saved("general.menu_language") == "it", "Volume: the setup writes 25 before the game starts, and keeps the rest", File.ReadAllText(display));
+        Set("80"); FirstVolume.Write(project); Check(Saved("audio.volume") == "80", "Volume: one set during the setup stays", File.ReadAllText(display));
+        // (the game started: it made config/ its own)
+        string config = Path.Combine(root, "config"); Directory.CreateDirectory(config); File.WriteAllText(Path.Combine(config, "version.ini"), "version = 1\n"); SavedFile.SetDisplay(root, "volume = 25\n");
         Directory.CreateDirectory(Path.GetDirectoryName(project.GameExecutable)!); File.WriteAllText(project.GameExecutable, "game");
         Check(Opened() == (.25, "25"), "Volume: 25 after the setup, in the row and in the menus", Opened().ToString());
         Set("100"); Check(Opened() == (1, "100"), "Volume: set to 100 it is 100, also after the launcher was opened again", Opened().ToString());
-        File.Delete(project.GameExecutable); File.WriteAllText(Path.Combine(config, "display.ini"), "overlay = 1\n"); FirstVolume.Write(project);
-        Check(IniFile.Value(Path.Combine(config, "display.ini"), null, "volume") == null && Opened().Shown == "100", "Volume: an install the game had started in is never changed, also with its game gone", Opened().ToString());
+        File.Delete(project.GameExecutable); SavedFile.SetDisplay(root, "overlay = 1\n"); FirstVolume.Write(project);
+        Check(Saved("audio.volume") == null && Opened().Shown == "100", "Volume: an install the game had started in is never changed, also with its game gone", Opened().ToString());
     }
 
     // Without a mouse and without a controller: every thing of a page is reached by the arrows, Tab leaves the choice where it is, and

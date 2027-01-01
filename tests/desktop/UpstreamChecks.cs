@@ -18,7 +18,7 @@ static class UpstreamChecks
         Check(Fit(fits,second)==fits,"a window that fits its monitor keeps its size and place");
         string root=Path.Combine(temporary,"upstream-regressions");Directory.CreateDirectory(Path.Combine(root,"tools"));Directory.CreateDirectory(Path.Combine(root,"engine"));File.WriteAllText(Path.Combine(root,"tools","os_mods.py"),"");
         var project=new Project(root,Project.CurrentPlatform);Directory.CreateDirectory(Path.GetDirectoryName(project.GameExecutable)!);File.WriteAllText(project.GameExecutable,"synthetic fixture");
-        File.WriteAllText(project.ConfigFile("display.ini"),"renderer = auto\nwindow = windowed\nvolume = 100\n");
+        SavedFile.SetDisplay(project.Root,"renderer = auto\nwindow = windowed\nvolume = 100\n");
         string defaultsRoot=Path.Combine(temporary,"display-defaults");Directory.CreateDirectory(Path.Combine(defaultsRoot,"tools"));Directory.CreateDirectory(Path.Combine(defaultsRoot,"engine"));File.WriteAllText(Path.Combine(defaultsRoot,"tools","os_mods.py"),"");
         var defaults=new MainWindow([],defaultsRoot,enableBackgroundActions:false);
         string Game(string key)=>OpenSmash.Launcher.SettingDefaults.Of(key);
@@ -32,14 +32,14 @@ static class UpstreamChecks
         Check(((string[])shaderSetting.GetType().GetField("Values")!.GetValue(shaderSetting)!).Length==0,"Preload all shaders is an action without dropdown values");
         string? shaderAction=null;surface.ActionRequested+=id=>shaderAction=id;
         surface.Activate("set:"+shaderIndex);Check(shaderAction=="settings:shaders","Display shader button requests the installer's shader compilation");
-        File.WriteAllText(project.ConfigFile("display.ini"),"renderer = vulkan\nwindow = fullscreen\nvolume = 100\n");
+        SavedFile.SetDisplay(project.Root,"renderer = vulkan\nwindow = fullscreen\nvolume = 100\n");
         var definitions=(Array)typeof(OpenSmash.Visuals.ClassicSurface).GetField("_settings",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(surface)!;
         var renderer=definitions.Cast<object>().Single(s=>(string)s.GetType().GetField("Key")!.GetValue(s)! == "renderer");
         string[] labels=(string[])renderer.GetType().GetField("Labels")!.GetValue(renderer)!;
         Check(labels[0]=="Auto","automatic renderer: a short choice (the game picks Vulkan or Direct3D 11 by the card)");
         surface.ChangeSetting("volume","22");surface.ValidateSettingsForPlay();
-        string saved=File.ReadAllText(project.ConfigFile("display.ini"));Check(saved.Contains("renderer = vulkan")&&saved.Contains("window = fullscreen")&&saved.Contains("volume = 22"),"settings writes preserve external/game renderer and window changes");
-        surface.ChangeSetting("renderer","auto");Check(File.ReadAllText(project.ConfigFile("display.ini")).Contains("renderer = auto"),"explicitly reselecting the cached renderer still saves the user's choice");
+        string saved=SavedFile.Display(project.Root);Check(saved.Contains("renderer = vulkan")&&saved.Contains("window = fullscreen")&&saved.Contains("volume = 22"),"settings writes preserve external/game renderer and window changes");
+        surface.ChangeSetting("renderer","auto");Check(SavedFile.Display(project.Root).Contains("renderer = auto"),"explicitly reselecting the cached renderer still saves the user's choice");
         Directory.CreateDirectory(project.PathIn("OpenSmash.Avalonia","bin"));File.WriteAllText(project.PathIn("OpenSmash.Avalonia","source.cs"),"source");string fingerprint=UpdateState.LauncherFingerprint(project);File.WriteAllText(project.PathIn("OpenSmash.Avalonia","bin","generated.dll"),"ignored");Check(UpdateState.LauncherFingerprint(project)==fingerprint,"launcher update fingerprint ignores build outputs");File.AppendAllText(project.PathIn("OpenSmash.Avalonia","source.cs"),"changed");Check(UpdateState.LauncherFingerprint(project)!=fingerprint,"launcher update fingerprint detects source changes");
         if(OperatingSystem.IsWindows())
         {
@@ -89,7 +89,7 @@ static class UpstreamChecks
         window.Close();
         string fresh=Path.Combine(root,"fresh-install");Directory.CreateDirectory(Path.Combine(fresh,"tools"));Directory.CreateDirectory(Path.Combine(fresh,"engine"));File.WriteAllText(Path.Combine(fresh,"tools","os_mods.py"),"");
         var first=new MainWindow([],fresh,enableBackgroundActions:false);var installed=new Project(fresh,Project.CurrentPlatform);
-        File.WriteAllText(installed.ConfigFile("online_name.txt"),"Setup player");Directory.CreateDirectory(Path.GetDirectoryName(installed.GameExecutable)!);File.WriteAllText(installed.GameExecutable,"fixture");first.Surface.SetProject(installed);
+        SavedSettings.Set(installed.Root, "online.name", "Setup player");Directory.CreateDirectory(Path.GetDirectoryName(installed.GameExecutable)!);File.WriteAllText(installed.GameExecutable,"fixture");first.Surface.SetProject(installed);
         Check(first.Surface.GetSetting("name")=="Setup player","finishing setup reloads the new game settings before opening the launcher");first.Close();
     }
 }

@@ -1,4 +1,4 @@
-/* Which renderer draws the game: display.ini's renderer (or SSBU_RENDERER), read by gpu_display.c
+/* Which renderer draws the game: settings.ini's renderer (or SSBU_RENDERER), read by gpu_display.c
  * (renderer.h's names), acted on here once, as the renderer starts.
  *
  * The default is the system's own back end: Direct3D 11 (gpu_d3d11.c) on Windows, the same through

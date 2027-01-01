@@ -51,7 +51,7 @@ static class FrameRateChecks
     {
         string root = Path.Combine(Path.GetTempPath(), "OpenSmash frame rate " + Guid.NewGuid().ToString("N"));
         foreach (string d in new[] { "tools", "engine", "build" }) Directory.CreateDirectory(Path.Combine(root, d));
-        File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), ""); File.WriteAllText(Path.Combine(root, "display.ini"), "volume = 4\n");
+        File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), ""); SavedFile.SetDisplay(root, "volume = 4\n");
         string game = new Project(root, Project.CurrentPlatform).GameExecutable; Directory.CreateDirectory(Path.GetDirectoryName(game)!); File.WriteAllText(game, "stand-in");
         int heard = 0; MenuSounds.Heard = sounds ? null : _ => heard++;
         var app = OpenSmash.Program.Builder();

@@ -3,7 +3,7 @@
  *
  * Windows and Linux hold more than one back end in one program: Direct3D 11 (gpu_d3d11.c, the
  * default) and Vulkan (gpu_vulkan.c, in development). The entry points below go through a table,
- * gfx_backend (gpu_backend.c), chosen once at the game's first GPU work (display.ini's renderer:
+ * gfx_backend (gpu_backend.c), chosen once at the game's first GPU work (settings.ini's renderer:
  * Direct3D 11, or Vulkan when it starts): each costs one indirect
  * call. macOS has one back end, macos/gpu_metal.m, which defines these names itself. */
 #pragma once

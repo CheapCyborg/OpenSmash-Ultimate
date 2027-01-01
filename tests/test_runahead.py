@@ -2,7 +2,7 @@
 through tools/dev/ratest.c, with no game - the real logic frames the same as without run-ahead, each picture the
 one without run-ahead n frames on (always with n = 1), a press drawn in its own frame shown instead of the next,
 the pause, a refused save or load. Then what ties it into the runtime, read from the sources: the switch
-(SSBU_RUNAHEAD, display.ini's runahead, the settings menu's row), the live pads in its frames (no input tape),
+(SSBU_RUNAHEAD), the live pads in its frames (no input tape),
 the predicted frames kept out of SSBU_SEQ and the fight hash log, and tools/runahead_trace.py on a made-up trace."""
 from pathlib import Path
 import os
@@ -57,10 +57,10 @@ class Wiring(unittest.TestCase):
         core, kernel, disp, menu = src('rollback/hle_rb_core.c'), src('kernel/kernel.c'), src('gfx/common/gpu_display.c'), src('ui/gpu_menu.c')
         self.assertIn('setting(SSBU_RUNAHEAD)', kernel, 'SSBU_RUNAHEAD switches the savestates on')
         self.assertIn('kernel_rb_wanted', kernel)
-        self.assertIn('kernel_rb_wanted = 1', core, "display.ini's runahead switches them on before the first module")
-        # (issue #250: off for everyone - display.ini's runahead is read but ignored, the menu row is compiled out)
-        self.assertNotIn('"runahead = 0', disp, "display.ini no longer offers it")
-        self.assertIn('!_stricmp(key, "runahead")) (void)value;', disp, "a saved runahead = 1 is ignored")
+        self.assertIn('kernel_rb_wanted = 1', core, 'before the first module')
+        # (issue #250: off for everyone - not a saved setting, the menu row is compiled out)
+        self.assertNotIn('SAVED_display_runahead', disp + menu)
+        self.assertNotIn('runahead', '\n'.join(l for l in src('include/engine/settings.inc').splitlines() if l.startswith('SAVED')))
         self.assertIn('#if 0   /* (run-ahead off for everyone, issue #250', menu, "no menu row")
 
     def test_only_in_local_fights(self):

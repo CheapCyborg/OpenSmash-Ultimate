@@ -4,49 +4,31 @@ using System.Linq;
 
 namespace OpenSmash.Launcher
 {
-    // Every setting the launcher's Settings page shows: where the game keeps it, and the value the game itself uses when
-    // the file or the key is missing (its default). The launcher shows a missing value as this default and writes only
-    // what the player changes in it, so a fresh download shows what the game will do and writes nothing.
-    // tests/test_launcher_defaults.py reads this table and the runtime's own defaults (engine/gfx/common/gpu_display.c's
-    // default display.ini, engine/input/hle_pad.c's controllers.ini, engine/ui/gpu_menu.c's lists, engine/audio/ipc_audio.c) and
-    // fails when they differ: change both together.
+    // Every setting of the game's that the launcher's Settings page shows: its name in config/settings.ini (OpenSmash.Core/SavedSettings.cs,
+    // whose defaults are the game's own table's). The launcher shows a missing value as that default and writes only what the
+    // player changes, so a fresh download shows what the game will do and writes nothing.
+    // tests/test_launcher_defaults.py checks the lists below against the game's (engine/ui/gpu_menu.c, engine/core/language.h ...).
     static class SettingDefaults
     {
-        // (file under config\, its [section] ("" none), key ("" the file's first line), the game's default)
-        public static readonly (string File, string Section, string Key, string Default)[] Table =
+        public static readonly Dictionary<string, string> Saved = new()
         {
-            ("display.ini", "", "ui_language", "auto"),
-            ("display.ini", "", "window", "windowed"),
-            ("display.ini", "", "width", "1280"),
-            ("display.ini", "", "height", "720"),
-            ("display.ini", "", "pacing", "clock"),
-            ("display.ini", "", "render_scale", "1"),
-            ("display.ini", "", "gpu", "auto"),
-            ("display.ini", "", "renderer", "auto"),   // (Windows: Vulkan first on AMD, NVIDIA and Intel cards, else Direct3D 11)
-            ("display.ini", "", "hide_cursor", "1"),
-            ("display.ini", "", "overlay", "1"),
-            ("display.ini", "", "net_ping", "1"),   // (engine/net/net_ping.h: the ping in online rollback fights)
-            ("display.ini", "", "aspect", "16:9"),   // (gpu_display.c cfg.aspect: the picture's shape; the in-game menu's Aspect ratio)
-            ("display.ini", "", "volume", "100"),
-            ("controllers.ini", "general", "keyboard_player", "1"),
-            ("controllers.ini", "general", "background", "1"),
-            ("online_server.txt", "", "", "off"),      // (no file: offline; the download comes with "auto")
-            ("online_direct.txt", "", "", "on"),
-            ("online_name.txt", "", "", ""),
-            ("server_region.txt", "", "", "auto"),     // (engine/net/lobby/net_region.c: the official lobby that answers soonest)
+            ["ui_language"] = "general.menu_language", ["language"] = "general.language", ["show_advanced"] = "general.show_advanced",
+            ["window"] = "display.window", ["width"] = "display.width", ["height"] = "display.height", ["pacing"] = "display.pacing",
+            ["render_scale"] = "display.render_scale", ["gpu"] = "display.gpu", ["renderer"] = "display.renderer", ["aspect"] = "display.aspect",
+            ["hide_cursor"] = "display.hide_cursor", ["overlay"] = "display.overlay", ["net_ping"] = "display.net_ping", ["volume"] = "audio.volume",
+            ["direct"] = "online.direct", ["rooms_relay"] = "online.rooms_relay", ["name"] = "online.name", ["region"] = "online.region",
+            ["online_delay"] = "online.delay", ["max_ping"] = "online.max_ping",
         };
 
-        // Settings the game's own menu (Esc) has and its default display.ini leaves out: a missing key is the menu's
-        // default. tests/test_launcher_defaults.py checks each against engine/ui/gpu_menu.c, gpu_display.c and
-        // hle_online_delay.c. The launchers show them too, so a player need not start the game to change them.
-        public static readonly (string File, string Section, string Key, string Default)[] MenuTable =
-        {
-            ("display.ini", "", "show_advanced", "0"),   // (gpu_menu.c R_ADVANCED: the Display page's switch, shared with the launchers)
-            ("display.ini", "", "language", "auto"),     // (hle_env.c: the game's language; auto is the system's)
-            ("online_rooms_relay.txt", "", "", "on"),    // (gpu_menu.c R_NET_ROOMS_RELAY: rooms and arenas through the official servers only, until the player says otherwise)
-            ("online_max_ping.txt", "", "", "off"),      // (gpu_menu.c R_NET_MAX_PING, net_maxping.h: the ping accepted in the Quickplay search)
-            ("online_delay.txt", "", "", "auto"),        // (hle_online_delay.c: the game's own netcode's input delay, auto or 0-25)
-        };
+        // (controllers.ini's [general]: engine/input/hle_pad.c)
+        static readonly Dictionary<string, string> Pads = new() { ["keyboard_player"] = "1", ["background"] = "1" };
+
+        public static string Of(string key) => Pads.TryGetValue(key, out string? value) ? value : OpenSmash.Core.SavedSettings.Default(Saved[key]);
+
+        /// <summary>what is saved, else the game's default</summary>
+        public static string Value(string root, string key) => OpenSmash.Core.SavedSettings.Get(root, Saved[key]) ?? Of(key);
+
+        public static void Set(string root, string key, string? value) => OpenSmash.Core.SavedSettings.Set(root, Saved[key], value);
 
         // The values each list offers, as the game's settings menu (Esc) cycles through them.
         public static readonly Dictionary<string, string[]> Choices = new()
@@ -77,7 +59,7 @@ namespace OpenSmash.Launcher
         public static readonly string[] MaxPingLabels =
             new[] { "Off" }.Concat(Enumerable.Range(1, MaxPingTop / MaxPingStep).Select(k => k * MaxPingStep + " ms")).ToArray();
 
-        // online_max_ping.txt's first line as net_maxping.h's max_ping_parse reads it: the nearest multiple of 25, 200 at most; no number is off.
+        // The saved max_ping as net_maxping.h's max_ping_parse reads it: the nearest multiple of 25, 200 at most; no number is off.
         public static string MaxPing(string? line)
         {
             line = (line ?? "").Trim();
@@ -100,7 +82,7 @@ namespace OpenSmash.Launcher
         // launchers have: Graphics card, Show FPS, Hide mouse cursor).
         public static readonly string[] AdvancedKeys = { "gpu", "overlay", "hide_cursor" };
 
-        // display.ini's language line as the game reads it (engine/core/language.h language_pick, simplified): a code the list has,
+        // The saved language as the game reads it (engine/core/language.h language_pick, simplified): a code the list has,
         // any case; "auto" or nothing is auto; anything else is kept as typed (shown as it is, written back only if changed).
         public static string Language(string? v)
         {
@@ -111,7 +93,7 @@ namespace OpenSmash.Launcher
             return v;
         }
 
-        // online_delay.txt's first line as hle_online_delay.c reads it: a number (0 to 25, larger is 25), else auto.
+        // The saved online delay as hle_online_delay.c reads it: a number (0 to 25, larger is 25), else auto.
         public static string OnlineDelay(string? line)
         {
             line = (line ?? "").Trim();
@@ -129,25 +111,11 @@ namespace OpenSmash.Launcher
         public static string? RegionShown(string? repo, string value) =>
             OpenSmash.Core.OfficialLobby.Override(repo) is { } other ? other : null;
 
-        public static string Of(string key)
-        {
-            foreach (var row in Table.Concat(MenuTable))
-                if (row.Key == key) return row.Default;
-            throw new KeyNotFoundException(key);
-        }
-
-        public static string OfFile(string file)
-        {
-            foreach (var row in Table.Concat(MenuTable))
-                if (row.File == file && row.Key == "") return row.Default;
-            throw new KeyNotFoundException(file);
-        }
-
         // The official lobby's DNS name (OpenSmash.Core.OfficialLobby, engine/net/net.h's NET_OFFICIAL_LOBBY). The older public
         // lobbies are replaced by it: their lines mean it (OfficialLobby.Means, as engine/net/net_relay.c reads them).
         public const string PublicLobby = OpenSmash.Core.OfficialLobby.Default;
 
-        // online_server.txt's line read as the game's settings menu reads it (engine/ui/gpu_menu.c net_load):
+        // The saved server read as the game's settings menu reads it (engine/ui/gpu_menu.c net_load):
         // the lobby choice, the lobby code and a server of your own. An "eos" line (Epic Online Services, gone in 0.5.0)
         // is the official lobby (OfficialLobby.Means).
         public static (string Lobby, string Code, string Server) LobbyFromLine(string line)
@@ -173,7 +141,7 @@ namespace OpenSmash.Launcher
 
         static bool IsOldLobby(string host) => OpenSmash.Core.OfficialLobby.Older.Any(o => host.StartsWith(o, StringComparison.OrdinalIgnoreCase));
 
-        // online_server.txt's line names a public lobby the official one replaced (smash.recomps.wtf, opensmash-lobby.duckdns.org): to
+        // The saved server names a public lobby the official one replaced (smash.recomps.wtf, opensmash-lobby.duckdns.org): to
         // be written again as what it means, "auto" or the official lobby with its code.
         public static bool IsOldLobbyLine(string? line)
         {
@@ -205,12 +173,5 @@ namespace OpenSmash.Launcher
             "direct3d11" or "direct3d" or "dx11" => "direct3d11",
             _ => "auto",
         };
-
-        // The renderer the game starts with, from display.ini's renderer and renderer_menu lines (engine/gfx/common/gpu_display.c,
-        // #429): "renderer = d3d11" is what the v0.3.0 alphas' launcher writes at every Play, so under it the in-game
-        // menu's last choice (renderer_menu) stands. Any other renderer value is taken as it is.
-        public static string RendererShown(string? renderer, string? rendererMenu) =>
-            (renderer ?? "").Trim().Equals("d3d11", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(rendererMenu)
-                ? Renderer(rendererMenu) : Renderer(renderer);
     }
 }

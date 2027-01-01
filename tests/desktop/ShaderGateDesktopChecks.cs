@@ -34,7 +34,7 @@ static class ShaderGateDesktopChecks
     const string ByRenderer="""
         import json,pathlib,sys,time
         root=pathlib.Path('.');cache=root/'dump'/'shadercache';file=cache/'prepared.json'
-        ini=[p for p in (root/'config'/'display.ini',root/'display.ini') if p.exists()]
+        ini=[p for p in (root/'config'/'settings.ini',) if p.exists()]
         draws='direct3d11' if ini and 'renderer = direct3d11' in ini[0].read_text(encoding='utf-8') else 'vulkan'
         def put(**k):
             text=json.dumps(dict(k,draws=draws)).ljust(1024);new=cache/'prepared.new';new.write_text(text)
@@ -133,8 +133,8 @@ static class ShaderGateDesktopChecks
             finally{if(modsBefore!=null)File.WriteAllText(mods,modsBefore);else File.Delete(mods);if(File.Exists(asks))File.Delete(asks);}
 
             // Direct3D 11 (Linux: DXVK) takes hours: asked before, and going back ends it and opens Play
-            string display=project.ConfigFile("display.ini"),drawsWith=surface.GetSetting("renderer");string? displayWas=File.Exists(display)?File.ReadAllText(display):null;
-            bool Set(string value)=>OpenSmash.Core.IniFile.Value(display,null,"renderer",last:true)==value;
+            string display=SavedFile.At(project.Root),drawsWith=surface.GetSetting("renderer");string? displayWas=File.Exists(display)?File.ReadAllText(display):null;
+            bool Set(string value)=>OpenSmash.Core.SavedSettings.Get(project.Root,"display.renderer")==value;
             string[] Ran()=>Lines(runs);
             void Chooses(string value){surface.ChangeSetting("renderer",value);}
             File.Delete(release);File.WriteAllText(tool,ByRenderer);File.Delete(runs);Chooses("auto");NewGate();
@@ -148,7 +148,7 @@ static class ShaderGateDesktopChecks
             Quiet2();Is(!surface.HasPrompt,"and what was asked is not said again");
             Chooses("auto");Is(Set("auto")&&!surface.HasPrompt,"back to Auto without a question");
             Until(()=>Gate().Open,"Play is open again");Is(Field(window,"_shaderCancel")==null&&Ran().SequenceEqual(["vulkan","direct3d11","vulkan"]),"the long preparation was ended ("+string.Join(" ",Ran())+")");
-            void Game(string value){foreach(string key in new[]{"renderer","renderer_menu"})OpenSmash.Core.IniFile.Set(display,null,key,value,every:true);Call("AskShaders");}   // (as the game's menu writes it; asked after every game)
+            void Game(string value){OpenSmash.Core.SavedSettings.Set(project.Root,"display.renderer",value);Call("AskShaders");}   // (as the game's menu writes it; asked after every game)
             Game("direct3d11");Until(()=>surface.HasPrompt&&!Gate().Open,"chosen in the game's menu: said, with the way back");capture("launcher-renderer-changed");
             surface.Activate("modal:yes");Is(Set("auto"),"Back to Auto");Until(()=>Gate().Open,"and Play is open again");
             Game("direct3d11");Until(()=>surface.HasPrompt,"once more");surface.Activate("modal:no");Quiet2();Is(Set("direct3d11")&&!Gate().Open&&!surface.HasPrompt,"OK: it goes on");

@@ -72,7 +72,7 @@ or as a Flatpak). Without one, the launcher opens in your default browser.
 | **Play** | *Play* (online, the lobby in Settings), *Play offline*, *Play without mods*. Before the game starts, it applies the turned-on mods, and asks to build the mods' plugins into the game when they need it. It then shows the game's log while the game runs. | `tools/linux/play.sh`, `tools/linux/play-offline.sh`; `tools/os_mods.py apply`, `vanilla`, `build` |
 | **Setup** | The first-run setup: your game, keys and firmware folders (found by themselves when an emulator has them; *Browse…* picks another), your online name, then the whole install and build with its log. *Build again* builds what changed; *Build game + launcher* also checks the Python launcher's syntax. | `tools/linux/install_linux.py`, `tools/build_game.py`, `tools/linux/rebuild-all.sh` |
 | **Mods** | Opens OpenSmash Mods (GameBanana's mods: browse, install, turn on and off, modpacks) in the same window. *Back to the launcher* (or B) returns. *Build plugins into the game* compiles movesets' and new characters' code into the game. | `tools/modmanager/server.py`, `tools/os_mods.py build` |
-| **Settings** | Display, online (name, public or private lobby, lobby code, your own server, direct connections) and controllers. These are the same files and values `OpenSmash.exe` and the game's own settings menu write. | `display.ini`, `controllers.ini`, `online_*.txt`, `launcher.ini` |
+| **Settings** | Display, online (name, public or private lobby, lobby code, your own server, direct connections) and controllers. These are the same files and values `OpenSmash.exe` and the game's own settings menu write. | `settings.ini`, `controllers.ini`, `launcher.ini` |
 | **Update** | Checks GitHub for a newer OpenSmash and installs it (a `git pull`, or the newer files of a ZIP download). Your game files, save, settings and builds stay. | `install_linux.py --update-only` |
 
 **Build game + launcher** shows the incremental build's live progress in the launcher. The Linux launcher is Python and has no separate binary to compile; the process checks its syntax after the game build. Run the same process outside the launcher with `bash tools/linux/rebuild-all.sh` (optionally followed by `--jobs N`).
@@ -257,7 +257,7 @@ The launcher and the applications menu start the game with these; they work in a
 
 | Script | On Windows | What it does |
 | :--- | :--- | :--- |
-| `tools/linux/play.sh` | `OpenSmash.exe` | The game, online through the lobby in `online_server.txt` ([Multiplayer](multiplayer.md)). |
+| `tools/linux/play.sh` | `OpenSmash.exe` | The game, online through the lobby that is set ([Multiplayer](multiplayer.md)). |
 | `tools/linux/play-offline.sh` | the launcher's Offline lobby setting | The game, offline. |
 | `tools/linux/prepare-shaders.sh` | the launcher's shader preparation | Compiles all of the game's shaders in advance ([below](#shaders-and-first-time-stutter)). |
 
@@ -437,13 +437,13 @@ with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> and press <kbd>Enter</kbd>.
    The log goes to `build/play.log` and to the terminal.
 
 `run.sh` plays online, as `OpenSmash.exe` does on Windows: the game joins the online lobby named
-in `online_server.txt`, and Local Wireless lists every room that players in the same lobby
+in the settings (`server`), and Local Wireless lists every room that players in the same lobby
 create, on Windows or Linux ([Multiplayer](multiplayer.md)). The first time, it asks for the name other
-players see and keeps it in `online_name.txt`.
+players see and keeps it as `name`.
 
-- To play offline, use `bash run-offline.sh`, or write `off` in `online_server.txt`. If the lobby
+- To play offline, use `bash run-offline.sh`, or set `server = off` in `config/settings.ini`. If the lobby
   doesn't answer, the game plays offline by itself after a few seconds.
-- **Always use the relay** in the settings (the word `on` in `config/online_rooms_relay.txt`, or no such file: the launcher asks before the first online game) keeps all
+- **Always use the relay** in the settings (`rooms_relay = on`, or not set: the launcher asks before the first online game) keeps all
   of a room's or an arena's traffic going through the lobby, as on Windows: no direct connections, so
   the other players don't learn your internet address. Quickplay and Ranked always go through it.
 
@@ -518,7 +518,7 @@ players kept for one pad, `layout = positional` or `labels`, dead zone, rumble s
 threshold and button remaps, for every pad or for one type (`[device ps5]`), name or GUID. The
 log names each pad as it connects, with its type and GUID.
 
-**`display.ini`:**
+**`config/settings.ini`, `[display]`:**
 
 | Setting | On Linux |
 | :--- | :--- |
@@ -596,7 +596,7 @@ back.
 
 > [!WARNING]
 > Unpacking a newer `ssbu-linux.tar` over this folder replaces `save/`, so copy it somewhere
-> first. It also replaces `online_server.txt`; `online_name.txt` stays.
+> first. It also replaces `online_server.txt`; your settings, in `config/`, stay.
 
 ## If something goes wrong
 

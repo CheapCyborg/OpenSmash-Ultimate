@@ -1,7 +1,7 @@
 """The settings menu (engine/ui/gpu_menu.c): its pages as tabs switched with L / R, every row reachable with a
 pad (Restart game and Quit game under each page's rows), the text grid the game's software keyboard is
 typed on (the one the menu's own names use: pad and keyboard), and its Lobby page: the online lobby's room browser and
-matchmaking in netplay version 3, and Online > Netplay version (online_protocol.txt), through
+matchmaking in netplay version 3, and Online > Netplay version (settings.ini's [online] protocol), through
 tools/dev/lobbymenutest.c (the menu and the game's netplay client with no game around them, driven
 line by line), against fake lobbies that answer by hand and the real one (the lobby server: tests/netproto.py) on
 127.0.0.1. Checks what the page shows (the rooms, with why one can't be joined; matchmaking's states;
@@ -41,7 +41,7 @@ NO_ANSWER = 'no answer from the lobby (A: ask again)'
 
 
 def build(folder, yuzu=False):
-    src = ['tools/dev/lobbymenutest.c', 'engine/net/net_relay.c', 'engine/net/lobby/net_region.c', 'engine/net/net_delay.c', 'engine/core/events.c', 'engine/sdk/hle_settings.c']
+    src = ['tools/dev/lobbymenutest.c', 'engine/net/net_relay.c', 'engine/net/lobby/net_region.c', 'engine/net/net_delay.c', 'engine/core/events.c', 'engine/core/saved.c', 'engine/sdk/hle_settings.c']
     if yuzu:
         src += ['engine/net/lobby/net_yuzu.c', 'engine/net/lobby/net_yuzu_wire.c']
     if os.name == 'nt':   # (as tests/test_net_client_v3.py builds netv3test.c)
@@ -198,6 +198,13 @@ class Menu:
     def file(self, name):
         p = self.dir / name
         return p.read_text().strip() if p.exists() else None
+
+    def saved(self, name):
+        """What settings.ini says of 'section.key' (engine/include/engine/settings.inc), or None."""
+        section, key = name.split('.')
+        part = re.search(r'^\[%s\]\s*$(.*?)(?=^\[|\Z)' % section, self.file('settings.ini') or '', re.M | re.S)
+        line = part and re.search(r'^%s = (.*)$' % key, part[1], re.M)
+        return line[1].strip() if line else None
 
     def open_lobby(self):
         self.key('ESC')
@@ -492,7 +499,7 @@ class Pages(MenuTest):
         display = ['Window mode', 'Window size', 'Render scale', 'Aspect ratio', 'Viewtype', *renderer, 'Frame pacing', *rate,
                    'Show advanced settings', 'Hide mouse cursor', 'Timer position', 'Frames queued ahead', 'Show FPS'] + (['Graphics card'] if os.name == 'nt' else [])   # (the advanced rows under the switch)
         self.assertEqual(m.labels(), display)   # (in sections: Window, Picture, Smoothness, Graphics)
-        self.assertIn('show_advanced = 1', (m.dir / 'display.ini').read_text())
+        self.assertEqual(m.saved('general.show_advanced'), '1')
         m.type('2')
         self.assertEqual(m.labels(), ['Controllers', 'Keyboard player', 'Keyboard controls', 'Keyboard keys...', 'Controllers in background',
                                       'Open controllers.ini'])
@@ -528,14 +535,14 @@ class Pages(MenuTest):
         seen = []
         for _ in range(3):
             m.key('RIGHT')
-            seen.append((m.row('Show FPS')['value'], re.search(r'^overlay\s*=\s*(\w+)', m.file('display.ini'), re.M).group(1)))
+            seen.append((m.row('Show FPS')['value'], m.saved('display.overlay')))
         self.assertEqual(seen, [('FPS', '1'), ('Details', '2'), ('Off', '0')])
         m.key('LEFT')
         self.assertEqual(m.row('Show FPS')['value'], 'Details')
 
     @unittest.skipIf(sys.platform == 'darwin', 'the Mac program has no Renderer row (Metal only)')
     def test_renderer_row(self):
-        """Display > Renderer: auto (since 0.6.4 on Linux too), then direct3d11, then Vulkan, saved in display.ini for
+        """Display > Renderer: auto (since 0.6.4 on Linux too), then direct3d11, then Vulkan, saved in settings.ini for
         the next start (engine/gfx/common/renderer.h's names). macOS has Metal alone, and no such row."""
         own = 'Auto (Direct3D 11)' if os.name == 'nt' else 'Auto (DXVK)'   # (auto says which one this start drew with)
         m = self.menu()   # (#429: the row shows without the advanced switch)
@@ -551,14 +558,13 @@ class Pages(MenuTest):
         self.assertEqual(m.at()['label'], 'Renderer')
         m.key('RIGHT')
         self.assertEqual(m.row('Renderer')['value'], 'Direct3D 11' if os.name == 'nt' else 'DXVK')
-        self.assertIn('renderer = direct3d11', (m.dir / 'display.ini').read_text())
-        self.assertIn('renderer_menu = direct3d11', (m.dir / 'display.ini').read_text())   # (kept over an older launcher's d3d11)
+        self.assertEqual(m.saved('display.renderer'), 'direct3d11')
         m.key('RIGHT')
         self.assertEqual(m.row('Renderer')['value'], 'Vulkan')
-        self.assertIn('renderer = vulkan', (m.dir / 'display.ini').read_text())
+        self.assertEqual(m.saved('display.renderer'), 'vulkan')
         m.key('RIGHT')
         self.assertEqual(m.row('Renderer')['value'], own)
-        self.assertIn('renderer = auto', (m.dir / 'display.ini').read_text())
+        self.assertEqual(m.saved('display.renderer'), 'auto')
         m.key('LEFT')
         self.assertEqual(m.row('Renderer')['value'], 'Vulkan')
 
@@ -614,9 +620,9 @@ class Mouse(MenuTest):
         m.key('ESC')
         y = self.row_y(self.index(m, 'Frame pacing'))
         self.click(m, 1500, y)   # (right of the value: forward)
-        forward = re.search(r'pacing\s*=\s*(\w+)', m.file('display.ini')).group(1)
+        forward = m.saved('display.pacing')
         self.click(m, 805, y)    # (the value's left half: back)
-        back = re.search(r'pacing\s*=\s*(\w+)', m.file('display.ini')).group(1)
+        back = m.saved('display.pacing')
         self.assertNotEqual(forward, back)
 
     def test_bars_are_left_out_of_the_place(self):
@@ -683,7 +689,7 @@ class Mouse(MenuTest):
         self.click(m, 610, 415)    # (the grid's first cell: A)
         self.click(m, 500, 300, 'R')   # (right, typing: not a deletion)
         self.click(m, 1000, 700)   # (done)
-        self.assertEqual(m.file('online_name.txt'), 'AlA')
+        self.assertEqual(m.saved('online.name'), 'AlA')
 
     def test_cursor_stays_on_its_row_when_a_page_is_shown_again(self):
         m = self.menu()
@@ -1198,13 +1204,13 @@ class Picks(MenuTest):
 
 
 class Version(MenuTest):
-    """Online > Netplay version (online_protocol.txt), and which version the game asks for."""
+    """Online > Netplay version (settings.ini's [online] protocol), and which version the game asks for."""
     def test_setting_saved(self):
         m = self.menu()
         m.open_lobby()
         m.key('RIGHT')
         self.assertEqual(m.row('Netplay version')['value'], '3 (being tried out)')
-        self.assertEqual(m.file('online_protocol.txt'), '3')
+        self.assertEqual(m.saved('online.protocol'), '3')
         self.assertIn('Restart now', m.labels())   # (next start)
         self.assertIn('Takes effect when the game starts again', ' '.join(m.draw()))
         m.type('3')
@@ -1213,7 +1219,7 @@ class Version(MenuTest):
         self.assertIn('Restart now', m.labels())
         m.go_to('Netplay version')
         m.key('LEFT')
-        self.assertEqual(m.file('online_protocol.txt'), '2')
+        self.assertEqual(m.saved('online.protocol'), '2')
         m.key('RIGHT')
         m.key('ESC')
         m.key('ESC')   # (opened again: read from the file)
@@ -1250,7 +1256,7 @@ class Version(MenuTest):
         self.assertEqual(join[2], 3)
 
     def test_online_files(self):
-        """Started with --online (Play SSBU.bat): the lobby and code from online_server.txt, the version from online_protocol.txt."""
+        """Started with --online (Play SSBU.bat): the lobby and code, and the version, from the settings."""
         lobby = FakeLobby()
         self.fakes.append(lobby)
         m = self.menu(room=None, name=None, args=['--online'],
@@ -1292,7 +1298,7 @@ class Version(MenuTest):
 
 
 class Region(MenuTest):
-    """Online > Server region (config/server_region.txt, engine/net/lobby/net_region.c): Auto with its pick and the pick's ping,
+    """Online > Server region (settings.ini's [online] region, engine/net/lobby/net_region.c): Auto with its pick and the pick's ping,
     or a region; shown with the official lobby only; an install's own official server instead. Nothing is sent to a
     lobby: the answer times are SSBU_REGION_TEST_PINGS's."""
     def online(self, server='auto', files=None, **more):
@@ -1314,7 +1320,7 @@ class Region(MenuTest):
         e.go_to('Online mode')
         e.key('LEFT')   # (the first choice: around to the last, Host a room; then LAN)
         e.key('LEFT')
-        self.assertEqual((e.row('Online mode')['value'], e.file('online_server.txt')), ('LAN', 'lan'))
+        self.assertEqual((e.row('Online mode')['value'], e.saved('online.server')), ('LAN', 'lan'))
 
     def test_auto_then_each_region(self):
         m = self.online(files={'config/server_region_auto.txt': 'eu 24 1700000000\n'})
@@ -1325,9 +1331,9 @@ class Region(MenuTest):
         m.go_to('Server region')
         for value, saved in (('Europe', 'eu'), ('North America East', 'na-east'), ('South America', 'sa'), ('Auto (Europe, 24 ms)', 'auto')):
             m.key('RIGHT')
-            self.assertEqual((m.row('Server region')['value'], m.file('config/server_region.txt')), (value, saved))
+            self.assertEqual((m.row('Server region')['value'], m.saved('online.region')), (value, saved))
         m.key('LEFT')
-        self.assertEqual((m.row('Server region')['value'], m.file('config/server_region.txt')), ('South America', 'sa'))
+        self.assertEqual((m.row('Server region')['value'], m.saved('online.region')), ('South America', 'sa'))
         self.assertIn('Restart now', m.labels())   # (the next start plays there)
         m.key('ESC')
         m.key('ESC')   # (opened again: read from the file)
@@ -1350,17 +1356,17 @@ class Region(MenuTest):
             self.assertEqual('Server region' in m.labels(), shown, server)
 
     def test_always_use_the_relay(self):
-        """(0.6.4) On the official servers only, on until the player chose, kept in online_rooms_relay.txt as the launchers write it."""
+        """(0.6.4) On the official servers only, on until the player chose, kept in settings.ini as the launchers write it."""
         for server, shown in (('auto', True), ('auto friends', True), ('off', False), ('lan', False), ('10.0.0.2:39420', False)):
             self.assertEqual('Always use the relay' in self.online(server).labels(), shown, server)
         m = self.online()
         r = m.row('Always use the relay')
-        self.assertEqual((r['value'], m.file('config/online_rooms_relay.txt') or m.file('online_rooms_relay.txt')), ('On', None))
+        self.assertEqual((r['value'], m.saved('online.rooms_relay')), ('On', None))
         self.assertIn('IP', r['help'])
         m.go_to('Always use the relay')
         for value, saved in (('Off', 'off'), ('On', 'on')):
             m.key('RIGHT')
-            self.assertEqual((m.row('Always use the relay')['value'], m.file('online_rooms_relay.txt')), (value, saved))
+            self.assertEqual((m.row('Always use the relay')['value'], m.saved('online.rooms_relay')), (value, saved))
         self.assertEqual(self.online(files={'online_rooms_relay.txt': 'off\n'}).row('Always use the relay')['value'], 'Off')
 
     def test_an_install_with_its_own_official_server(self):
@@ -1630,7 +1636,7 @@ class RealLobby(MenuTest):
 
 
 class Lan(MenuTest):
-    """LAN discovery (net.h): Online > Online mode > LAN (online_server.txt "lan"), and the
+    """LAN discovery (net.h): Online > Online mode > LAN ([online] server = lan), and the
     Lobby page's row of the rooms heard on this network, or of the host's own room announced there.
     The beacons go to 127.0.0.1 only (the host's relay on loopback; SSBU_NET_LAN_TEST=1 for the finder),
     on a free port."""
@@ -1671,7 +1677,7 @@ class Lan(MenuTest):
             if m.row('Online mode')['value'] == 'LAN':
                 break
             m.key('RIGHT')
-        self.assertEqual(m.file('online_server.txt'), 'lan')
+        self.assertEqual(m.saved('online.server'), 'lan')
         self.assertNotIn('Lobby code', m.labels())
 
 

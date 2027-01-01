@@ -3,6 +3,7 @@
  * it left. One thing a run, as the game does each once a start:
  *
  *   configtest paths              the folder made (the first time), then each file's path
+ *   configtest saved [<section.key> <value|->]  a setting changed as the menu does, then every one that is set
  *   configtest load               controllers.ini read as the game reads it (written when missing),
  *                                 then what it says (as dump)
  *   configtest start              pad_start as the game calls it (SSBU_VK_WARM_ONLY=1: no controller opened), then what it left unset
@@ -11,9 +12,9 @@
  *   configtest convert <from> <to>  an ssbu-recomp controllers.ini rewritten in this port's terms
  *   configtest set <file> <section|-> <key> <value|->   one change as the settings menu makes it
  *
- * Built with engine/core/hle_config.c and hle_settings.c (and the platform layer outside Windows):
+ * Built with engine/core/hle_config.c, saved.c and hle_settings.c (and the platform layer outside Windows):
  *   clang -O1 -I engine/platform/macos/include -I engine/platform/posix/include -I runtime tools/dev/configtest.c \
- *       engine/core/hle_config.c engine/sdk/hle_settings.c engine/platform/posix/win32.c engine/platform/macos/memory.c \
+ *       engine/core/hle_config.c engine/core/saved.c engine/sdk/hle_settings.c engine/platform/posix/win32.c engine/platform/macos/memory.c \
  *       engine/platform/macos/platform.c -o configtest            (macOS; Linux: -lpthread -lm for the last two)
  * Exit code 0 when it did what it was asked. */
 #include "../../engine/input/hle_pad.c"
@@ -30,16 +31,15 @@ void padble_poll(PadBleState out[PADBLE_PORTS]) { memset(out, 0, sizeof(PadBleSt
 void padble_player(int port, int slot) { (void)port; (void)slot; }
 void padble_vibrate(int port, const float motors[2][4]) { (void)port; (void)motors; }
 
-/* (gpu_display.c's, which is not built here: display.ini's defaults, made up) */
-const char *display_default_ini(void) {
-    return "; display.ini (configtest's defaults)\n"
-           "window = windowed\n"
-           "width = 1280\n"
-           "height = 720\n"
-           "pacing = clock\n"
-           "overlay = 1\n"
-           "render_scale = 1\n";
-}
+#include "core/saved.h"
+static const char *const SAVED_NAMES[] = {
+#define FLAG(name, otherwise, scope, text)
+#define NUMBER(name, otherwise, scope, text)
+#define WORDS(name, scope, text)
+#define SAVED(section, key, file, old, env, values, otherwise, apply, text) #section "." #key,
+#define KEPT(file, key, env, values, otherwise, apply, text)
+#include "include/engine/settings.inc"
+};
 
 static const char *source_name(Source s) {
     if (s.kind == SRC_TRIGGER) return s.index == RA_LEFT_TRIGGER ? "lefttrigger" : "righttrigger";
@@ -95,9 +95,17 @@ int main(int argc, char **argv) {
     }
     config_defaults();
     if (!strcmp(what, "paths")) {
-        static const char *const NAMES[CONFIG_FILES] = {"display", "controllers", "launcher", "online_server", "online_name", "online_direct",
-                                                        "online_rooms_relay", "online_protocol", "online_rollback", "online_delay", "online_max_ping"};
+        static const char *const NAMES[CONFIG_FILES] = {"settings", "controllers", "launcher"};
         for (int f = 0; f < CONFIG_FILES; f++) printf("%s: %s\n", NAMES[f], config_path((enum ConfigFile)f));
+        return 0;
+    }
+    if (!strcmp(what, "saved")) {   /* [<section.key> <value|->] changed first */
+        for (int s = 0; argc == 4 && s < SAVED_SETTINGS; s++)
+            if (!strcmp(SAVED_NAMES[s], argv[2]) && !saved_set((enum Saved)s, strcmp(argv[3], "-") ? argv[3] : NULL)) return 2;
+        for (int s = 0; s < SAVED_SETTINGS; s++) {
+            char v[256];
+            if (saved_get((enum Saved)s, v, sizeof v)) printf("%s=%s\n", SAVED_NAMES[s], v);
+        }
         return 0;
     }
     if (!strcmp(what, "load")) {
@@ -117,7 +125,7 @@ int main(int argc, char **argv) {
     if (!strcmp(what, "convert") && argc == 4) return pad_ini_convert(argv[2], argv[3]) ? 0 : 2;
     if (!strcmp(what, "set") && argc == 6)
         return settings_ini_set(argv[2], strcmp(argv[3], "-") ? argv[3] : NULL, argv[4], strcmp(argv[5], "-") ? argv[5] : NULL) ? 0 : 2;
-    fprintf(stderr, "usage: configtest paths | load | start | dump <file> | convert <from> <to> | set <file> <section|-> <key> <value|->\n");
+    fprintf(stderr, "usage: configtest paths | saved [<section.key> <value|->] | load | start | dump <file> | convert <from> <to> | set <file> <section|-> <key> <value|->\n");
     return 3;
 }
 

@@ -168,18 +168,15 @@ class MenuLocaleTests(unittest.TestCase):
         self.assertIn('游戏语言', menu.labels())
 
     def test_switch_persists_only_ui_language_and_preserves_other_settings(self):
-        before = '; keep this comment\nwindow = borderless\nlanguage = ja\nui_language = zh-CN ; UI only\n'
-        menu = self.menu('', files={'display.ini': before})
+        before = '; keep this comment\n[general]\nlanguage = ja\nmenu_language = zh-CN\n[display]\nwindow = borderless\n'
+        menu = self.menu('', files={'settings.ini': before})
         menu.type('4')
         menu.go_to('界面语言')
         for _ in range(next(i for i, (code, _) in enumerate(L.load_catalogs()) if code == 'zh-CN')):
             menu.key('LEFT')
         self.assertIn('Interface language', menu.labels())
-        saved = (menu.dir / 'display.ini').read_text(encoding='utf-8')
-        self.assertIn('; keep this comment', saved)
-        self.assertIn('ui_language = en ; UI only', saved)
-        self.assertIn('window = borderless', saved)
-        self.assertIn('language = ja', saved)
+        saved = (menu.dir / 'settings.ini').read_text(encoding='utf-8')
+        self.assertEqual(saved, before.replace('zh-CN', 'en'))
         for _ in range(next(i for i, (code, _) in enumerate(L.load_catalogs()) if code == 'zh-CN')):
             menu.key('RIGHT')
         self.assertIn('界面语言', menu.labels())
@@ -191,23 +188,23 @@ class MenuLocaleTests(unittest.TestCase):
         self.assertIn('Interface language', menu.labels())
 
     def test_locale_alias_and_environment_override(self):
-        menu = self.menu('ZH_hAnS.UTF-8', files={'display.ini': 'ui_language = en\n'})
+        menu = self.menu('ZH_hAnS.UTF-8', files={'settings.ini': '[general]\nmenu_language = en\n'})
         self.assertIn('窗口模式', menu.labels())
-        self.assertEqual(menu.file('display.ini'), 'ui_language = en')
+        self.assertEqual(menu.saved('general.menu_language'), 'en')
 
     def test_each_added_language_and_regional_alias(self):
         for code in ('de', 'es', 'fr', 'ja', 'ko'):
             with self.subTest(language=code):
                 catalog = dict(L.load_catalogs())[code]['messages']
-                menu = self.menu(code.upper() + '_XX.UTF-8', files={'display.ini': 'language = en\n'})
+                menu = self.menu(code.upper() + '_XX.UTF-8', files={'settings.ini': '[general]\nlanguage = en\n'})
                 self.assertIn(catalog['Window mode'], menu.labels())
                 menu.type('4')
                 self.assertIn(catalog['Interface language'], menu.labels())
                 self.assertIn(catalog['Game language'], menu.labels())
-                self.assertEqual(menu.file('display.ini'), 'language = en')
+                self.assertEqual(menu.file('settings.ini'), '[general]\nlanguage = en')
 
     def test_player_name_is_not_translated(self):
-        menu = self.menu('zh-CN', files={'online_name.txt': 'Settings\n'})
+        menu = self.menu('zh-CN', files={'settings.ini': '[online]\nname = Settings\n'})
         menu.type('3')
         self.assertEqual(menu.row('玩家名称')['value'], 'Settings')
 

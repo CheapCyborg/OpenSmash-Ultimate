@@ -2,6 +2,7 @@
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -14,6 +15,7 @@ from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
+import saved_settings  # noqa: E402
 from build import app, bench, engine, game, identity, live, ninja, play, testing, toolchain, workspace  # noqa: E402
 
 
@@ -256,6 +258,19 @@ class App(Case):
         env = app.environment(app.install())
         for p in (app.install(), env["OPENSMASH_SETTINGS_DIR"], env["OPENSMASH_ARENA_INSTALL_PATH_FILE"]):
             self.assertTrue(p.startswith(workspace.WORK + os.sep), p)
+
+    def test_its_lobby_is_off(self):
+        """A new test install, one from before settings.ini, and one whose setting was taken out: offline, in what the game reads."""
+        root = self.folder()
+        for start in ({}, {"config/version.ini": "version = 1\n", "config/online_server.txt": "off\n"}, {"config/version.ini": "version = 1\n", "config/settings.ini": "[audio]\nvolume = 3\n"},
+                      {"config/version.ini": "version = 1\n", "online_server.txt": "auto\n"}):
+            shutil.rmtree(root, ignore_errors=True)
+            for file, text in start.items():
+                os.makedirs(os.path.dirname(os.path.join(root, file)), exist_ok=True)
+                with open(os.path.join(root, file), "w") as f:
+                    f.write(text)
+            app.settings(root)
+            self.assertEqual(saved_settings.get(root, "online.server"), "off", start)
 
 
 class StartedAgain(Case):

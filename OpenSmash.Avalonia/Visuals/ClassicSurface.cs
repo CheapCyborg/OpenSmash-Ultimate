@@ -318,7 +318,7 @@ public sealed partial class ClassicSurface : Control
             foreach(string fw in new[]{Path.Combine(dir,"nand","system","Contents","registered"),Path.Combine(dir,"bis","system","Contents","registered")}) if(_fwPath==""&&!without&&ChosenFolders.Firmware(fw)==ChosenFolders.Look.Fine)_fwPath=fw;
         }
         if(_keysPath==""&&File.Exists(Path.Combine(home,".switch","prod.keys")))_keysPath=Path.Combine(home,".switch");
-        string online=Project.ConfigFile("online_name.txt"); if(File.Exists(online))_ownName=Reading(()=>File.ReadAllText(online).Trim(),_ownName);
+        _ownName=Reading(()=>OpenSmash.Core.SavedSettings.Get(Project.Root,"online.name")??_ownName,_ownName);
         if(_ownName==""&&saved.TryGetValue("name",out string? called))_ownName=called;
         CheckFolders();
     }

@@ -1,7 +1,7 @@
 /* The rendering back end: Vulkan, in development (docs/dev/how-it-works.md, "A second back end: Vulkan").
  *
  * A second implementation of gpu_backend.h beside gpu_d3d11.c, chosen at the first GPU work when
- * display.ini's renderer = vulkan (gpu_backend.c); if it cannot start, Direct3D 11 draws. As in
+ * settings.ini's renderer = vulkan (gpu_backend.c); if it cannot start, Direct3D 11 draws. As in
  * gpu_d3d11.c the game's render targets live on the host GPU, each a Vulkan image keyed by the guest
  * address the console would have rendered into, made the render scale's times the game's size; when
  * the display shows one, it is drawn into the window (16:9, centred) and presented.
@@ -11,7 +11,7 @@
  * (their results kept on the GPU: "resident regions"), and the frames shown - swap chain on the game's
  * window, pacing (clock: mailbox; vrr and SSBU_SPEED: immediate; display: the monitor's refreshes
  * through DXGI, as Direct3D 11 waits for them), the window's size and F11, frames queued as
- * display.ini's latency says, SSBU_CAPTURE and F3 pictures. The overlay and the settings menu are not
+ * settings.ini's latency says, SSBU_CAPTURE and F3 pictures. The overlay and the settings menu are not
  * drawn (step 7); masked clears are counted, not drawn.
  *
  * Every image is kept in the GENERAL layout and every operation outside a rendering is followed by a
@@ -1216,7 +1216,7 @@ static void release_surface(Surface *s) {
 static void match_out_tick(void);  /* (the draws a match left out: with the match's wait) */
 int net_match_now(void);   /* (host.c: an online match set up or under way) */
 static int fight_now(void) { return game_fight_on() && !game_fight_stale(); }
-/* The render scale display.ini asks for (auto: the picture's height in the window now over the game's
+/* The render scale settings.ini asks for (auto: the picture's height in the window now over the game's
  * 1080), as gpu_d3d11.c's scale_wanted: taken at the start and, when it changes (the menu, the window's
  * size), at a present: the targets whose size changes are made again. */
 static float scale_wanted(void) {
@@ -8040,14 +8040,14 @@ static u32 draw_tsc[2][4];
  * take a dozen: timing every draw cost more than some of the parts), the times scaled up. */
 #define TIMING_EVERY 32
 static int vk_timing;
-void motion_draw(u64 vs, u64 ps, u64 data, u32 count, u64 target);   /* (gpu_motion.c: display.ini's motion) */
+void motion_draw(u64 vs, u64 ps, u64 data, u32 count, u64 target);   /* (gpu_motion.c: settings.ini's motion) */
 void motion_dispatch(u64 program);
 int motion_active(void);
 const void *motion_block(int compute, u32 bank, u32 tex_bank, u64 va, u32 size, void (*read)(u64, u32, void *));
 static void stage_resources(const u32 *regs, const CbBinding cb[STAGES][18], int stage, const VShader *s, DrawParams *params, StageBinds *b) {
     int mstage = stage == SHADER_VERTEX ? STAGE_VERTEX : STAGE_FRAGMENT;
     u64 t0 = vk_timing ? rt_clock_ns() : 0, t1;
-    int blend = stage == SHADER_VERTEX && motion_active();   /* (display.ini's motion: the vertex stage's buffers, blended) */
+    int blend = stage == SHADER_VERTEX && motion_active();   /* (settings.ini's motion: the vertex stage's buffers, blended) */
     for (u32 mask = s->info.cbuf_mask & 0x3FFFFu; mask; mask &= mask - 1) {
         u32 k = (u32)__builtin_ctz(mask);
         u32 size = cb[mstage][k].size;
@@ -8951,7 +8951,7 @@ static void vk_dispatch_(const u32 *regs, const u32 *q) {
     if (!cs || cs->state != 1 || !cs->compute) { vk_stat_skip_compute++; leave(); return; }
 
     VkBufferView cbv[18] = {0};
-    int blend = motion_active();   /* (display.ini's motion: a skinning launch's bones, blended) */
+    int blend = motion_active();   /* (settings.ini's motion: a skinning launch's bones, blended) */
     if (blend) motion_dispatch(cs->hash);
     for (u32 mask = cs->info.cbuf_mask & 0x3FFFFu; mask; mask &= mask - 1) {
         u32 b = (u32)__builtin_ctz(mask);
@@ -10700,7 +10700,7 @@ static int trial_write(int strikes) {
     if (!f) return 0;
     fprintf(f, "strikes %d\n"
                "renderer = auto started the Vulkan renderer this many times in a row without it showing 600 frames (a crash,\n"
-               "or the game closed early). At %d, auto starts Direct3D 11 instead; renderer = vulkan (display.ini or the\n"
+               "or the game closed early). At %d, auto starts Direct3D 11 instead; renderer = vulkan (settings.ini or the\n"
                "settings menu) tries Vulkan again. The file goes when Vulkan shows its 600th frame.\n", strikes, TRIAL_STRIKES);
     if (fclose(f)) return 0;
     DeleteFileA(trial_old);
@@ -10830,7 +10830,7 @@ static const GfxBackend *start_backend(char *why, size_t size, int automatic) {
     if (!rt_vulkan_surface((void *)instance, &vk_surface)) { snprintf(why, size, "no Vulkan surface on the game's window"); return start_undo(); }
 #endif
 
-    /* the card: display.ini's gpu, else the fastest kind */
+    /* the card: settings.ini's gpu, else the fastest kind */
     VkPhysicalDevice devs[16];
     uint32_t ndev = 16;
     if (vkEnumeratePhysicalDevices(instance, &ndev, devs) < 0 || !ndev) { snprintf(why, size, "Vulkan lists no graphics card"); return start_undo(); }
@@ -11035,13 +11035,13 @@ static const GfxBackend *start_backend(char *why, size_t size, int automatic) {
     ssbo_align = limits.minStorageBufferOffsetAlignment > 16 ? limits.minStorageBufferOffsetAlignment : 16;
     granularity = limits.bufferImageGranularity > 256 ? limits.bufferImageGranularity : 256;
 
-    /* frames: as many in flight as display.ini's latency, two at least - with one the CPU waits for the GPU every frame
+    /* frames: as many in flight as settings.ini's latency, two at least - with one the CPU waits for the GPU every frame
      * (it records the next frame only once the last is drawn, and the GPU waits for that recording): a player's RTX 2070
      * SUPER fought at 17-43 fps with latency = 1. latency = 1 still means the least delay through low_latency's pacing,
      * which starts each frame as late as it can. */
     nframes = (u32)display_latency();
     if (nframes < 2) {
-        fprintf(stderr, "[vulkan] latency = %u in display.ini: 2 frames in flight (with 1 the CPU and the GPU would wait for each other every frame)\n", nframes);
+        fprintf(stderr, "[vulkan] latency = %u in settings.ini: 2 frames in flight (with 1 the CPU and the GPU would wait for each other every frame)\n", nframes);
         nframes = 2;
     }
     if (nframes > MAX_FRAMES) nframes = MAX_FRAMES;

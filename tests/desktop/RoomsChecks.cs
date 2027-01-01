@@ -23,7 +23,7 @@ static class RoomsChecks
 
     // (2026-12-20) Online mode's Yuzu room is a choice that stays: like Your own server's Server address, it lists the
     // room's rows under Online mode (its address, nickname, password and format), the netplay rows stay listed but dimmed, launcher.ini
-    // remembers it, online_server.txt keeps the game's own line, and the password is never written. Play opens the room
+    // remembers it, settings.ini keeps the game's own server, and the password is never written. Play opens the room
     // page, which connects with the rows.
     static void Rows(string temporary)
     {
@@ -32,8 +32,8 @@ static class RoomsChecks
         File.WriteAllText(Path.Combine(repo,"tools","os_mods.py"),"");File.WriteAllText(Path.Combine(repo,"config","version.ini"),"version = 1");
         string exe=new OpenSmash.Core.Project(repo,OpenSmash.Core.Project.CurrentPlatform).GameExecutable;   // (built: the launcher, not setup)
         Directory.CreateDirectory(Path.GetDirectoryName(exe)!);File.WriteAllText(exe,"synthetic fixture");
-        string serverFile=OpenSmash.Core.Project.ConfigFile(repo,"online_server.txt"),directFile=OpenSmash.Core.Project.ConfigFile(repo,"online_direct.txt"),ini=OpenSmash.Core.Project.ConfigFile(repo,"launcher.ini");
-        File.WriteAllText(serverFile,"auto\n");File.WriteAllText(directFile,"off\n");
+        string? Server()=>OpenSmash.Core.SavedSettings.Get(repo,"online.server");string? Direct()=>OpenSmash.Core.SavedSettings.Get(repo,"online.direct");string ini=OpenSmash.Core.Project.ConfigFile(repo,"launcher.ini");
+        OpenSmash.Core.SavedSettings.Set(repo,"online.server","auto");OpenSmash.Core.SavedSettings.Set(repo,"online.direct","off");
         new YuzuRoomSettings{Server="room.example:24872",Nickname="TestGuest"}.Save(repo);
         var window=new MainWindow([],repo,enableBackgroundActions:false);var s=window.Surface;
         window.Show();window.Width=1440;window.Height=810;s.FrozenTime=5;s.Navigate("settings");s.FrozenTime=15;
@@ -49,13 +49,13 @@ static class RoomsChecks
             window.Close();return;
         }
         Check(OnlineRows(s).SequenceEqual(new[]{"lobby"}.Concat(new[]{"region","rooms_relay"}).Concat(new[]{"name","net_ping","max_ping","online_delay"})),"official servers: no room rows ("+string.Join(", ",OnlineRows(s))+")");
-        string serverBefore=File.ReadAllText(serverFile),directBefore=File.ReadAllText(directFile);
+        string? serverBefore=Server(),directBefore=Direct();
         s.ChangeSetting("lobby","yuzu");
         Check(s.CurrentView=="settings"&&s.GetSetting("lobby")=="yuzu"&&s.RoomMode,"Yuzu room picked: it stays chosen, on the Settings page");
         Check(OnlineRows(s).SequenceEqual(new[]{"lobby"}.Concat(room).Concat(new[]{"name","net_ping","online_delay"})),"Yuzu room: its four rows right under Online mode, the rest of the tab still listed ("+string.Join(", ",OnlineRows(s))+")");
         Check(new[]{"name","net_ping","online_delay"}.All(k=>!OpenSmash.Core.OnlineSettings.Shown(k,"yuzu")),"Yuzu room: Your name, Show ping and Input delay dimmed, as for Offline");
         Check(IniOf(ini,"online_mode")=="yuzu","Yuzu room remembered in launcher.ini");
-        Check(File.ReadAllText(serverFile)==serverBefore&&File.ReadAllText(directFile)==directBefore,"Yuzu room: online_server.txt and online_direct.txt untouched");
+        Check(Server()==serverBefore&&Direct()==directBefore,"Yuzu room: the game's server and direct connections untouched");
         Check(s.GetSetting("room_server")=="room.example:24872"&&s.GetSetting("room_nickname")=="TestGuest"&&s.GetSetting("room_format")=="eden","the rows show config/yuzu_client.json");
         s.ChangeSetting("room_password","row-secret-1");s.ChangeSetting("room_nickname","RowGuest");s.ChangeSetting("room_format","yuzu");
         var saved=YuzuRoomSettings.Load(repo);
@@ -87,10 +87,10 @@ static class RoomsChecks
         window=new MainWindow([],repo,enableBackgroundActions:false);s=window.Surface;s.Navigate("settings");
         Check(s.GetSetting("lobby")=="yuzu"&&s.RoomMode&&s.GetSetting("room_password")=="","after a restart: still Yuzu room, and the password is gone");
         s.ChangeSetting("lobby","lan");
-        Check(s.GetSetting("lobby")=="lan"&&IniOf(ini,"online_mode")==""&&!File.ReadAllText(ini).Contains("online_mode")&&File.ReadAllText(serverFile).Trim()=="lan","another Online mode: launcher.ini forgets Yuzu room, online_server.txt gets the new mode");
+        Check(s.GetSetting("lobby")=="lan"&&IniOf(ini,"online_mode")==""&&!File.ReadAllText(ini).Contains("online_mode")&&Server()=="lan","another Online mode: launcher.ini forgets Yuzu room, settings.ini gets the new mode");
         Check(!OnlineRows(s).Intersect(room).Any()&&OnlineRows(s).Contains("name"),"another Online mode: the room rows hidden, the netplay rows back");
         s.ChangeSetting("lobby","yuzu");s.ChangeSetting("lobby","auto");
-        Check(File.ReadAllText(serverFile).Trim()=="auto"&&File.ReadAllText(directFile).Trim()=="off"&&!s.RoomMode,"through Yuzu room and back to the official servers: the game's files consistent");
+        Check(Server()=="auto"&&Direct()=="off"&&!s.RoomMode,"through Yuzu room and back to the official servers: the game's files consistent");
         window.Close();
         var leaked=Directory.GetFiles(repo,"*",SearchOption.AllDirectories).Where(f=>File.ReadAllText(f).Contains("row-secret-1")).Select(f=>Path.GetRelativePath(repo,f)).ToArray();
         Check(leaked.Length==0,"the room password is never written to a file ("+string.Join(", ",leaked)+")");

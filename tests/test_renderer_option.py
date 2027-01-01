@@ -1,5 +1,5 @@
-"""display.ini's renderer (engine/gfx/common/renderer.h, engine/gfx/common/gpu_display.c, engine/gfx/common/gpu_renderer.c) through
-tools/dev/renderertest.c: the names, display.ini's key and SSBU_RENDERER, the default file's text,
+"""The renderer saved (engine/gfx/common/renderer.h, engine/gfx/common/gpu_display.c, engine/gfx/common/gpu_renderer.c) through
+tools/dev/renderertest.c: the names, its key and SSBU_RENDERER,
 and what the renderer's start does with the choice: with the default nothing at all (the
 Direct3D 11 path as before), with vulkan a line in the log, and the default still draws while
 the Vulkan back end cannot. Windows only (the driver includes gpu_display.c, whose window code is
@@ -26,7 +26,7 @@ class RendererOption(unittest.TestCase):
     def setUpClass(cls):
         cls.folder = tempfile.mkdtemp(prefix='renderertest ')
         cls.exe = os.path.join(cls.folder, 'renderertest.exe')
-        cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, 'tools/dev/renderertest.c', '/Fe' + cls.exe,
+        cmd = [cc.CLANG, '/nologo', '/O1', *cc.LINK_FLAGS, *cc.CFLAGS, 'tools/dev/renderertest.c', 'engine/core/saved.c', 'engine/sdk/hle_settings.c', '/Fe' + cls.exe,
                '/Fo' + cls.folder + os.sep, '/link', *cc.LINK_OPTIONS]
         r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
         if r.returncode:
@@ -105,25 +105,6 @@ class RendererOption(unittest.TestCase):
             self.assertEqual(out, ['chosen auto', 'start auto'], ini)
             self.assertEqual([l for l in err if 'renderer' in l], [], ini)
 
-    def test_old_launchers_d3d11_keeps_the_menus_choice(self):
-        """(#429) The v0.3.0 alphas' launcher writes renderer = d3d11 (auto) at every Play: the settings menu's last choice,
-        renderer_menu, stands under that spelling only. Any other renderer value wins, and a d3d11 alone stays auto."""
-        cases = [
-            ('renderer = d3d11\n', 'chosen auto', 0),
-            ('renderer = d3d11\nrenderer_menu = direct3d11\n', 'chosen direct3d11', 1),
-            ('renderer_menu = direct3d11\nrenderer = d3d11\n', 'chosen direct3d11', 1),
-            ('renderer = D3D11\nrenderer_menu = vulkan\n', 'chosen vulkan', 1),
-            ('renderer = auto\nrenderer_menu = direct3d11\n', 'chosen auto', 0),
-            ('renderer = vulkan\nrenderer_menu = direct3d11\n', 'chosen vulkan', 0),
-            ('renderer = direct3d11\nrenderer_menu = vulkan\n', 'chosen direct3d11', 0),
-            ('renderer = d3d11\nrenderer_menu = opengl\n', 'chosen auto', 0),
-        ]
-        for ini, want, said in cases:
-            out, err = self.run_test('chosen', ini=ini)
-            self.assertEqual(out, [want], ini)
-            self.assertEqual(len([l for l in err if 'older launcher' in l]), said, ini)
-            self.assertEqual([l for l in err if 'unknown' in l], [], ini)
-
     def test_vulkan_asked(self):
         """Vulkan checked (whatever this PC has), one line about it, and Direct3D 11 draws."""
         out, err = self.run_test('chosen', 'start', ini='renderer = vulkan\n')
@@ -151,18 +132,15 @@ class RendererOption(unittest.TestCase):
         self.assertEqual(out, ['chosen auto'])
         self.assertTrue(any("renderer is auto, direct3d11 or vulkan, not 'opengl': auto it is" in l for l in err), err)
 
-    def test_default_file(self):
-        """The display.ini the game writes names the key, both values, and the default."""
-        out, _ = self.run_test('default')
-        text = '\n'.join(out)
-        self.assertIn('; renderer = auto | direct3d11 | vulkan', text)
-        self.assertIn('\nrenderer = auto', text)
-        # (and it reads back as the default: the file is written when there is none)
+    def test_settings_ini(self):
+        """Without SSBU_DISPLAY: settings.ini's [display], the default without it, and no file written for that."""
         d = Path(tempfile.mkdtemp(dir=self.folder))
         env = {k: v for k, v in os.environ.items() if not k.upper().startswith('SSBU_')}
-        r = subprocess.run([self.exe, 'chosen'], cwd=d, env=env, capture_output=True, text=True, timeout=60)
-        self.assertEqual(r.stdout.split(), ['chosen', 'auto'])
-        self.assertIn('renderer = auto', (d / 'display.ini').read_text())
+        chosen = lambda: subprocess.run([self.exe, 'chosen'], cwd=d, env=env, capture_output=True, text=True, timeout=60).stdout.split()
+        self.assertEqual(chosen(), ['chosen', 'auto'])
+        self.assertEqual(list(d.iterdir()), [])
+        (d / 'settings.ini').write_text('[display]\nrenderer = vulkan\n')
+        self.assertEqual(chosen(), ['chosen', 'vulkan'])
 
 
 @unittest.skipUnless(HAVE_CLANG, 'Windows with clang-cl only (deps\\llvm, or Visual Studio\'s C++ Clang tools)')
@@ -210,7 +188,7 @@ class VulkanProbe(unittest.TestCase):
         self.assertRegex(what, r'^.+ \((discrete|integrated|virtual|software|other), Vulkan \d+\.\d+\.\d+, driver [\d.]+\): a device made, '
                                r'it shows pictures in the game\'s window')
         _, named, err = self.probe('--gpu', 'no-card-is-called-this')
-        self.assertIn("[vulkan] display.ini: no graphics card's name contains 'no-card-is-called-this': using the fastest", err)
+        self.assertIn("[vulkan] settings.ini: no graphics card's name contains 'no-card-is-called-this': using the fastest", err)
         self.assertEqual(named.split(' (')[0], what.split(' (')[0])   # (the fastest: the one auto picks)
 
 

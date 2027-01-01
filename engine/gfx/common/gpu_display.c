@@ -1,5 +1,5 @@
-/* Display options: display.ini (SSBU_DISPLAY=<file>, else config/display.ini: config_folder.h), written
- * with the defaults and their documentation when it does not exist.
+/* Display options: settings.ini's [display] (core/saved.h; its defaults and what each does: include/engine/settings.inc), or a
+ * test's own flat file, SSBU_DISPLAY=<file>.
  *
  * The window: windowed (resizable, kept 16:9 while dragged), borderless over its monitor, or
  * "fullscreen" (borderless and topmost: no display mode change). F11 or Alt+Enter switches
@@ -21,9 +21,9 @@
  * clock then ticks 120/240 times a second; `display` pacing follows a monitor whose rate is that
  * many refreshes or a multiple of it, else the clock; the renderers never block on the monitor
  * (FIFO / sync interval 1) then. Menus, online matches, SSBU_SPEED and run-ahead stay at 60 (display_refresh_mult).
- * SSBU_WINDOW, SSBU_WINDOW_SIZE (WxH) and SSBU_PACING override the file (test runs).
+ * SSBU_WINDOW, SSBU_WINDOW_SIZE (WxH) and SSBU_PACING override it (test runs).
  *
- * Linux: the window is SDL's, made and run by linux/window.c with this file's settings
+ * Linux: the window is SDL's, made and run by linux/window.c with these settings
  * (display_window_mode ...); borderless and fullscreen are both SDL's desktop full screen.
  * DXVK presents at once at sync interval 0 (Vulkan's immediate mode) whatever the pacing, so
  * clock and vrr differ only in the flag; display falls back to the clock (DXVK's WaitForVBlank
@@ -48,6 +48,7 @@
 #include "gfx/common/display.h"
 #include "ui/gpu_menu.h"
 #include "core/host.h"
+#include "core/saved.h"
 #include "core/testrun.h"
 #include <wchar.h>
 #ifndef __APPLE__
@@ -74,155 +75,8 @@ static struct {
     int timer;            /* TIMER_* (display.h): where a fight's timer is drawn */
 } cfg = {MODE_WINDOWED, 1280, 720, 3, 1, 1, 1, PACING_CLOCK, 0, "auto", 1.0f, 1.0, RENDERER_DEFAULT, "16:9", VIEW_HYBRID, 0, TIMER_RIGHT};
 
-static int cfg_runahead;   /* display.ini's runahead (display_runahead) */
-static int cfg_frame_rate = 60;   /* display.ini's frame_rate: 60, 120 or 240 (display_frame_rate) */
-static int cfg_motion;             /* display.ini's motion: 0 off, 1 interpolate, 2 extrapolate (display_motion) */
-
-static const char DEFAULT_INI[] =
-    "; display.ini: the game's window and the pacing of its frames. Read when the game starts; the\n"
-    "; settings menu (Esc in the game) changes it too.\n"
-    "; Delete this file to get it written again with the defaults. A line starting with ';' is a comment.\n"
-    "\n"
-    "; window = windowed | borderless | fullscreen\n"
-#ifdef _WIN32
-    ";   windowed:   a normal window, kept 16:9 while you resize it.\n"
-    ";   borderless: no frame, covering the monitor the window is on.\n"
-    ";   fullscreen: borderless and always on top (the monitor keeps its resolution).\n"
-#elif defined __APPLE__
-    ";   windowed:   a normal window, kept 16:9 while you resize it.\n"
-    ";   borderless, fullscreen: macOS's full screen, a space of its own on the window's display (it keeps\n"
-    ";               its resolution, and Game Mode turns on): what the window's green button does.\n"
-    "; Option+Return or Ctrl+Cmd+F (also fn+F, and F11 if macOS leaves it to the game) switches between\n"
-    "; the window and full screen while playing.\n"
-#else
-    ";   windowed:   a normal window; the picture stays 16:9 inside it, with black bars.\n"
-    ";   borderless, fullscreen: the desktop's full screen on the window's monitor (it keeps its resolution).\n"
-#endif
-#ifndef __APPLE__
-    "; F11 or Alt+Enter switches between the window and full screen while playing.\n"
-#endif
-    "window = windowed\n"
-#ifdef _WIN32
-    "; width, height: the window's inside, at 100% display scaling (scaled with Windows' setting).\n"
-#elif defined __APPLE__
-    "; width, height: the window's inside in points (macOS's screen units: 2 x 2 pixels on a Retina display).\n"
-#else
-    "; width, height: the window's inside, in the desktop's units (scaled ones on a scaled Wayland desktop).\n"
-#endif
-    "width = 1280\n"
-    "height = 720\n"
-    "\n"
-    "; pacing = clock | vrr | display\n"
-#ifdef _WIN32
-    ";   clock:   a steady 60 frames a second; each is shown at the monitor's next refresh.\n"
-    ";   vrr:     for G-Sync / FreeSync monitors: each frame is shown the moment it is ready, so every\n"
-    ";            frame stays on screen exactly 16.7 ms. Best with window = borderless. Tears without VRR.\n"
-    ";   display: follow the monitor's refreshes (60, 120 or 240 Hz only; else as clock). The game then\n"
-    ";            runs at the monitor's exact rate, e.g. 59.94 frames a second.\n"
-#elif defined __APPLE__
-    ";   clock:   a steady 60 frames a second; each is shown at the display's next refresh.\n"
-    ";   vrr:     the same clock, and each frame is shown the moment it is ready: in full screen on a ProMotion\n"
-    ";            or Adaptive-Sync display every frame stays on screen exactly 16.7 ms (without one it may\n"
-    ";            tear). A window is still shown at the desktop's refreshes.\n"
-    ";   display: follow the display's refreshes (60, 120 or 240 Hz only; else as clock). The game then\n"
-    ";            runs at the display's exact rate, e.g. 59.94 frames a second.\n"
-#else
-    ";   clock:   a steady 60 frames a second, each presented the moment it is ready. A compositing\n"
-    ";            desktop shows it at its next refresh; in full screen without one it may tear\n"
-    ";            (DXVK_CONFIG=\"dxgi.tearFree = True\" in the environment prevents that).\n"
-    ";   vrr:     the same clock, for FreeSync / G-Sync monitors with VRR on in the desktop or driver:\n"
-    ";            every frame stays on screen exactly 16.7 ms. Best with window = fullscreen.\n"
-    ";   display: as clock (Linux has no wait for the monitor's refresh here).\n"
-#endif
-    "pacing = clock\n"
-    "; frame_rate = 60 | 120 | 240: how many frames a second the game draws during offline fights.\n"
-    ";   Its logic stays at 60 frames a second (the game's own frame scheduler, set as Smash Ultimate's\n"
-    ";   120/240 FPS mods set it), so it plays at its normal speed. Menus and online matches run at 60.\n"
-    ";   The PC has to keep up: a frame it misses is a slowdown. Smoothest on a 120/240 Hz or VRR monitor.\n"
-    "frame_rate = 60\n"
-    "; motion = off | interpolate | extrapolate: with frame_rate 120 or 240, the pictures between two logic frames show\n"
-    ";   the characters and the camera moving between them instead of standing still (the logic, and every timing in it,\n"
-    ";   is the same). interpolate: smooth, each logic frame fully shown when a 60 frames a second picture would show it.\n"
-    ";   extrapolate: no later than the game's own picture, guessing ahead (a slight overshoot when something turns at once).\n"
-    "motion = off\n"
-    "; latency = 1-3: how many frames the graphics card may work ahead. Lower is more responsive.\n"
-    ";   (the Vulkan renderer keeps 2 at least: with 1 the processor and the card wait for each other every frame)\n"
-    "latency = 3\n"
-    "; low_latency = 1: the game starts each frame later, as late as it can and still be ready for the next\n"
-    ";   refresh, so it reads the controller later: up to most of a frame less input delay. 0: at the refresh.\n"
-    "low_latency = 1\n"
-    "; hide_cursor = 1: hide the mouse pointer over the game after 2 seconds without moving it.\n"
-    "hide_cursor = 1\n"
-    "; overlay = 1: show the frame rate in the corner from the start (F1 shows or hides it while playing).\n"
-    ";   2: with the details that F2 adds.\n"
-    "overlay = 1\n"
-    "; volume = 0-100: the game's whole sound, over its own sound settings (0 is silent). The settings menu changes it while playing.\n"
-    "volume = 100\n"
-    "; ui_language: auto follows the system UI language; en and zh-CN are supplied (locales/ adds more).\n"
-    ";   Shared by the launcher and external menu; independent of the game's language. SSBU_UI_LANGUAGE overrides it.\n"
-    "ui_language = auto\n"
-    "; overlay_scale = 0.25-2: the overlay's size (0.5: half as big, out of the way of the game).\n"
-    "overlay_scale = 1\n"
-    "; net_ping = 1: in an online rollback fight, each other player's ping and the input delay in use, by the HUD\n"
-    ";   (0: hidden; SSBU_NET_PING=0/1 wins over it).\n"
-    "net_ping = 1\n"
-    "\n"
-    "; render_scale = 1 | auto | a number from 0.5 to 4\n"
-    ";   The game draws its pictures at 1920x1080. render_scale draws them this many times as wide and\n"
-    ";   as tall: sharper on a bigger screen, more work for the graphics card (2 = four times the pixels).\n"
-#ifdef __APPLE__
-    ";   auto: as many pixels as the picture has in the window when the game starts, at least 1: 1.33 for\n"
-    ";   a 1280x720 window on a Retina display (2 x 2 pixels a point); in full screen, the screen's. A\n"
-    ";   bigger picture than the window is shrunk to fit.\n"
-#else
-    ";   auto: as many pixels as the picture has in the window when the game starts (1.33 on a 2560x1440\n"
-    ";   monitor with window = borderless), at least 1. A bigger picture than the window is shrunk to fit.\n"
-#endif
-    "render_scale = 1\n"
-    "\n"
-    "; aspect = 16:9 | auto | 21:9 | 32:9 (or any width:height up to 32:9)\n"
-    ";   The picture's shape. 16:9 is the game as it was made. A wider shape shows more at the sides\n"
-    ";   without stretching anything, and fights play exactly as at 16:9. 21:9 and 32:9 match the\n"
-    ";   monitor when it is close to that shape; auto is the monitor's. Online matches are at 16:9.\n"
-    "aspect = 16:9\n"
-    "; view = wide | zoomed | hybrid (with a picture wider than 16:9)\n"
-    ";   wide:   the 16:9 view with the sides added at the same zoom (it can show past the stage).\n"
-    ";   zoomed: the game frames the fight for the wider picture: closer, kept on the stage.\n"
-    ";   hybrid: wide, but zoomed in just enough to keep the picture on the stage.\n"
-    "view = hybrid\n"
-    "; timer = right | center | left | hidden\n"
-    ";   Where a fight's timer is drawn: right is the game's own place, at the picture's top-right corner.\n"
-    "timer = right\n"
-#ifdef _WIN32
-    "\n"
-    "; gpu = auto, or part of a graphics card's name (e.g. nvidia, radeon, intel)\n"
-    ";   auto: the fastest card. On a laptop with two, the NVIDIA or AMD one, not the processor's own.\n"
-    ";   The game's log (build\\play.log) lists the cards it found at its start.\n"
-    "gpu = auto\n"
-#endif
-#ifndef __APPLE__
-    "\n"
-#ifdef _WIN32
-    "; renderer = auto | direct3d11 | vulkan\n"
-    ";   auto:       Vulkan on an AMD, NVIDIA or Intel graphics card, Direct3D 11 on any other (and whenever Vulkan cannot\n"
-    ";               start, or stopped the game in its first seconds twice in a row).\n"
-    ";   direct3d11: Direct3D 11 on any card.\n"
-    ";   vulkan:     Vulkan on any card (Direct3D 11 if it cannot start; the log says why).\n"
-#elif defined(__linux__)
-    "; renderer = auto | direct3d11 | vulkan\n"
-    ";   auto:       Vulkan, and DXVK (Direct3D 11 on Vulkan) whenever Vulkan cannot start, or stopped the game in its\n"
-    ";               first seconds twice in a row.\n"
-    ";   direct3d11: DXVK.\n"
-    ";   vulkan:     Vulkan (DXVK if it cannot start; the log says why).\n"
-#else
-    "; renderer = dxvk | vulkan\n"
-    ";   dxvk:   Direct3D 11 through DXVK, the renderer the game is played and tested with.\n"
-    ";   vulkan: the Vulkan renderer, in development. Until it can draw the game, the game checks Vulkan\n"
-    ";           on this PC at its start, says what it found in its log, and draws as before.\n"
-#endif
-    "renderer = " RENDERER_DEFAULT_NAME "\n"
-#endif
-    ;
+static int cfg_frame_rate = 60;   /* settings.ini's frame_rate: 60, 120 or 240 (display_frame_rate) */
+static int cfg_motion;             /* settings.ini's motion: 0 off, 1 interpolate, 2 extrapolate (display_motion) */
 
 static void parse_window(const char *v) {
     if (!_stricmp(v, "windowed")) cfg.mode = MODE_WINDOWED;
@@ -308,68 +162,36 @@ static char *trim(char *s) {
     return s;
 }
 
-const char *display_ini_path(void) {
-    const char *env = setting(SSBU_DISPLAY);
-    return env && *env ? env : config_path(CONFIG_DISPLAY);
+static int saved_number(enum Saved s, int otherwise) {
+    char v[32];
+    return saved_get(s, v, sizeof v) ? atoi(v) : otherwise;
 }
-
-const char *display_default_ini(void) { return DEFAULT_INI; }
 
 static BOOL CALLBACK load_once(PINIT_ONCE once, PVOID param, PVOID *ctx) {
     (void)once; (void)param; (void)ctx;
-    const char *env = setting(SSBU_DISPLAY), *path = display_ini_path();
-    FILE *f = fopen(path, "r");
-    if (!f && !(env && *env)) {
-        FILE *w = fopen(path, "w");
-        if (w) { fputs(DEFAULT_INI, w); fclose(w); fprintf(stderr, "[display] wrote the default %s\n", path); }
-        f = fopen(path, "r");
-    }
-    char line[256], renderer_line[64] = "", renderer_menu[64] = "";
-    while (f && fgets(line, sizeof line, f)) {
-        char *s = trim(line), *eq;
-        if (*s == ';' || *s == '#' || *s == '[' || !(eq = strchr(s, '='))) continue;
-        *eq = 0;
-        char *key = trim(s), *value = trim(eq + 1);
-        for (char *p = value; *p; p++) if ((*p == ';' || *p == '#') && p > value && (p[-1] == ' ' || p[-1] == '\t')) { *p = 0; value = trim(value); break; }
-        if (!_stricmp(key, "window")) parse_window(value);
-        else if (!_stricmp(key, "width")) cfg.width = atoi(value);
-        else if (!_stricmp(key, "height")) cfg.height = atoi(value);
-        else if (!_stricmp(key, "pacing")) parse_pacing(value);
-        else if (!_stricmp(key, "frame_rate")) cfg_frame_rate = parse_frame_rate(value, path);
-        else if (!_stricmp(key, "motion")) cfg_motion = parse_motion(value, path);
-        else if (!_stricmp(key, "latency")) cfg.latency = atoi(value);
-        else if (!_stricmp(key, "low_latency")) cfg.low_latency = atoi(value) != 0;
-        else if (!_stricmp(key, "runahead")) (void)value;   /* (ignored: run-ahead is off for everyone, issue #250; SSBU_RUNAHEAD only) */
-        else if (!_stricmp(key, "hide_cursor")) cfg.hide_cursor = atoi(value) != 0;
-        else if (!_stricmp(key, "overlay")) cfg.overlay = atoi(value) == 2 ? 2 : atoi(value) != 0;
-        else if (!_stricmp(key, "overlay_scale")) parse_overlay_scale(value);
-        else if (!_stricmp(key, "net_ping")) net_ping = atoi(value) != 0;
-        else if (!_stricmp(key, "gpu")) snprintf(cfg.gpu, sizeof cfg.gpu, "%s", value);
-        else if (!_stricmp(key, "render_scale")) parse_render_scale(value);
-        else if (!_stricmp(key, "renderer")) { parse_renderer(value, path); snprintf(renderer_line, sizeof renderer_line, "%s", value); }
-        else if (!_stricmp(key, "renderer_menu")) snprintf(renderer_menu, sizeof renderer_menu, "%s", value);
-        else if (!_stricmp(key, "ui_language")) {}   /* (ui_locale.h reads it for the external menu) */
-        else if (!_stricmp(key, "aspect")) snprintf(cfg.aspect, sizeof cfg.aspect, "%s", value);
-        else if (!_stricmp(key, "view")) parse_view(value, path);
-        else if (!_stricmp(key, "timer")) parse_timer(value, path);
-        else if (!_stricmp(key, "volume")) {}   /* (the master volume: ipc_audio.c's audio_master_volume reads it) */
-        else if (!_stricmp(key, "language")) {}   /* (the game's language: hle_env.c reads it) */
-        else if (!_stricmp(key, "experimental_ultrawide_online")) cfg.uw_online = atoi(value) != 0;
-        else fprintf(stderr, "[display] %s: unknown setting '%s'\n", path, key);
-    }
-    if (f) fclose(f);
-#ifdef _WIN32
-    /* (#429) renderer = d3d11 is the old spelling, auto since #245 (renderer.h). The launcher of the v0.3.0 alphas still
-     * writes it at every Play for its "Direct3D 11 (default)", which also put the settings menu's choice back to auto -
-     * Vulkan on an AMD card - at the next start. renderer_menu is the menu's last choice, a key that launcher never
-     * writes: under that old spelling the menu's choice stands. Any other renderer value (auto, direct3d11, vulkan:
-     * the menu's, today's launcher's, a hand-written one) is taken as it is, and a d3d11 never touched stays auto. */
-    if (renderer_menu[0] && !_stricmp(renderer_line, "d3d11") && renderer_parse(renderer_menu) >= 0) {
-        cfg.renderer = renderer_parse(renderer_menu);
-        fprintf(stderr, "[display] %s: renderer = d3d11 (written by an older launcher) and renderer_menu = %s (the settings menu's choice): %s\n",
-                path, renderer_menu, renderer_name(cfg.renderer));
-    }
-#endif
+    static const char FILE_NAME[] = "settings.ini";
+    const char *env;
+    char v[sizeof cfg.gpu];
+    if (saved_get(SAVED_display_window, v, sizeof v)) parse_window(v);
+    cfg.width = saved_number(SAVED_display_width, cfg.width);
+    cfg.height = saved_number(SAVED_display_height, cfg.height);
+    if (saved_get(SAVED_display_pacing, v, sizeof v)) parse_pacing(v);
+    if (saved_get(SAVED_display_frame_rate, v, sizeof v)) cfg_frame_rate = parse_frame_rate(v, FILE_NAME);
+    if (saved_get(SAVED_display_motion, v, sizeof v)) cfg_motion = parse_motion(v, FILE_NAME);
+    cfg.latency = saved_number(SAVED_display_latency, cfg.latency);
+    cfg.low_latency = saved_number(SAVED_display_low_latency, cfg.low_latency) != 0;
+    cfg.hide_cursor = saved_number(SAVED_display_hide_cursor, cfg.hide_cursor) != 0;
+    cfg.overlay = saved_number(SAVED_display_overlay, cfg.overlay);
+    if (cfg.overlay != 2) cfg.overlay = cfg.overlay != 0;
+    if (saved_get(SAVED_display_overlay_scale, v, sizeof v)) parse_overlay_scale(v);
+    net_ping = saved_number(SAVED_display_net_ping, net_ping) != 0;
+    if (saved_get(SAVED_display_gpu, v, sizeof v)) snprintf(cfg.gpu, sizeof cfg.gpu, "%s", v);
+    if (saved_get(SAVED_display_render_scale, v, sizeof v)) parse_render_scale(v);
+    if (saved_get(SAVED_display_renderer, v, sizeof v)) parse_renderer(v, FILE_NAME);
+    if (saved_get(SAVED_display_aspect, v, sizeof v)) snprintf(cfg.aspect, sizeof cfg.aspect, "%s", v);
+    if (saved_get(SAVED_display_view, v, sizeof v)) parse_view(v, FILE_NAME);
+    if (saved_get(SAVED_display_timer, v, sizeof v)) parse_timer(v, FILE_NAME);
+    cfg.uw_online = saved_number(SAVED_display_ultrawide_online, cfg.uw_online) != 0;
     if ((env = setting(SSBU_GPU)) && *env) snprintf(cfg.gpu, sizeof cfg.gpu, "%s", env);
     if ((env = setting(SSBU_WINDOW)) && *env) parse_window(env);
     if ((env = setting(SSBU_PACING)) && *env) parse_pacing(env);
@@ -399,15 +221,15 @@ static void load(void) {
 
 int display_latency(void) { load(); return cfg.latency; }
 int display_low_latency(void) { load(); return cfg.low_latency; }
-/* run-ahead's frames (display.ini; hle_rb_core.c reads it at each fight frame, SSBU_RUNAHEAD over it) */
+/* run-ahead's frames (the settings menu's, kept for this run only; hle_rb_core.c reads it at each fight frame, SSBU_RUNAHEAD over it) */
 static volatile LONG saved_runahead = -1;
 int display_runahead(void) {
     load();
-    int n = saved_runahead >= 0 ? (int)saved_runahead : cfg_runahead;
+    int n = saved_runahead >= 0 ? (int)saved_runahead : 0;
     return n < 0 ? 0 : n > 3 ? 3 : n;
 }
 void display_set_runahead(int frames) { InterlockedExchange(&saved_runahead, frames < 0 ? 0 : frames > 3 ? 3 : frames); }
-/* frame_rate (display.ini, SSBU_FRAME_RATE over it; the settings menu changes it at once) */
+/* frame_rate (settings.ini, SSBU_FRAME_RATE over it; the settings menu changes it at once) */
 static volatile LONG saved_frame_rate = -1;
 int display_frame_rate(void) { load(); return saved_frame_rate > 0 ? (int)saved_frame_rate : cfg_frame_rate; }
 static volatile LONG saved_motion = -1;
@@ -461,7 +283,7 @@ Pacing display_pacing(void) { load(); return cfg.pacing; }
 const char *display_gpu(void) { load(); return cfg.gpu; }
 float display_render_scale(void) { load(); return cfg.render_scale; }
 int display_renderer(void) { load(); return cfg.renderer; }
-/* The picture shape (display.ini aspect, SSBU_ASPECT over it): "W:H", a number, or auto (the primary
+/* The picture shape (settings.ini aspect, SSBU_ASPECT over it): "W:H", a number, or auto (the primary
  * monitor's shape); 16:9 for anything not wider, at most 32:9 (the widest supported). 16:9 for online
  * matches (display_aspect_take) and, for the whole session, on macOS (Metal not ported yet): display_shape_locked. */
 static void window_follow_shape(void);   /* (the window section: a windowed window takes the new shape) */
@@ -576,7 +398,7 @@ static char saved_gpu[64];   /* (and the graphics card: the menu shows its choic
 void display_set_gpu(const char *gpu) { snprintf(saved_gpu, sizeof saved_gpu, "%s", gpu && *gpu ? gpu : "auto"); }
 int display_overlay(void) { load(); return cfg.overlay; }
 float display_overlay_scale(void) { load(); return overlay_scale; }
-int display_net_ping(void) {   /* (SSBU_NET_PING=0/1 wins over display.ini's net_ping; read once) */
+int display_net_ping(void) {   /* (SSBU_NET_PING=0/1 wins over settings.ini's net_ping; read once) */
     static int on = -1;
     if (on < 0) { const char *e = setting(SSBU_NET_PING); load(); on = e && *e ? e[0] != '0' : net_ping; }
     return on;
@@ -702,7 +524,7 @@ static void set_mode(HWND h, int mode) {
 #define WM_DISPLAY_SHOW (WM_APP + 2)
 #define WM_DISPLAY_SIZE (WM_APP + 3)
 
-/* The windowed size (display.ini height; the width follows the picture's shape), now if windowed, else
+/* The windowed size (settings.ini height; the width follows the picture's shape), now if windowed, else
  * the next time it is: the menu's Window size, and a new picture shape. */
 static void window_follow_shape(void) {
     HWND h = (HWND)gfx_window_handle();
@@ -951,7 +773,7 @@ void display_note_size(unsigned w, unsigned h) {
     if (w && h && w < 0x8000 && h < 0x10000) InterlockedExchange(&pending_size, (LONG)(w << 16 | h));
 }
 void display_note_refresh(int hz) { InterlockedExchange(&refresh_hz, hz); }
-/* The windowed size (display.ini height; the width follows the picture's shape): SDL's window takes it on the
+/* The windowed size (settings.ini height; the width follows the picture's shape): SDL's window takes it on the
  * main thread (linux/window.c, display_take_window_size), never inside an online fight. */
 static volatile LONG follow_pending;
 static void window_follow_shape(void) { InterlockedExchange(&follow_pending, 1); }

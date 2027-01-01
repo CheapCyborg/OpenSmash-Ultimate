@@ -1,4 +1,4 @@
-// display.ini as the game reads it (engine/gfx/common/gpu_display.c load_once, ipc_audio.c audio_master_volume): a value written by hand or by
+// The saved settings as the game reads them (engine/gfx/common/gpu_display.c load_once, ipc_audio.c audio_master_volume): a value written by hand or by
 // another version shows in Settings as what the game does with it, a list's in the spelling the list has. Only shown: the file keeps
 // its own words until the row is changed.
 using System.Globalization;
@@ -8,8 +8,7 @@ using OpenSmash.Launcher;
 namespace OpenSmash.Visuals;
 static class SettingsAsGame
 {
-    // Of a key that is there twice the game takes the last, but the first of those it looks up one by one (hle_settings.c settings_ini_get).
-    public static string Value(string displayIni, string key) => Used(key, IniFile.Value(displayIni, null, key, last: key is not ("volume" or "language" or "ui_language")) ?? SettingDefaults.Of(key));
+    public static string Value(string root, string key) => Used(key, SettingDefaults.Value(root, key));
 
     public static string Used(string key, string value)
     {

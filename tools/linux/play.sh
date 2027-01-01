@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Starts the game built here by tools/linux/install.sh, online, as OpenSmash.exe does on Windows:
-# the game joins the lobby named in online_server.txt, where Local Wireless lists everyone's rooms
+# the game joins the lobby named in the settings, where Local Wireless lists everyone's rooms
 # (docs/player/multiplayer.md). If the lobby does not answer, the game plays offline. The log goes to
 # build/play.log and this terminal. Usage: bash tools/linux/play.sh
 # (The launchers of the Linux package in tools/linux/bundle, run for this folder.)

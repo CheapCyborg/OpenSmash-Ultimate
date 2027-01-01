@@ -109,16 +109,19 @@ class Region(unittest.TestCase):
         self.config("server_region_auto.txt", "na-east 23 1700000000\n")
         sr.set_setting(self.root, "eu")
         self.assertEqual((sr.setting(self.root), sr.official_lobby(self.root), sr.shown(self.root)), ("eu", EU, "EU"))
-        path = self.config("server_region.txt", "# the server region\nNA-East   # mine\n")
+        path = self.config("settings.ini", "; mine\n[online]\nregion = NA-East\n")
         self.assertEqual((sr.setting(self.root), sr.official_lobby(self.root), sr.shown(self.root)), ("na-east", NA, "NA East"))
         sr.set_setting(self.root, "auto")
         with open(path) as f:
-            self.assertEqual(f.read(), "# the server region\nauto\n")   # (the comment kept)
+            self.assertEqual(f.read(), "; mine\n[online]\nregion = auto\n")
         self.assertEqual((sr.setting(self.root), sr.official_lobby(self.root)), ("auto", NA))
         sr.set_setting(self.root, "moon")
         self.assertEqual(sr.setting(self.root), "auto")
-        self.config("server_region.txt", "moon\n")
+        self.config("settings.ini", "[online]\nregion = moon\n")
         self.assertEqual(sr.setting(self.root), "auto")
+        os.remove(path)
+        self.config("server_region.txt", "# the file from before settings.ini\nNA-East   # mine\n")
+        self.assertEqual(sr.setting(self.root), "na-east")
 
     def test_override(self):
         self.config("server_region.txt", "na-east\n")

@@ -54,7 +54,7 @@
  * then send the room's traffic straight to each other where their routers let them (UDP hole
  * punching), through the lobby where not. See "direct connections" below.
  *
- * Protocol 3 (SSBU_NET_PROTOCOL=3 or online_protocol.txt, net.h), the online lobby's: version 2
+ * Protocol 3 (SSBU_NET_PROTOCOL=3 or [online] protocol, net.h), the online lobby's: version 2
  * and more, on the same port; tools/ssbu_relay.py's comment has every message. The client's JOIN
  * adds this game's simulation version (sim_version.h) and mod set; WELCOME's flags say what the
  * lobby has (4 the room browser, 8 matchmaking, 16 rollback); PONG adds two counts. Every packet
@@ -108,6 +108,7 @@ typedef int SOCKET;
 #include "core/net_maxping.h"
 #include "net/net_ping.h"   /* (NetPingHist, net_ping_own and net_ping_theirs: the pings shown are each one's own part) */
 #include "net/room_code.h"
+#include "core/saved.h"
 #include "core/settings.h"
 #include "core/sim_version.h"
 
@@ -247,22 +248,22 @@ static u64 process_age_ms(void) { return rt_now_ns() / 1000000; }
 #endif
 
 /* Started with --online (Play SSBU.bat; settings.h): the lobby, name and direct connections from
- * the files the settings menu and the launcher write, where no SSBU_NET_* variable says them.
- * online_server.txt: "host:port [lobby code]" or "off"; online_name.txt: the name (one is picked
- * and kept there when it is missing); online_direct.txt: "off" for no direct connections;
- * online_rooms_relay.txt: "off" for direct ones with the official lobby too, once the player was told (configure). */
+ * settings.ini's [online], where no SSBU_NET_* variable says them.
+ * server: "host:port [lobby code]" or "off"; name (one is picked
+ * and kept there when it is missing); direct: "off" for no direct connections;
+ * rooms_relay: "off" for direct ones with the official lobby too, once the player was told (configure). */
 /* (before the server regions, net_region.c: one lobby for every player)
- * online_server.txt "auto" (the default): the one public lobby, in Europe, which every player shares: matchmaking,
+ * server "auto" (the default): the one public lobby, in Europe, which every player shares: matchmaking,
  * the game server and every GSP result (owner 2026-11-16). The North American
  * lobby is gone: "na", "eu" and its address (with or without a lobby code, which is kept) mean this one; any other
  * server a player named is kept as it is. */
 /* (v0.5.0) "auto" is the official lobby: a signed-in player's lobby ticket in every JOIN. Quickplay and Ranked always through
  * its relay; from 0.6.4 the players of a Local Wireless room or a Battle Arena are introduced to each other unless one of them
- * did not say yes (online_rooms_relay.txt "off"). Its address: net_region.c's (the server region, or an override). The older public lobbies' names mean it too. */
-/* (OpenSmash 0.5.0) one official lobby a region (net_region.c): the one config/server_region.txt names, or with "auto"
+ * did not say yes ([online] rooms_relay "off"). Its address: net_region.c's (the server region, or an override). The older public lobbies' names mean it too. */
+/* (OpenSmash 0.5.0) one official lobby a region (net_region.c): the one [online] region names, or with "auto"
  * the one that answers soonest; an override (the variable, the file) is that server and nothing else. Any region's
- * lobby in online_server.txt means "the official lobby": which one is the region setting's to say.
- * (OpenSmash 0.5.0) Epic Online Services are gone: "eos" (online_server.txt, SSBU_NET_RELAY, an older game's Discord
+ * lobby in [online] server means "the official lobby": which one is the region setting's to say.
+ * (OpenSmash 0.5.0) Epic Online Services are gone: "eos" ([online] server, SSBU_NET_RELAY, an older game's Discord
  * join secret) means the official lobby too. */
 static const char *public_lobby(void) { return net_region_lobby(); }
 #define PUBLIC_LOBBY public_lobby()
@@ -320,13 +321,13 @@ static const char *no_ticket_hint(void) {
 #endif
 }
 
-/* online_name.txt (one is picked and kept there when it is missing), where SSBU_NET_NAME does not say a name. */
+/* [online] name (one is picked and kept there when it is missing), where SSBU_NET_NAME does not say a name. */
 static void name_from_file(void) {
     char line[256];
     if (setting(SSBU_NET_NAME)) return;
-    if (!settings_line_read(config_path(CONFIG_ONLINE_NAME), line, sizeof line) || !line[0]) {
+    if (!saved_get(SAVED_online_name, line, sizeof line) || !line[0]) {
         snprintf(line, sizeof line, "Player%04u", 1000 + (unsigned)(GetTickCount64() * 2654435761u >> 7) % 9000);
-        settings_line_write(config_path(CONFIG_ONLINE_NAME), line);
+        saved_set(SAVED_online_name, line);
         fprintf(stderr, "[net] online as %s (change it in the settings: Esc)\n", line);
     }
     snprintf(name, sizeof name, "%s", line);
@@ -346,17 +347,17 @@ int net_private_play(void) {
 
 static void configure_from_files(void) {
     char line[256], host[256] = "", code[NAME_LEN + 1] = "";
-    if (settings_line_read(config_path(CONFIG_ONLINE_SERVER), line, sizeof line)) sscanf(line, "%255s %32s", host, code);
+    if (saved_get(SAVED_online_server, line, sizeof line)) sscanf(line, "%255s %32s", host, code);
     if (!host[0] || !_stricmp(host, "off")) return;
     /* "host [room]": this game hosts a private room (the same as SSBU_NET_HOST) */
     if (!_stricmp(host, "host")) { hosting = 1; snprintf(host, sizeof host, "127.0.0.1:%u", port); }
     if (means_public_lobby(host)) snprintf(host, sizeof host, "%s", PUBLIC_LOBBY);
     else if (!hosting && _stricmp(host, "lan"))   /* (2124-0300 with no reason in the log: a server typed in by hand) */
-        fprintf(stderr, "[net] lobby server set by hand in online_server.txt: %s (not the official lobby; \"auto\" there is the official one)\n", host);
+        fprintf(stderr, "[net] lobby server set by hand in settings.ini: %s (not the official lobby; \"auto\" there is the official one)\n", host);
     snprintf(relay_text, sizeof relay_text, "%s", host);
     if (code[0] && !setting(SSBU_NET_ROOM)) { snprintf(room, sizeof room, "%s", code); room_named = 1; }
     name_from_file();
-    /* (v0.5.0: online_direct.txt does not turn direct paths on with a lobby server: they show the player's
+    /* (v0.5.0: [online] direct does not turn direct paths on with a lobby server: they show the player's
      * address, so they are off there unless SSBU_NET_DIRECT=1 asks for them with another lobby. It is read for private
      * rooms, where they are on by default: net_start's "a private room") */
 }
@@ -364,7 +365,7 @@ static void configure_from_files(void) {
 /* A friend's "Join" in Discord for another lobby (net_discord.c): config/discord_join.txt, one line "<r|a> <lobby>
  * <lobby code, - none> <room host's address or arena ID> <unix time>". Taken at the next start, within DISCORD_JOIN_FOR
  * seconds: that lobby and lobby code for this start only (the settings stay as they are), and a room's host listed
- * first in Local Wireless's Rooms List: the official lobby for this start, whatever online_server.txt says (an older
+ * first in Local Wireless's Rooms List: the official lobby for this start, whatever [online] server says (an older
  * game on Epic Online Services wrote "eos" as the lobby: the official lobby too, means_public_lobby). */
 #define DISCORD_JOIN_FOR (15 * 60)
 static void discord_join_at_start(void) {
@@ -405,24 +406,24 @@ int net_rollback_default(void) {
     if (backend && !_stricmp(backend, "yuzu")) return v;
     /* (alpha.3's players found rollback unplayable and #201 made the game's own netcode the default) */
     /* (on again by default since 2026-11-11: catch-ups fit in a frame - over 16.7 ms in under 1 % at 40 ms one way, about
-     * 3-4 % at 120-150 ms, input delay from the measured trip up to 9 frames, 0 desyncs in pair runs (#254-#277); online_rollback.txt
+     * 3-4 % at 120-150 ms, input delay from the measured trip up to 9 frames, 0 desyncs in pair runs (#254-#277); [online] rollback
      * "off" or the settings menu gives the game's own netcode) */
-    if (settings_line_read(config_path(CONFIG_ONLINE_ROLLBACK), line, sizeof line) && !_strnicmp(line, "off", 3)) return v;
+    if (saved_get(SAVED_online_rollback, line, sizeof line) && !_strnicmp(line, "off", 3)) return v;
     if (private_target()) return v = 1;
     /* (a private room started by Host/Join SSBU Netplay.bat: SSBU_NET_HOST or SSBU_NET_RELAY, no --online) */
     if (h && *h && strcmp(h, "0")) return v = 1;
     if (r && *r) return v = _stricmp(r, "off") != 0;
     if (!settings_online()) return v;
-    if (settings_line_read(config_path(CONFIG_ONLINE_SERVER), line, sizeof line)) sscanf(line, "%255s", host);
+    if (saved_get(SAVED_online_server, line, sizeof line)) sscanf(line, "%255s", host);
     return v = host[0] && _stricmp(host, "off") != 0;
 }
 
-/* online_protocol.txt (the settings menu's Online > Netplay version): 3 or 2, the version to ask for
+/* [online] protocol (the settings menu's Online > Netplay version): 3 or 2, the version to ask for
  * first; anything else, or no file: otherwise. Read with any lobby, as SSBU_NET_PROTOCOL is: the
  * macOS and Linux launchers name the lobby in SSBU_NET_RELAY. */
 static int protocol_from_file(int otherwise) {
     char line[16];
-    if (!settings_line_read(config_path(CONFIG_ONLINE_PROTOCOL), line, sizeof line)) return otherwise;
+    if (!saved_get(SAVED_online_protocol, line, sizeof line)) return otherwise;
     int v = atoi(line);
     return v == NET_PROTOCOL || v == NET_PROTOCOL_V3 ? v : otherwise;
 }
@@ -475,7 +476,7 @@ static BOOL CALLBACK configure_once(PINIT_ONCE once, void *param, void **ctx) {
     if ((v = setting(SSBU_NET_LAN_TEST))) lan_test = atoi(v) > 0;
     if (hosting) snprintf(relay_text, sizeof relay_text, "127.0.0.1:%u", port);
     else if (r && *r) {
-        /* (the macOS and Linux launchers pass online_server.txt's first word as SSBU_NET_RELAY: "auto", "na" and "eu"
+        /* (the macOS and Linux launchers pass [online] server's first word as SSBU_NET_RELAY: "auto", "na" and "eu"
          * are the public lobby there too - issue #259, they were taken as host names and nothing was joined) */
         if (means_public_lobby(r)) snprintf(relay_text, sizeof relay_text, "%s", PUBLIC_LOBBY);
         else if (_stricmp(r, "off")) snprintf(relay_text, sizeof relay_text, "%s", r);
@@ -488,28 +489,27 @@ static BOOL CALLBACK configure_once(PINIT_ONCE once, void *param, void **ctx) {
      * by hand, and This network (LAN) finds it by the host's beacons, which are only sent with direct connections on.
      * So there direct paths are on as before unless SSBU_NET_DIRECT=0; with a lobby server they are asked for
      * (SSBU_NET_DIRECT=1), and with the official lobby never taken) */
-    /* (the Direct connections setting, online_direct.txt, is this case's switch: "off" there and a private room goes
+    /* (the Direct connections setting, [online] direct, is this case's switch: "off" there and a private room goes
      * through its host's game alone and is not announced, as before 0.5.0 - the menu's row and its "Not announced: Direct
      * connections are off" say exactly that. It changes nothing with a lobby server.) */
     if (!setting(SSBU_NET_DIRECT) && (hosting || lan_mode)) {
         char off[16];
-        direct_ok = !(settings_line_read(config_path(CONFIG_ONLINE_DIRECT), off, sizeof off) && !_strnicmp(off, "off", 3));
+        direct_ok = !(saved_get(SAVED_online_direct, off, sizeof off) && !_strnicmp(off, "off", 3));
     }
     configured = hosting || relay_text[0];
-    proto_wanted = NET_PROTOCOL_DEFAULT;   /* SSBU_NET_PROTOCOL=2|3, else online_protocol.txt's; hosting: its own relay's, 2 */
+    proto_wanted = NET_PROTOCOL_DEFAULT;   /* SSBU_NET_PROTOCOL=2|3, else [online] protocol's; hosting: its own relay's, 2 */
     if ((v = setting(SSBU_NET_PROTOCOL)) && (atoi(v) == NET_PROTOCOL || atoi(v) == NET_PROTOCOL_V3)) proto_wanted = atoi(v);
     else if (configured && !hosting) proto_wanted = protocol_from_file(proto_wanted);
     if (hosting || lan_mode) proto_wanted = NET_PROTOCOL;   /* (a private room's relay: version 2) */
     proto = proto_wanted;
     if (official_relay()) {   /* (v0.5.0: the account's name; 0.6.4: rooms and Battle Arenas straight between the players where it goes,
          * the relay behind it, once the player was told that the others then see the address and said yes: "off" in
-         * online_rooms_relay.txt, "Always use the relay". No file (not asked yet: an older launcher, or none), another word or a file
-         * that cannot be read: all through the relay. Quickplay and Ranked always are: the lobby introduces nobody there. online_direct.txt is
+         * [online] rooms_relay, "Always use the relay". Not set (not asked yet) or another word: all through the relay. Quickplay and Ranked always are: the lobby introduces nobody there. [online] direct is
          * not read here: the launchers wrote "off" in it for the official lobby, a choice nobody made) */
         char v2[16];
         const char *e = setting(SSBU_NET_ROOMS_RELAY);
         int relay = e && *e ? strcmp(e, "0") != 0
-                            : !(settings_line_read(config_path(CONFIG_ONLINE_ROOMS_RELAY), v2, sizeof v2) && !_strnicmp(v2, "off", 3));
+                            : !(saved_get(SAVED_online_rooms_relay, v2, sizeof v2) && !_strnicmp(v2, "off", 3));
         official = 1;
         direct_ok = !relay;
         ticket_refresh();
@@ -979,7 +979,7 @@ static volatile LONG64 mp_began, mp_heard;   /* (when the search began; when a P
 static volatile LONG64 mp_wish;                /* (until when the lobby's wish that this game searches again holds; 0 none) */
 int net_max_ping_setting(void) {
     char line[32] = "";
-    return settings_line_read(config_path(CONFIG_ONLINE_MAX_PING), line, sizeof line) ? max_ping_parse(line) : 0;
+    return saved_get(SAVED_online_max_ping, line, sizeof line) ? max_ping_parse(line) : 0;
 }
 void net_search_now(int on, int match) {
     static MaxPingSearch s;
@@ -2632,9 +2632,9 @@ static void read_members(const u8 *p, int n) {
  * router passes it on):
  *   BEACON 'S' 'N' 2 32, 'L' 'B', id u64 (this run's), relay port u16, sim u32, players u8,
  *          build[40], room[32], host name[32]
- * Not sent while direct connections are off (online_direct.txt, SSBU_NET_DIRECT=0: the player keeps
+ * Not sent while direct connections are off ([online] direct, SSBU_NET_DIRECT=0: the player keeps
  * its address to itself) or with SSBU_NET_LAN=0. A game whose relay is "lan" (SSBU_NET_RELAY=lan,
- * online_server.txt "lan [room]", the settings menu's Online mode > LAN) listens on that
+ * [online] server "lan [room]", the settings menu's Online mode > LAN) listens on that
  * port: after 1.5 s it joins the first host it heard of its own build and simulation version (and of
  * its room, when it names one: SSBU_NET_ROOM, or the file's code) at the beacon's source address, in
  * that host's room; none: it says so and keeps listening, so a host that starts later is found, and
@@ -2986,7 +2986,7 @@ static DWORD WINAPI client_thread(LPVOID unused) {
         if (!joined && t - last_join >= 500) { send_join(); last_join = t; if (!first_join) first_join = t; }
         if (!heard && !said_silent && first_join && t - first_join >= LOBBY_SILENT_MS) {
             said_silent = 1;
-            fprintf(stderr, "[net] the lobby %s has not answered in %d s (online_server.txt: \"auto\" is the official lobby; a firewall can block UDP)\n",
+            fprintf(stderr, "[net] the lobby %s has not answered in %d s (settings.ini's server: \"auto\" is the official lobby; a firewall can block UDP)\n",
                     relay_text, LOBBY_SILENT_MS / 1000);
         }
         if (joined && (t - last_ping >= 1000 || InterlockedExchange(&mp_soon, 0))) {

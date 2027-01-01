@@ -129,7 +129,7 @@ folder, which shows the game's log as it goes; closing it leaves the game runnin
 | Start | On Windows | What it does |
 | :--- | :--- | :--- |
 | **`OpenSmash.Avalonia.app`** | `OpenSmash.exe` | Setup, updates, Play, settings and mods in a window ([below](#the-opensmash-launcher)). |
-| **Play SSBU** (`~/Applications`, Desktop) | the desktop shortcut | The game, online, through the lobby in `online_server.txt` ([Multiplayer](multiplayer.md)). It asks its questions in small windows and shows no log. |
+| **Play SSBU** (`~/Applications`, Desktop) | the desktop shortcut | The game, online, through the lobby that is set ([Multiplayer](multiplayer.md)). It asks its questions in small windows and shows no log. |
 | `bash tools/mac/launch.sh play` | `OpenSmash.exe` | The same, with the log in Terminal. |
 | `bash tools/mac/launch.sh offline` | the launcher's Offline lobby setting | The game, offline. |
 | `bash tools/mac/launch.sh host`, `join` | **Host / Join** in the launcher | Hosts a private room and shows the address to give the others, or joins one. |
@@ -138,7 +138,7 @@ folder, which shows the game's log as it goes; closing it leaves the game runnin
 | `tools/mac/rebuild-all.command` | — | Rebuilds the game incrementally and checks the Python launcher syntax. |
 
 - The first time you play online, it asks for the name other players see and keeps it in
-  `online_name.txt`.
+  `config/settings.ini`.
 - There is no **Prepare Shaders** on a Mac, and none to press: the build writes the shaders' Metal texts
   from your game (some 15 seconds, 160 MB, and 1.5 GB more for that moment), and the game has Metal compile
   what a match needs before it starts, the chosen fighters and stage first. The first match after a build
@@ -146,8 +146,8 @@ folder, which shows the game's log as it goes; closing it leaves the game runnin
   cut short, the next run of the installer makes them. An effect that no list knows can still show a moment
   late the first time; your Mac remembers it. `SSBU_SHADER_PREWARM=0`
   turns it off, `SSBU_SHADER_MATCH_WAIT=<s>` is the longest wait (30).
-- `controllers.ini` and `display.ini` in the OpenSmash folder's `config` folder work as on Windows
-  ([Playing](playing.md#controllers)). In `display.ini`, the window's width and height are points,
+- `controllers.ini` and `settings.ini` in the OpenSmash folder's `config` folder work as on Windows
+  ([Playing](playing.md#controllers)). In `settings.ini`, the window's width and height are points,
   as macOS sizes windows: on a Retina display each point is 2×2 pixels. `borderless` and
   `fullscreen` are both macOS's full screen, in a space of its own. `render_scale` draws the
   picture bigger than 1920 × 1080, as on Windows; `auto` counts the window's pixels, so a 1280 × 720
@@ -250,7 +250,7 @@ All of these are in the OpenSmash folder, unless the table says otherwise:
 | Your save | `save/`. Back it up now and then, with the game closed. |
 | Screenshots | `screenshots/` |
 | Crash and freeze reports | `reports/`, and macOS's own in `~/Library/Logs/DiagnosticReports` (`ssbu-*.ips`). |
-| Settings | `config/`: `controllers.ini`, `display.ini`, `online_name.txt` and the others (an older OpenSmash had them in the OpenSmash folder itself: they are copied from there). `online_server.txt` stays in the OpenSmash folder. |
+| Settings | `config/`: `settings.ini` and `controllers.ini`. The files of an older OpenSmash are taken over once and kept in `config/old/`. |
 | The installer's log | `install.log` |
 | OpenSmash's own tools | `deps/`: `venv` (its Python), `python` (when the Mac had none), `SDL3`. |
 | The generated C and objects | `build/`, `build-mac/obj/` (under 1 GB, stored compressed). |

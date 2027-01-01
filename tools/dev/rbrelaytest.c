@@ -51,6 +51,8 @@ int settings_online(void) { return 0; }
 int settings_line_read(const char *path, char *out, int size) { (void)path; (void)out; (void)size; return 0; }
 int settings_line_write(const char *path, const char *line) { (void)path; (void)line; return 0; }
 const char *config_path(enum ConfigFile file) { (void)file; return "none.txt"; }
+int saved_get(enum Saved s, char *out, int size) { (void)s; if (size) out[0] = 0; return 0; }   /* (nothing is set) */
+int saved_set(enum Saved s, const char *value) { (void)s; (void)value; return 0; }
 void vsock_deliver(u32 src_ip, u16 src_port, u32 dst_ip, u16 dst_port, const void *data, u32 len) {
     (void)src_ip; (void)src_port; (void)dst_ip; (void)dst_port; (void)data; (void)len;   /* (the game's sockets: none here) */
 }

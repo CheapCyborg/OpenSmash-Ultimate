@@ -984,7 +984,7 @@ static void pane_place(Cpu *c) {
     int on = hud_wide_now();
     const char *name = P(char, pane + 0xb0);
     if (parent && !*P(u64, parent + 0x18) && !strcmp(name, "time") && *P(u64, 0x71052b8f00ull)) {
-        /* The fight's timer (display.ini timer, the Display page's "Timer position"; any shape): placed by its own box
+        /* The fight's timer (settings.ini timer, the Display page's "Timer position"; any shape): placed by its own box
          * (256 px, its right edge its origin), which holds a two-digit minute too, so no time is ever cut off. Right is
          * the game's place, at the picture's corner; left keeps the same margin from the picture's left edge; center
          * centres the box; hidden folds it away. */
@@ -2682,7 +2682,7 @@ static DWORD WINAPI status_thread(LPVOID unused) {
 #include <sys/sysctl.h>
 
 /* The log and the working folder, once: from mac_start, or before main from the first constructor that reads a settings
- * file (hle_rb_core.c's rb_init: display.ini, online_rollback.txt). Those are found from the working folder, once for the
+ * file (hle_rb_core.c's rb_init: settings.ini). Those are found from the working folder, once for the
  * whole run (hle_config.c): read from /, where `open` starts an app, the player's settings were not there. */
 static int mac_log_failed;
 static const char *mac_modules;   /* (the app's own dump/modules, no directory given) */

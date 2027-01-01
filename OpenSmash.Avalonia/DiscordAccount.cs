@@ -310,17 +310,13 @@ namespace OpenSmash.Launcher
         public static string Sign(string nsa, string what, string player, long t, string payload) =>
             Hex(HMACSHA256.HashData(Encoding.UTF8.GetBytes(nsa), Encoding.UTF8.GetBytes($"opensmash1\n{what}\n{player}\n{t}\n{payload}")));
 
-        // The lobbies to ask: the public ones, and online_server.txt's own when it names another.
+        // The lobbies to ask: the public ones, and the one set when it is another.
         public static List<string> Lobbies(string repo)
         {
             var list = new List<string>(PublicLobbies(repo));
             string server = "";
-            try
-            {
-                string path = OpenSmash.Core.Project.ConfigFile(repo, "online_server.txt");
-                if (File.Exists(path)) server = File.ReadAllLines(path).Select(l => l.Trim()).FirstOrDefault(l => l != "" && !l.StartsWith("#")) ?? "";
-            }
-            catch (IOException) { }
+            try { server = OpenSmash.Core.SavedSettings.Get(repo, OpenSmash.Core.OnlineSettings.Server) ?? ""; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             string host = server.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
             if (host != "" && !new[] { "off", "lan", "host" }.Contains(host.ToLowerInvariant()) && !OpenSmash.Core.OnlineSettings.IsRoomCode(host) && !OpenSmash.Core.OfficialLobby.Means(host, repo))
             {

@@ -3,7 +3,7 @@
  * program.)
  *
  * Windows: a Win32 window on a thread of its own (window_thread), which reads the debug keys and
- * the settings menu's keys; display.ini's size, mode and pointer are gpu_display.c's
+ * the settings menu's keys; settings.ini's size, mode and pointer are gpu_display.c's
  * (display_message). Linux: the window is SDL's, made and run by the main thread
  * (linux/window.c), which passes the debug keys on here; DXVK takes the SDL_Window as the swap
  * chain's HWND. */

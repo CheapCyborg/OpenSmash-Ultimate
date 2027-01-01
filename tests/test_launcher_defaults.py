@@ -1,14 +1,16 @@
-"""The launcher's settings (OpenSmash.Launcher/SettingDefaults.cs, PadProfile.cs) against the game's own defaults and
-names, read from the runtime's sources: the default display.ini and the display settings' starting values
-(engine/gfx/common/gpu_display.c, renderer.h), controllers.ini's [general] (engine/input/hle_pad.c), the master volume
-(engine/audio/ipc_audio.c), the online files and the lists the in-game settings menu cycles through (engine/ui/gpu_menu.c),
-and controllers.ini's button and control names. A setting changed on one side only fails here, so a fresh download's
-launcher never shows (or writes) something other than what the game does. Text only: runs anywhere."""
+"""The launcher's settings (OpenSmash.Launcher/SettingDefaults.cs, PadProfile.cs) against the game's own. What is kept in
+config/settings.ini has one list with one default for both, engine/include/engine/settings.inc: here its defaults are held
+against what the engine does with nothing set (engine/gfx/common/gpu_display.c, renderer.h, engine/audio/ipc_audio.c). Also
+controllers.ini's [general] and names (engine/input/hle_pad.c), the lists the in-game settings menu cycles through
+(engine/ui/gpu_menu.c) and the official lobbies. Text only: runs anywhere."""
 from pathlib import Path
 import re
+import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / 'tools' / 'repo'))
+import settings as switches   # noqa: E402
 LAUNCHER = ROOT / 'OpenSmash.Launcher'
 RUNTIME = ROOT / 'engine'
 
@@ -18,10 +20,11 @@ def read(path):
 
 
 def launcher_table():
+    """What the launcher shows: its own word -> (the setting's name, the default both take)."""
     text = read(LAUNCHER / 'SettingDefaults.cs')
-    block = text[text.index('Table ='):text.index('};', text.index('Table ='))]
-    rows = re.findall(r'\("([^"]+)", "([^"]*)", "([^"]*)", "([^"]*)"\)', block)
-    return {(f, k): d for f, _s, k, d in rows}, {(f, k): s for f, s, k, _d in rows}
+    block = text[text.index('Saved = new()'):text.index('};', text.index('Saved = new()'))]
+    rows = {f'{p[0]}.{p[1]}': p[6] for kind, p in switches.table(str(RUNTIME / 'include/engine/settings.inc')) if kind == 'SAVED'}
+    return {key: (name, rows[name]) for key, name in re.findall(r'\["(\w+)"\] = "([\w.]+)"', block)}
 
 
 def launcher_choices():
@@ -85,14 +88,11 @@ def ini_values(text):
 class LauncherDefaultsTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.table, cls.sections = launcher_table()
+        cls.table = {key: default for key, (_name, default) in launcher_table().items()}
         cls.choices = launcher_choices()
         cls.renderer_h = windows_only(read(RUNTIME / 'gfx/common/renderer.h'))
         cls.renderer_default = re.search(r'#define RENDERER_DEFAULT_NAME "(\w+)"', cls.renderer_h).group(1)
         display = windows_only(read(RUNTIME / 'gfx/common/gpu_display.c'))
-        default_ini = c_string_block(display.replace('"renderer = " RENDERER_DEFAULT_NAME', '"renderer = %s"' % cls.renderer_default),
-                                     'static const char DEFAULT_INI[] =')
-        cls.display_ini = ini_values(default_ini)
         cls.display_c = display
         cls.pad_c = read(RUNTIME / 'input/hle_pad.c')
         cls.menu_c = read(RUNTIME / 'ui/gpu_menu.c')
@@ -101,16 +101,14 @@ class LauncherDefaultsTests(unittest.TestCase):
         self.assertGreaterEqual(len(self.table), 16)
         self.assertEqual(self.renderer_default, 'auto', 'Windows renderer default is auto (Vulkan first)')
 
-    def test_display_ini_defaults(self):
-        """Each display.ini key the launcher shows has the default the game writes into a new display.ini."""
-        for (f, key), default in self.table.items():
-            if f != 'display.ini':
-                continue
-            self.assertIn(key, self.display_ini, f'{key} is not in the game\'s default display.ini')
-            self.assertEqual(self.display_ini[key], default, f'display.ini {key}: launcher {default!r}, game {self.display_ini[key]!r}')
+    def test_the_launcher_writes_what_the_game_reads(self):
+        """Every setting of the launcher's is one the engine asks for by the same name."""
+        engine = '\n'.join(read(p) for p in RUNTIME.rglob('*.[ch]'))
+        for key, (name, _default) in launcher_table().items():
+            self.assertIn('SAVED_' + name.replace('.', '_'), engine, key)
 
     def test_display_starting_values(self):
-        """A display.ini without the key: the game's starting values (gpu_display.c's cfg) are the same defaults."""
+        """With nothing set the game starts with gpu_display.c's cfg: the table's defaults are the same."""
         m = re.search(r'static struct \{(.*?)\} cfg = \{(.*?)\};', self.display_c, re.S)
         fields = []
         for decl in m.group(1).split(';'):
@@ -124,45 +122,45 @@ class LauncherDefaultsTests(unittest.TestCase):
         cfg = dict(zip(fields, values))
         modes = {'MODE_WINDOWED': 'windowed', 'MODE_BORDERLESS': 'borderless', 'MODE_FULLSCREEN': 'fullscreen'}
         pacing = {'PACING_CLOCK': 'clock', 'PACING_VRR': 'vrr', 'PACING_DISPLAY': 'display'}
-        self.assertEqual(modes[cfg['mode']], self.table[('display.ini', 'window')])
-        self.assertEqual(cfg['width'], self.table[('display.ini', 'width')])
-        self.assertEqual(cfg['height'], self.table[('display.ini', 'height')])
-        self.assertEqual(cfg['hide_cursor'], self.table[('display.ini', 'hide_cursor')])
-        self.assertEqual(cfg['overlay'], self.table[('display.ini', 'overlay')])
-        self.assertEqual(pacing[cfg['pacing']], self.table[('display.ini', 'pacing')])
-        self.assertEqual(cfg['gpu'].strip('"'), self.table[('display.ini', 'gpu')])
-        self.assertEqual(float(cfg['render_scale'].rstrip('f')), float(self.table[('display.ini', 'render_scale')]))
+        self.assertEqual(modes[cfg['mode']], self.table['window'])
+        self.assertEqual(cfg['width'], self.table['width'])
+        self.assertEqual(cfg['height'], self.table['height'])
+        self.assertEqual(cfg['hide_cursor'], self.table['hide_cursor'])
+        self.assertEqual(cfg['overlay'], self.table['overlay'])
+        self.assertEqual(pacing[cfg['pacing']], self.table['pacing'])
+        self.assertEqual(cfg['gpu'].strip('"'), self.table['gpu'])
+        self.assertEqual(float(cfg['render_scale'].rstrip('f')), float(self.table['render_scale']))
         self.assertEqual(cfg['renderer'], 'RENDERER_DEFAULT')
 
     def test_volume(self):
         audio = read(RUNTIME / 'audio/ipc_audio.c')
-        self.assertIn('"volume"', audio)
-        self.assertEqual(re.search(r'atoi\(v\) : (\d+);', audio).group(1), self.table[('display.ini', 'volume')])
+        self.assertIn('saved_get(SAVED_audio_volume,', audio)
+        self.assertEqual(re.search(r'atoi\(v\) : (\d+);', audio).group(1), self.table['volume'])
 
     def test_ui_language(self):
-        self.assertIn('ui_language', read(RUNTIME / 'ui/ui_locale.h'))
-        self.assertEqual(self.display_ini['ui_language'], self.table[('display.ini', 'ui_language')])
+        self.assertRegex(read(RUNTIME / 'ui/ui_locale.h'), r'saved_get\(SAVED_general_menu_language, .*"%s"' % self.table['ui_language'])
 
     def test_controllers_general(self):
         self.assertIn('const char *pad_default_ini(void) { return DEFAULT_INI; }', self.pad_c)
         pad_ini = ini_values(c_string_block(self.pad_c, 'static const char DEFAULT_INI[] ='))
-        for key in ('keyboard_player', 'background'):
-            self.assertEqual(self.sections[('controllers.ini', key)], 'general')
-            self.assertEqual(pad_ini[key], self.table[('controllers.ini', key)], f'controllers.ini {key}')
+        pads = re.search(r'Pads = new\(\) \{(.*?)\};', read(LAUNCHER / 'SettingDefaults.cs')).group(1)
+        shown = dict(re.findall(r'\["(\w+)"\] = "(\d+)"', pads))
+        self.assertEqual(sorted(shown), ['background', 'keyboard_player'])
+        for key, value in shown.items():
+            self.assertEqual(pad_ini[key], value, f'controllers.ini {key}')
         init = re.search(r'\} cfg = \{([^;]*)\};', self.pad_c).group(1)
-        self.assertEqual(int(re.search(r'\.keyboard_slot = (-?\d+)', init).group(1)) + 1, int(self.table[('controllers.ini', 'keyboard_player')]))
-        self.assertEqual(re.search(r'\.background = (\d+)', init).group(1), self.table[('controllers.ini', 'background')])
+        self.assertEqual(int(re.search(r'\.keyboard_slot = (-?\d+)', init).group(1)) + 1, int(shown['keyboard_player']))
+        self.assertEqual(re.search(r'\.background = (\d+)', init).group(1), shown['background'])
 
-    def test_online_files(self):
+    def test_online_settings(self):
         load = self.menu_c[self.menu_c.index('static void net_load(void)'):]
         load = load[:load.index('\n}\n')]
         self.assertRegex(load, r'if \(!host\[0\] \|\| !_stricmp\(host, "off"\)\)\s*net\.mode = NET_OFFLINE')
-        self.assertEqual(self.table[('online_server.txt', '')], 'off')
-        self.assertRegex(load, r'net\.direct = !\(settings_line_read\(config_path\(CONFIG_ONLINE_DIRECT\).*!_strnicmp\(direct, "off", 3\)\)')
-        self.assertEqual(self.table[('online_direct.txt', '')], 'on')
-        self.assertRegex(load, r'net\.rooms_relay = !\(settings_line_read\(config_path\(CONFIG_ONLINE_ROOMS_RELAY\).*!_strnicmp\(\w+, "off", 3\)\)')
-        self.assertIn('("online_rooms_relay.txt", "", "", "on")', read(LAUNCHER / 'SettingDefaults.cs'))   # (MenuTable)
-        self.assertEqual(self.table[('online_name.txt', '')], '')
+        self.assertRegex(load, r'net\.direct = !\(saved_get\(SAVED_online_direct,.*!_strnicmp\(direct, "off", 3\)\)')
+        self.assertEqual(self.table['direct'], 'on')
+        self.assertRegex(load, r'net\.rooms_relay = !\(saved_get\(SAVED_online_rooms_relay,.*!_strnicmp\(\w+, "off", 3\)\)')
+        self.assertEqual(self.table['rooms_relay'], 'on')
+        self.assertEqual(self.table['name'], '')
         # the official lobby: one DNS name (never an address in numbers), the same in the game and in every launcher
         net_h = read(RUNTIME / 'net/net.h')
         host = re.search(r'#define NET_OFFICIAL_LOBBY_HOST "([^"]+)"', net_h).group(1)
@@ -209,21 +207,19 @@ class LauncherDefaultsTests(unittest.TestCase):
         launcher = [(i, n, public if l == 'OfficialLobby.Default' else l.strip('"'))
                     for i, n, l in re.findall(r'new ServerRegion\("([^"]+)", "([^"]+)", ("[^"]+"|OfficialLobby\.Default)\)', core)]
         self.assertEqual(launcher, game, 'OpenSmash.Core/ServerRegion.cs')
-        import sys
         sys.path.insert(0, str(ROOT / 'tools' / 'weblauncher'))
         import server_region
         self.assertEqual(list(server_region.REGIONS), game, 'tools/weblauncher/server_region.py')
         ps1 = read(ROOT / 'tools' / 'launcher.ps1')
         self.assertEqual(re.findall(r"@\{ Id = '([^']+)'; Label = '([^']+)'; Lobby = '([^']+)' \}", ps1), game, 'tools/launcher.ps1')
         # the files, and Auto's rule
-        self.assertIn('#define NET_REGION_FILE "config/server_region.txt"', net_h)
         self.assertIn('#define NET_REGION_AUTO_FILE "config/server_region_auto.txt"', net_h)
-        self.assertIn('SettingFile = "server_region.txt", AutoFile = "server_region_auto.txt"', core)
-        self.assertEqual((server_region.SETTING_FILE, server_region.AUTO_FILE), ('server_region.txt', 'server_region_auto.txt'))
+        self.assertIn('Saved = "online.region", AutoFile = "server_region_auto.txt"', core)
+        self.assertEqual(server_region.AUTO_FILE, 'server_region_auto.txt')
         keep = int(re.search(r'#define NET_REGION_KEEP_MS (\d+)', net_h).group(1))
         self.assertIn(f'KeepMarginMs = {keep};', core)
         self.assertEqual(server_region.KEEP_MARGIN_MS, keep)
-        self.assertEqual(self.table[('server_region.txt', '')], 'auto')
+        self.assertEqual(self.table['region'], 'auto')
         self.assertIn('return net_region_index(word);   /* ("auto", nothing, a word that is no region: auto) */', read(RUNTIME / 'net/lobby/net_region.c'))
         choices = read(LAUNCHER / 'SettingDefaults.cs')
         # (the launchers' list: the regions themselves, Europe and North America East; "auto" stays the game's default in the file,
@@ -265,15 +261,13 @@ class LauncherDefaultsTests(unittest.TestCase):
         self.assertEqual(set(re.findall(r'"(\w+)"', names)) | {self.renderer_default}, set(self.choices['renderer']))
 
     def test_menu_settings(self):
-        """The in-game menu's own settings the launchers show too (SettingDefaults.MenuTable): the same defaults, files and
-        lists as engine/ui/gpu_menu.c, gpu_display.c, language.h and hle_online_delay.c."""
+        """The in-game menu's own settings the launchers show too: the same lists as engine/ui/gpu_menu.c, gpu_display.c,
+        language.h and net_delay.c."""
         text = read(LAUNCHER / 'SettingDefaults.cs')
-        block = text[text.index('MenuTable ='):text.index('};', text.index('MenuTable ='))]
-        menu = {(f, k): d for f, _s, k, d in re.findall(r'\("([^"]+)", "([^"]*)", "([^"]*)", "([^"]*)"\)', block)}
-        # show_advanced: off unless display.ini says 1, the same key the Display page's switch writes
-        self.assertIn('settings_ini_get(display_ini_path(), NULL, "show_advanced", sa, sizeof sa) && atoi(sa) == 1', self.menu_c)
-        self.assertIn('set_display("show_advanced", show_advanced ? "1" : "0")', self.menu_c)
-        self.assertEqual(menu[('display.ini', 'show_advanced')], '0')
+        # show_advanced: off unless it is 1, the setting the Display page's switch writes
+        self.assertIn('saved_get(SAVED_general_show_advanced, sa, sizeof sa) && atoi(sa) == 1', self.menu_c)
+        self.assertIn('saved_set(SAVED_general_show_advanced, show_advanced ? "1" : "0")', self.menu_c)
+        self.assertEqual(self.table['show_advanced'], '0')
         self.assertEqual(self.choices['show_advanced'], ['0', '1'])
         # the launchers hide the same rows the Display page hides (those the launchers have)
         rare = re.search(r'int rare = (.*?);', self.menu_c, re.S).group(1)
@@ -282,38 +276,34 @@ class LauncherDefaultsTests(unittest.TestCase):
         as_row = {'gpu': 'R_GPU', 'overlay': 'R_OVERLAY', 'hide_cursor': 'R_CURSOR'}
         self.assertEqual({as_row[k] for k in advanced}, rare_ids & set(as_row.values()))
         # aspect: gpu_display.c's starting value, gpu_menu.c's list
-        self.assertRegex(self.display_c, r'\} cfg = \{[^;]*RENDERER_DEFAULT, "%s"' % re.escape(self.table[('display.ini', 'aspect')]))
+        self.assertRegex(self.display_c, r'\} cfg = \{[^;]*RENDERER_DEFAULT, "%s"' % re.escape(self.table['aspect']))
         shapes = re.search(r'SHAPES\[\] = \{([^}]*)\}', self.menu_c).group(1)
         self.assertEqual(re.findall(r'"([^"]+)"', shapes), self.choices['aspect'])
-        # language: auto, then language.h's codes; display.ini's language key
+        # language: auto, then language.h's codes
         codes = re.search(r'LANGUAGE_CODES\[\] = \{(.*?)\};', read(RUNTIME / 'core/language.h'), re.S).group(1)
         self.assertEqual(['auto'] + re.findall(r'"([^"]+)"', codes), self.choices['language'])
-        self.assertIn('set_display("language", i < 0 ? "auto" : LANGUAGE_CODES[i])', self.menu_c)
-        self.assertEqual(menu[('display.ini', 'language')], 'auto')
+        self.assertIn('saved_set(SAVED_general_language, i < 0 ? "auto" : LANGUAGE_CODES[i])', self.menu_c)
+        self.assertEqual(self.table['language'], 'auto')
         labels = re.search(r'LanguageLabels =\s*\{(.*?)\};', text, re.S).group(1)
         self.assertEqual(len(re.findall(r'"[^"]+"', labels)), len(self.choices['language']))
-        # the online input delay: online_delay.txt, auto or 0 to DELAY_MAX
-        self.assertIn('online_delay.txt', read(RUNTIME / 'core/config_folder.h'))
+        # the online input delay: auto or 0 to DELAY_MAX
         delay_c = read(RUNTIME / 'net/net_delay.c')
         top = int(re.search(r'#define DELAY_MAX (\d+)', delay_c).group(1))
         self.assertEqual(int(re.search(r'OnlineDelayMax = (\d+);', text).group(1)), top)
         self.assertIn(f'if (d > {top})', self.menu_c)
         self.assertIn('d < 0 ? "auto" : v', self.menu_c)
-        self.assertEqual(menu[('online_delay.txt', '')], 'auto')
-        # none of them is in the game's default display.ini: a missing key is the menu's default
-        for (f, key) in menu:
-            if f == 'display.ini':
-                self.assertNotIn(key, self.display_ini, f'{key}: in the default display.ini, belongs in Table')
+        self.assertEqual(self.table['online_delay'], 'auto')
 
     def test_launcher_reads_through_the_table(self):
-        """ReadSettings and WriteSettingsFiles take a missing value from SettingDefaults, not literals of their own."""
+        """ReadSettings and WriteSettingsFiles take a missing value from SettingDefaults, not literals of their own, and write through it."""
         form = read(LAUNCHER / 'LauncherForm.cs')
         read_block = form[form.index('        void ReadSettings()'):form.index('        bool SettingOn(')]
         write_block = form[form.index('        void WriteSettingsFiles()'):form.index('        bool SaveGameSettings()')]
         for block in (read_block, write_block):
             self.assertNotRegex(block, r'\?\? "(?:windowed|1280|720|clock|1|auto|100)"')
             self.assertNotRegex(block, r'\("(?:window|pacing|volume|renderer)", "[^"]+"\)')
-        self.assertIn('SettingDefaults.Of(', read_block)
+        self.assertIn('SettingDefaults.Value(_repo, key)', read_block)
+        self.assertIn('SettingDefaults.Set(_repo, key,', write_block)
 
     def test_pad_names(self):
         prof = read(LAUNCHER / 'PadProfile.cs')

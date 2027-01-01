@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Super Smash Bros. Ultimate (native port) on Linux, online: the game joins the lobby named in
-# online_server.txt, where Local Wireless lists everyone's rooms (see docs/player/multiplayer.md). If the lobby
+# the settings, where Local Wireless lists everyone's rooms (see docs/player/multiplayer.md). If the lobby
 # does not answer, the game plays offline; run-offline.sh never goes online.
 # Usage: bash run.sh [--trace]. The log goes to build/play.log (and this terminal). See docs/player/linux.md.
 # (--online: the game reads those files itself too, so the settings menu's changes count when it

@@ -71,7 +71,7 @@ static class HandoverChecks
         bool large = args.Contains("large"); int cycles = int.Parse(Option(args, "cycles", "40")), hold = int.Parse(Option(args, "hold", "2200"));
         string root = Path.Combine(Path.GetTempPath(), "OpenSmash handover " + Guid.NewGuid().ToString("N"));
         foreach (string d in new[] { "tools", "engine", "build" }) Directory.CreateDirectory(Path.Combine(root, d));
-        File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), ""); File.WriteAllText(Path.Combine(root, "display.ini"), "volume = 4\n");
+        File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), ""); SavedFile.SetDisplay(root, "volume = 4\n");
         string game = new Project(root, Project.CurrentPlatform).GameExecutable; Directory.CreateDirectory(Path.GetDirectoryName(game)!); File.WriteAllText(game, "stand-in");
         MenuSounds.Heard = _ => { };
         if (args.Contains("fine") && OperatingSystem.IsWindows()) timeBeginPeriod(1);

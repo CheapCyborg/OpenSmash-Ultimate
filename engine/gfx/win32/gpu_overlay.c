@@ -348,7 +348,7 @@ static int ping_match(u64 t) {   /* 1: in a match, or it has only just ended */
 }
 static int badge_wanted(void) {
     static u64 next;
-    if (!display_net_ping()) return 0;   /* (SSBU_NET_PING=0, display.ini net_ping = 0: no ping on screen) */
+    if (!display_net_ping()) return 0;   /* (SSBU_NET_PING=0, settings.ini net_ping = 0: no ping on screen) */
     u64 t = GetTickCount64();
     if (t >= next) {   /* (twice a second) */
         int was = badge_n;
@@ -410,7 +410,7 @@ static void badge(float w) {
 /* The ping in an online rollback fight (net_ping.h has the rules; SSBU Arena's look): at each player's place that
  * player's own part of the way, and the input delay in use, by a 2-player fight's stock icons or in a row at the top. The numbers and their text are
  * taken once a second (rb_net_ping_view; twice while there is none); a frame only makes the quads from that text: nothing is formatted or
- * allocated per frame. Off (SSBU_NET_PING=0, display.ini net_ping = 0): nothing is asked or drawn. */
+ * allocated per frame. Off (SSBU_NET_PING=0, settings.ini net_ping = 0): nothing is asked or drawn. */
 int rb_net_ping_view(NetPingView *v);   /* (hle_rb_core.c) */
 static struct {
     int n, local, place[2], ms[NET_PING_PLAYERS], tlen[NET_PING_PLAYERS], dlen;

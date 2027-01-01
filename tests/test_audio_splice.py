@@ -82,8 +82,7 @@ u64 rt_now_ns(void) { return 0; }
 void rt_fatal(const char *fmt, ...) { puts(fmt); exit(1); }
 u32 kernel_create_event(void) { return 1; }
 void kernel_signal_event(u32 handle) {}
-const char *display_ini_path(void) { return ""; }
-int settings_ini_get(const char *path, const char *section, const char *key, char *out, int size) { return 0; }
+int saved_get(int setting, char *out, int size) { return 0; }
 u32 ipc_u32(Ipc *ipc, u32 offset) { return 0; }
 u64 ipc_u64(Ipc *ipc, u32 offset) { return 0; }
 void ipc_push(Ipc *ipc, const void *data, u32 size) {}

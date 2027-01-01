@@ -61,7 +61,7 @@ public static partial class UiLocale
     public static void Initialize(string repo)
     {
         // (as Settings reads it, SettingsAsGame.cs: a file the two read differently showed one language and spoke another)
-        Select(OpenSmash.Core.IniFile.Value(OpenSmash.Core.Project.ConfigFile(repo, "display.ini"), null, "ui_language"));
+        Select(OpenSmash.Core.SavedSettings.Get(repo, "general.menu_language"));
     }
 
     public static void Select(string? preference)

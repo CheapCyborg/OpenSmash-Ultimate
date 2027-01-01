@@ -9,8 +9,7 @@ menu built by this project's runtime.
 
 Choose **Settings > Game > Interface language** in the launcher, or
 **Game > Interface language** in the external menu. The choice takes effect in
-that interface immediately and is saved as `ui_language` in the same `display.ini`
-the project already reads (under `config/` after configuration migration).
+that interface immediately and is saved as `menu_language` in the same `config/settings.ini`.
 The other interface reads it on its next start. `auto` follows the system UI
 language. `SSBU_UI_LANGUAGE=en` or `SSBU_UI_LANGUAGE=zh-CN` overrides the file for
 one process; `SSBU_UI_LANGUAGE=auto` explicitly follows the system instead.

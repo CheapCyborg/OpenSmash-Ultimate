@@ -197,7 +197,7 @@ void overlay_present_metal(id<MTLDevice> dev, id<MTLRenderCommandEncoder> enc, M
     /* draw it all */
     id<MTLBuffer> vbuf = vbufs[frame++ % FRAMES];
     memcpy(vbuf.contents, verts, nverts * sizeof *verts);
-    float k = menu ? 1.0f : display_overlay_scale();   /* (display.ini's overlay_scale: the overlay alone, from its corner; the menu full size) */
+    float k = menu ? 1.0f : display_overlay_scale();   /* (settings.ini's overlay_scale: the overlay alone, from its corner; the menu full size) */
     float inv[2] = {k / (float)w, k / (float)h};
     [enc setRenderPipelineState:pso];
     [enc setDepthStencilState:no_depth];

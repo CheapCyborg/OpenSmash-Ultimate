@@ -76,13 +76,13 @@ static class ScreenEdgeChecks
         }
         Small(temporary);
         // the game's own window, from a file written by hand
-        string game = Install(Path.Combine(temporary, "screen-edges"), ""), display = new Project(game, Project.CurrentPlatform).ConfigFile("display.ini");
+        string game = Install(Path.Combine(temporary, "screen-edges"), "");
         (string Window, string Pacing, string Size, int Sizes) Shown(params string[] lines)
         {
             MainWindow? w = null; int sizes = 0;
             foreach (string line in lines)
             {
-                File.WriteAllText(display, line); if (w == null) { w = new MainWindow([], game, enableBackgroundActions: false); w.Surface.GetType().GetMethod("ReadSettings", Any)!.Invoke(w.Surface, null); } else w.Surface.GetType().GetMethod("ReadSettings", Any)!.Invoke(w.Surface, null);
+                SavedFile.SetDisplay(game, line); if (w == null) { w = new MainWindow([], game, enableBackgroundActions: false); w.Surface.GetType().GetMethod("ReadSettings", Any)!.Invoke(w.Surface, null); } else w.Surface.GetType().GetMethod("ReadSettings", Any)!.Invoke(w.Surface, null);
                 var row = ((Array)w.Surface.GetType().GetField("_settings", Any)!.GetValue(w.Surface)!).Cast<object>().Single(x => (string)x.GetType().GetField("Key")!.GetValue(x)! == "window_size"); sizes = ((string[])row.GetType().GetField("Values")!.GetValue(row)!).Length;
             }
             var s = w!.Surface; var all = (s.GetSetting("window"), s.GetSetting("pacing"), s.GetSetting("window_size"), sizes); w.Close(); return all;

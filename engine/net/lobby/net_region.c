@@ -1,6 +1,6 @@
 /* The server region (net.h): which of OpenSmash's official lobbies this game plays on.
  *
- * config/server_region.txt says "auto" (the default) or a region's id. Auto asks every region's lobby at once, a few
+ * settings.ini's [online] region says "auto" (the default) or a region's id. Auto asks every region's lobby at once, a few
  * times each, and takes the one that answers soonest (the lowest median); the pick is kept in
  * config/server_region_auto.txt, so the next start does not wait: it plays on the last pick and measures again in the
  * background, for the start after it. With no pick kept, the first start measures before it joins (under a second).
@@ -35,6 +35,7 @@ typedef int SOCKET;
 #include "include/engine/setting.h"
 #include "core/host.h"
 #include "net/net.h"
+#include "core/saved.h"
 #include "core/settings.h"
 
 const NetRegion NET_REGIONS[NET_REGION_COUNT] = {NET_REGION_TABLE};
@@ -264,14 +265,14 @@ int net_region_override(char *out, int cap) {
     const char *e = setting(SSBU_OFFICIAL_LOBBY);
     char line[256], host[256] = "";
     if (e && *e) snprintf(host, sizeof host, "%s", e);
-    else if (settings_line_read("config/official_lobby.txt", line, sizeof line)) sscanf(line, "%255s", host);
+    else if (saved_get(SAVED_online_official_lobby, line, sizeof line)) sscanf(line, "%255s", host);
     if (host[0]) snprintf(out, (size_t)cap, "%s", host);
     return host[0] != 0;
 }
 
 static int region_setting_read(void) {
     char line[64], word[32] = "";
-    if (settings_line_read(NET_REGION_FILE, line, sizeof line)) sscanf(line, "%31s", word);
+    if (saved_get(SAVED_online_region, line, sizeof line)) sscanf(line, "%31s", word);
     return net_region_index(word);   /* ("auto", nothing, a word that is no region: auto) */
 }
 
@@ -281,7 +282,7 @@ const char *net_region_lobby(void) {
         int region = -1;
         if (net_region_override(region_lobby_now, sizeof region_lobby_now)) {   /* (2124-0300: a server set by hand, said) */
             region_overridden = 1;
-            fprintf(stderr, "[net] lobby server set by hand: %s (SSBU_OFFICIAL_LOBBY or config/official_lobby.txt; no server region)\n", region_lobby_now);
+            fprintf(stderr, "[net] lobby server set by hand: %s (SSBU_OFFICIAL_LOBBY or settings.ini's official_lobby; no server region)\n", region_lobby_now);
         }
         else if ((region = region_setting_read()) >= 0)
             fprintf(stderr, "[net] server region: %s (%s)\n", NET_REGIONS[region].label, NET_REGIONS[region].lobby);
@@ -342,5 +343,5 @@ int net_region_auto(int *ms) {
 }
 
 int net_region_save(int region) {
-    return settings_line_write(NET_REGION_FILE, region >= 0 && region < NET_REGION_COUNT ? NET_REGIONS[region].id : "auto");
+    return saved_set(SAVED_online_region, region >= 0 && region < NET_REGION_COUNT ? NET_REGIONS[region].id : "auto");
 }

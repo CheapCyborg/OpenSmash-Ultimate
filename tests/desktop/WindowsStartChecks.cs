@@ -67,7 +67,7 @@ static class WindowsStartChecks
         check(!WindowsStart.Play(play), "--play opens the window when HDR's leaving was stopped half way");
         File.Delete(Path.Combine(plays, "dump", "hdr", "protocol.json"));
         check(!WindowsStart.Play(play), "--play opens the window while the player was not asked about direct rooms");
-        File.WriteAllText(built.ConfigFile("online_rooms_relay.txt"), "on\n");
+        SavedSettings.Set(built.Root, "online.rooms_relay", "on");
         check(WindowsStart.Play(play), "--play starts by itself when HDR wasn't played last and the rooms' question has its answer");
 
         string commit = new('b', 40);

@@ -14,9 +14,9 @@
 #include "core/events.h"
 #include "core/host.h"
 #include "net/net.h"
-#include "gfx/common/display.h"      /* (display_ini_path) */
 #include "core/fixed_seed.h"   /* (FIXED_TIME) */
 #include "core/language.h"
+#include "core/saved.h"
 #include "core/settings.h"
 
 #define CREATE_SYSTEM_EVENT "_ZN2nn2os17CreateSystemEventEPNS0_15SystemEventTypeENS0_14EventClearModeEb"
@@ -33,20 +33,20 @@ HLE(_ZN2nn2oe10InitializeEv) {
 HLE(_ZN2nn2oe16GetOperationModeEv) { c->x[0] = 1; }                 /* docked: TV output */
 HLE(_ZN2nn2oe20GetCurrentFocusStateEv) { c->x[0] = 1; }             /* in focus */
 HLE(_ZN2nn2oe25TryPopNotificationMessageEPj) { c->x[0] = 0; }       /* no messages */
-/* The game's language: SSBU_LANGUAGE, else display.ini's language (the settings menu writes it;
+/* The game's language: SSBU_LANGUAGE, else settings.ini's language (the settings menu writes it;
  * auto or missing: the system's), else the system's display language - Windows' user interface
  * language (not its regional format), or LANG / LC_ALL elsewhere. Asked once; logged once. */
 static u64 desired_code;
 static const char *desired_name;      /* desired_code, as the text it is */
-static const char *chosen_language;   /* the pick when SSBU_LANGUAGE or display.ini named a language the game has */
+static const char *chosen_language;   /* the pick when SSBU_LANGUAGE or settings.ini named a language the game has */
 static BOOL CALLBACK find_language(PINIT_ONCE once, PVOID param, PVOID *ctx) {
     (void)once; (void)param; (void)ctx;
     char name[96] = "", from[32] = "SSBU_LANGUAGE";
     const char *env = setting(SSBU_LANGUAGE);
     int chosen = 1;
     if (env && *env && _stricmp(env, "auto")) snprintf(name, sizeof name, "%s", env);
-    else if (settings_ini_get(display_ini_path(), NULL, "language", name, sizeof name) && name[0] && _stricmp(name, "auto"))
-        snprintf(from, sizeof from, "display.ini");
+    else if (saved_get(SAVED_general_language, name, sizeof name) && name[0] && _stricmp(name, "auto"))
+        snprintf(from, sizeof from, "settings.ini");
     else {
         chosen = 0;
         name[0] = 0;
@@ -78,7 +78,7 @@ static u64 desired_language(void) {
     return desired_code;
 }
 /* (hle_fs.c) The text language the game's system save should hold: the one the player chose
- * (SSBU_LANGUAGE, or display.ini's language when it is not auto), as the save keeps it
+ * (SSBU_LANGUAGE, or settings.ini's language when it is not auto), as the save keeps it
  * (language.h); -1 when none was chosen, and the save's own stays (as on the console). */
 int save_language_wanted(const char **code) {
     desired_language();
@@ -415,7 +415,7 @@ static void error_dialog(u32 category, u32 number) {
     if ((category == 2306 || category == 2124) && menu_lobby_refused()) return;   /* (2124-0300: no network. The lobby did answer: update, or sign in) */
     if (category == 2306) {
         char t[160];
-        snprintf(t, sizeof t, "Online: the game server didn't answer (error %04u-%04u). Offline play works; online, check online_server.txt.",
+        snprintf(t, sizeof t, "Online: the game server didn't answer (error %04u-%04u). Offline play works; online, check the server in the settings (Esc).",
                  category, number);
         event_raise(EV_NOTICE, &(EvNotice){t, 4000});
         return;

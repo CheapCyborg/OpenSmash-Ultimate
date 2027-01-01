@@ -33,7 +33,7 @@
 #include "include/engine/setting.h"
 #include "services/ipc.h"
 #include "audio/audio.h"
-#include "gfx/common/display.h"    /* (display_ini_path) */
+#include "core/saved.h"
 #include "core/settings.h"
 #include "core/events.h"
 #ifdef _WIN32
@@ -79,7 +79,7 @@ int audio_master_volume(void) {
     char v[16] = "";
     const char *env = setting(SSBU_VOLUME);
     if (env && *env) snprintf(v, sizeof v, "%s", env);
-    else settings_ini_get(display_ini_path(), NULL, "volume", v, sizeof v);
+    else saved_get(SAVED_audio_volume, v, sizeof v);
     m = v[0] && strspn(v, "0123456789") == strlen(v) ? atoi(v) : 100;
     m = m > 100 ? 100 : m;
     InterlockedCompareExchange(&master, m, -1);

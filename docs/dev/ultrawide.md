@@ -31,7 +31,7 @@ do is under [What's next](#whats-next).
 | Yellow frame (`set_parts_edge`, `edge_y`) | static | hidden | hidden | hidden | done | Its border sits just past the 16:9 screen's edges, where the console never shows it, and its drawing keeps its 16:9 shape, so on a wider picture it stood at the 16:9 edges. Hidden in a fight's scene at every shape (2026-11-14, owner: hidden only while wider, it flashed for a moment after a switch from 16:9, in the frames the game had placed before it). |
 | Damage meters | static | 16:9 view | 16:9 view | 16:9 view | done | 2026-11-11: left with the 16:9 view. 2026-11-15 (owner, 8 fighters): with 5 to 8 fighters the row is `p1_2` .. `p4_2`, `p5` .. `p8` (`info_melee`); only `p1` .. `p8` were known, so the side rules took P1 to the picture's left edge. All of them are static now. |
 | Online waiting room's player slots (`info_waiting`, `trans_players`) | static | 16:9 view | 16:9 view | 16:9 view | done | 2026-11-15 (owner): a row like the damage meters. The side rules took its two end slots to the picture's edges and left the middle two (P1's slot also cut off at the 16:9 edge). The status ("Waiting...") and the score boxes at the right follow the side rules, as Training's damage panel does. |
-| Timer | custom: player setting | right, center, left or hidden | same | same | done | 2026-11-12 (owner): "Timer position" on the Display page (display.ini `timer`), at any shape. Right is the game's place, at the picture's top-right corner (the default); left keeps the same margin from the picture's left edge; center centres it; hidden folds it away. Placed by its own 256 px box, which holds a two-digit minute: checked with a 15-minute match (14:52) in all four places, 32:9 and 16:9, nothing cut off. |
+| Timer | custom: player setting | right, center, left or hidden | same | same | done | 2026-11-12 (owner): "Timer position" on the Display page (settings.ini `timer`), at any shape. Right is the game's place, at the picture's top-right corner (the default); left keeps the same margin from the picture's left edge; center centres it; hidden folds it away. Placed by its own 256 px box, which holds a two-digit minute: checked with a 15-minute match (14:52) in all four places, 32:9 and 16:9, nothing cut off. |
 | Radar (the minimap square) | dynamic | its corner of the picture | same | same | done | 2026-11-12 (owner: "keep it in the corner"): it shows when a fighter is off-screen by the 16:9 rule, on that fighter's side; the side rule takes it to the picture's top-left or top-right corner (both seen). Its inner box stays the 16:9 view (owner: widening it may overlap). |
 | Pause menu, pause camera controls | dynamic | at the picture's sides | same | same | done | 2026-11-12 (owner): same size as at 16:9, never stretched, only moved: each panel goes to the side it is laid out against (the pause menu flush with the picture's right edge, PAUSE with its left, the camera controls' lists and buttons to their sides). The fight's layouts mark no anchors, so the side is read from where a panel sits against the screen (host.c, `pane_place`). |
 | Popup dimming ("End the game?" and other popups in a fight, `system/popup`'s `set_bg_00`) | dynamic | the whole picture | same | same | done | 2026-11-15 (owner): it dimmed only the 16:9 middle, the side areas and the pause menu's outer part stayed bright. The popup's dimming pane is stretched across the picture, by name: stretching every screen-sized fill also stretched the results wipe's still of the fight's last frame (it already fills the picture), and the damage meters spread out for a few frames after GAME! (owner, 2026-11-15). |
@@ -83,8 +83,8 @@ The words used here (picture shape, wide / zoomed / hybrid view, stage range, ..
 
 | Setting | What it does |
 | :--- | :--- |
-| `display.ini` `aspect = 16:9 \| auto \| W:H` (`SSBU_ASPECT` over it) | The picture shape, at most 32:9. 16:9 (the default): nothing changes. auto: the primary monitor's. Also in the settings menu ("Aspect ratio"): taken at the next frame, in fights too. 16:9 while an online match is set up or under way (taken before its GO!, never inside an online fight), and for the whole session on macOS (Metal not ported yet). On Linux, auto and the 21:9 / 32:9 snapping read the window's monitor through SDL. |
-| `display.ini` `view = wide \| zoomed \| hybrid` (`SSBU_VIEW` over it) | The view, with a picture wider than 16:9. Default hybrid. Also in the settings menu ("Viewtype"), at once, mid-fight too. |
+| `settings.ini` `aspect = 16:9 \| auto \| W:H` (`SSBU_ASPECT` over it) | The picture shape, at most 32:9. 16:9 (the default): nothing changes. auto: the primary monitor's. Also in the settings menu ("Aspect ratio"): taken at the next frame, in fights too. 16:9 while an online match is set up or under way (taken before its GO!, never inside an online fight), and for the whole session on macOS (Metal not ported yet). On Linux, auto and the 21:9 / 32:9 snapping read the window's monitor through SDL. |
+| `settings.ini` `view = wide \| zoomed \| hybrid` (`SSBU_VIEW` over it) | The view, with a picture wider than 16:9. Default hybrid. Also in the settings menu ("Viewtype"), at once, mid-fight too. |
 | `SSBU_DEBUG_REFERENCE_VIEW=1` | The reference view: tells the game itself the picture shape. Changes fights: offline comparison only (`build\aspect_test\liked.bat`). |
 | `SSBU_DEBUG_CAMERA_HUNT`, `SSBU_DEBUG_CAM_TRACE=<n>` (`SSBU_DEBUG_CAM_TRACE_OBJ`), `SSBU_DEBUG_FRAMING_DUMP=<n>`, `SSBU_DEBUG_PANES=<text>`, `SSBU_DEBUG_PANES_MOVED=1`, F9 | Research and measurement: who writes the camera's matrices, both cameras every n fight frames, the framing camera object, the HUD's panes by name, each pane the HUD's side, arrow and TIME! rules move, which 2D draw is which. |
 | `SSBU_GFX_LOG_CB=all` | F4's draw log dumps every constant buffer bank in full. |
@@ -94,7 +94,7 @@ The words used here (picture shape, wide / zoomed / hybrid view, stage range, ..
 ## What the runtime changes (by file)
 
 - `engine/gfx/common/display.h`, `engine/gfx/common/gpu_display.c`: the settings. `display_aspect()` is the shape the picture
-  has now; the menu or `display.ini` asks for one (`display_set_aspect`), and the renderer takes it at
+  has now; the menu or `settings.ini` asks for one (`display_set_aspect`), and the renderer takes it at
   its next present (`display_aspect_take`: at once offline, before GO! for an online match, never inside
   an online fight). `display_shape_locked()`: 16:9 for the session on macOS only.
   `display_view()` / `display_set_view()`: the view, read every frame. `display_fit` fits the picture
@@ -130,7 +130,7 @@ The words used here (picture shape, wide / zoomed / hybrid view, stage range, ..
   - `pane_place` (nn::ui2d's Pane::CalculateGlobalMatrixSelf, `f_71000589a0`): in a fight's scene (the game's camera
     manager exists, from the fight's loading on), a panel laid out against one side of the screen goes to the same side
     of the picture, whole; parked panels and screen-sized containers scale out with the picture; the edge frame is
-    hidden; the damage meters stay. The timer's place (display.ini `timer`) is set there too, at any shape.
+    hidden; the damage meters stay. The timer's place (settings.ini `timer`) is set there too, at any shape.
     `pane_calc` (Pane::Calculate, `f_7100058700`): after a shape change inside a fight's scene, every layout is
     placed again for half a second (x3 = 1 at its root), so panels that never change follow at once.
     `SSBU_DEBUG_PANES=<text>` logs the panes whose names hold the text (the pane's name is at `+0xb0`).
@@ -381,7 +381,7 @@ What is left is under [What's next](#whats-next). Done, with what was learned:
    +0x5c, in HUD pixels from the middle), and shifts the three by the viewport to the same side of the
    picture, as far from its edge as from the 16:9 one, past the 2D clip box. Not in the wide view (HUD
    decisions).
-3. **Settings** (2026-11-11): `display.ini` `aspect` and `view`, both in the settings menu; all three
+3. **Settings** (2026-11-11): `settings.ini` `aspect` and `view`, both in the settings menu; all three
    views fight-identical on the Bridge of Eldin replay.
 4. **The view changes live** (2026-11-11): every view's hooks are in whenever the picture may be wider
    than 16:9 and each reads the view every frame (`SSBU_VIEW_CYCLE=200`, now `SSBU_TEST_VIEW_CYCLE`, on the Bridge of Eldin replay:
@@ -413,7 +413,7 @@ What is left is under [What's next](#whats-next). Done, with what was learned:
 **Picture shape**:
 The width over the height of what the player sees, e.g. 32:9 or 43:18; from 16:9 up to 32:9, the widest supported. It can change at any time offline, and is 16:9 for online matches.
 "21:9" is a marketing name, not one shape: 2560x1080 is 64:27 (2.37), 3440x1440 is 43:18 (2.39), true 21:9 is 2.33. So the menu's wider choices stand for a range and take the monitor's own shape when it falls inside it.
-_Avoid_: resolution. The settings menu calls it **Aspect ratio**, the word players know (owner, 2026-11-14), and `display.ini` `aspect`; in code and notes it is the picture shape.
+_Avoid_: resolution. The settings menu calls it **Aspect ratio**, the word players know (owner, 2026-11-14), and `settings.ini` `aspect`; in code and notes it is the picture shape.
 
 **16:9 (original)**:
 The picture shape the game was made for: the game untouched, every view the same. The fallback to the intended display.

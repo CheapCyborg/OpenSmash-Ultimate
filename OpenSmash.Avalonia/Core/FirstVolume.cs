@@ -1,8 +1,7 @@
 namespace OpenSmash.Core;
 
-/// <summary>Volume in a new install: 25, set before the game first starts. The game's own 100 is loud for a first evening, and it writes
-/// it itself at its first start (engine/gfx/common/gpu_display.c), the hidden ones of the setup included; a display.ini that is there it
-/// takes as it is, with its own defaults for the lines that are not in it. An install the game ever started in keeps what it has.</summary>
+/// <summary>Volume in a new install: 25, set before the game first starts. The game's own 100 is loud for a first evening.
+/// An install the game ever started in keeps what it has.</summary>
 public static class FirstVolume
 {
     public const string Percent = "25";
@@ -18,8 +17,7 @@ public static class FirstVolume
     {
         try
         {
-            string display = p.ConfigFile("display.ini");
-            if (Starts(p) && IniFile.Value(display, null, "volume") is not { Length: > 0 }) IniFile.Set(display, null, "volume", Percent);
+            if (Starts(p) && SavedSettings.Get(p.Root, "audio.volume") is not { Length: > 0 }) SavedSettings.Set(p.Root, "audio.volume", Percent);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Updater.Log(p.Root, "volume: not set to " + Percent + " (" + e.Message + ")"); }
     }

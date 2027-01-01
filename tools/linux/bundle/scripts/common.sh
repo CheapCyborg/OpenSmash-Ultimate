@@ -164,61 +164,82 @@ vulkan_installed() {
     return 1
 }
 
-# Where the game reads a settings file (engine/core/config_folder.h): config/ once the game has made it
-# (config/version.ini), else here; online_server.txt is config/'s only once there is one there.
-config_file() {
-    if [ -f config/version.ini ] && { [ "$1" != online_server.txt ] || [ -f "config/$1" ]; }; then
-        printf '%s\n' "config/$1"
+# What the player set (engine/core/saved.c): config/settings.ini's [online] $1; in an install that has none yet the first line
+# of $2 that is no comment, in config/ or, before that folder is made, here (the game carries it over at its start). The lobby: while none is set,
+# the one in this folder's online_server.txt, which the download came with.
+online_setting() {
+    local value= ini= file
+    [ -f config/settings.ini ] && ini=config/settings.ini
+    [ -z "$ini" ] && [ ! -f config/version.ini ] && [ -f settings.ini ] && ini=settings.ini   # (config/ could not be made)
+    if [ -n "$ini" ]; then
+        value=$(awk -v key="$1" '
+            NR == 1 { sub(/^\357\273\277/, "") }
+            { sub(/\r$/, "") }
+            /^[ \t]*([;#]|$)/ { next }
+            /^[ \t]*\[/ { s = tolower($0); gsub(/[ \t]/, "", s); on = s ~ /^\[online\]/; next }
+            on && (i = index($0, "=")) {
+                k = tolower(substr($0, 1, i - 1)); gsub(/[ \t]/, "", k)
+                if (k == key) { v = substr($0, i + 1); sub(/^[ \t]+/, "", v); sub(/[ \t]+$/, "", v); print v; exit }
+            }' "$ini")
     else
-        printf '%s\n' "$1"
+        file=config/$2
+        [ -f "$file" ] || [ -f config/version.ini ] || file=$2   # (config/ made: what is beside it does not count)
+        [ -f "$file" ] && value=$(first_line "$file")
+    fi
+    [ -z "$value" ] && [ "$1" = server ] && [ -f online_server.txt ] && value=$(first_line online_server.txt)
+    printf '%s' "$value"
+}
+
+first_line() {
+    awk 'NR == 1 { sub(/^\357\273\277/, "") } { sub(/\r$/, ""); sub(/^[ \t]+/, ""); sub(/[ \t]+$/, "") } /^#/ || $0 == "" { next } { print; exit }' "$1"
+}
+
+# The name the others see, asked for the first time
+keep_name() {
+    if [ -f config/settings.ini ]; then
+        NAME=$1 awk '
+            { print }
+            !done && tolower($0) ~ /^[ \t]*\[online\]/ { print "name = " ENVIRON["NAME"]; done = 1 }
+            END { if (!done) print "\n[online]\nname = " ENVIRON["NAME"] }' config/settings.ini > config/settings.ini.tmp && mv config/settings.ini.tmp config/settings.ini
+    elif [ -f config/version.ini ]; then
+        printf '%s\n' "$1" > config/online_name.txt
+    else
+        printf '%s\n' "$1" > online_name.txt
     fi
 }
 
-# Online play (see docs/player/multiplayer.md): the lobby is the first line of online_server.txt that is not a
-# comment - host:port, then an optional lobby code (only players with the same code see each
-# other's rooms) - or "off". SSBU_NET_RELAY (and SSBU_NET_ROOM) set beforehand name a lobby
-# outright. The name the other players see is kept in online_name.txt, asked for the first time.
+# Online play (see docs/player/multiplayer.md): the lobby set in the settings - host:port, then an optional lobby code (only
+# players with the same code see each other's rooms) - or "off". SSBU_NET_RELAY (and SSBU_NET_ROOM) set beforehand name a
+# lobby outright.
 go_online() {
-    local relay code rest name pick
-    local server_file name_file direct_file
-    server_file=$(config_file online_server.txt) name_file=$(config_file online_name.txt) direct_file=$(config_file online_direct.txt)
+    local relay code rest name pick direct
     unset SSBU_NET_HOST
-    if [ -z "$SSBU_NET_RELAY" ] && [ -f "$server_file" ]; then
-        while read -r relay code rest || [ -n "$relay" ]; do
-            relay=${relay%$'\r'} code=${code%$'\r'}
-            case "$relay" in '' | '#'*) relay= code= ; continue ;; esac
-            break
-        done < "$server_file"
+    if [ -z "$SSBU_NET_RELAY" ]; then
+        read -r relay code rest <<< "$(online_setting server online_server.txt)"
         [ "${relay,,}" = off ] && relay=
         SSBU_NET_RELAY=$relay
         [ -n "$code" ] && SSBU_NET_ROOM=$code
     fi
     if [ -z "$SSBU_NET_RELAY" ]; then
         unset SSBU_NET_RELAY
-        echo "Playing offline (no lobby in online_server.txt)."
+        echo "Playing offline (no lobby is set)."
         return 0
     fi
     if [ -z "$SSBU_NET_NAME" ]; then
-        if [ ! -s "$name_file" ]; then
+        name=$(online_setting name online_name.txt)
+        if [ -z "$name" ]; then
             pick="Player$((RANDOM % 9000 + 1000))"
-            echo "Online, other players see your name (it is kept in $name_file)."
+            echo "Online, other players see your name (it is kept in the settings)."
             read -r -p "Your online name [$pick]: " name || echo
-            printf '%s\n' "${name:-$pick}" > "$name_file"
+            name=${name:-$pick}
+            keep_name "$name"
         fi
-        IFS= read -r SSBU_NET_NAME < "$name_file"
-        SSBU_NET_NAME=${SSBU_NET_NAME%$'\r'}
+        SSBU_NET_NAME=$name
     fi
-    # "off" in online_direct.txt: all of a room's traffic through the lobby (no direct connections,
-    # so the players in your rooms don't learn your internet address)
-    if [ -z "$SSBU_NET_DIRECT" ] && [ -f "$direct_file" ]; then
-        local direct
-        while read -r direct rest || [ -n "$direct" ]; do
-            direct=${direct%$'\r'}
-            case "$direct" in '' | '#'*) continue ;; esac
-            [ "${direct,,}" = off ] && export SSBU_NET_DIRECT=0
-            break
-        done < "$direct_file"
-    fi
+    # direct connections off: all of a room's traffic through the lobby (so the players in your rooms don't learn your
+    # internet address)
+    direct=$(online_setting direct online_direct.txt)
+    [ -z "$SSBU_NET_DIRECT" ] && [ "${direct,,}" = off ] && export SSBU_NET_DIRECT=0
     export SSBU_NET_RELAY SSBU_NET_NAME
     [ -n "$SSBU_NET_ROOM" ] && export SSBU_NET_ROOM
     echo "Online: lobby $SSBU_NET_RELAY${SSBU_NET_ROOM:+ (lobby code $SSBU_NET_ROOM)}, as $SSBU_NET_NAME. To play offline: bash run-offline.sh"

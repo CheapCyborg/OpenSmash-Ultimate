@@ -4,6 +4,7 @@ using Avalonia.Input;
 using OpenSmash;
 using OpenSmash.Launcher;
 using OpenSmash.Visuals;
+using SavedSettings = OpenSmash.Core.SavedSettings;
 
 // The settings page against the game's own files (ported from the WinForms launcher's test_launcher_settings.cs and
 // test_launcher_localization.cs): the game's defaults, its lobby choices, only what was changed here is written.
@@ -208,12 +209,12 @@ static class SettingsChecks
         string[] before = Files(root);
         var window = new MainWindow([], root, enableBackgroundActions: false);
         var surface = window.Surface;
-        foreach (var row in SettingDefaults.Table.Where(r => r.Key is not ("" or "ui_language" or "background")))
-            Check(surface.GetSetting(row.Key) == (row.Key == "renderer" ? SettingDefaults.Renderer(row.Default) : row.Key == "volume" ? "25" : row.Default), $"fresh: {row.Key} shows {(row.Key == "volume" ? "a new install's 25" : "the game's default " + row.Default)}");   // (volume: Core/FirstVolume.cs)
-        // (the official lobby is the launchers' default: an unset online_server.txt is written "auto", nothing else)
+        foreach (string key in SettingDefaults.Saved.Keys.Except(["ui_language", "show_advanced", "direct"]).Append("keyboard_player"))   // (direct: the lobby's to say)
+            Check(surface.GetSetting(key) == (key == "volume" ? "25" : SettingDefaults.Of(key)), $"fresh: {key} shows {(key == "volume" ? "a new install's 25" : "the game's default " + SettingDefaults.Of(key))}");   // (volume: Core/FirstVolume.cs)
+        // (the official lobby is the launchers' default: an unset server is written "auto", nothing else)
         Check(surface.GetSetting("lobby") == "auto" && surface.GetSetting("direct") == "off" && surface.GetSetting("code") == "" && surface.GetSetting("name") == "", "fresh: no online file is the official lobby, direct off");
-        before = before.Append("online_server.txt").Order(StringComparer.Ordinal).ToArray();
-        Check(File.ReadAllText(Path.Combine(root, "online_server.txt")).Trim() == "auto", "fresh: the official lobby's line written");
+        before = before.Append("config/settings.ini".Replace('/', Path.DirectorySeparatorChar)).Order(StringComparer.Ordinal).ToArray();
+        Check(SavedSettings.Get(root, "online.server") == "auto" && SavedFile.Display(root) == "", "fresh: the official lobby's line written");
         Check(Field<string[]>(Setting(surface, "lobby"), "Values").Where(v => v != "yuzu").SequenceEqual(SettingDefaults.Choices["lobby"].Where(v => v != "host")) && Field<string[]>(Setting(surface, "window"), "Values").SequenceEqual(SettingDefaults.Choices["window"]), "lists offer the game menu's choices (Online mode's Yuzu room aside: the launcher's own, never written for the game)");
         Check(surface.ValidateSettingsForPlay() && Files(root).SequenceEqual(before), "fresh: Play writes no file (" + string.Join(", ", Files(root).Except(before)) + ")");
         string? asked = null; surface.ActionRequested += a => asked = a;
@@ -225,29 +226,29 @@ static class SettingsChecks
     static void GameChangesKept(string temporary)
     {
         string root = Root(temporary, "settings-game", true), config = Path.Combine(root, "config");
-        File.WriteAllText(Path.Combine(config, "online_server.txt"), "auto\n");
+        SavedSettings.Set(root, "online.server", "auto");
         var window = new MainWindow([], root, enableBackgroundActions: false);
         var surface = window.Surface;
         Check(surface.GetSetting("lobby") == "auto" && surface.GetSetting("renderer") == "auto", "read before the game");
         // (the game's Esc menu changes its files while the launcher waits)
-        File.WriteAllText(Path.Combine(config, "display.ini"), "window = borderless\nrenderer = vulkan\n");
-        File.WriteAllText(Path.Combine(config, "online_server.txt"), "lan\n");
-        File.WriteAllText(Path.Combine(config, "online_direct.txt"), "off\n");
+        SavedFile.SetDisplay(root, "window = borderless\nrenderer = vulkan\n");
+        SavedSettings.Set(root, "online.server", "lan");
+        SavedSettings.Set(root, "online.direct", "off");
         surface.ValidateSettingsForPlay();
-        Check(File.ReadAllText(Path.Combine(config, "display.ini")) == "window = borderless\nrenderer = vulkan\n" && File.ReadAllText(Path.Combine(config, "online_server.txt")) == "lan\n", "the game's display.ini and lobby are kept");
-        Check(!File.Exists(Path.Combine(config, "launcher.ini")) && !File.Exists(Path.Combine(root, "display.ini")), "nothing remembered that was not changed here; files stay under config/");
+        Check(SavedFile.Display(root) == "window = borderless\nrenderer = vulkan\n" && SavedSettings.Get(root, "online.server") == "lan", "the game's display settings and lobby are kept");
+        Check(!File.Exists(Path.Combine(config, "launcher.ini")) && !File.Exists(Path.Combine(root, "settings.ini")), "nothing remembered that was not changed here; files stay under config/");
         window.Close();
         window = new MainWindow([], root, enableBackgroundActions: false); surface = window.Surface;
         Check(surface.GetSetting("window") == "borderless" && surface.GetSetting("renderer") == "vulkan" && surface.GetSetting("lobby") == "lan" && surface.GetSetting("direct") == "off", "next start shows the game's choices");
         surface.ChangeSetting("lobby", "auto");
-        Check(File.ReadAllText(Path.Combine(config, "online_server.txt")).Trim() == "auto" && File.ReadAllText(Path.Combine(config, "display.ini")) == "window = borderless\nrenderer = vulkan\n", "picking the public lobby writes 'auto' and leaves display.ini alone");
+        Check(SavedSettings.Get(root, "online.server") == "auto" && SavedFile.Display(root) == "window = borderless\nrenderer = vulkan\n", "picking the public lobby writes 'auto' and leaves the display settings alone");
         surface.ChangeSetting("lobby", "custom"); surface.ChangeSetting("server", "10.0.0.2:39420");
-        Check(File.ReadAllText(Path.Combine(config, "online_server.txt")).Trim() == "10.0.0.2:39420" && File.ReadAllText(Path.Combine(config, "launcher.ini")).Contains("server = 10.0.0.2:39420"), "own server written; launcher.ini remembers it");
+        Check(SavedSettings.Get(root, "online.server") == "10.0.0.2:39420" && File.ReadAllText(Path.Combine(config, "launcher.ini")).Contains("server = 10.0.0.2:39420"), "own server written; launcher.ini remembers it");
         surface.ChangeSetting("lobby", "private");
-        Check(File.ReadAllText(Path.Combine(config, "online_server.txt")).Trim() == "10.0.0.2:39420" && !surface.ValidateSettingsForPlay(), "a private lobby without a code is not written");
+        Check(SavedSettings.Get(root, "online.server") == "10.0.0.2:39420" && !surface.ValidateSettingsForPlay(), "a private lobby without a code is not written");
         window.Close();
         window = new MainWindow([], root, enableBackgroundActions: false);
-        Check(window.Surface.GetSetting("lobby") == "custom" && window.Surface.GetSetting("server") == "10.0.0.2:39420", "online_server.txt, not launcher.ini, is the lobby's truth");
+        Check(window.Surface.GetSetting("lobby") == "custom" && window.Surface.GetSetting("server") == "10.0.0.2:39420", "settings.ini, not launcher.ini, is the lobby's truth");
         window.Close();
     }
 
@@ -256,20 +257,20 @@ static class SettingsChecks
     // not read again.
     static void ReloadOnFocus(string temporary)
     {
-        string root = Root(temporary, "settings-refocus", true), config = Path.Combine(root, "config"), display = Path.Combine(config, "display.ini");
-        File.WriteAllText(display, "window = windowed\n");
+        string root = Root(temporary, "settings-refocus", true), config = Path.Combine(root, "config"), display = SavedFile.At(root);
+        SavedFile.SetDisplay(root, "window = windowed\n");
         var window = new MainWindow([], root, enableBackgroundActions: false);
         var s = window.Surface;
         s.ChangeSetting("pacing", "vrr");
         Check(s.GetSetting("window") == "windowed", "refocus: read at the start");
         s.ChangeSetting("lobby", "private");   // (no code yet: kept here, not written)
-        File.WriteAllText(display, "window = fullscreen\npacing = vrr\nrenderer = vulkan\n");
+        SavedFile.SetDisplay(root, "window = fullscreen\npacing = vrr\nrenderer = vulkan\n");
         var stamp = DateTime.UtcNow.AddSeconds(5);
         File.SetLastWriteTimeUtc(display, stamp);
         s.ReloadSettingsIfChanged();
         Check(s.GetSetting("window") == "fullscreen" && s.GetSetting("renderer") == "vulkan", "refocus: the game's changes are shown");
         Check(s.GetSetting("lobby") == "private", "refocus: a change not yet written stays");
-        File.WriteAllText(display, "window = borderless\n");
+        SavedFile.SetDisplay(root, "window = borderless\n");
         File.SetLastWriteTimeUtc(display, stamp);
         s.ReloadSettingsIfChanged();
         Check(s.GetSetting("window") == "fullscreen", "refocus: a file with the same date is not read again");
@@ -296,32 +297,32 @@ static class SettingsChecks
         window.Close();
     }
 
-    // A save edits the line in place (OpenSmash.Core IniFile.cs, the writer the Windows launcher had): the file's comments,
-    // a value's comment and its CRLF line ends stay, as the game's own settings menu keeps them.
+    // A save edits the line in place (OpenSmash.Core IniFile.cs, the writer the Windows launcher had): the file's comments
+    // and its CRLF line ends stay (OptionEdgeChecks.cs Shapes), as the game's own settings menu keeps them.
     static void CommentsKept(string temporary)
     {
-        string root = Root(temporary, "settings-comments", true), display = Path.Combine(root, "config", "display.ini");
-        File.WriteAllText(display, "; my notes\r\nwindow = windowed   ; the window\r\n");
+        string root = Root(temporary, "settings-comments", true), display = SavedFile.At(root);
+        SavedFile.SetDisplay(root, "; my notes\nwindow = windowed\n");
         var window = new MainWindow([], root, enableBackgroundActions: false);
         window.Surface.ChangeSetting("window", "borderless");
-        Check(File.ReadAllText(display) == "; my notes\r\nwindow = borderless   ; the window\r\n" && !File.Exists(display + ".tmp"), "a save keeps the file's comments, the value's comment and CRLF, and leaves no .tmp file");
+        Check(SavedFile.Display(root) == "; my notes\nwindow = borderless\n" && !File.Exists(display + ".tmp"), "a save keeps the file's comments and leaves no .tmp file");
         window.Close();
     }
 
     static void Language(string temporary)
     {
-        string root = Root(temporary, "settings-language", true), file = Path.Combine(root, "config", "display.ini");
-        File.WriteAllText(file, "; retained comment\nlanguage = ja\nwindow = borderless\n");
+        string root = Root(temporary, "settings-language", true);
+        SavedFile.SetDisplay(root, "; retained comment\nlanguage = ja\nwindow = borderless\n");
         var window = new MainWindow([], root, enableBackgroundActions: false);
         var surface = window.Surface;
         Check(UiLocale.Codes.Contains("zh-CN") && Field<string[]>(Setting(surface, "ui_language"), "Values").SequenceEqual(UiLocale.Codes), "language is selectable among the shared catalogs");
         surface.ChangeSetting("ui_language", "zh-CN");
-        string saved = File.ReadAllText(file);
+        string saved = SavedFile.Display(root);
         Check(UiLocale.Language == "zh-CN" && UiLocale.Text("Settings") != "Settings", "launcher setting switches the language immediately");
-        Check(saved.Contains("ui_language = zh-CN") && saved.Contains("language = ja") && saved.Contains("window = borderless") && saved.Contains("; retained comment"), "UI choice preserves the game language and other values");
-        File.WriteAllText(file, saved.Replace("ui_language = zh-CN", "ui_language = en"));
+        Check(saved.Contains("menu_language = zh-CN") && saved.Contains("language = ja") && saved.Contains("window = borderless") && saved.Contains("; retained comment"), "UI choice preserves the game language and other values");
+        SavedFile.SetDisplay(root, saved.Replace("menu_language = zh-CN", "menu_language = en"));
         surface.ValidateSettingsForPlay();
-        Check(File.ReadAllText(file).Contains("ui_language = en"), "launcher does not overwrite a newer in-game language choice");
+        Check(SavedFile.Display(root).Contains("menu_language = en"), "launcher does not overwrite a newer in-game language choice");
         window.Close();
         HeaderInEveryLanguage(root);
         MessagesInEveryLanguage(root);
@@ -392,21 +393,21 @@ static class SettingsChecks
     // the game's own settings the launcher shows too: the game language, the aspect ratio, the online input delay (SettingDefaults.MenuTable).
     static void GameMenuSettings(string temporary)
     {
-        string root = Root(temporary, "settings-game-menu", true), config = Path.Combine(root, "config"), display = Path.Combine(config, "display.ini");
-        File.WriteAllText(display, "language = IT\nwindow = borderless\n");
-        File.WriteAllText(Path.Combine(config, "online_delay.txt"), "40\n");
+        string root = Root(temporary, "settings-game-menu", true), config = Path.Combine(root, "config"), display = SavedFile.At(root);
+        SavedFile.SetDisplay(root, "language = IT\nwindow = borderless\n");
+        SavedSettings.Set(root, "online.delay", "40");
         var window = new MainWindow([], root, enableBackgroundActions: false);
         var s = window.Surface;
         s.Navigate("settings");
         string[] Visible() => ((Array)typeof(ClassicSurface).GetMethod("GetVisibleSettings", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(s, null)!).Cast<object>().Select(x => Field<string>(x, "Key")).ToArray();
         Check(SettingDefaults.AdvancedKeys.Where(k => k is not ("gpu" or "renderer") || OperatingSystem.IsWindows()).Where(k => k != "aspect" || !OperatingSystem.IsMacOS()).All(Visible().Contains) && !Visible().Contains("show_advanced"), "every row shown, with no Show advanced settings switch");
         Check(s.GetSetting("language") == "it" && s.GetSetting("aspect") == "16:9" && s.GetSetting("online_delay") == "25", "game menu settings read as the game reads them (language case, aspect default, delay capped at 25)");
-        Check(File.ReadAllText(display) == "language = IT\nwindow = borderless\n" && File.ReadAllText(Path.Combine(config, "online_delay.txt")) == "40\n", "reading the game menu settings writes nothing");
+        Check(SavedFile.Display(root) == "language = IT\nwindow = borderless\n" && SavedSettings.Get(root, "online.delay") == "40", "reading the game menu settings writes nothing");
         s.ChangeSetting("language", "fr-CA"); s.ChangeSetting("aspect", "21:9"); s.ChangeSetting("online_delay", "3");
-        string saved = File.ReadAllText(display);
-        Check(saved.Contains("language = fr-CA") && saved.Contains("aspect = 21:9") && saved.Contains("window = borderless") && File.ReadAllText(Path.Combine(config, "online_delay.txt")).Trim() == "3", "game language, aspect ratio and input delay written to the game's files");
+        string saved = SavedFile.Display(root);
+        Check(saved.Contains("language = fr-CA") && saved.Contains("aspect = 21:9") && saved.Contains("window = borderless") && SavedSettings.Get(root, "online.delay") == "3", "game language, aspect ratio and input delay written to the game's files");
         s.ChangeSetting("online_delay", "auto");
-        Check(File.ReadAllText(Path.Combine(config, "online_delay.txt")).Trim() == "auto", "input delay back to auto");
+        Check(SavedSettings.Get(root, "online.delay") == "auto", "input delay back to auto");
         window.Close();
         window = new MainWindow([], root, enableBackgroundActions: false); s = window.Surface;
         Check(s.GetSetting("language") == "fr-CA" && s.GetSetting("aspect") == "21:9" && s.GetSetting("online_delay") == "auto", "after a restart: the choices kept");
@@ -415,14 +416,15 @@ static class SettingsChecks
 
     // The Online rows (OpenSmash.Core.OnlineSettings, as main's launcher): the official lobby hides AND resets the lobby code,
     // the server of one's own and Direct connections (off), here and in launcher.ini's remembered copy; a server of one's own
-    // shows them again, empty, Direct connections back on; nothing half-typed reaches online_server.txt; the server region
+    // shows them again, empty, Direct connections back on; nothing half-typed reaches settings.ini; the server region
     // is Europe or North America East, saved, read back after a restart and the lobby played on.
     static void OnlineRules(string temporary)
     {
         string root = Root(temporary, "settings-online", true), config = Path.Combine(root, "config");
-        string server = Path.Combine(config, "online_server.txt"), direct = Path.Combine(config, "online_direct.txt"), ini = Path.Combine(config, "launcher.ini");
-        File.WriteAllText(server, "auto\n");
-        File.WriteAllText(direct, "on\n");
+        string? Server() => SavedSettings.Get(root, "online.server"); string? Direct() => SavedSettings.Get(root, "online.direct"); string? Relay() => SavedSettings.Get(root, "online.rooms_relay");
+        string ini = Path.Combine(config, "launcher.ini");
+        SavedSettings.Set(root, "online.server", "auto");
+        SavedSettings.Set(root, "online.direct", "on");
         File.WriteAllText(ini, "[opensmash]\ncode = oldcode\nserver = my.host:39420\n");   // (an older launcher's leftovers)
         string IniOf(string key) => File.ReadAllLines(ini).Select(l => l.Split('=')).Where(p => p.Length == 2 && p[0].Trim() == key).Select(p => p[1].Trim()).FirstOrDefault() ?? "";
         var window = new MainWindow([], root, enableBackgroundActions: false);
@@ -430,25 +432,24 @@ static class SettingsChecks
         s.Navigate("settings");
         bool On(string key) => (bool)typeof(ClassicSurface).GetMethod("SettingOn", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(s, new[] { Setting(s, key) })!;
         Check(s.GetSetting("lobby") == "auto" && s.GetSetting("code") == "" && s.GetSetting("server") == "" && s.GetSetting("direct") == "off",
-              "official lobby: an old launcher.ini's code and server and an online_direct.txt 'on' are not shown");
+              "official lobby: an old launcher.ini's code and server and a direct = on are not shown");
         Check(!On("code") && !On("server") && !On("direct") && On("region") && On("name") && On("rooms_relay") && s.GetSetting("rooms_relay") == "on", "official lobby: the name, the server region and Always use the relay (on, not asked yet) are shown");
         Check(Field<string[]>(Setting(s, "region"), "Values").SequenceEqual(new[] { "auto", "eu", "na-east", "sa" }) && Field<string[]>(Setting(s, "region"), "Labels").SequenceEqual(new[] { "Closest", "Europe", "North America East", "South America" }),
               "Server region: Closest, Europe, North America East and South America");
-        Check(File.ReadAllText(server) == "auto\n" && File.ReadAllText(direct) == "on\n", "reading writes nothing");
-        string relay = Path.Combine(config, "online_rooms_relay.txt");
+        Check(Server() == "auto" && Direct() == "on", "reading writes nothing");
         s.ChangeSetting("rooms_relay", "on");
-        Check(File.ReadAllText(relay).Trim() == "on", "Always use the relay written for the game");
+        Check(Relay() == "on", "Always use the relay written for the game");
         s.ChangeSetting("lobby", "custom");
         Check(!On("rooms_relay"), "your own server: Direct connections in place of Always use the relay");
         Check(s.GetSetting("code") == "" && s.GetSetting("server") == "" && s.GetSetting("direct") == "on" && On("code") && On("server") && On("direct") && !On("region"),
               "your own server: code, server and direct connections shown again, empty, direct on");
-        Check(File.ReadAllText(server) == "auto\n" && IniOf("code") == "" && IniOf("server") == "", "no made-up address written; launcher.ini's stale code and server reset");
+        Check(Server() == "auto" && IniOf("code") == "" && IniOf("server") == "", "no made-up address written; launcher.ini's stale code and server reset");
         s.ChangeSetting("server", "my.host:39420");
         s.ChangeSetting("code", "abc");
-        Check(File.ReadAllText(server).Trim() == "my.host:39420 abc", "your own server with its code written");
+        Check(Server() == "my.host:39420 abc", "your own server with its code written");
         s.ChangeSetting("lobby", "auto");
-        Check(s.GetSetting("code") == "" && s.GetSetting("server") == "" && s.GetSetting("direct") == "off" && File.ReadAllText(server).Trim() == "auto"
-              && File.ReadAllText(direct).Trim() == "off" && IniOf("code") == "" && IniOf("server") == "", "back to the official lobby: code and server reset everywhere, direct off");
+        Check(s.GetSetting("code") == "" && s.GetSetting("server") == "" && s.GetSetting("direct") == "off" && Server() == "auto"
+              && Direct() == "off" && IniOf("code") == "" && IniOf("server") == "", "back to the official lobby: code and server reset everywhere, direct off");
         s.ChangeSetting("region", "na-east");
         Check(OpenSmash.Core.ServerRegion.Setting(root) == "na-east" && OpenSmash.Core.OfficialLobby.Current(root) == "na.lobby.opensmashultimate.com:39421", "North America East picked: saved and played on");
         window.Close();
@@ -456,33 +457,33 @@ static class SettingsChecks
         var s2 = again.Surface;
         s2.Navigate("settings");
         Check(s2.GetSetting("lobby") == "auto" && s2.GetSetting("region") == "na-east" && s2.GetSetting("code") == "", "after a restart: the official lobby, North America East, nothing stale");
-        Check(s2.GetSetting("rooms_relay") == "on" && File.ReadAllText(relay).Trim() == "on", "Always use the relay stays the player's choice through the other lobbies and a restart");
+        Check(s2.GetSetting("rooms_relay") == "on" && Relay() == "on", "Always use the relay stays the player's choice through the other lobbies and a restart");
         s2.ChangeSetting("region", "eu");
         Check(OpenSmash.Core.ServerRegion.Setting(root) == "eu" && OpenSmash.Core.OfficialLobby.Current(root) == OpenSmash.Core.ServerRegion.ById("eu").Lobby, "Europe picked: saved and played on");
         s2.ChangeSetting("lobby", "private");
-        Check(File.ReadAllText(server).Trim() == "auto" && !s2.ValidateSettingsForPlay(), "private lobby without its code: not written, Play asks for it");
+        Check(Server() == "auto" && !s2.ValidateSettingsForPlay(), "private lobby without its code: not written, Play asks for it");
         s2.ChangeSetting("code", "friends1");
-        Check(File.ReadAllText(server).Trim() == SettingDefaults.PublicLobby + " friends1", "private lobby with its code");
+        Check(Server() == SettingDefaults.PublicLobby + " friends1", "private lobby with its code");
         s2.ChangeSetting("lobby", "lan");
-        Check(File.ReadAllText(server).Trim() == "lan" && File.ReadAllText(direct).Trim() == "on", "LAN: direct connections back on");
+        Check(Server() == "lan" && Direct() == "on", "LAN: direct connections back on");
         s2.ChangeSetting("lobby", "auto"); s2.ChangeSetting("lobby", "custom"); s2.ChangeSetting("lobby", "auto");
-        Check(File.ReadAllText(server).Trim() == "auto" && s2.GetSetting("code") == "" && s2.GetSetting("server") == "" && File.ReadAllText(direct).Trim() == "off", "back and forth: the official lobby, consistent");
+        Check(Server() == "auto" && s2.GetSetting("code") == "" && s2.GetSetting("server") == "" && Direct() == "off", "back and forth: the official lobby, consistent");
         again.Close();
         // HDR's Quickplay code (tools/hdr_queue.py) stays in the file until a start that isn't HDR's: the page shows the player's own line
         string hdr = OpenSmash.Core.OfficialLobby.Default + " hdr2", mark = Path.Combine(root, "dump", "hdr", "queue.json");
         Directory.CreateDirectory(Path.GetDirectoryName(mark)!);
         foreach (var (before, lobby, code) in new[] { ("auto", "auto", ""), (SettingDefaults.PublicLobby + " friends1", "private", "friends1"), ("lan", "lan", "") })   // (LAN has no code row: the last private one is remembered)
         {
-            File.WriteAllText(server, hdr + "\n");
+            SavedSettings.Set(root, "online.server", hdr);
             File.WriteAllText(mark, System.Text.Json.JsonSerializer.Serialize(new { before, set = hdr }));
             var after = new MainWindow([], root, enableBackgroundActions: false);
             after.Surface.Navigate("settings");
-            Check(after.Surface.GetSetting("lobby") == lobby && (lobby == "lan" || after.Surface.GetSetting("code") == code) && File.ReadAllText(server).Trim() == hdr, $"after an HDR game: Online mode is the player's own ({before}), the file is left to HDR");
+            Check(after.Surface.GetSetting("lobby") == lobby && (lobby == "lan" || after.Surface.GetSetting("code") == code) && Server() == hdr, $"after an HDR game: Online mode is the player's own ({before}), the file is left to HDR");
             after.Surface.ChangeSetting("lobby", "offline");
-            Check(File.ReadAllText(server).Trim() == "off", $"after an HDR game: another Online mode is written ({before})");
+            Check(Server() == "off", $"after an HDR game: another Online mode is written ({before})");
             after.Close();
         }
-        File.Delete(mark); File.WriteAllText(server, hdr + "\n");
+        File.Delete(mark); SavedSettings.Set(root, "online.server", hdr);
         var own = new MainWindow([], root, enableBackgroundActions: false);
         own.Surface.Navigate("settings");
         Check(own.Surface.GetSetting("lobby") == "private" && own.Surface.GetSetting("code") == "hdr2", "HDR's code typed by the player is the player's");

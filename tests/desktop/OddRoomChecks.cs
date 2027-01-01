@@ -67,7 +67,7 @@ static class OddRoomChecks
     static void Servers(string temporary)
     {
         using var p = new Place(temporary, "servers"); p.S.ChangeSetting("lobby", "custom");
-        string Line() => p.Text("online_server.txt").Trim();
+        string Line() => p.Saved("online.server");
         foreach (var (typed, line) in new[]
         {
             ("my.host:39420", "my.host:39420"), ("My.Host:39420", "My.Host:39420"), (" my.host:39420 ", "my.host:39420"), ("http://my.host:39420", "my.host:39420"), ("HTTPS://my.host:39420/", "my.host:39420"),
@@ -88,7 +88,7 @@ static class OddRoomChecks
         // (a file written by hand, which the launcher asks for the player's records)
         foreach (string hand in new[] { "my.host:70000", "http://my.host:39420", "[::1", "my.host:port" })
         {
-            p.Outside("online_server.txt", hand + "\n"); File.WriteAllText(Path.Combine(p.Root, "netplay_id.txt"), "0123456789abcdef 0123456789abcdef\n");
+            p.Outside("online.server", hand); File.WriteAllText(Path.Combine(p.Root, "netplay_id.txt"), "0123456789abcdef 0123456789abcdef\n");
             using var soon = new CancellationTokenSource(300); string end = "";
             try { DiscordAccount.Records(p.Root, soon.Token).Wait(9000); } catch (Exception e) { end = (e.InnerException ?? e).GetType().Name; }
             Check(end == "", "a server no address can be made of does not end the look for the player's records: " + hand, end);
@@ -97,8 +97,8 @@ static class OddRoomChecks
 
     static void WhatPlaySays(string temporary)
     {
-        using var p = new Place(temporary, "play says", ("online_server.txt", "off\n"));
-        string Line() => p.Text("online_server.txt").Trim();
+        using var p = new Place(temporary, "play says", ("online.server", "off"));
+        string Line() => p.Saved("online.server");
         p.S.ChangeSetting("lobby", "custom"); Check(Line() == "off" && !p.S.ValidateSettingsForPlay() && p.S.HasPrompt, "Your own server without an address: Play asks for one", Line()); p.Shot("server-empty"); p.S.Activate("modal:yes"); p.Frame();
         p.S.ChangeSetting("lobby", "private"); Check(Line() == "off" && !p.S.ValidateSettingsForPlay() && p.S.HasPrompt, "Private lobby without a code: Play asks for one", Line()); p.S.Activate("modal:yes"); p.Frame();
         p.S.ChangeSetting("code", " our\u3000lobby\t7 "); Check(Line().EndsWith(":39421 ourlobby7") && p["code"] == "ourlobby7", "a lobby code loses every kind of space: the game's line is cut at one", Line());
@@ -112,32 +112,32 @@ static class OddRoomChecks
         Check(p.S.CurrentView == "settings" && row == "server" && !p.S.HasPrompt, "OK leads to Server address", p.S.CurrentView + ", " + row); p.Shot("server-row");
         p.Press(PhysicalKey.Enter); Check(p.Box.IsVisible, "where Enter opens the text box"); p.Press(PhysicalKey.Escape); p.Call("GoBack"); p.Frame(); Check(p.S.CurrentView == "play" && (string)p.Get("_playOpen") == "vanilla", "and back leads to Vanilla's menu", p.S.CurrentView + " " + p.Get("_playOpen"));
         // (Direct connections is off on the official servers because the launcher writes it: by way of Offline it stayed so, and a LAN room was not announced)
-        string Direct(params string[] modes) { foreach (string mode in modes) { p.S.ChangeSetting("lobby", mode); p.S.Navigate("play"); p.S.Navigate("settings"); } return p.Text("online_direct.txt").Trim(); }
-        Check(Direct("auto", "lan") == "on" && Direct("auto", "offline", "lan") == "on", "from the official servers to LAN, by way of Offline too: Direct connections is on", p.Text("online_direct.txt").Trim());
-        p.S.ChangeSetting("direct", "off"); Check(Direct("offline", "lan") == "off", "an Off of the player's own stays through Offline", p.Text("online_direct.txt").Trim());
+        string Direct(params string[] modes) { foreach (string mode in modes) { p.S.ChangeSetting("lobby", mode); p.S.Navigate("play"); p.S.Navigate("settings"); } return p.Saved("online.direct"); }
+        Check(Direct("auto", "lan") == "on" && Direct("auto", "offline", "lan") == "on", "from the official servers to LAN, by way of Offline too: Direct connections is on", p.Saved("online.direct"));
+        p.S.ChangeSetting("direct", "off"); Check(Direct("offline", "lan") == "off", "an Off of the player's own stays through Offline", p.Saved("online.direct"));
         // (lines written by hand: what the game can use is played, http:// is taken off)
         foreach (var (hand, line) in new[] { ("my.host", "my.host:39420"), ("http://my.host:39420", "my.host:39420"), ("my.host:39420 abc", "my.host:39420 abc"), ("3z000-03f43", "3Z000-03F43") })
         {
-            p.Outside("online_server.txt", hand + "\n"); p.Open(); Check(p.S.ValidateSettingsForPlay() && Line() == line && !p.S.HasPrompt, "a server written by hand plays: " + hand, Line()); if (p.S.HasPrompt) { p.S.Activate("modal:yes"); p.Frame(); }
+            p.Outside("online.server", hand); p.Open(); Check(p.S.ValidateSettingsForPlay() && Line() == line && !p.S.HasPrompt, "a server written by hand plays: " + hand, Line()); if (p.S.HasPrompt) { p.S.Activate("modal:yes"); p.Frame(); }
         }
         foreach (var (at, mode) in new[] { ("off", "offline"), ("lan", "lan") })
         {   // (Host and Join win over the Online mode, and leave it as it is: engine/net/net_relay.c private_target)
             p.S.ChangeSetting("lobby", mode); p.S.PrivatePlay = PrivatePlay.Environment(true, ""); Check(p.S.ValidateSettingsForPlay() && Line() == at && !p.S.HasPrompt, "a room with Online mode " + mode + ": nothing in the way, the mode kept", Line()); p.S.PrivatePlay = null;
         }
         // (a region that is no longer there, and one measured by nothing)
-        Directory.CreateDirectory(p.Config); File.WriteAllText(p.At("server_region.txt"), "asia\n"); File.WriteAllText(p.At("server_region_auto.txt"), "asia 20 1\n"); p.S.ChangeSetting("lobby", "auto"); p.Open();
-        Check(p["region"] == "auto" && p.Text("server_region.txt") == "asia\n", "a region that is gone shows as Closest, which the game goes by then", p["region"]);
-        p.S.ChangeSetting("online_delay", "25"); Check(p.Text("online_delay.txt").Trim() == "25", "an input delay of 25"); p.Tab("Online"); p.Shot("online-rows");
-        p.S.ChangeSetting("max_ping", "75"); Check(p.Text("online_max_ping.txt").Trim() == "75" && p.Shown("max_ping") == "75 ms", "a max ping of 75", p.Shown("max_ping"));
-        p.S.ChangeSetting("max_ping", "off"); Check(p.Text("online_max_ping.txt").Trim() == "off" && p.Shown("max_ping") == "Off", "max ping off", p.Shown("max_ping"));
-        p.S.ChangeSetting("online_delay", "0"); Check(p.Text("online_delay.txt").Trim() == "0" && p.Shown("online_delay") == "0 frames", "an input delay of 0", p.Shown("online_delay"));
+        Directory.CreateDirectory(p.Config); p.Outside("online.region", "asia"); File.WriteAllText(p.At("server_region_auto.txt"), "asia 20 1\n"); p.S.ChangeSetting("lobby", "auto"); p.Open();
+        Check(p["region"] == "auto" && p.Saved("online.region") == "asia", "a region that is gone shows as Closest, which the game goes by then", p["region"]);
+        p.S.ChangeSetting("online_delay", "25"); Check(p.Saved("online.delay") == "25", "an input delay of 25"); p.Tab("Online"); p.Shot("online-rows");
+        p.S.ChangeSetting("max_ping", "75"); Check(p.Saved("online.max_ping") == "75" && p.Shown("max_ping") == "75 ms", "a max ping of 75", p.Shown("max_ping"));
+        p.S.ChangeSetting("max_ping", "off"); Check(p.Saved("online.max_ping") == "off" && p.Shown("max_ping") == "Off", "max ping off", p.Shown("max_ping"));
+        p.S.ChangeSetting("online_delay", "0"); Check(p.Saved("online.delay") == "0" && p.Shown("online_delay") == "0 frames", "an input delay of 0", p.Shown("online_delay"));
     }
 
     // ---- names: the game keeps 32 bytes (net_relay.c NAME_LEN), a Japanese letter is three, an emoji four
     static void Names(string temporary)
     {
         using var p = new Place(temporary, "names");
-        string Name() => p.Text("online_name.txt").TrimEnd('\n', '\r');
+        string Name() => p.Saved("online.name");
         foreach (var (typed, name) in new[]
         {
             ("A", "A"), ("   ", ""), ("Player One", "Player One"), (new string('x', 32), new string('x', 32)), ("さくらんぼうさくらんぼう", "さくらんぼうさくらん"), ("\U0001F3AE\U0001F3AE\U0001F3AE\U0001F3AE\U0001F3AE\U0001F3AE\U0001F3AE\U0001F3AE\U0001F3AE", string.Concat(Enumerable.Repeat("\U0001F3AE", 8))),
@@ -147,7 +147,7 @@ static class OddRoomChecks
             p.S.ChangeSetting("name", "Before"); p.S.ChangeSetting("name", typed);
             Check(Name() == name && p["name"] == name, "a name of " + System.Text.Encoding.UTF8.GetByteCount(typed) + " bytes is kept as far as the game keeps it, whole letters only", Name());
         }
-        p.S.ChangeSetting("lobby", "private"); p.S.ChangeSetting("code", "さくらんぼうさくらんぼう"); Check(p.Text("online_server.txt").Trim().EndsWith(" さくらんぼうさくらん"), "and a lobby code too", p.Text("online_server.txt").Trim());
+        p.S.ChangeSetting("lobby", "private"); p.S.ChangeSetting("code", "さくらんぼうさくらんぼう"); Check(p.Saved("online.server").EndsWith(" さくらんぼうさくらん"), "and a lobby code too", p.Saved("online.server"));
     }
 
     // ---- a lobby farther away than one question waits: its late answers are not quick ones to the next question
@@ -216,7 +216,7 @@ static class OddRoomChecks
     static void Hosting(string temporary)
     {
         if (!OperatingSystem.IsLinux()) { Console.WriteLine("note: hosting itself is checked on Linux"); return; }
-        using var p = new Place(temporary, "hosting", ("online_server.txt", "off\n")); Whole(p.Root); string In(string file) => Path.Combine(p.Root, file);
+        using var p = new Place(temporary, "hosting", ("online.server", "off")); Whole(p.Root); string In(string file) => Path.Combine(p.Root, file);
         var clipboard = TopLevel.GetTopLevel(p.S)!.Clipboard!; string Copied() { var read = clipboard.TryGetTextAsync(); Until(() => read.IsCompleted, "the clipboard"); return read.Result ?? ""; }
         clipboard.SetTextAsync("something of mine").GetAwaiter().GetResult();
         File.WriteAllText(In("netplay_address.txt"), "Give your friends this room code to join: 60N00-7G9KW (or the address 193.80.7.129:39420)\n");   // (of the last time)
@@ -230,7 +230,7 @@ static class OddRoomChecks
         Check(Copied() == Good, "the room's code is copied, as the game does it on Windows", Copied());
         File.Delete(In("held")); Until(() => starts.All(t => t.IsCompleted), "the game ends");
         string asked = File.ReadAllText(In("asked")); Check(asked == "host\n", "Host pressed twice is one game, and the last room's code is gone before it starts", asked.Replace("\n", " "));
-        Check(p.Text("online_server.txt").Trim() == "off" && p.S.PrivatePlay == null, "nothing of the room is left in the settings", p.Text("online_server.txt"));
+        Check(p.Saved("online.server") == "off" && p.S.PrivatePlay == null, "nothing of the room is left in the settings", p.Saved("online.server"));
         if (p.S.HasPrompt) { p.S.Activate("modal:yes"); p.Frame(); }
         clipboard.SetTextAsync("something of mine").GetAwaiter().GetResult(); File.Delete(In("asked"));
         var play = (Task)typeof(MainWindow).GetMethod("Play", Any)!.Invoke(p.Window, [])!; Until(() => play.IsCompleted, "a plain Play");

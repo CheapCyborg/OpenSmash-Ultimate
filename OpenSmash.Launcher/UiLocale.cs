@@ -42,18 +42,7 @@ public static class UiLocale
 
     public static void Initialize(string repo)
     {
-        string preference = "auto";
-        string file = GameFolder.ConfigFile(repo, "display.ini");
-        if (File.Exists(file))
-            foreach (string raw in File.ReadLines(file))
-            {
-                string line = raw.Trim();
-                if (line.StartsWith(';') || line.StartsWith('#')) continue;
-                int eq = line.IndexOf('=');
-                if (eq >= 0 && line[..eq].Trim().Equals("ui_language", StringComparison.OrdinalIgnoreCase))
-                    preference = line[(eq + 1)..].Split(';', '#')[0].Trim();
-            }
-        Select(preference);
+        Select(OpenSmash.Core.SavedSettings.Get(repo, "general.menu_language"));
     }
 
     public static void Select(string? preference)

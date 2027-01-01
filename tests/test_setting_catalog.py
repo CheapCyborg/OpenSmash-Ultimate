@@ -111,7 +111,9 @@ class SettingCatalogTests(unittest.TestCase):
 
     def test_lists_come_from_setting_defaults(self):
         """The lists the game reads (checked against the runtime: test_launcher_defaults.py) are SettingDefaults.Choices."""
-        choices = set(re.findall(r'\["(\w+)"\] = ', read(ROOT / 'OpenSmash.Launcher' / 'SettingDefaults.cs')))
+        text = read(ROOT / 'OpenSmash.Launcher' / 'SettingDefaults.cs')
+        choices = set(re.findall(r'\["(\w+)"\] = ', text[text.index(' Choices = new()'):]))
+        self.assertGreaterEqual(len(choices), 10)
         by_key = {r['key']: r for r in self.rows}
         for key in choices - {'show_advanced'}:   # (the in-game Display page's switch: the launchers show every row, no switch)
             with self.subTest(key=key):

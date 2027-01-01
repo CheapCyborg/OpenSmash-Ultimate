@@ -210,8 +210,8 @@ namespace OpenSmash.Core.Arena
     }
 
     /// <summary>the rows OpenSmash and SSBU Arena share: ONLY these three (region, ping, crash reports). OpenSmash's keys are its
-    /// settings page's (OpenSmash.Launcher's _iniValues): "region" (server_region.txt: auto, eu, na-east, sa), "net_ping"
-    /// (display.ini: 1 / 0), "reports" (config\crash_reports.txt: on / off).</summary>
+    /// settings page's (OpenSmash.Launcher's _iniValues): "region" (settings.ini: auto, eu, na-east, sa), "net_ping"
+    /// (settings.ini: 1 / 0), "reports" (config\crash_reports.txt: on / off).</summary>
     public static class ArenaShared
     {
         /// <summary>(SSBU Arena's id, its shared_with_opensmash name, OpenSmash's key)</summary>

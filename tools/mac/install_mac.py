@@ -988,7 +988,7 @@ def wizard(found, name, options, firewall, checks):
             if folder:
                 f[key] = folder
         elif picked[0] == "Online name":
-            answer = ask_text(f"The name other players see online (up to {NAME_MAX} characters; kept in online_name.txt):", name)
+            answer = ask_text(f"The name other players see online (up to {NAME_MAX} characters; kept in config/settings.ini):", name)
             if answer is not None and clean_name(answer):
                 name = clean_name(answer)
         else:
@@ -1070,8 +1070,7 @@ def step_files(a, firewall):
             found[key] = os.path.abspath(os.path.expanduser(getattr(a, key)))
         none = "none (optional: the open fonts without it)" if key == "firmware" else "not found on this Mac (to be chosen)"
         info(f"{key}: {found[key] or none}")
-    name_file = il.config_file("online_name.txt", ROOT)
-    name = clean_name(a.online_name or read_text(name_file).strip()) or f"Player{int.from_bytes(os.urandom(2), 'big') % 9000 + 1000}"
+    name = clean_name(a.online_name or il.keep_name(None, ROOT)) or f"Player{int.from_bytes(os.urandom(2), 'big') % 9000 + 1000}"
     # (--yes: no question that needs an answer, the administrator's password included)
     options = {"launcher": not a.no_launcher, "firewall": firewall == "on" and not a.yes}
     checks = Checks()
@@ -1102,9 +1101,7 @@ def step_files(a, firewall):
             answers = {"game": None, "keys": None, "firmware": None}, name, {**options, "firewall": False}
     folders, name, options = answers
     folders = {k: os.path.abspath(v) if v else None for k, v in folders.items()}   # (the firmware may be none)
-    if name != read_text(name_file).strip():
-        with open(name_file, "w", encoding="utf-8", newline="\n") as f:
-            f.write(name + "\n")
+    il.keep_name(name, ROOT)
     for key in ("game", "keys", "firmware") if folders["game"] else ():
         info(f"{key}: {folders[key] or 'none: the open fonts'}")
     info(f"online name: {name}")
@@ -1356,7 +1353,7 @@ def main(argv=None):
                                        "found or asked)")
     ap.add_argument("--no-firmware", dest="firmware", action="store_const", const="",
                     help="no firmware: the game uses the open fonts of third_party/fonts_open (no Chinese, Japanese or Korean text)")
-    ap.add_argument("--online-name", help="the name other players see online (asked; kept in online_name.txt)")
+    ap.add_argument("--online-name", help="the name other players see online (asked; kept in config/settings.ini)")
     ap.add_argument("--jobs", type=int, help="how many files to compile at a time (default: by the memory)")
     ap.add_argument("--skip-build", action="store_true", help="everything but compiling the game")
     ap.add_argument("--no-update", action="store_true", help="don't look for a newer OpenSmash")

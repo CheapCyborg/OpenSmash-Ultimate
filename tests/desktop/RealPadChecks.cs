@@ -182,19 +182,19 @@ for line in sys.stdin:
 
         async Task Settings()
         {
-            await Category("Game"); await Go("set:volume"); string file = Ini("display.ini"), was = s.GetSetting("volume");
+            await Category("Game"); await Go("set:volume"); string file = SavedFile.Display(root), was = s.GetSetting("volume");
             await Press("right"); Check(On() == "set:volume" && s.GetSetting("volume") == was, "settings: Right alone changes nothing");
             await Press("a"); Check((string?)Get("_editRow") == "volume", "settings: A holds the volume"); await Press("left", "left"); Picture("volume-held");
-            Check((string)Get("_editValue")! != was && s.GetSetting("volume") == was && Ini("display.ini") == file, $"settings: held, it shows {Get("_editValue")} and nothing is written yet");
+            Check((string)Get("_editValue")! != was && s.GetSetting("volume") == was && SavedFile.Display(root) == file, $"settings: held, it shows {Get("_editValue")} and nothing is written yet");
             await Press("lb", "rt", "y", "down"); Check(s.CurrentView == "settings" && (string?)Get("_editRow") == "volume", "settings: held, no other button leads away");
-            await Press("b"); Check(Get("_editRow") == null && s.GetSetting("volume") == was && !s.InColumn && Ini("display.ini") == file, "settings: B puts it back and stays on the row");
-            await Press("a", "left", "a"); Check(int.Parse(s.GetSetting("volume")) == int.Parse(was) - 5 && Ini("display.ini").Contains("volume = " + s.GetSetting("volume")), $"settings: A keeps it: {was} is {s.GetSetting("volume")}, also in display.ini");
+            await Press("b"); Check(Get("_editRow") == null && s.GetSetting("volume") == was && !s.InColumn && SavedFile.Display(root) == file, "settings: B puts it back and stays on the row");
+            await Press("a", "left", "a"); Check(int.Parse(s.GetSetting("volume")) == int.Parse(was) - 5 && SavedFile.Display(root).Contains("volume = " + s.GetSetting("volume")), $"settings: A keeps it: {was} is {s.GetSetting("volume")}, also in settings.ini");
             await Press("a"); await Send("left 1 0", 900); await Send("left 0 0", 300); Check((string)Get("_editValue")! == "100", $"settings: the stick held to the right runs to the end ({Get("_editValue")})"); await Press("a");
             await Press("left"); Check(s.InColumn && Tab() == "Game", "settings: Left goes back to the categories"); await Press("right");
             foreach (string key in new[] { "menu_sounds", "complete_save" }) { await Go("set:" + key); string on = s.GetSetting(key); string to = on == "on" ? "left" : "right"; await Press("a", to); Check(s.GetSetting(key) == on, $"settings: A holds {key}"); await Press("a"); string off = s.GetSetting(key); if (s.HasPrompt) { Console.WriteLine($"   {key} asks: {Asked()}"); await Press("b"); continue; } await Press("a", to == "left" ? "right" : "left", "a"); Check(off != on && s.GetSetting(key) == on && On() == "set:" + key, $"settings: A turns {key} ({on}, {off}) and back"); }
             await Category("Display & Graphics"); await Go("set:pacing"); string pace = s.GetSetting("pacing"); await Press("a"); Picture("list-open"); Check((string?)Get("_openDropdownKey") == "pacing", "settings: A opens a list");
             await Press("down", "b"); Check(Get("_openDropdownKey") == null && s.GetSetting("pacing") == pace && !s.InColumn, "settings: B closes it, nothing changed");
-            await Press("a", pace == "clock" ? "down" : "up", "a"); Check(s.GetSetting("pacing") != pace && Ini("display.ini").Contains("pacing = " + s.GetSetting("pacing")), $"settings: A picks from it ({pace}, {s.GetSetting("pacing")})");
+            await Press("a", pace == "clock" ? "down" : "up", "a"); Check(s.GetSetting("pacing") != pace && SavedFile.Display(root).Contains("pacing = " + s.GetSetting("pacing")), $"settings: A picks from it ({pace}, {s.GetSetting("pacing")})");
             var seen = new List<string>(); for (int i = 0; i < 9; i++) { await Press("rt"); seen.Add(Tab()); } for (int i = 0; i < 9; i++) await Press("lt"); Check(seen.Contains("Controls") && seen[^1] == "Storage" && Tab() == "Game", "settings: RT and LT go through the categories: " + string.Join(", ", seen.Distinct()));
         }
         async Task Controls()

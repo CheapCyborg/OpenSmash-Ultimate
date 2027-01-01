@@ -76,7 +76,7 @@ static class BetaChecks
             "[rb] name tags: this game's player plays with tag \"" + OtherTag + "\" (slot 3): sent with its choice", "[rb] name tags: player 2's tag \"" + n + "\" put in this PC's free slot 4 for the match",
             "[rb] link: UDP port 39422, player 2 at " + A + " (my private folder.example)", "[rb] link: the other game's address \"my private folder\" is not one (error 11001)", "[rb] link: player 2 found at " + B, "[rb] link: a later line about " + n,
             "[input] player 1: \"Wireless Controller\" (PS4, GUID 030000004c, serial a4:c3:f0:12:34:56, path A4C3F0123456)", "[input] Switch 2 controller A4C3F0123456 (Pro Controller 2) in Sync, connecting", "[input] Pro Controller 2 HXW10012345678 connected over Bluetooth (port 1)",
-            "[settings] config/online_server.txt: auto " + c, "[settings] config\\netplay.ini: [net] name = " + n, "[some new part] " + n + " said hello", "a plugin's own line: hello " + n, "[fight] later: " + n + " won",
+            "[settings] config\\settings.ini: [online] server = auto " + c, "[settings] config\\settings.ini: [online] name = " + n, "[settings] config/online_server.txt: auto " + c, "[settings] config\\netplay.ini: [net] name = " + n, "[some new part] " + n + " said hello", "a plugin's own line: hello " + n, "[fight] later: " + n + " won",
             "mail mario.rossi@example.com token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJlMTIz ghp_" + new string('a', 30) + " sb_secret_abcdefgh123 password = hunter2hunter2",
             "::ffff:93.184.216.34 and fe80::93b8%12 and 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "C:\\Users\\Luigi Verdi\\saves\\x",
         };

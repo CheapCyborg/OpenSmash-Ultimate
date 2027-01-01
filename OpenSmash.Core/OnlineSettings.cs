@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Online settings' rules, the same in every launcher (WinForms, Avalonia; tools/weblauncher/launcher.py mirrors them):
-// - the official lobby ("auto": the server region's official lobby) is the default: an online_server.txt that
+// - the official lobby ("auto": the server region's official lobby) is the default: a server setting that
 //   is missing or has no line is made "auto" (EnsureLine). A line the player chose (offline, LAN, a private code, a server
 //   of one's own) is kept as it is;
 // - the official servers (the official lobby, and the private lobby: the official lobby with a code) have "Always use
 //   the relay" instead of "Direct connections", which is hidden there and written "off": off, rooms and arenas
-//   connect the players straight to each other where it goes; on, everything through our servers (online_rooms_relay.txt,
+//   connect the players straight to each other where it goes; on, everything through our servers ([online] rooms_relay,
 //   on until the player was asked (RoomsAsked: the launcher's message before the first online start, for SSBU Arena too),
 //   engine/net/net_relay.c; Quickplay and Ranked always do). It is the player's choice: no change of mode resets it; the official lobby has no lobby code and no server of one's
 //   own: both are hidden AND reset (in the page and in launcher.ini's remembered copy), so no stale code or address can be
 //   sent; the private lobby has no server of one's own (reset too);
 // - leaving the official servers for a server of one's own or the LAN shows those rows again: the code and the server
 //   empty, Direct connections back to the game's default ("on");
-// - the server region is one of the official regions (Europe, North America East, South America): "auto" in server_region.txt (the
+// - the server region is one of the official regions (Europe, North America East, South America): "auto" in [online] region (the
 //   game's default: the closest) is shown as the region it picks and written only when the player picks one.
 // - "Yuzu room" (the launchers' own choice, "yuzu"): a yuzu-compatible room joined through tools/yuzu_client.ps1, not
-//   OpenSmash's netcode. It is never written to online_server.txt (the game would read it as a server address):
-//   launcher.ini's [opensmash] online_mode remembers it, and online_server.txt keeps the game's own line. Its rows (the
+//   OpenSmash's netcode. It is never written to [online] server (the game would read it as a server address):
+//   launcher.ini's [opensmash] online_mode remembers it, and [online] server keeps the game's own line. Its rows (the
 //   room's address, nickname, password and format: config/yuzu_client.json, the password never saved) replace the
 //   OpenSmash netplay rows, which do not apply to it.
 // Keys of the values: "lobby" (auto, private, custom, host, lan, offline; yuzu in the launchers only), "code", "server",
@@ -32,22 +32,22 @@ namespace OpenSmash.Core
     public static class OnlineSettings
     {
         public const string Official = "auto";
-        public const string DirectDefault = "on";   // (online_direct.txt's default, engine/net/net_relay.c)
-        public const string RoomsRelayFile = "online_rooms_relay.txt", RoomsRelayDefault = "on";   // (engine/net/net_relay.c: only "off" is direct)
-        public const string YuzuRoom = "yuzu";       // (the launchers' Yuzu room choice: never in online_server.txt)
+        public const string DirectDefault = "on";   // (engine/net/net_relay.c)
+        public const string Server = "online.server", RoomsRelaySetting = "online.rooms_relay", RoomsRelayDefault = "on";   // (SavedSettings.cs; engine/net/net_relay.c: only "off" is direct)
+        public const string YuzuRoom = "yuzu";       // (the launchers' Yuzu room choice: never in the game's own setting)
         public const string RoomModeKey = "online_mode";   // (launcher.ini [opensmash]: "yuzu" while Yuzu room is chosen)
 
         /// <summary>the Yuzu room's rows, in the order they show under Online mode</summary>
         public static readonly string[] RoomKeys = { "room_server", "room_nickname", "room_password", "room_format" };
 
-        /// <summary>online_rooms_relay.txt's first line as the row's value: anything but "off" is the relay</summary>
+        /// <summary>the saved rooms_relay as the row's value: anything but "off" is the relay</summary>
         public static string RoomsRelay(string line) => (line ?? "").Trim().StartsWith("off", StringComparison.OrdinalIgnoreCase) ? "off" : "on";
 
-        /// <summary>the player answered the message about direct rooms, or set the row, here or in the game: the file has a word.
+        /// <summary>the player answered the message about direct rooms, or set the row, here or in the game: it is set.
         /// One that cannot be read is no answer (and the relay). Never throws.</summary>
-        public static bool RoomsAsked(string relayFile)
+        public static bool RoomsAsked(string root)
         {
-            try { return IniFile.FirstLine(relayFile) is { } line && (line.StartsWith("off", StringComparison.OrdinalIgnoreCase) || line.StartsWith("on", StringComparison.OrdinalIgnoreCase)); }
+            try { return SavedSettings.Get(root, RoomsRelaySetting) is { } line && (line.StartsWith("off", StringComparison.OrdinalIgnoreCase) || line.StartsWith("on", StringComparison.OrdinalIgnoreCase)); }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return false; }
         }
 
@@ -200,17 +200,14 @@ namespace OpenSmash.Core
             return ServerRegion.AutoPick(root).Region?.Id ?? ServerRegion.All[0].Id;
         }
 
-        /// <summary>the official lobby when online_server.txt is missing or has no line (comments kept); true when written.
+        /// <summary>the official lobby when no server is set, here or in the download's own online_server.txt; true when written.
         /// Never throws.</summary>
-        public static bool EnsureLine(string serverFile)
+        public static bool EnsureServer(string root)
         {
             try
             {
-                var lines = File.Exists(serverFile) ? File.ReadAllLines(serverFile).ToList() : new List<string>();
-                if (lines.Any(x => x.Trim() != "" && !x.TrimStart().StartsWith("#"))) return false;
-                lines.Add(Official);
-                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(serverFile)));
-                File.WriteAllLines(serverFile, lines);
+                if (!string.IsNullOrWhiteSpace(SavedSettings.Get(root, Server))) return false;
+                SavedSettings.Set(root, Server, Official);
                 return true;
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException) { return false; }

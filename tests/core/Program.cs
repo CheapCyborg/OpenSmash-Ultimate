@@ -639,7 +639,7 @@ static class Program
             // an install: no file is Auto, and Auto with nothing measured is the first region
             string root = Path.Combine(dir, "regions");
             Directory.CreateDirectory(Path.Combine(root, "config"));
-            string setting = Path.Combine(root, "config", "server_region.txt"), kept = Path.Combine(root, "config", "server_region_auto.txt");
+            const string setting = "online.region"; string kept = Path.Combine(root, "config", "server_region_auto.txt");
             Check(ServerRegion.Setting(root) == "auto" && ServerRegion.Setting(null) == "auto" && ServerRegion.Current(root) == eu && OfficialLobby.Current(root) == OfficialLobby.Default, "no file: Auto, and Europe until something is measured");
             Check(ServerRegion.Shown(root) == "Auto" && ServerRegion.AutoPick(root).Region == null, "Auto, not measured: shown as Auto");
             // Auto measured with made-up times: North America sooner
@@ -673,27 +673,27 @@ static class Program
 
             // the region chosen: that one, whatever Auto measured
             ServerRegion.SetSetting(root, "eu");
-            Check(File.ReadAllText(setting).Trim() == "eu" && ServerRegion.Setting(root) == "eu" && OfficialLobby.Current(root) == OfficialLobby.Default && ServerRegion.Shown(root) == "EU", "EU chosen");
-            File.WriteAllText(setting, "# the server region\nNA-East   # mine\n");
+            Check(SavedSettings.Get(root, setting) == "eu" && ServerRegion.Setting(root) == "eu" && OfficialLobby.Current(root) == OfficialLobby.Default && ServerRegion.Shown(root) == "EU", "EU chosen");
+            SavedSettings.Set(root, setting, "NA-East   # mine");
             Check(ServerRegion.Setting(root) == "na-east" && OfficialLobby.Current(root) == naLobby && ServerRegion.Shown(root) == "NA East", "NA East chosen (as the game reads the file)");
             ServerRegion.SetSetting(root, "auto");
-            Check(File.ReadAllText(setting).Replace("\r", "") == "# the server region\nauto\n" && ServerRegion.Setting(root) == "auto", "back to Auto: the file's comment kept");
+            Check(SavedSettings.Get(root, setting) == "auto" && ServerRegion.Setting(root) == "auto", "back to Auto");
             ServerRegion.SetSetting(root, "moon");
             Check(ServerRegion.Setting(root) == "auto", "a region that is none is Auto");
-            File.WriteAllText(setting, "moon\n");
-            Check(ServerRegion.Setting(root) == "auto" && ServerRegion.Current(root) == na, "a file that names no region: Auto (the kept pick)");
+            SavedSettings.Set(root, setting, "moon");
+            Check(ServerRegion.Setting(root) == "auto" && ServerRegion.Current(root) == na, "a setting that names no region: Auto (the kept pick)");
 
             // an override is that server: no regions, nothing of Auto
-            File.WriteAllText(setting, "na-east\n");
-            File.WriteAllText(Path.Combine(root, "config", "official_lobby.txt"), "lobby.example:1\n");
+            SavedSettings.Set(root, setting, "na-east");
+            SavedSettings.Set(root, "online.official_lobby", "lobby.example:1");
             Check(OfficialLobby.Override(root) == "lobby.example:1" && OfficialLobby.Current(root) == "lobby.example:1" && ServerRegion.Current(root) == null && ServerRegion.Shown(root) == "lobby.example:1", "the release's lobby wins over the region chosen");
             Check(OfficialLobby.All(root).SequenceEqual(new[] { "lobby.example:1" }), "an override: that server alone");
             Environment.SetEnvironmentVariable("SSBU_OFFICIAL_LOBBY", naLobby);
             Check(OfficialLobby.Current(root) == naLobby && ServerRegion.Current(root) == null, "SSBU_OFFICIAL_LOBBY first, a region's lobby too: that server, no Auto");
             Environment.SetEnvironmentVariable("SSBU_OFFICIAL_LOBBY", null);
-            File.Delete(Path.Combine(root, "config", "official_lobby.txt"));
+            SavedSettings.Set(root, "online.official_lobby", null);
             Check(OfficialLobby.Override(root) == null && OfficialLobby.Override() == null && OfficialLobby.Current(root) == naLobby, "no override: the regions decide");
-            // any region's lobby in online_server.txt means the official lobby
+            // any region's lobby set as the server means the official lobby
             Check(OfficialLobby.Means(naLobby) && OfficialLobby.Means("na.lobby.opensmashultimate.com") && !OfficialLobby.Means("na.lobby.opensmashultimate.com.evil.example:39421"), "a region's lobby means the official lobby");
         }
         finally
@@ -707,6 +707,7 @@ static class Program
     {
         if (ArenaChecks.Fake(args) is int fakeArena) return fakeArena;   // (this program standing in for SSBU-Arena.exe: ArenaChecks.cs)
         if (GameLogChecks.Fake(args) is int fakeGame) return fakeGame;   // (this program standing in for the game: GameLogChecks.cs)
+        if (args.Length >= 2 && args[0] == "saved") { SavedSettingsChecks.Print(args); return 0; }   // (what the app reads and writes, for tests/test_config_folder.py)
         GameLogChecks.Run(Check);   // (0.6.4: play.log on a slow disk, GameLogChecks.cs)
         if (args.Length == 2 && args[0] == "--replay") { ReplayChecks.Small(args[1]); return 0; }   // (writes the match arena/replay5.ssbv is made from)
         await SetupReportChecks.Run(Check);   // (v0.5.5: SetupReportChecks.cs)
@@ -792,14 +793,14 @@ static class Program
             Updater.SetChannel(root, "testing");
             Check(Updater.Channel(root) == "testing", "testing kept");
             Updater.WriteLobby(r, root);
-            Check(File.ReadAllText(Path.Combine(root, "config", "official_lobby.txt")).Trim() == "lobby.example:1", "official lobby written");
+            Check(SavedSettings.Get(root, "online.official_lobby") == "lobby.example:1", "official lobby written");
             // ---- the official lobby: a DNS name, the release's or the variable's when there is one
             string was = Environment.GetEnvironmentVariable("SSBU_OFFICIAL_LOBBY");
             Environment.SetEnvironmentVariable("SSBU_OFFICIAL_LOBBY", null);
             Check(OfficialLobby.Default == "eu.lobby.opensmashultimate.com:39421" && OfficialLobby.Default == OfficialLobby.Host + ":" + OfficialLobby.Port, "official lobby: its name and port");
             Check(!System.Net.IPAddress.TryParse(OfficialLobby.Host, out _) && OfficialLobby.Host.Any(char.IsLetter), "official lobby: a name, never an address in numbers");
             Check(OfficialLobby.Current() == OfficialLobby.Default && OfficialLobby.Current(Path.Combine(dir, "none")) == OfficialLobby.Default, "no install, no file: the built-in name");
-            Check(OfficialLobby.Current(root) == "lobby.example:1", "the release's lobby (config/official_lobby.txt)");
+            Check(OfficialLobby.Current(root) == "lobby.example:1", "the release's lobby");
             Check(OfficialLobby.Page("/status.json", root) == "http://lobby.example:1/status.json" && OfficialLobby.Page("/leaderboard.json") == "http://eu.lobby.opensmashultimate.com:39421/leaderboard.json", "the lobby's read-only pages");
             Environment.SetEnvironmentVariable("SSBU_OFFICIAL_LOBBY", "other.example:39421");
             Check(OfficialLobby.Current(root) == "other.example:39421", "SSBU_OFFICIAL_LOBBY first");
@@ -1207,8 +1208,7 @@ static class Program
                 Check(OnlineSettings.RegionShown(reg) == "eu", "online: no region and nothing measured: Europe");
                 ServerRegion.SetSetting(reg, "na-east");
                 Check(OnlineSettings.RegionShown(reg) == "na-east" && OfficialLobby.Current(reg) == "na.lobby.opensmashultimate.com:39421", "online: North America East chosen, its lobby played on");
-                string sf = Path.Combine(reg, "config", "online_server.txt");
-                Check(OnlineSettings.EnsureLine(sf) && File.ReadAllText(sf).Trim() == "auto" && !OnlineSettings.EnsureLine(sf), "online: no lobby line, the official lobby, once");
+                Check(OnlineSettings.EnsureServer(reg) && SavedSettings.Get(reg, OnlineSettings.Server) == "auto" && !OnlineSettings.EnsureServer(reg), "online: no server set, the official lobby, once");
             }
             finally { try { Directory.Delete(reg, true); } catch { } }
         }
@@ -1920,6 +1920,7 @@ static class Program
         ShaderContractChecks.Run(Check);
         HdrQueueChecks.Run(Check);   // (0.6.0: the HDR card's Quickplay line, HdrQueueChecks.cs)
         WindowsPathChecks.Run(Check);   // (a PATH without Windows' own folders, WindowsPathChecks.cs)
+        SavedSettingsChecks.Run(Check);
         IniFileChecks.Run(Check);   // (the settings files' writer both launchers share, IniFileChecks.cs)
 
         // (OPENSMASH_RESUME_AFTER_SWAP) a launcher started by the one it replaced in the middle of an Update goes on with it,

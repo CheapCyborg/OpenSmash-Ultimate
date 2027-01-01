@@ -7,7 +7,7 @@
  *
  * Until the choice the table holds starters: the entry points that draw (or can start the back
  * end) make the choice, then call the chosen back end's; the questions answer as a back end that has
- * not started does (nothing kept, nothing drawn) without making it. The choice: display.ini's
+ * not started does (nothing kept, nothing drawn) without making it. The choice: settings.ini's
  * renderer (gpu_display.c) - Direct3D 11 (gpu_d3d11.c) by default, as before; vulkan starts the
  * Vulkan back end (gpu_vk.c), and Direct3D 11 draws if it cannot start, saying why. After the choice
  * each entry point is one indirect call into the chosen back end. */

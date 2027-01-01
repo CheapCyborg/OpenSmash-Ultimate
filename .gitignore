@@ -26,6 +26,7 @@
 /config/
 /controllers.ini
 /display.ini
+/settings.ini
 /launcher.ini
 /online_direct.txt
 /online_protocol.txt

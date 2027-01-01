@@ -223,7 +223,7 @@ static const char *comment_after(const char *value) {
 
 /* The line of the key in the section (flat: anywhere), or -1; *last = the section's last
  * non-blank line (-1: no such section). */
-static int find_key(const Text *t, const char *section, const char *key, int *last) {
+static int find_key(const Text *t, const char *section, const char *key, int *last, int how) {
     int in = section == NULL, found = -1;
     *last = section ? -1 : t->n - 1;
     for (int i = 0; i < t->n; i++) {
@@ -235,19 +235,21 @@ static int find_key(const Text *t, const char *section, const char *key, int *la
         }
         if (!in) continue;
         if (section && !blank(t->line[i])) *last = i;
-        if (found < 0 && line_key(t->line[i], k, sizeof k) && !_stricmp(k, key)) found = i;
+        if ((found < 0 || how & INI_LAST) && line_key(t->line[i], k, sizeof k) && !_stricmp(k, key)) found = i;
     }
     return found;
 }
 
-int settings_ini_get(const char *path, const char *section, const char *key, char *out, int size) {
+int settings_ini_get(const char *path, const char *section, const char *key, char *out, int size) { return settings_ini_read(path, section, key, out, size, 0); }
+
+int settings_ini_read(const char *path, const char *section, const char *key, char *out, int size, int how) {
     Text t;
     AcquireSRWLockShared(&lock);
     text_load(path, &t);
     ReleaseSRWLockShared(&lock);
-    int last, i = find_key(&t, section, key, &last);
+    int last, i = find_key(&t, section, key, &last, how);
     if (i >= 0) {
-        const char *v = skip_space(strchr(t.line[i], '=') + 1), *e = comment_after(v);
+        const char *v = skip_space(strchr(t.line[i], '=') + 1), *e = how & INI_WHOLE ? v + strlen(v) : comment_after(v);
         while (e > v && (e[-1] == ' ' || e[-1] == '\t')) e--;
         int n = (int)(e - v) < size - 1 ? (int)(e - v) : size - 1;
         memcpy(out, v, (size_t)n);
@@ -257,15 +259,17 @@ int settings_ini_get(const char *path, const char *section, const char *key, cha
     return i >= 0;
 }
 
-int settings_ini_set(const char *path, const char *section, const char *key, const char *value) {
+int settings_ini_set(const char *path, const char *section, const char *key, const char *value) { return settings_ini_write(path, section, key, value, 0); }
+
+int settings_ini_write(const char *path, const char *section, const char *key, const char *value, int how) {
     AcquireSRWLockExclusive(&lock);
     Text t;
     text_load(path, &t);
-    int last, i = find_key(&t, section, key, &last), ok = 1, changed = 1;
+    int last, i = find_key(&t, section, key, &last, how), ok = 1, changed = 1;
     char buf[1024];
     if (i >= 0 && !value) text_remove(&t, i);
     else if (i >= 0) {
-        const char *line = t.line[i], *eq = strchr(line, '='), *v = skip_space(eq + 1), *c = comment_after(v), *ws = c;
+        const char *line = t.line[i], *eq = strchr(line, '='), *v = skip_space(eq + 1), *c = how & INI_WHOLE ? v + strlen(v) : comment_after(v), *ws = c;
         while (ws > v && (ws[-1] == ' ' || ws[-1] == '\t')) ws--;
         if (!*c) ws = c;   /* (no comment: trailing spaces go) */
         snprintf(buf, sizeof buf, "%.*s %s%s", (int)(eq - line + 1), line, value, ws);

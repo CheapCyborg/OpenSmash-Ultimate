@@ -17,7 +17,7 @@ work is done by the same programs the Windows launcher and the command-line guid
   play              tools/linux/play.sh / tools/linux/play-offline.sh (Linux), tools/mac/launch.sh (macOS), after
                     tools/os_mods.py apply or vanilla (as OpenSmash.exe's Play); a plugin build first when the
                     turned-on mods need one (os_mods.py build)
-  settings          display.ini, controllers.ini, online_server.txt, online_name.txt, online_direct.txt, online_rooms_relay.txt,
+  settings          config/settings.ini, controllers.ini,
                     launcher.ini: the files and values OpenSmash.exe writes (engine/core/config_folder.h's folder)
   mods              OpenSmash Mods, tools/modmanager/server.py, started with OpenSmash's Python: its
                     page opens from here, with a way back
@@ -48,7 +48,8 @@ TOOLS = os.path.dirname(HERE)
 UI = os.path.join(HERE, "ui")
 sys.path.insert(0, HERE)
 import discord_account   # noqa: E402  (sign-in with Discord: the token the game and OpenSmash.exe share; the GSP)
-import server_region     # noqa: E402  (the official lobbies, one a region: config/server_region.txt)
+import server_region     # noqa: E402  (the official lobbies, one a region)
+import saved_settings    # noqa: E402  (config/settings.ini; server_region.py put tools/ on the path)
 SHARED_UI = os.path.join(TOOLS, "modmanager", "ui")   # (gamepad.js, icon.svg: shared with OpenSmash Mods)
 HOST = "linux" if sys.platform.startswith("linux") else "macos" if sys.platform == "darwin" else "windows"
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -72,11 +73,8 @@ class Error(Exception):
 # ---- the settings files (OpenSmash.Launcher/LauncherForm.cs's IniValue, SetIni, FirstLine, SetFirstLine) -----------
 def config_file(root, name):
     """Where the game reads a settings file (engine/core/config_folder.h): config/ once the game has made it
-    (config/version.ini), else the folder itself; online_server.txt is config/'s only once there is one there."""
-    inside = os.path.join(root, "config", name)
-    if os.path.isfile(os.path.join(root, "config", "version.ini")) and (name != "online_server.txt" or os.path.isfile(inside)):
-        return inside
-    return os.path.join(root, name)
+    (config/version.ini), else the folder itself."""
+    return os.path.join(root, *(["config"] if os.path.isfile(os.path.join(root, "config", "version.ini")) else []), name)
 
 
 def read_lines(path):
@@ -226,19 +224,15 @@ if HOST == "windows":
     CHOICES["renderer"] = [("auto", "Auto"), ("direct3d11", "Direct3D 11"), ("vulkan", "Vulkan")]
 
 
-def renderer_shown(renderer, renderer_menu):
-    """The renderer the game starts with (engine/gfx/common/gpu_display.c, #429): under "renderer = d3d11", what the v0.3.0
-    alphas' launcher writes at every Play, the in-game menu's last choice (renderer_menu) stands."""
-    def name(v):
-        v = (v or "").strip().lower()
-        return "vulkan" if v in ("vulkan", "vk") else "direct3d11" if v in ("direct3d11", "direct3d", "dx11") else "auto"
-    if (renderer or "").strip().lower() == "d3d11" and (renderer_menu or "").strip():
-        return name(renderer_menu)
-    return name(renderer)
+def renderer_shown(renderer):
+    """The renderer the game starts with (engine/gfx/common/gpu_display.c). "d3d11", what the v0.3.0 alphas' launcher wrote at
+    every Play, was no choice of the player's (#429)."""
+    v = (renderer or "").strip().lower()
+    return "vulkan" if v in ("vulkan", "vk") else "direct3d11" if v in ("direct3d11", "direct3d", "dx11") else "auto"
 
 
 def lobby_from_line(line):
-    """online_server.txt's line as the game's settings menu reads it (engine/ui/gpu_menu.c net_load; OpenSmash.Launcher's
+    """The server's line as the game's settings menu reads it (engine/ui/gpu_menu.c net_load; OpenSmash.Launcher's
     SettingDefaults.LobbyFromLine): (lobby, code, server)."""
     words = (line or "").split()
     host, code = (words[0] if words else ""), (words[1] if len(words) > 1 else "")
@@ -254,34 +248,31 @@ def lobby_from_line(line):
     return "custom", code, host
 
 
-def read_settings(root):
-    """The settings as OpenSmash.Launcher's ReadSettings reads them: the files the game's settings menu (Esc) writes
-    are the truth; launcher.ini only remembers the lobby code and the server typed here, for when that choice is
-    picked again."""
-    display, pads = config_file(root, "display.ini"), config_file(root, "controllers.ini")
+SAVED = {**{key: "display." + key for key in ("window", "width", "height", "pacing", "render_scale", "hide_cursor", "overlay")}, "volume": "audio.volume"}
 
-    def d(key, fallback):
-        v = ini_value(display, "", key)
-        return fallback if v is None else v
-    s = {"window": d("window", "windowed"), "width": d("width", "1280"), "height": d("height", "720"),
-         "pacing": d("pacing", "clock"), "render_scale": d("render_scale", "1"), "overlay": d("overlay", "0"),
-         "hide_cursor": d("hide_cursor", "1"), "volume": d("volume", "100"),
+
+def read_settings(root):
+    """The settings as OpenSmash.Launcher's ReadSettings reads them: config/settings.ini, which the game's settings menu
+    (Esc) writes, is the truth; launcher.ini only remembers the lobby code and the server typed here, for when that choice is
+    picked again."""
+    pads = config_file(root, "controllers.ini")
+    s = {**{key: saved_settings.value(root, name) for key, name in SAVED.items()},
          "keyboard_player": ini_value(pads, "general", "keyboard_player") or "1",
          "background": ini_value(pads, "general", "background") or "1"}
     s["window_size"] = f"{s['width']}x{s['height']}"
     if HOST == "windows":
-        s["renderer"] = renderer_shown(d("renderer", "auto"), ini_value(display, "", "renderer_menu"))
-    # (no line: the official lobby, the launchers' default - ensure_official_line writes it at the start)
-    s["lobby"], s["code"], s["server"] = lobby_from_line(first_line(config_file(root, "online_server.txt")) or "auto")
+        s["renderer"] = renderer_shown(saved_settings.value(root, "display.renderer"))
+    # (none set: the official lobby, the launchers' default - ensure_official_line writes it at the start)
+    s["lobby"], s["code"], s["server"] = lobby_from_line(saved_settings.get(root, "online.server") or "auto")
     launcher_ini = config_file(root, "launcher.ini")
     saved = {k: ini_value(launcher_ini, "opensmash", k) for k in ("code", "server")}
     if not s["code"] and saved["code"] and s["lobby"] != "host":
         s["code"] = saved["code"]
     if not s["server"] and saved["server"] and not means_public_lobby(saved["server"]):   # (issue #389)
         s["server"] = saved["server"]
-    s["direct"] = "off" if first_line(config_file(root, "online_direct.txt")).lower().startswith("off") else "on"
-    s["rooms_relay"] = "off" if first_line(config_file(root, "online_rooms_relay.txt")).lower().startswith("off") else "on"   # (on until the player chose: engine/net/net_relay.c)
-    s["name"] = first_line(config_file(root, "online_name.txt"))
+    s["direct"] = "off" if saved_settings.value(root, "online.direct").lower().startswith("off") else "on"
+    s["rooms_relay"] = "off" if saved_settings.value(root, "online.rooms_relay").lower().startswith("off") else "on"   # (on until the player chose: engine/net/net_relay.c)
+    s["name"] = saved_settings.value(root, "online.name")
     # the official lobby's region: Europe, North America East or South America ("auto" shows as the region it plays on); region_shown: an
     # override's server
     s["region"] = region_choice(root)
@@ -324,12 +315,11 @@ def region_choice(root):
 
 
 def ensure_official_line(root):
-    """online_server.txt without a line: the official lobby ("auto"), the launchers' default. True when written."""
-    path = config_file(root, "online_server.txt")
-    if first_line(path):
+    """No server set: the official lobby ("auto"), the launchers' default. True when written."""
+    if saved_settings.get(root, "online.server"):
         return False
     try:
-        set_first_line(path, "auto")
+        saved_settings.put(root, "online.server", "auto")
         return True
     except OSError:
         return False
@@ -379,13 +369,10 @@ def write_settings(root, values):
         raise Error("Type your friend's room code, or a server as host:port.")
     if "name" in given and len(s["name"]) > 64:
         raise Error("The name is 64 letters at most.")
-    display = config_file(root, "display.ini")
-    for key in ("window", "width", "height", "pacing", "render_scale", "hide_cursor", "overlay", "volume") + (
-            ("renderer",) if HOST == "windows" else ()):
+    for key, name in {**SAVED, "name": "online.name", "direct": "online.direct", "rooms_relay": "online.rooms_relay",
+                      **({"renderer": "display.renderer"} if HOST == "windows" else {})}.items():
         if key in given:
-            set_ini(display, "", key, s[key])
-    if HOST == "windows" and "renderer" in given:
-        set_ini(display, "", "renderer_menu", s["renderer"])   # (as the in-game menu writes it: #429)
+            saved_settings.put(root, name, s[key])
     pads = config_file(root, "controllers.ini")
     for key in ("keyboard_player", "background"):
         if key in given:
@@ -394,7 +381,7 @@ def write_settings(root, values):
         server = {"offline": "off", "lan": "lan", "private": f"{PUBLIC_LOBBY} {code}",
                   "custom": host + (f" {code}" if code else ""),
                   "host": "host" + (f" {code}" if code else "")}.get(lobby, "auto")
-        set_first_line(config_file(root, "online_server.txt"), server)
+        saved_settings.put(root, "online.server", server)
         launcher_ini = config_file(root, "launcher.ini")
         set_ini(launcher_ini, "opensmash", "lobby", lobby)
         # (a code or a server reset by the choice is reset in the remembered copy too: none comes back stale)
@@ -402,12 +389,6 @@ def write_settings(root, values):
             set_ini(launcher_ini, "opensmash", "code", code)
         if host or ini_value(launcher_ini, "opensmash", "server"):
             set_ini(launcher_ini, "opensmash", "server", host)
-    if "name" in given:
-        set_first_line(config_file(root, "online_name.txt"), s["name"].strip())
-    if "direct" in given:
-        set_first_line(config_file(root, "online_direct.txt"), s["direct"])
-    if "rooms_relay" in given:
-        set_first_line(config_file(root, "online_rooms_relay.txt"), s["rooms_relay"])
     if "region" in values and s["region"] != server_region.setting(root):
         server_region.set_setting(root, s["region"])
     return read_settings(root)
@@ -496,7 +477,7 @@ def setup_command(root, body, python=None):
 
 
 def play_command(root, mode, host=HOST):
-    """The launcher script that starts the game: online (the lobby online_server.txt names) or offline."""
+    """The launcher script that starts the game: online (the lobby that is set) or offline."""
     if host == "linux":
         return ["bash", os.path.join(root, "tools", "linux", "play-offline.sh") if mode == "offline" else os.path.join(root, "tools", "linux", "play.sh")]
     if host == "macos":
@@ -712,7 +693,7 @@ class App:
         self.bye = None
         self.update_info = None
         self.discord = discord_account.Account(self.root, os.path.dirname(game_program(self.root)),
-                                               lambda: first_line(config_file(self.root, "online_server.txt")))
+                                               lambda: saved_settings.get(self.root, "online.server") or "")
 
     # the game
     def game_running(self):
@@ -806,7 +787,7 @@ class App:
         settings = read_settings(self.root)
         if mode != "offline" and settings["lobby"] != "offline" and not settings["name"]:
             # (tools/linux/play.sh would ask in its terminal, which there is none of here)
-            set_first_line(config_file(self.root, "online_name.txt"), f"Player{secrets.randbelow(9000) + 1000}")
+            saved_settings.put(self.root, "online.name", f"Player{secrets.randbelow(9000) + 1000}")
         os.makedirs(os.path.join(self.root, "build"), exist_ok=True)
         out = open(os.path.join(self.root, "build", "launcher-play.log"), "w", encoding="utf-8")
         env = {**os.environ}

@@ -163,21 +163,21 @@ static class AccountChecks
     }
 
     // The server region row (v0.5.0, OpenSmash.Core.ServerRegion): on the Online tab, read from and written to
-    // config/server_region.txt (the game's menu writes it too), greyed out for a lobby of one's own.
+    // config/settings.ini's [online] region (the game's menu writes it too), greyed out for a lobby of one's own.
     public static void Region(string temporary)
     {
         string root = Path.Combine(temporary, "region " + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.Combine(root, "engine")); Directory.CreateDirectory(Path.Combine(root, "tools")); Directory.CreateDirectory(Path.Combine(root, "config"));
         File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), "");
         File.WriteAllText(Path.Combine(root, "config", "version.ini"), "1\n");
-        File.WriteAllText(Path.Combine(root, "config", "online_server.txt"), "auto\n");
-        File.WriteAllText(Path.Combine(root, "config", "server_region.txt"), "# the server region\nna-east\n");
+        SavedSettings.Set(root, "online.server", "auto");
+        SavedSettings.Set(root, "online.region", "na-east");
         var window = new MainWindow([], root, enableBackgroundActions: false);
         var s = window.Surface;
         var t = typeof(OpenSmash.Visuals.ClassicSurface);
         var values = (Dictionary<string, string>)t.GetField("_iniValues", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(s)!;
         t.GetMethod("LoadSettings", BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(s, null);
-        Check(values.GetValueOrDefault("region") == "na-east", "Server region read from config/server_region.txt");
+        Check(values.GetValueOrDefault("region") == "na-east", "Server region read from config/settings.ini");
         var tabs = (Array)t.GetField("_settingsTabs", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(s)!;
         var online = tabs.Cast<object>().First(x => (string)x.GetType().GetField("Name")!.GetValue(x)! == "Online");
         // (right after the lobby it is the region of, as in the Windows launcher: OpenSmash.Launcher/SettingCatalog.cs; v0.5.4's
@@ -189,8 +189,7 @@ static class AccountChecks
         values["region"] = "eu";
         ((HashSet<string>)t.GetField("_changedSettings", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(s)!).Add("region");
         t.GetMethod("WriteSettingsFiles", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(s, null);
-        var lines = File.ReadAllLines(Path.Combine(root, "config", "server_region.txt"));
-        Check(lines.Length == 2 && lines[0].StartsWith("#") && lines[1] == "eu" && ServerRegion.Setting(root) == "eu", "a changed region is written for the game (its comments kept)");
+        Check(SavedSettings.Get(root, "online.region") == "eu" && ServerRegion.Setting(root) == "eu", "a changed region is written for the game");
         window.Close();
     }
 }

@@ -11,6 +11,8 @@ import shutil
 import subprocess
 import time
 
+import saved_settings
+
 from . import engine, live, play, workspace
 
 FOLDERS = ("tools", "engine", "media", "third_party")
@@ -73,6 +75,16 @@ def python(root):
     workspace.write_if_changed(os.path.join(theirs, ".opensmash-ready"), "dev app\n")
 
 
+def settings(root):
+    """The install's own settings: the lobby is off, as a development build never goes to the official servers (AGENTS.md)."""
+    config = os.path.join(root, "config")
+    if not os.path.isfile(os.path.join(config, "version.ini")):
+        workspace.write_if_changed(os.path.join(config, "version.ini"), "version = 1\n")
+        workspace.write_if_changed(os.path.join(config, "settings.ini"), "[online]\nserver = off\n")
+    if saved_settings.own(root, "online.server") is None:
+        saved_settings.put(root, "online.server", "off")
+
+
 def prepare(config, say=print):
     """work/install as this checkout is now. What the player's side of it holds (save, settings, shaders, mods) stays."""
     root = install()
@@ -88,10 +100,7 @@ def prepare(config, say=print):
                 src = os.path.join(folder, name)
                 put(src, os.path.join(root, "dump", os.path.relpath(src, workspace.game("dump"))))
     python(root)
-    settings = os.path.join(root, "config")
-    if not os.path.isfile(os.path.join(settings, "version.ini")):
-        workspace.write_if_changed(os.path.join(settings, "version.ini"), "version = 1\n")
-        workspace.write_if_changed(os.path.join(settings, "online_server.txt"), "off\n")
+    settings(root)
     if not os.path.isfile(os.path.join(root, "save", play.USER, "save_data", "system_data.bin")):
         shutil.copytree(play.first_save(config, say), os.path.join(root, "save"), dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.work.*"))
     return root

@@ -52,7 +52,7 @@ namespace OpenSmash.Launcher
             // ---- Game (the complete save rows: 0.6.0, OpenSmash.Core CompleteSave.cs, written before each start with the game closed, after a copy in save_backups)
             new() { Key = "game_files", Tab = "Game", Section = "General", Label = "Change game files", Kind = SettingKind.Button, In = SettingLaunchers.Avalonia },
             new() { Key = "ui_language", Tab = "Game", Section = "General", Label = "Interface language", GameLabel = "Interface language" },
-            // (display.ini language, as the in-game menu's Game language row: gpu_menu.c R_LANGUAGE)
+            // (settings.ini language, as the in-game menu's Game language row: gpu_menu.c R_LANGUAGE)
             new() { Key = "language", Tab = "Game", Section = "General", Label = "Game language", GameLabel = "Game language",
                     Values = SettingDefaults.Choices["language"], Labels = SettingDefaults.LanguageLabels },
             new() { Key = "volume", Tab = "Game", Section = "General", Label = "Volume", GameLabel = "Volume", Kind = SettingKind.Slider,
@@ -73,7 +73,7 @@ namespace OpenSmash.Launcher
             new() { Key = "window_size", Tab = "Display & Graphics", Section = "Window", Label = "Window size", GameLabel = "Window size",
                     Values = SettingDefaults.Choices["window_size"],
                     Labels = SettingDefaults.Choices["window_size"].Select(v => v.Replace("x", " × ")).ToArray() },   // ("1280 × 720": a capital X read oddly)
-            // (display.ini aspect, as the in-game menu's Aspect ratio row: gpu_menu.c R_ASPECT; not on macOS yet)
+            // (settings.ini aspect, as the in-game menu's Aspect ratio row: gpu_menu.c R_ASPECT; not on macOS yet)
             new() { Key = "aspect", Tab = "Display & Graphics", Section = "Window", Label = "Aspect ratio", GameLabel = "Aspect ratio",
                     Values = SettingDefaults.Choices["aspect"], Labels = new[] { "16:9", "Auto (match monitor)", "21:9", "32:9" } },
             new() { Key = "render_scale", Tab = "Display & Graphics", Section = "Graphics", Label = "Render scale", GameLabel = "Render scale",
@@ -107,7 +107,7 @@ namespace OpenSmash.Launcher
             new() { Key = "room_password", Tab = "Online", Section = "Connection", Label = "Room password", Kind = SettingKind.Text },
             new() { Key = "room_format", Tab = "Online", Section = "Connection", Label = "Room format",
                     Values = new[] { "eden", "yuzu" }, Labels = new[] { "Eden / compatible", "Historical yuzu" } },
-            // (the official lobbies, one a region: OpenSmash.Core.ServerRegion; config/server_region.txt, the game's menu writes it too)
+            // (the official lobbies, one a region: OpenSmash.Core.ServerRegion; [online] region, the game's menu writes it too)
             new() { Key = "region", Tab = "Online", Section = "Connection", Label = "Server region", GameLabel = "Server region",
                     Values = SettingDefaults.Choices["region"], Labels = SettingDefaults.RegionLabels,
                     Help = "Players on another region are not listed." },   // (the same sentence in every UI: test_launcher_defaults.py)
@@ -117,18 +117,18 @@ namespace OpenSmash.Launcher
                     Help = "For example 192.168.1.20:39420." },
             new() { Key = "direct", Tab = "Online", Section = "Connection", Label = "Direct connections", GameLabel = "Direct connections",
                     Values = OnOff, Labels = OnOffLabels },
-            // (0.6.4, the official servers: online_rooms_relay.txt, the in-game menu's row of the same name; engine/net/net_relay.c)
+            // (0.6.4, the official servers: [online] rooms_relay, the in-game menu's row of the same name; engine/net/net_relay.c)
             new() { Key = "rooms_relay", Tab = "Online", Section = "Connection", Label = "Always use the relay", GameLabel = "Always use the relay",
                     Values = OnOff, Labels = OnOffLabels,
                     Help = "Off: less delay, but other players can see your IP address." },
             new() { Key = "name", Tab = "Online", Section = "In game", Label = "Your name", GameLabel = "Your name", Kind = SettingKind.Text },   // (below Online mode and the rows it shows: Offline greys it out)
-            // (display.ini net_ping, SSBU_NET_PING: each other player's ping and the input delay in an online rollback fight)
+            // (settings.ini net_ping, SSBU_NET_PING: each other player's ping and the input delay in an online rollback fight)
             new() { Key = "net_ping", Tab = "Online", Section = "In game", Label = "Show ping",
                     Values = new[] { "1", "0" }, Labels = new[] { "On", "Off" } },
-            // (0.6.6, online_max_ping.txt, the in-game menu's row of the same name: engine/core/net_maxping.h. The official servers alone)
+            // (0.6.6, [online] max_ping, the in-game menu's row of the same name: engine/core/net_maxping.h. The official servers alone)
             new() { Key = "max_ping", Tab = "Online", Section = "In game", Label = "Max ping in Quickplay", GameLabel = "Max ping in Quickplay",
                     Values = SettingDefaults.Choices["max_ping"], Labels = SettingDefaults.MaxPingLabels },
-            // (online_delay.txt, as the in-game menu's Online > Input delay row: gpu_menu.c R_NET_DELAY, hle_online_delay.c)
+            // ([online] delay, as the in-game menu's Online > Input delay row: gpu_menu.c R_NET_DELAY, hle_online_delay.c)
             new() { Key = "online_delay", Tab = "Online", Section = "In game", Label = "Input delay", GameLabel = "Input delay",
                     Values = SettingDefaults.Choices["online_delay"], Labels = SettingDefaults.OnlineDelayLabels,
                     Help = "Only without rollback. With rollback on, the delay is automatic." },

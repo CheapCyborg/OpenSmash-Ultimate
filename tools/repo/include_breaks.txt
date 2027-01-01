@@ -20,14 +20,12 @@ ui/gpu_menu.c -> mods/mod_switch.h
 ui/gpu_menu.c -> net/net.h
 
 [picture: the console's side reads the window and the renderer (phases C and F)]
-audio/ipc_audio.c -> gfx/common/display.h
 core/host.c -> gfx/common/display.h
 kernel/kernel.c -> gfx/common/gpu.h
 platform/linux/window.c -> gfx/common/display.h
 platform/macos/window.m -> gfx/common/display.h
 rollback/hle_rb_state.c -> gfx/common/gpu.h
 sdk/hle_applet.c -> gfx/common/gpu_backend.h
-sdk/hle_env.c -> gfx/common/display.h
 sdk/hle_nv.c -> gfx/common/gpu.h
 sdk/hle_nv.c -> gfx/common/gpu_backend.h
 services/ipc_vi.c -> gfx/common/display.h

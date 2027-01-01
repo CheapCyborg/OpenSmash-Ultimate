@@ -85,7 +85,7 @@ static class PageChangeChecks
         int hold = int.Parse(Option(args, "hold", "600")), rounds = int.Parse(Option(args, "rounds", "2")); var size = Option(args, "size", "1280x720").Split('x').Select(int.Parse).ToArray();
         string root = Path.Combine(Path.GetTempPath(), "OpenSmash page change " + Guid.NewGuid().ToString("N"));
         foreach (string d in new[] { "tools", "engine", "build" }) Directory.CreateDirectory(Path.Combine(root, d));
-        File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), ""); File.WriteAllText(Path.Combine(root, "display.ini"), "volume = 4\n");
+        File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), ""); SavedFile.SetDisplay(root, "volume = 4\n");
         string game = new Project(root, Project.CurrentPlatform).GameExecutable; Directory.CreateDirectory(Path.GetDirectoryName(game)!); File.WriteAllText(game, "stand-in");
         MenuSounds.Heard = _ => { }; if (Option(args, "apart", "") is { Length: > 0 } apart) CardPictures.Apart = double.Parse(apart);   // (as on a screen that shows a frame every so many ms)
         OpenSmash.Program.Builder().With(new X11PlatformOptions { GlxRendererBlacklist = [] }).SetupWithoutStarting();

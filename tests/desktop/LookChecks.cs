@@ -67,9 +67,9 @@ static class LookChecks
             foreach (string folder in new[] { "tools", "engine", "config" }) Directory.CreateDirectory(Path.Combine(root, folder));
             File.WriteAllText(Path.Combine(root, "tools", "os_mods.py"), ""); File.WriteAllText(Path.Combine(root, "config", "version.ini"), "version = 1");
             var project = new Project(root, Project.CurrentPlatform);
-            string ini = project.ConfigFile("launcher.ini"), saved = Path.Combine(root, "config", "launcher-themes.json"), display = project.ConfigFile("display.ini"), before = Rest + theme;
+            string ini = project.ConfigFile("launcher.ini"), saved = Path.Combine(root, "config", "launcher-themes.json"), before = Rest + theme;
             File.WriteAllText(ini, before); File.WriteAllText(saved, presets);
-            File.WriteAllText(display, "window = borderless\nvolume = 60\noverlay = 0\n"); File.WriteAllText(project.ConfigFile("online_server.txt"), OpenSmash.Launcher.SettingDefaults.LineFromLobby("private", "friends", "") + "\n");
+            SavedFile.SetDisplay(root, "window = borderless\nvolume = 60\noverlay = 0\n"); SavedSettings.Set(root, "online.server", OpenSmash.Launcher.SettingDefaults.LineFromLobby("private", "friends", ""));
             var window = new MainWindow([], root, enableBackgroundActions: false); window.Show(); var s = window.Surface;
             object? Private(string name) => typeof(ClassicSurface).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(s);
             var colors = (ArtworkTheme)Private("ArtworkTheme")!; var own = new ArtworkTheme();
@@ -82,7 +82,7 @@ static class LookChecks
             s.ChangeSetting("volume", "40"); s.ChangeSetting("code", "rivals");
             string changed = before.Replace("code = friends", "code = rivals"); int end = changed.IndexOf("[theme]"); changed = changed.Insert(end < 0 ? changed.Length : end, "volume_set = 1\n");   // (at the end of [opensmash]: MenuSounds.cs)
             Check(File.ReadAllText(ini) == changed && File.ReadAllText(saved) == presets, what + ": a change writes its own line and nothing else");
-            Check(IniFile.Value(display, "", "volume") == "40" && IniFile.Value(display, "", "window") == "borderless" && IniFile.Value(display, "", "overlay") == "0", what + ": the game's settings are kept too");
+            Check(SavedFile.Display(root) == "window = borderless\noverlay = 0\nvolume = 40\n", what + ": the game's settings are kept too");
             window.Close();
         }
     }

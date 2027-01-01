@@ -85,6 +85,7 @@ except ImportError:                                               # 3.10 to 3.13
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import arc as A    # noqa: E402
 import bigdir   # noqa: E402
+import saved_settings   # noqa: E402
 import shader_ready as R   # noqa: E402
 from shaders import card as C, computed, stored   # noqa: E402
 from progress import bar, time_left   # noqa: E402
@@ -1750,30 +1751,14 @@ D3D11_NAMES = ("direct3d11", "direct3d", "dx11")   # (engine/gfx/common/renderer
 
 def renderer_is_d3d11(root=None):
     """True when the game is set to draw with Direct3D 11 whatever the card, as engine/gfx/common/gpu_display.c reads it:
-    SSBU_RENDERER over config/display.ini's renderer (the port's own display.ini before config/ existed, SSBU_DISPLAY
-    for a file of its own). "d3d11" is the old spelling of auto, unless renderer_menu (the settings menu's last choice)
-    says otherwise. Auto, vulkan, an unknown value or no file: False (the game may draw with Vulkan)."""
+    SSBU_RENDERER over the renderer that is set (tools/saved_settings.py; SSBU_DISPLAY for a file of its own). "d3d11" is the
+    old spelling of auto. Auto, vulkan, an unknown value or none: False (the game may draw with Vulkan)."""
     env = os.environ.get("SSBU_RENDERER", "").strip().lower()
     if env:
         return env in D3D11_NAMES
-    root = root or ROOT
-    path = os.environ.get("SSBU_DISPLAY") or os.path.join(root, "config", "display.ini")
-    if not os.environ.get("SSBU_DISPLAY") and not os.path.exists(path):
-        path = os.path.join(root, "display.ini")
-    values = {}
-    try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            for line in f:
-                line = line.split(";", 1)[0].split("#", 1)[0]
-                if "=" in line:
-                    key, value = line.split("=", 1)
-                    values[key.strip().lower()] = value.strip().lower()
-    except OSError:
-        return False
-    renderer = values.get("renderer", "")
-    if renderer == "d3d11" and values.get("renderer_menu"):
-        renderer = values["renderer_menu"]
-    return renderer in D3D11_NAMES
+    test = os.environ.get("SSBU_DISPLAY")
+    renderer = saved_settings.of_display_ini(test, "renderer") if test else saved_settings.get(root or ROOT, "display.renderer")
+    return (renderer or "").lower() in D3D11_NAMES
 
 
 PLAY_LOG_HEAD = 256 * 1024   # (the game's start, where it says which renderer draws: engine/gfx/common/gpu_renderer.c, gpu_d3d11.c)
@@ -1783,7 +1768,7 @@ VULKAN_FAILED = "vulkan_failed.txt"   # (Linux: engine/gfx/vk/gpu_vk.c, there wh
 
 
 def dxvk_draws(cache, root=None):
-    """Linux: whether the game draws with DXVK here, so its shaders are the ones to prepare: display.ini says direct3d11, or
+    """Linux: whether the game draws with DXVK here, so its shaders are the ones to prepare: direct3d11 is set, or
     Vulkan could not start (VULKAN_FAILED) or was given up (auto_trial_failed). SSBU_LINUX_DXVK=1/0: said by hand."""
     if not HOST_LINUX:
         return False
@@ -1970,7 +1955,7 @@ def pipeline_warm(cache, game=None, first=False, menus=False, still=STILL_S):
         print("the graphics driver's pipelines: left to the game's own start (this run was started by the game)", flush=True)
         return False
     if warm_strict() and renderer_is_d3d11():
-        print("the graphics driver's pipelines: left out, the game is set to draw with Direct3D 11 (display.ini's renderer)", flush=True)
+        print("the graphics driver's pipelines: left out, the game is set to draw with Direct3D 11 (the settings' renderer)", flush=True)
         return False
     game = os.path.abspath(game or (os.path.join(ROOT, "build-linux", "ssbu") if HOST_LINUX else os.path.join(ROOT, "build", "ssbu.exe")))
     if not os.path.exists(game):

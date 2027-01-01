@@ -14,8 +14,8 @@
  * WindowSmash kept display.ini, controllers.ini, launcher.ini, online_name.txt and
  * online_direct.txt in the port's folder: each is copied as it is (and online_protocol.txt, newer
  * than the folder, if one is there). online_server.txt is the port's own file there (the
- * installers update it, keeping a lobby code added to it): it is read there until config/ has
- * one of its own.
+ * installers update it, keeping a lobby code added to it): it is read there until settings.ini
+ * names a server.
  *
  * ssbu-recomp kept its settings beside its program, in <build folder>/config: build/ in its folder
  * (build-linux/, build-macos/), or the folder its build_location.txt names; or the same in this
@@ -35,6 +35,7 @@
 
 #include "core/host.h"
 #include "core/config_folder.h"
+#include "core/saved.h"
 #include "core/settings.h"
 
 #ifdef _WIN32
@@ -44,9 +45,13 @@
 #endif
 #define FOLDER "config"
 
-static const char *const NAMES[CONFIG_FILES] = {"display.ini", "controllers.ini", "launcher.ini", "online_server.txt",
-                                                "online_name.txt", "online_direct.txt", "online_rooms_relay.txt", "online_protocol.txt",
-                                                "online_rollback.txt", "online_delay.txt", "online_max_ping.txt"};
+static const char *const NAMES[CONFIG_FILES] = {"settings.ini", "controllers.ini", "launcher.ini"};
+/* What was in the port's folder before config/ (settings.ini: a start that could not make the folder), copied as it is. Not online_server.txt: that one is the port's own (saved.c). */
+static const char *const BEFORE[] = {"settings.ini", "display.ini", "controllers.ini", "launcher.ini", "online_name.txt", "online_direct.txt", "online_rooms_relay.txt",
+                                     "online_protocol.txt", "online_rollback.txt", "online_delay.txt", "online_max_ping.txt"};
+#define OLD_DISPLAY FOLDER SEP "display.ini"
+#define OLD_NAME FOLDER SEP "online_name.txt"
+#define OLD_DIRECT FOLDER SEP "online_direct.txt"
 static char paths[CONFIG_FILES][64];
 
 /* ---- files ------------------------------------------------------------------------------- */
@@ -181,13 +186,13 @@ static int word_is(const char *v, const char *const *words) {
 
 static const char *const ON[] = {"on", "1", "yes", "true", NULL}, *const OFF[] = {"off", "0", "no", "false", NULL};
 
-/* graphics.ini's keys that display.ini has, into display.ini (made with its defaults first).
+/* graphics.ini's keys that display.ini had, into one (saved.c takes it from there into settings.ini).
  * Not its renderer: ssbu-recomp's vulkan / opengl are its NVN-level renderers, and display.ini's
  * vulkan is a back end in development here (renderer.h), so the default is kept. */
 static int display_from_sr(const char *graphics, const char *display) {
     char v[160], tmp[300], scale[32] = "";
     snprintf(tmp, sizeof tmp, "%s.new", display);
-    if (!write_new_text(tmp, display_default_ini())) return 0;
+    if (!write_new_text(tmp, "")) return 0;
     int ok = 1, n = 0;
 #define PUT(key, value) do { ok = ok && settings_ini_set(tmp, NULL, key, value); n++; } while (0)
     if (settings_ini_get(graphics, NULL, "window", v, sizeof v) && word_is(v, (const char *const[]){"windowed", "borderless", "fullscreen", NULL}))
@@ -257,11 +262,10 @@ static int migrate(void) {
     }
     char ws[200] = "", sr_list[200] = "", sr[300] = "", to[400], from[400];
     int ok = 1;
-    for (int f = 0; f < CONFIG_FILES && ok; f++) {
-        if (f == CONFIG_ONLINE_SERVER) continue;
-        snprintf(to, sizeof to, FOLDER SEP "%s", NAMES[f]);
-        int r = copy_new(NAMES[f], to);
-        if (r > 0) list_add(ws, sizeof ws, NAMES[f]);
+    for (int f = 0; f < (int)(sizeof BEFORE / sizeof *BEFORE) && ok; f++) {
+        snprintf(to, sizeof to, FOLDER SEP "%s", BEFORE[f]);
+        int r = copy_new(BEFORE[f], to);
+        if (r > 0) list_add(ws, sizeof ws, BEFORE[f]);
         ok = r >= 0;
     }
     if (ok && find_sr(sr, sizeof sr)) {
@@ -281,14 +285,14 @@ static int migrate(void) {
             else if ((ok = pad_ini_convert(pads, paths[CONFIG_CONTROLLERS])) != 0) note_made(paths[CONFIG_CONTROLLERS], 0);
         }
         if (ok && is_file(graphics)) {
-            if (!is_file(paths[CONFIG_DISPLAY])) ok = display_from_sr(graphics, paths[CONFIG_DISPLAY]);
-            if (ok && !is_file(paths[CONFIG_ONLINE_NAME]) && settings_ini_get(graphics, NULL, "player_name", v, sizeof v) && v[0]) {
+            if (!is_file(OLD_DISPLAY)) ok = display_from_sr(graphics, OLD_DISPLAY);
+            if (ok && !is_file(OLD_NAME) && settings_ini_get(graphics, NULL, "player_name", v, sizeof v) && v[0]) {
                 char name[40];
                 snprintf(name, sizeof name, "%.32s", v);   /* (as long as the settings menu takes) */
-                if ((ok = settings_line_write(paths[CONFIG_ONLINE_NAME], name)) != 0) note_made(paths[CONFIG_ONLINE_NAME], 0);
+                if ((ok = settings_line_write(OLD_NAME, name)) != 0) note_made(OLD_NAME, 0);
             }
-            if (ok && !is_file(paths[CONFIG_ONLINE_DIRECT]) && settings_ini_get(graphics, NULL, "online_direct", v, sizeof v) && word_is(v, OFF))
-                if ((ok = settings_line_write(paths[CONFIG_ONLINE_DIRECT], "off")) != 0) note_made(paths[CONFIG_ONLINE_DIRECT], 0);
+            if (ok && !is_file(OLD_DIRECT) && settings_ini_get(graphics, NULL, "online_direct", v, sizeof v) && word_is(v, OFF))
+                if ((ok = settings_line_write(OLD_DIRECT, "off")) != 0) note_made(OLD_DIRECT, 0);
         }
     }
     if (ok) {
@@ -313,6 +317,7 @@ static BOOL CALLBACK init_once(PINIT_ONCE once, PVOID param, PVOID *ctx) {
     (void)once; (void)param; (void)ctx;
     set_paths(FOLDER);   /* (where migrate looks and writes) */
     if (!migrate()) set_paths(".");
+    saved_carry_over(paths[CONFIG_SETTINGS]);
     return TRUE;
 }
 
@@ -320,6 +325,5 @@ const char *config_path(enum ConfigFile file) {
     static INIT_ONCE once = INIT_ONCE_STATIC_INIT;
     InitOnceExecuteOnce(&once, init_once, NULL, NULL);
     if ((unsigned)file >= CONFIG_FILES) return NULL;
-    if (file == CONFIG_ONLINE_SERVER && !is_file(paths[file])) return NAMES[file];   /* (the port's own) */
     return paths[file];
 }

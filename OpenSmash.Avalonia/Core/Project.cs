@@ -47,20 +47,18 @@ public sealed class Project
     };
     public bool IsBuilt => File.Exists(GameExecutable) && ChosenFolders.Size(new(GameExecutable)) > 0;   // (0 bytes, as a full disk or a power cut leaves it: no game)
 
-    // Mirrors engine/core/config_folder.h, including the lobby file's migration exception.
+    // The files beside settings.ini (SavedSettings.cs). Mirrors engine/core/config_folder.h.
     public string ConfigFile(string name) => ConfigFile(Root, name);
     public static string ConfigFile(string root, string name)
     {
         if (!ConfigNames.Contains(name)) throw new ArgumentException("Unknown configuration file.");
-        string migrated = Path.Combine(root, "config", name);
-        return File.Exists(Path.Combine(root, "config", "version.ini"))
-            && (name != "online_server.txt" || File.Exists(migrated)) ? migrated : Path.Combine(root, name);
+        return File.Exists(Path.Combine(root, "config", "version.ini")) ? Path.Combine(root, "config", name) : Path.Combine(root, name);
     }
     // The folder of the game program, where the online files (discord.txt, the Discord SDK) are put beside it.
     public static string GameDirectory(string root) => Path.GetDirectoryName(new Project(root, CurrentPlatform).GameExecutable)!;
 
     public static readonly string[] ConfigNames =
-        ["display.ini", "controllers.ini", "online_name.txt", "online_server.txt", "online_direct.txt", "online_rooms_relay.txt", "online_delay.txt", "online_max_ping.txt", "launcher.ini", "join_code.txt", "upnp_warn_off.txt", "notices_seen.txt", "news_read.txt", "no_controller_ok.txt"];
+        ["controllers.ini", "launcher.ini", "join_code.txt", "upnp_warn_off.txt", "notices_seen.txt", "news_read.txt", "no_controller_ok.txt"];
 
     public string Python
     {

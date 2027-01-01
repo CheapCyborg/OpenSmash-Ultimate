@@ -1,4 +1,4 @@
-/* "Max ping" (0.6.6, config/online_max_ping.txt: "off" or 25 .. 200 ms): the most ping of their own an opponent may have in the
+/* "Max ping" (0.6.6, settings.ini's [online] max_ping: "off" or 25 .. 200 ms): the most ping of their own an opponent may have in the
  * Quickplay search. The player's own ping does not count in their own limit; the other player's limit counts it.
  * The lobby's server does the choosing; this game says its limit and its search with each PING and reads what the server
  * answers. A limit holds for 5 minutes of a search at most, by the server's clock; then the search is open to everyone, as

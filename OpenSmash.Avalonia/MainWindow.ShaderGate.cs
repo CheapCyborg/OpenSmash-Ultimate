@@ -78,12 +78,8 @@ public sealed partial class MainWindow
         }
     }
 
-    /// <summary>the renderer in display.ini, which the game's own menu writes too</summary>
-    string RendererSet()
-    {
-        string display=_project!.ConfigFile("display.ini");string? Of(string key)=>IniFile.Value(display,null,key,last:true);
-        return OpenSmash.Launcher.SettingDefaults.RendererShown(Of("renderer")??"",Of("renderer_menu"));
-    }
+    /// <summary>the renderer set, which the game's own menu writes too</summary>
+    string RendererSet()=>OpenSmash.Launcher.SettingDefaults.Renderer(OpenSmash.Launcher.SettingDefaults.Value(_project!.Root,"renderer"));
 
     /// <summary>another renderer was chosen in the settings: what is being prepared may be for the one before, for hours, with Play shut.
     /// Ended, and asked what this one needs: nothing, and Play is open again. What was made is kept</summary>

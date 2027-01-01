@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT / 'tools'))
 import hdr  # noqa: E402
 import hdr_menu  # noqa: E402
 import hdr_queue  # noqa: E402
+import saved_settings  # noqa: E402
 import mods  # noqa: E402
 
 
@@ -753,20 +754,22 @@ class HdrQueue(unittest.TestCase):
         self.root = Path(self.tmp.name)
         (self.root / 'config').mkdir()
         (self.root / 'config' / 'version.ini').write_text('[v]\n')
-        self.server = self.root / 'config' / 'online_server.txt'
-        self.server.write_text('# the lobby\nauto\n')
+        self.choose('auto')
 
     def tearDown(self):
         self.tmp.cleanup()
 
+    def choose(self, line):
+        saved_settings.put(str(self.root), 'online.server', line)
+
     def line(self):
-        return [x for x in self.server.read_text().splitlines() if x and not x.startswith('#')][0]
+        return saved_settings.own(str(self.root), 'online.server')
 
     def region(self, auto=None, chosen=None):
         if auto:
             (self.root / 'config' / 'server_region_auto.txt').write_text(auto + ' 31 1765700000\n')
         if chosen:
-            (self.root / 'config' / 'server_region.txt').write_text(chosen + '\n')
+            saved_settings.put(str(self.root), 'online.region', chosen)
 
     def test_codes_by_region(self):
         self.assertEqual(hdr_queue.code(str(self.root)), 'hdr2')   # (nothing known: EU, the game's own fallback)
@@ -780,7 +783,6 @@ class HdrQueue(unittest.TestCase):
         st = hdr_queue.enter(str(self.root), lambda s: None)
         self.assertEqual(self.line(), self.LOBBY + ' hdr2')
         self.assertEqual(st, {'kind': 'queue', 'code': 'hdr2', 'region': 'eu'})
-        self.assertTrue(self.server.read_text().startswith('# the lobby\n'))   # (comments kept)
         hdr_queue.enter(str(self.root), lambda s: None)   # (again: the same)
         self.assertEqual(self.line(), self.LOBBY + ' hdr2')
         self.assertTrue(hdr_queue.leave(str(self.root), lambda s: None))
@@ -800,7 +802,7 @@ class HdrQueue(unittest.TestCase):
 
     def test_the_players_own_choices_are_kept(self):
         for line, kind in ((self.LOBBY + ' friends', 'own'), ('myserver.example:39420', 'none'), ('lan', 'none'), ('off', 'none')):
-            self.server.write_text(line + '\n')
+            self.choose(line)
             st = hdr_queue.enter(str(self.root), lambda s: None)
             self.assertEqual(self.line(), line)
             self.assertEqual(st['kind'], kind)
@@ -809,20 +811,39 @@ class HdrQueue(unittest.TestCase):
 
     def test_a_choice_made_in_hdr_mode_stays(self):
         hdr_queue.enter(str(self.root), lambda s: None)
-        self.server.write_text(self.LOBBY + ' friends\n')   # (the game's settings menu, meanwhile)
+        self.choose(self.LOBBY + ' friends')   # (the game's settings menu, meanwhile)
         self.assertFalse(hdr_queue.leave(str(self.root), lambda s: None))
         self.assertEqual(self.line(), self.LOBBY + ' friends')
         self.assertFalse((self.root / 'dump' / 'hdr' / 'queue.json').exists())
 
-    def test_the_port_folder_before_config_exists(self):
-        (self.root / 'config' / 'version.ini').unlink()
-        top = self.root / 'online_server.txt'
+    def test_an_install_from_before_settings_ini(self):
+        (self.root / 'config' / 'settings.ini').unlink()
+        top = self.root / 'online_server.txt'   # (what a download comes with: never changed)
         top.write_text('auto\n')
-        hdr_queue.enter(str(self.root), lambda s: None)
-        self.assertEqual(top.read_text().strip(), self.LOBBY + ' hdr2')
-        self.assertEqual(self.line(), 'auto')   # (config/'s is not the game's yet: untouched)
-        hdr_queue.leave(str(self.root), lambda s: None)
-        self.assertEqual(top.read_text().strip(), 'auto')
+        old = self.root / 'config' / 'online_server.txt'
+        for before in (None, 'off'):
+            if before:
+                old.write_text('# mine\noff\n')
+                hdr_queue.leave(str(self.root), lambda s: None)
+                (self.root / 'config' / 'settings.ini').unlink()
+            hdr_queue.enter(str(self.root), lambda s: None)
+            self.assertEqual((self.line(), top.read_text()), (before or self.LOBBY + ' hdr2', 'auto\n'))
+            hdr_queue.leave(str(self.root), lambda s: None)
+            self.assertEqual(self.line(), before)
+
+    def test_in_settings_ini(self):
+        ini = self.root / 'config' / 'settings.ini'
+        for before in ('[online]\nname = Ana\n', '[online]\nname = Ana\nserver = auto\n'):   # (none set, and set)
+            ini.write_text(before)
+            hdr_queue.enter(str(self.root), lambda s: None)
+            self.assertIn(f'server = {self.LOBBY} hdr2\n', ini.read_text())
+            self.assertTrue(hdr_queue.leave(str(self.root), lambda s: None))
+            self.assertEqual(ini.read_text(), before)
+        ini.write_text('[online]\nprotocol = 3\nregion = sa\n')
+        self.assertTrue(hdr_queue.protocol_enter(str(self.root), lambda s: None))
+        self.assertEqual((ini.read_text(), hdr_queue.code(str(self.root))), ('[online]\nprotocol = 2\nregion = sa\n', 'hdr3'))
+        self.assertTrue(hdr_queue.protocol_leave(str(self.root), lambda s: None))
+        self.assertEqual(ini.read_text(), '[online]\nprotocol = 3\nregion = sa\n')
 
     def test_hdr_mode_sets_it_and_every_other_mode_takes_it_back(self):
         """hdr.set_only (os_mods.py hdr-only on|off: the HDR card's PLAY, and Vanilla / Play / Ranked after it)."""
@@ -1188,44 +1209,45 @@ class Fix062(unittest.TestCase):
         record.with_name('replace.json').unlink()
         self.assertIn('hdr', mods.players_mods(self.tree, self.tree.load()))
 
+    def protocol(self, set_to=None):
+        if set_to is not None:
+            saved_settings.put(str(self.root), 'online.protocol', set_to)
+        return saved_settings.own(str(self.root), 'online.protocol')
+
     def test_netplay_version_2_in_hdr_mode_and_back(self):
-        proto = self.root / 'config' / 'online_protocol.txt'
-        proto.write_text('3\n')
+        self.protocol('3')
         self.assertTrue(hdr_queue.protocol_enter(str(self.root), self.quiet))
-        self.assertEqual(proto.read_text().strip(), '2')
+        self.assertEqual(self.protocol(), '2')
         self.assertTrue(hdr_queue.protocol_enter(str(self.root), self.quiet) is False)   # (again: already 2)
         self.assertTrue(hdr_queue.protocol_leave(str(self.root), self.quiet))
-        self.assertEqual(proto.read_text(), '3\n')
+        self.assertEqual(self.protocol(), '3')
         self.assertFalse((self.root / 'dump' / 'hdr' / 'protocol.json').exists())
-        proto.unlink()   # (no file: version 2 is the game's default - nothing written)
+        self.protocol('')   # (not set: version 2 is the game's default - nothing written)
         self.assertFalse(hdr_queue.protocol_enter(str(self.root), self.quiet))
-        self.assertFalse(proto.exists())
+        self.assertIsNone(self.protocol())
 
     def test_a_version_picked_in_hdr_mode_stays(self):
-        proto = self.root / 'config' / 'online_protocol.txt'
-        proto.write_text('3\n')
+        self.protocol('3')
         hdr_queue.protocol_enter(str(self.root), self.quiet)
-        proto.write_text('3\n')   # (the game's menu, meanwhile)
+        self.protocol('3')   # (the game's menu, meanwhile)
         self.assertFalse(hdr_queue.protocol_leave(str(self.root), self.quiet))
-        self.assertEqual(proto.read_text(), '3\n')
+        self.assertEqual(self.protocol(), '3')
 
     def test_set_only_forces_and_restores_the_version(self):
-        proto = self.root / 'config' / 'online_protocol.txt'
-        proto.write_text('3\n')
+        self.protocol('3')
         with mock.patch.object(hdr, 'bake_motion', return_value=False), mock.patch.object(hdr, 'quickplay'), \
                 mock.patch.object(hdr, '_plugin_list', return_value=False), mock.patch('arc_workspace.ready', return_value=True), \
                 mock.patch('arc_workspace.activate', return_value=True), mock.patch('arc_workspace.active_is', return_value=True):
             hdr.set_only(self.tree, True, self.quiet)
-            self.assertEqual(proto.read_text().strip(), '2')
+            self.assertEqual(self.protocol(), '2')
             hdr.set_only(self.tree, False, self.quiet)
-        self.assertEqual(proto.read_text(), '3\n')
+        self.assertEqual(self.protocol(), '3')
 
-    def test_hdr_queue_without_a_lobby_file(self):
-        server = self.root / 'online_server.txt'   # (config/ has none: the port folder's, which isn't there either)
+    def test_hdr_queue_without_a_lobby_set(self):
         hdr_queue.enter(str(self.root), self.quiet)
-        self.assertEqual(server.read_text().strip(), hdr_queue.OFFICIAL_LOBBY + ' hdr2')
+        self.assertEqual(saved_settings.own(str(self.root), 'online.server'), hdr_queue.OFFICIAL_LOBBY + ' hdr2')
         self.assertTrue(hdr_queue.leave(str(self.root), self.quiet))
-        self.assertFalse(server.exists())   # (the file it made, and only that, gone: the default again)
+        self.assertIsNone(saved_settings.own(str(self.root), 'online.server'))   # (none again: the default)
 
     def smashline(self, data):
         d = self.root / 'skyline' / 'plugins'

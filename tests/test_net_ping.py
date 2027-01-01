@@ -120,11 +120,11 @@ class NetPingHeader(unittest.TestCase):
 
 class NetPingWiring(unittest.TestCase):
     def test_switch(self):
-        """SSBU_NET_PING wins over display.ini's net_ping; on unless either says 0; the default display.ini has it."""
+        """SSBU_NET_PING wins over the net_ping saved; on unless either says 0."""
         display = read('engine/gfx/common/gpu_display.c')
         self.assertIn('setting(SSBU_NET_PING)', display)
-        self.assertRegex(display, r'"net_ping = 1\\n"')
-        self.assertIn('!_stricmp(key, "net_ping")', display)
+        self.assertIn('static int net_ping = 1;', display)
+        self.assertIn('saved_number(SAVED_display_net_ping, net_ping)', display)
         self.assertIn('int display_net_ping(void);', read('engine/gfx/common/display.h'))
 
     def test_overlay_off_asks_nothing(self):
@@ -174,8 +174,8 @@ class NetPingWiring(unittest.TestCase):
         self.assertIn('peers[i].name, peer_state(&peers[i], t, st, 1));', relay)
 
     def test_launchers(self):
-        """The Online page of both launchers has the row; it writes display.ini's net_ping, default 1 as the game's."""
-        self.assertIn('("display.ini", "", "net_ping", "1")', read('OpenSmash.Launcher/SettingDefaults.cs'))
+        """The Online page of both launchers has the row; it writes the game's own net_ping (tests/test_launcher_defaults.py)."""
+        self.assertIn('["net_ping"] = "display.net_ping"', read('OpenSmash.Launcher/SettingDefaults.cs'))
         catalog = read('OpenSmash.Launcher/SettingCatalog.cs')   # (both launchers' rows: tests/test_setting_catalog.py)
         self.assertRegex(catalog, r'new\(\) \{ Key = "net_ping", Tab = "Online",')
         self.assertNotRegex(catalog, r'Key = "net_ping",[^\n]*In = ')   # (in both launchers)
@@ -184,7 +184,7 @@ class NetPingWiring(unittest.TestCase):
             self.assertIn('Rows("Online")', text, rel)
             lists = re.findall(r'foreach \(string key in new\[\] \{([^}]*)\}\)', text)
             display_lists = [l for l in lists if '"overlay"' in l]
-            self.assertEqual(len(display_lists), 2, rel)   # (read and written with display.ini's other keys)
+            self.assertEqual(len(display_lists), 2, rel)   # (read and written with the other display settings)
             for l in display_lists:
                 self.assertIn('"net_ping"', l, rel)
 

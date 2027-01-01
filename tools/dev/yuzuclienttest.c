@@ -1,6 +1,7 @@
 /* Test-only driver for the real client and guest HLE. No game data, no server. */
 #include "core/host.h"
 #include "net/net.h"
+#include "core/saved.h"
 #include "core/settings.h"
 #include "core/config_folder.h"
 #include "net/online.h"
@@ -15,6 +16,8 @@ int settings_online(void){return 0;}
 int settings_line_read(const char *p,char *o,int n){(void)p;(void)o;(void)n;return 0;}
 int settings_line_write(const char *p,const char *o){(void)p;(void)o;return 0;}
 const char *config_path(enum ConfigFile f){(void)f;return "none.txt";}
+int saved_get(enum Saved s, char *out, int size) { (void)s; if (size) out[0] = 0; return 0; }   /* (nothing is set) */
+int saved_set(enum Saved s, const char *value) { (void)s; (void)value; return 0; }
 u64 rt_now_ns(void){return GetTickCount64()*1000000ull;}
 void kernel_signal_event(u32 h){(void)h;}
 void rt_backtrace(void){}

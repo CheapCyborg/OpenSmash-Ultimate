@@ -5,7 +5,7 @@
 #include <stddef.h>
 
 struct GfxBackend;
-/* (gpu_backend.c, once, at the first GPU work, when display.ini's renderer = vulkan, or auto on
+/* (gpu_backend.c, once, at the first GPU work, when settings.ini's renderer = vulkan, or auto on
  * Windows) Start it: the game's window, a device, a swap chain. Its entry points, or NULL with `why`
  * saying why (Direct3D 11 then draws). automatic (renderer = auto): only on an AMD card, and not
  * after two auto starts in a row that stopped before its 600th frame (a crash or a kill:

@@ -66,7 +66,8 @@ is said in the launcher before that day.
 
 ## What it asks of earlier phases
 
-- **C3 (settings):** the table has a column for a setting's old file and name. It is cheap while the table is written, and guesswork after.
+- **C3 (settings):** the table has a column for a setting's old file and name. It is cheap while the table is written, and guesswork after. *(Built: the game or
+  the launcher carries the old files over by itself and keeps them in `config/old/`; going back to an older version has to put them back.)*
 - **B2 and B4 (moves and removals):** the list of point 2 stays. Nothing else is kept for old installs.
 - **G (packaging):** builds the conversion, and a release waits for it.
 - **Saves:** their format does not change without a way to convert them and a copy of the old one.

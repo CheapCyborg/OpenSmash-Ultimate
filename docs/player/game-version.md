@@ -68,7 +68,7 @@ OpenSmash used to build other versions of the game too, and many OpenSmash folde
 2. Run the installer. It says *This folder was set up from version 11.0.0 of the game. OpenSmash needs 13.0.5 now*, and sets the folder up again from your game folder.
 3. It clears what your old game files made: the game's program, the game data's settings and the update's files, the DLC list, the fighters and the built game. A decrypted copy of the game, if the installer made one, stays, and the update is applied over it. Then it builds the game again, as 13.0.5.
 
-**What stays:** your save, your settings (`controllers.ini`, `display.ini`, the `online_*.txt` files), your multiplayer identity (`netplay_id.txt`), the fonts, and the shaders already prepared. The first time 13.0.5 loads an 11.0.0 save, it upgrades it itself ([13.0.5's save](dlc-and-unlocks.md#1305s-save)).
+**What stays:** your save, your settings (the `config` folder), your multiplayer identity (`netplay_id.txt`), the fonts, and the shaders already prepared. The first time 13.0.5 loads an 11.0.0 save, it upgrades it itself ([13.0.5's save](dlc-and-unlocks.md#1305s-save)).
 
 Without the update in the game folder, the installer stops before it clears anything and says what to add. The game built before stays as it was until then, but the online lobby turns it away.
 

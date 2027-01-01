@@ -38,8 +38,7 @@ static int net_share_code(char *code) { (void)code; return 0; }
 static void copy_room_code(void) {}
 static int game_fight_on(void) { return 0; }
 static int game_fight_stale(void) { return 0; }
-static const char *display_ini_path(void) { return ""; }
-static void ui_locale_load(const char *path) { (void)path; }
+static void ui_locale_load(void) {}
 static const char *ui_text(const char *s) { return s; }
 static int reject_reason;
 static char reject_text[80], reject_detail[600];

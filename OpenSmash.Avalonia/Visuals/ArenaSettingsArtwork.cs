@@ -219,7 +219,7 @@ public sealed partial class ClassicSurface
     }
 
     /// <summary>the player answered whether rooms may be direct (OnlineSettings.RoomsAsked); true with no install to ask for</summary>
-    internal bool RoomsAsked => Project == null || OpenSmash.Core.OnlineSettings.RoomsAsked(Project.ConfigFile(OpenSmash.Core.OnlineSettings.RoomsRelayFile));
+    internal bool RoomsAsked => Project == null || OpenSmash.Core.OnlineSettings.RoomsAsked(Project.Root);
 
     /// <summary>OpenSmash's game goes online on the official servers with these settings (a room of one's own is not asked about)</summary>
     internal bool OnOfficialServers { get { if (Project != null && !_settingsLoaded) LoadSettings(); return OpenSmash.Core.OnlineSettings.OfficialServer(_iniValues.GetValueOrDefault("lobby", "offline")); } }
@@ -228,7 +228,7 @@ public sealed partial class ClassicSurface
     internal bool AnswerRooms(bool relay)
     {
         string value = relay ? "on" : "off";
-        try { if (Project == null) return false; SetFirstLine(Project.ConfigFile(OpenSmash.Core.OnlineSettings.RoomsRelayFile), value); }
+        try { if (Project == null) return false; SettingDefaults.Set(Project.Root, "rooms_relay", value); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
         if (_settingsLoaded) { _iniValues["rooms_relay"] = value; _settingsStamp = SettingsFilesStamp(); }
         InvalidateVisual();

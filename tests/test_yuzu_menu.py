@@ -51,9 +51,9 @@ class YuzuMenuTests(unittest.TestCase):
         self.assertEqual(menu.labels(), ['yuzu room'])
         self.assertIn('Local Wireless', menu.row('yuzu room')['help'])
         menu.key('ENTER')
-        self.assertEqual(menu.file('online_server.txt'), 'native.example:39420 friends')
-        self.assertEqual(menu.file('online_protocol.txt'), '3')
-        self.assertEqual(menu.file('online_rollback.txt'), 'on')
+        self.assertEqual(menu.saved('online.server'), 'native.example:39420 friends')
+        self.assertEqual(menu.saved('online.protocol'), '3')
+        self.assertEqual(menu.saved('online.rollback'), 'on')
         self.assertEqual(room.packets(6), [])  # menu navigation starts no game session
 
 

@@ -189,7 +189,7 @@ public sealed partial class ClassicSurface
     /// <summary>as loud as the game's Volume, and quiet beside it (SoundLevel.cs). A new install starts at 25 (Core/FirstVolume.cs). One made
     /// before that has the 100 the game wrote itself, loud for a menu: a quarter there, until the player has set Volume here once</summary>
     double SoundVolume => _volumeUnset && !_changedSettings.Contains("volume") ? .25 : int.TryParse(GetSetting("volume"), out int v) ? Math.Clamp(v, 0, 100) / 100.0 : 1;
-    bool _volumeUnset = true;   // (no volume in display.ini, or 100 and never set here: launcher.ini's volume_set)
+    bool _volumeUnset = true;   // (no volume in settings.ini, or 100 and never set here: launcher.ini's volume_set)
     internal void Sound(MenuSound sound)
     {
         _sounded = true; if (sound != MenuSound.Edge) _edge = "";

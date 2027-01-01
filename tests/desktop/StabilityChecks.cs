@@ -71,7 +71,7 @@ static class StabilityChecks
             Check(chosen != "windowed" && s.GetSetting("window") == chosen, "a choice that a list no longer has chooses nothing");
 
             // files that another program holds, or that a folder stands in the place of: the launcher opens, every page does, and what is asked goes away
-            string[] files = ["config/display.ini", "config/controllers.ini", "config/launcher.ini", "config/online_server.txt", "config/online_name.txt", "config/online_direct.txt", "config/online_rooms_relay.txt", "config/online_delay.txt", "config/online_max_ping.txt", "config/server_region.txt", "config/crash_reports.txt", "config/yuzu_client.json",
+            string[] files = ["config/settings.ini", "config/controllers.ini", "config/launcher.ini", "config/crash_reports.txt", "config/yuzu_client.json",
                 "config/launch_presets.json", "config/news_read.txt", "config/notices_seen.txt", "config/save_disk.txt", "version.txt", "build/launch_mode.txt", "build/menu_sounds.txt", "build/work/launcher_mods.json", "dump/build_folders.txt"];
             void Open()
             {
@@ -91,7 +91,7 @@ static class StabilityChecks
                 string file = Path.Combine(root, name); Directory.CreateDirectory(Path.GetDirectoryName(file)!); if (!File.Exists(file)) File.WriteAllText(file, "");
                 try { using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) Open(); File.Delete(file); Directory.CreateDirectory(file); Open(); Directory.Delete(file); } catch (Exception e) { throw new Exception("FAIL with " + name + " held: " + e, e); }
             }
-            string settings = Path.Combine(root, "config", "display.ini"); File.WriteAllText(settings, "volume=40\n"); s.Navigate("play"); s.Navigate("settings"); File.SetLastWriteTimeUtc(settings, DateTime.UtcNow.AddMinutes(1));
+            string settings = SavedFile.At(root); SavedFile.SetDisplay(root, "volume=40\n"); s.Navigate("play"); s.Navigate("settings"); File.SetLastWriteTimeUtc(settings, DateTime.UtcNow.AddMinutes(1));
             using (new FileStream(settings, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) s.ReloadSettingsIfChanged();
             Check(s.GetSetting("volume") == "40", "settings that can't be read again keep their values");
             Check(true, $"{files.Length} files held by another program, or a folder in their place: the launcher opens and so do its pages");

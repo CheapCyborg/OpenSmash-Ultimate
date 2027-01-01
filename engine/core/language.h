@@ -1,6 +1,6 @@
 /* The game's language (nn::oe::GetDesiredLanguage, hle_env.c): one of the codes the game knows,
  * from a name such as Windows' display language ("it-IT"), a POSIX locale ("pt_BR.UTF-8") or a
- * code typed in display.ini. Kept apart, without the runtime, so tools/dev/langtest.c can test it.
+ * code typed in settings.ini. Kept apart, without the runtime, so tools/dev/langtest.c can test it.
  *
  * An exact code wins; otherwise the language part decides, with the region where the game has
  * two kinds of it (English, French, Spanish, Chinese). A language the game lacks is en-US. */

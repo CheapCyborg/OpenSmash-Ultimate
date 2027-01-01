@@ -110,16 +110,16 @@ static class WindowsStart
     {
         try
         {
-            string line = IniFile.FirstLine(project.ConfigFile("online_server.txt"));
+            string line = SavedSettings.Get(project.Root, OnlineSettings.Server) ?? "";
             return (line == "" || OnlineSettings.OfficialServer(OpenSmash.Launcher.SettingDefaults.LobbyFromLine(line).Item1))   // (none: PlayAsync makes it the official one)
-                && !OnlineSettings.RoomModeSaved(project.ConfigFile("launcher.ini")) && !OnlineSettings.RoomsAsked(project.ConfigFile(OnlineSettings.RoomsRelayFile));
+                && !OnlineSettings.RoomModeSaved(project.ConfigFile("launcher.ini")) && !OnlineSettings.RoomsAsked(project.Root);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }   // (it plays, on the relay)
     }
 
     static async Task PlayAsync(Project project)
     {
-        OnlineSettings.EnsureLine(project.ConfigFile("online_server.txt"));
+        OnlineSettings.EnsureServer(project.Root);
         OnlinePass? pass = null;
         IReadOnlyDictionary<string, string>? ticket = null;
         try

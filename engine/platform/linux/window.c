@@ -7,7 +7,7 @@
  * debug keys F1-F6 and the window's close button. Game controllers are hle_pad.c's: its input
  * thread reads them (SDL starts them here, with their events off).
  *
- * display.ini (gpu_display.c) sizes the window and picks its mode: windowed, or SDL's desktop
+ * settings.ini (gpu_display.c) sizes the window and picks its mode: windowed, or SDL's desktop
  * full screen for borderless and fullscreen alike (the monitor keeps its mode). F11 or Alt+Enter
  * switches between the two, as on Windows. The window's inside in pixels goes to the renderer,
  * whose swap chain follows it (the picture in its shape within); the pointer hides after 2 s
@@ -44,7 +44,7 @@ static int next_event(SDL_Event *e) {
     return got;
 }
 
-/* ---- display.ini's window ----------------------------------------------------------------- */
+/* ---- settings.ini's window ----------------------------------------------------------------- */
 static void note_size(void) {   /* the window's inside, in pixels, for the swap chain */
     int w = 0, h = 0;
     SDL_Vulkan_GetDrawableSize(window, &w, &h);

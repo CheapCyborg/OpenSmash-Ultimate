@@ -37,7 +37,7 @@ namespace OpenSmash.Launcher
                     return;
                 }
                 // (no lobby line yet: the official lobby, the launchers' default - OpenSmash.Core.OnlineSettings)
-                OpenSmash.Core.OnlineSettings.EnsureLine(GameFolder.ConfigFile(built, "online_server.txt"));
+                OpenSmash.Core.OnlineSettings.EnsureServer(built);
                 // (v0.5.0) the signed-in account's lobby ticket, kept fresh while the game runs
                 string? pass = null;
                 OpenSmash.Core.OnlinePass? keeper = null;
@@ -216,11 +216,7 @@ namespace OpenSmash.Launcher
         public static string ConfigFile(string repo, string name)
         {
             string folder = Path.Combine(repo, "config");
-            string inFolder = Path.Combine(folder, name);
-            bool made = File.Exists(Path.Combine(folder, "version.ini"));
-            if (!made || (name == "online_server.txt" && !File.Exists(inFolder)))
-                return Path.Combine(repo, name);
-            return inFolder;
+            return Path.Combine(File.Exists(Path.Combine(folder, "version.ini")) ? folder : repo, name);
         }
 
         public static string Version(string repo)

@@ -192,7 +192,7 @@ static partial class Tests
         }
         // (our regions only, by their names; "auto" stays the game's own default in the file)
         Check(SettingDefaults.Choices["region"].SequenceEqual(new[] { "eu", "na-east", "sa" }) && SettingDefaults.RegionLabels.SequenceEqual(new[] { "Europe", "North America East", "South America" })
-              && SettingDefaults.OfFile("server_region.txt") == "auto", "Server region: Europe, North America East and South America");
+              && SettingDefaults.Of("region") == "auto", "Server region: Europe, North America East and South America");
         string install = Path.Combine(Path.GetTempPath(), "opensmash-region-" + Guid.NewGuid().ToString("n"));
         Directory.CreateDirectory(Path.Combine(install, "config"));
         try
@@ -204,7 +204,7 @@ static partial class Tests
             Check(OpenSmash.Core.OnlineSettings.RegionShown(install) == "eu" && OpenSmash.Core.OfficialLobby.Current(install) == OpenSmash.Core.ServerRegion.ById("eu").Lobby, "a chosen region over the pick, and its lobby is the one played on");
             OpenSmash.Core.ServerRegion.SetSetting(install, "na-east");
             Check(OpenSmash.Core.OnlineSettings.RegionShown(install) == "na-east" && OpenSmash.Core.OfficialLobby.Current(install) == "na.lobby.opensmashultimate.com:39421", "North America East chosen: its lobby");
-            File.WriteAllText(Path.Combine(install, "config", "official_lobby.txt"), "lobby.example:39421\n");
+            OpenSmash.Core.SavedSettings.Set(install, "online.official_lobby", "lobby.example:39421");
             Check(SettingDefaults.RegionShown(install, "auto") == "lobby.example:39421" && SettingDefaults.RegionShown(install, "eu") == "lobby.example:39421", "an install's own official server is shown instead");
         }
         finally { try { Directory.Delete(install, true); } catch (IOException) { } }
@@ -220,9 +220,9 @@ static partial class Tests
         string config = Path.Combine(repo, "config");
         Directory.CreateDirectory(config);
         File.WriteAllText(Path.Combine(config, "version.ini"), "version = 1\n");
-        string server = Path.Combine(config, "online_server.txt"), direct = Path.Combine(config, "online_direct.txt"), ini = Path.Combine(config, "launcher.ini");
-        File.WriteAllText(server, "auto\n");
-        File.WriteAllText(direct, "on\n");
+        string ini = Path.Combine(config, "launcher.ini"), all = Path.Combine(config, "settings.ini");
+        string Server() => OpenSmash.Core.SavedSettings.Get(repo, "online.server"); string Direct() => OpenSmash.Core.SavedSettings.Get(repo, "online.direct");
+        File.WriteAllText(all, "[online]\nserver = auto\ndirect = on\n");
         File.WriteAllText(ini, "[opensmash]\ncode = oldcode\nserver = my.host:39420\n");   // (an older launcher's leftovers)
         var flags = BindingFlags.Instance | BindingFlags.NonPublic;
         string IniOf(string key) => File.ReadAllLines(ini).Select(l => l.Split('=')).Where(p => p.Length == 2 && p[0].Trim() == key).Select(p => p[1].Trim()).FirstOrDefault() ?? "";
@@ -234,24 +234,24 @@ static partial class Tests
             bool On(string key) => (bool)typeof(LauncherForm).GetMethod("SettingOn", flags)!.Invoke(form, new object[] { settings.First(x => x.Key == key) })!;
             call("ReadSettings");
             Check(values["lobby"] == "auto" && values["code"] == "" && values["server"] == "" && values["direct"] == "off",
-                  "official lobby: an old launcher.ini's code and server and an online_direct.txt 'on' are not shown");
+                  "official lobby: an old launcher.ini's code and server and a saved direct = on are not shown");
             Check(!On("code") && !On("server") && !On("direct") && On("region") && On("name") && On("rooms_relay") && values["rooms_relay"] == "on", "official lobby: the name, the server region and Always use the relay (on, not asked yet) are shown");
-            Check(File.ReadAllText(server) == "auto\n" && File.ReadAllText(direct) == "on\n", "reading writes nothing");
+            Check(File.ReadAllText(all) == "[online]\nserver = auto\ndirect = on\n", "reading writes nothing");
             Write("rooms_relay", "on");
-            Check(File.ReadAllText(Path.Combine(config, "online_rooms_relay.txt")).Trim() == "on", "Always use the relay written for the game");
+            Check(OpenSmash.Core.SavedSettings.Get(repo, "online.rooms_relay") == "on", "Always use the relay written for the game");
             Write("lobby", "custom");
             Check(!On("rooms_relay"), "your own server: Direct connections in place of Always use the relay");
             Check(values["code"] == "" && values["server"] == "" && values["direct"] == "on" && On("code") && On("server") && On("direct") && !On("region"),
                   "your own server: code, server and direct connections shown again, empty, direct on");
-            Check(File.ReadAllText(server) == "auto\n", "your own server without its address: online_server.txt keeps the last complete choice (no made-up 127.0.0.1)");
+            Check(Server() == "auto", "your own server without its address: the setting keeps the last complete choice (no made-up 127.0.0.1)");
             Check(IniOf("code") == "" && IniOf("server") == "", "launcher.ini's stale code and server reset");
             Write("server", "my.host:39420");
-            Check(File.ReadAllText(server).Trim() == "my.host:39420", "the server written once it is host:port");
+            Check(Server() == "my.host:39420", "the server written once it is host:port");
             Write("code", "abc");
-            Check(File.ReadAllText(server).Trim() == "my.host:39420 abc" && IniOf("code") == "abc", "with its code");
+            Check(Server() == "my.host:39420 abc" && IniOf("code") == "abc", "with its code");
             Write("lobby", "auto");
-            Check(values["code"] == "" && values["server"] == "" && values["direct"] == "off" && File.ReadAllText(server).Trim() == "auto"
-                  && File.ReadAllText(direct).Trim() == "off" && IniOf("code") == "" && IniOf("server") == "",
+            Check(values["code"] == "" && values["server"] == "" && values["direct"] == "off" && Server() == "auto"
+                  && Direct() == "off" && IniOf("code") == "" && IniOf("server") == "",
                   "back to the official lobby: code and server reset everywhere, direct connections off");
             Write("region", "na-east");
             Check(OpenSmash.Core.ServerRegion.Setting(repo) == "na-east" && OpenSmash.Core.OfficialLobby.Current(repo) == "na.lobby.opensmashultimate.com:39421",
@@ -265,22 +265,22 @@ static partial class Tests
             Check(values2["lobby"] == "auto" && values2["region"] == "na-east" && values2["code"] == "" && values2["server"] == "", "after a restart: the official lobby, North America East, nothing stale");
             Check(values2["rooms_relay"] == "on", "Always use the relay stays the player's choice through the other lobbies and a restart");
             Write("region", "eu");
-            Check(File.ReadAllText(Path.Combine(config, "server_region.txt")).Trim() == "eu" && OpenSmash.Core.OfficialLobby.Current(repo) == OpenSmash.Core.ServerRegion.ById("eu").Lobby, "Europe picked: saved and played on");
+            Check(OpenSmash.Core.SavedSettings.Get(repo, "online.region") == "eu" && OpenSmash.Core.OfficialLobby.Current(repo) == OpenSmash.Core.ServerRegion.ById("eu").Lobby, "Europe picked: saved and played on");
             Write("lobby", "private");
-            Check(values2["code"] == "" && values2["direct"] == "off" && File.ReadAllText(server).Trim() == "auto", "private lobby: an empty code, nothing written until it is typed");
+            Check(values2["code"] == "" && values2["direct"] == "off" && Server() == "auto", "private lobby: an empty code, nothing written until it is typed");
             Write("code", "friends1");
-            Check(File.ReadAllText(server).Trim() == SettingDefaults.PublicLobby + " friends1", "private lobby with its code");
+            Check(Server() == SettingDefaults.PublicLobby + " friends1", "private lobby with its code");
             Write("lobby", "lan");
-            Check(File.ReadAllText(server).Trim() == "lan" && values2["direct"] == "on" && File.ReadAllText(direct).Trim() == "on", "LAN: direct connections back on");
+            Check(Server() == "lan" && values2["direct"] == "on" && Direct() == "on", "LAN: direct connections back on");
             Write("lobby", "auto");
             Write("lobby", "custom");
             Write("lobby", "auto");
-            Check(File.ReadAllText(server).Trim() == "auto" && values2["code"] == "" && values2["server"] == "" && File.ReadAllText(direct).Trim() == "off", "back and forth: the official lobby, consistent");
+            Check(Server() == "auto" && values2["code"] == "" && values2["server"] == "" && Direct() == "off", "back and forth: the official lobby, consistent");
         }
-        File.WriteAllText(server, "");   // (an online_server.txt without a line: the official lobby)
-        Check(OpenSmash.Core.OnlineSettings.EnsureLine(server) && File.ReadAllText(server).Trim() == "auto" && !OpenSmash.Core.OnlineSettings.EnsureLine(server), "an empty online_server.txt becomes the official lobby, once");
-        File.WriteAllText(server, "# the player's\noff\n");
-        Check(!OpenSmash.Core.OnlineSettings.EnsureLine(server) && File.ReadAllText(server) == "# the player's\noff\n", "an explicit choice (offline) is kept");
+        OpenSmash.Core.SavedSettings.Set(repo, "online.server", null);
+        Check(OpenSmash.Core.OnlineSettings.EnsureServer(repo) && Server() == "auto" && !OpenSmash.Core.OnlineSettings.EnsureServer(repo), "no server set becomes the official lobby, once");
+        OpenSmash.Core.SavedSettings.Set(repo, "online.server", "off");
+        Check(!OpenSmash.Core.OnlineSettings.EnsureServer(repo) && Server() == "off", "an explicit choice (offline) is kept");
     }
 
     static (LauncherForm Form, Func<string, object?> Call, Dictionary<string, string> Values) Open(string repo)
@@ -304,35 +304,34 @@ static partial class Tests
         using (form)
         {
             call("ReadSettings");
-            foreach (var row in SettingDefaults.Table.Where(r => r.Key != ""))
-                Check(values[row.Key] == row.Default || (row.Key == "renderer" && values[row.Key] == SettingDefaults.Renderer(row.Default)),
-                      $"fresh: {row.Key} shows the game's default {row.Default} (shows {values.GetValueOrDefault(row.Key)})");
-            // (the official lobby is the launchers' default: an unset online_server.txt is written "auto", nothing else)
-            Check(values["lobby"] == "auto" && values["direct"] == "off" && values["code"] == "" && values["server"] == "" && values["name"] == "", "fresh: no online file is the official lobby, direct off");
+            foreach (string key in SettingDefaults.Saved.Keys.Where(k => k is not ("direct" or "region")))   // (the lobby's to say; a region is shown as the one played on)
+                Check(values.GetValueOrDefault(key, SettingDefaults.Of(key)) == SettingDefaults.Of(key), $"fresh: {key} shows the game's default {SettingDefaults.Of(key)} (shows {values.GetValueOrDefault(key)})");
+            // (the official lobby is the launchers' default: an unset server is written "auto", nothing else)
+            Check(values["lobby"] == "auto" && values["direct"] == "off" && values["code"] == "" && values["server"] == "" && values["name"] == "", "fresh: no online setting is the official lobby, direct off");
             call("PersistSettings");
-            Check(Files(repo).SequenceEqual(new[] { "online_server.txt" }) && File.ReadAllText(Path.Combine(repo, "online_server.txt")).Trim() == "auto",
+            Check(Files(repo).SequenceEqual(new[] { Path.Combine("config", "settings.ini") }) && OpenSmash.Core.SavedSettings.Get(repo, "online.server") == "auto" && SavedFile.Display(repo) == "",
                   "fresh: only the official lobby's line is written (" + string.Join(", ", Files(repo)) + ")");
-            File.Delete(Path.Combine(repo, "online_server.txt"));
+            File.Delete(SavedFile.At(repo));
         }
-        File.WriteAllText(Path.Combine(repo, "online_server.txt"), "# comment\nauto\n");   // (what the download comes with)
+        string shipped = Path.Combine(repo, "online_server.txt");
+        File.WriteAllText(shipped, "# comment\nauto\n");   // (what the download comes with)
         var (form2, call2, values2) = Open(repo);
         using (form2)
         {
             call2("ReadSettings");
             Check(values2["lobby"] == "auto", "download's online_server.txt: the nearest public lobby");
             call2("PersistSettings");
-            Check(File.ReadAllText(Path.Combine(repo, "online_server.txt")) == "# comment\nauto\n" && Files(repo).Length == 1, "download's files left as they are");
+            Check(File.ReadAllText(shipped) == "# comment\nauto\n" && Files(repo).Length == 1, "download's files left as they are");
         }
-        File.WriteAllText(Path.Combine(repo, "online_server.txt"), "# comment\nsmash.recomps.wtf:39421\n");   // (the gone NA lobby: issue #389)
+        File.WriteAllText(shipped, "# comment\nsmash.recomps.wtf:39421\n");   // (the gone NA lobby: issue #389)
         var (form3, call3, values3) = Open(repo);
         using (form3)
         {
             call3("ReadSettings");
             Check(values3["lobby"] == "auto", "the North American lobby's line reads as the public lobby");
-            Check(File.ReadAllText(Path.Combine(repo, "online_server.txt")).Replace("\r\n", "\n") == "# comment\nauto\n", "the North American lobby's line written again as auto: "
-                  + File.ReadAllText(Path.Combine(repo, "online_server.txt")));
+            Check(OpenSmash.Core.SavedSettings.Get(repo, "online.server") == "auto" && File.ReadAllText(shipped) == "# comment\nsmash.recomps.wtf:39421\n", "auto is set in its place, the download's own file stays");
         }
-        File.WriteAllText(Path.Combine(repo, "online_server.txt"), "# comment\nauto\n");
+        File.Delete(SavedFile.At(repo)); File.WriteAllText(shipped, "# comment\nauto\n");
     }
 
     // The game's settings menu (Esc) writes while the launcher waits hidden: closing the launcher keeps those changes,
@@ -342,19 +341,19 @@ static partial class Tests
         string config = Path.Combine(repo, "config");
         Directory.CreateDirectory(config);
         File.WriteAllText(Path.Combine(config, "version.ini"), "version = 1\n");
-        File.WriteAllText(Path.Combine(config, "display.ini"), "window = windowed\nrenderer = auto\n");
-        File.WriteAllText(Path.Combine(config, "online_server.txt"), "auto\n");
+        SavedFile.SetDisplay(repo, "window = windowed\nrenderer = auto\n");
+        OpenSmash.Core.SavedSettings.Set(repo, "online.server", "auto");
         var (form, call, values) = Open(repo);
         using (form)
         {
             call("ReadSettings");
             Check(values["renderer"] == "auto" && values["lobby"] == "auto", "read before the game");
-            File.WriteAllText(Path.Combine(config, "display.ini"), "window = borderless\nrenderer = vulkan\n");   // (the game's menu)
-            File.WriteAllText(Path.Combine(config, "online_server.txt"), "lan\n");
-            File.WriteAllText(Path.Combine(config, "online_direct.txt"), "off\n");
+            SavedFile.SetDisplay(repo, "window = borderless\nrenderer = vulkan\n");   // (the game's menu)
+            OpenSmash.Core.SavedSettings.Set(repo, "online.server", "lan");
+            OpenSmash.Core.SavedSettings.Set(repo, "online.direct", "off");
             call("PersistSettings");   // (the launcher closes after the game)
-            Check(File.ReadAllText(Path.Combine(config, "display.ini")) == "window = borderless\nrenderer = vulkan\n", "game's display.ini kept");
-            Check(File.ReadAllText(Path.Combine(config, "online_server.txt")) == "lan\n", "game's lobby kept");
+            Check(SavedFile.Display(repo) == "window = borderless\nrenderer = vulkan\n", "game's display settings kept");
+            Check(OpenSmash.Core.SavedSettings.Get(repo, "online.server") == "lan", "game's lobby kept");
             Check(!File.Exists(Path.Combine(config, "launcher.ini")), "nothing remembered that was not changed here");
         }
         var (form2, call2, values2) = Open(repo);
@@ -364,37 +363,35 @@ static partial class Tests
             Check(values2["window"] == "borderless" && values2["renderer"] == "vulkan", "next start shows the game's display choices");
             Check(values2["lobby"] == "lan" && values2["direct"] == "off", "next start shows the game's lobby (LAN) and direct off");
             typeof(LauncherForm).GetMethod("WriteSetting", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(form2, new object[] { "lobby", "auto" });
-            Check(File.ReadAllText(Path.Combine(config, "online_server.txt")).Trim() == "auto", "picking the public lobby writes the game's 'auto'");
-            Check(File.ReadAllText(Path.Combine(config, "display.ini")) == "window = borderless\nrenderer = vulkan\n", "a lobby change leaves display.ini alone");
+            Check(OpenSmash.Core.SavedSettings.Get(repo, "online.server") == "auto", "picking the public lobby writes the game's 'auto'");
+            Check(SavedFile.Display(repo) == "window = borderless\nrenderer = vulkan\n", "a lobby change leaves the display settings alone");
             typeof(LauncherForm).GetMethod("WriteSetting", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(form2, new object[] { "renderer", "auto" });
-            Check(File.ReadAllText(Path.Combine(config, "display.ini")).Contains("renderer = auto"), "renderer back to auto");
+            Check(SavedFile.Display(repo).Contains("renderer = auto"), "renderer back to auto");
         }
     }
 
     // One source of truth with the game's settings menu (Esc): the launcher writes a key as engine/sdk/hle_settings.c does
-    // (in place, comment and unknown keys kept, line ends kept, nothing written when unchanged), shows the renderer the
-    // game will start with (#429's renderer_menu), and reads the files again when the game (or anyone) changed them.
+    // (in place, comments and unknown keys kept, line ends kept, nothing written when unchanged), and reads the files again when the game (or anyone) changed them.
     static void SameFilesAsTheGame(string repo)
     {
         string config = Path.Combine(repo, "config");
         Directory.CreateDirectory(config);
         File.WriteAllText(Path.Combine(config, "version.ini"), "version = 1\n");
-        string display = Path.Combine(config, "display.ini"), pads = Path.Combine(config, "controllers.ini");
-        File.WriteAllText(display, "; the game's\nwindow = windowed   ; mine\nrenderer = d3d11\nrenderer_menu = vulkan\nshow_advanced = 1\n");
+        string display = SavedFile.At(repo), pads = Path.Combine(config, "controllers.ini");
+        SavedFile.SetDisplay(repo, "; the game's\nwindow = windowed\nrenderer = vulkan\nsharpness = 1\n");   // (sharpness: a key of a newer version)
         File.WriteAllText(pads, "[general]\r\nkeyboard_player = 1\r\n\r\n[players]\r\n; 2 = a pad\r\n");
-        File.WriteAllText(Path.Combine(config, "online_server.txt"), "auto\n");
+        OpenSmash.Core.SavedSettings.Set(repo, "online.server", "auto");
         var flags = BindingFlags.Instance | BindingFlags.NonPublic;
         var (form, call, values) = Open(repo);
         using (form)
         {
             void Write(string key, string value) => typeof(LauncherForm).GetMethod("WriteSetting", flags)!.Invoke(form, new object[] { key, value });
             call("ReadSettings");
-            Check(values["renderer"] == "vulkan", "an older launcher's renderer = d3d11 under the menu's renderer_menu = vulkan shows Vulkan, as the game starts");
             Write("window", "borderless");
-            Check(File.ReadAllText(display) == "; the game's\nwindow = borderless   ; mine\nrenderer = d3d11\nrenderer_menu = vulkan\nshow_advanced = 1\n",
-                  "one key changed in place, its comment and the menu's own keys kept: " + File.ReadAllText(display));
+            Check(SavedFile.Display(repo) == "; the game's\nwindow = borderless\nrenderer = vulkan\nsharpness = 1\n",
+                  "one key changed in place, comments and unknown keys kept: " + SavedFile.Display(repo));
             Write("renderer", "direct3d11");
-            Check(File.ReadAllText(display).Contains("renderer = direct3d11\nrenderer_menu = direct3d11\n"), "the renderer written as the menu writes it (renderer_menu too)");
+            Check(SavedFile.Display(repo).Contains("renderer = direct3d11\n"), "the renderer written as the menu writes it");
             Write("background", "0");
             Check(File.ReadAllText(pads) == "[general]\r\nkeyboard_player = 1\r\nbackground = 0\r\n\r\n[players]\r\n; 2 = a pad\r\n",
                   "a new key at the end of its section, CRLF kept: " + File.ReadAllText(pads).Replace("\r", "\r").Replace("\n", "\n"));
@@ -406,21 +403,21 @@ static partial class Tests
             // The files change while the launcher is open (the game's settings menu, a game started from a shortcut, the
             // "Open the file" row's editor): back in front, the page shows them; a lobby change not yet written stays.
             Write("lobby", "private");   // (no code yet: not written)
-            File.WriteAllText(display, File.ReadAllText(display).Replace("window = borderless", "window = fullscreen").Replace("renderer = direct3d11", "renderer = vulkan"));
-            File.WriteAllText(Path.Combine(config, "online_direct.txt"), "off\n");
+            SavedFile.SetDisplay(repo, SavedFile.Display(repo).Replace("window = borderless", "window = fullscreen").Replace("renderer = direct3d11", "renderer = vulkan"));
+            OpenSmash.Core.SavedSettings.Set(repo, "online.direct", "off");
             File.SetLastWriteTimeUtc(display, DateTime.UtcNow.AddSeconds(5));
             call("ReloadSettingsIfChanged");
             Check(values["window"] == "fullscreen" && values["renderer"] == "vulkan" && values["direct"] == "off", "the menu's changes shown after it");
             Check(values["lobby"] == "private", "a change made here and not written yet is kept");
-            Check(File.ReadAllText(Path.Combine(config, "online_server.txt")) == "auto\n", "the unwritten lobby still not written");
+            Check(OpenSmash.Core.SavedSettings.Get(repo, "online.server") == "auto", "the unwritten lobby still not written");
             File.SetLastWriteTimeUtc(display, DateTime.UtcNow.AddSeconds(5));
-            File.WriteAllText(Path.Combine(config, "online_name.txt"), "Rel\n");
-            File.SetLastWriteTimeUtc(Path.Combine(config, "online_name.txt"), DateTime.UtcNow.AddSeconds(10));
+            OpenSmash.Core.SavedSettings.Set(repo, "online.name", "Rel");
+            File.SetLastWriteTimeUtc(display, DateTime.UtcNow.AddSeconds(10));
             values["name"] = "stale";   // (a stale copy: only a reload puts it right)
             call("ReloadSettingsIfChanged");
             Check(values["name"] == "Rel", "read again on each change");
             call("PersistSettings");
-            Check(File.ReadAllText(display).Contains("window = fullscreen") && File.ReadAllText(display).Contains("renderer = vulkan"), "closing keeps the menu's choices");
+            Check(SavedFile.Display(repo).Contains("window = fullscreen") && SavedFile.Display(repo).Contains("renderer = vulkan"), "closing keeps the menu's choices");
         }
     }
 

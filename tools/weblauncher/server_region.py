@@ -4,9 +4,9 @@
 The same setup and the same accounts on each (one lobby ticket works on all), but rooms and matchmaking are a lobby's
 own: players on another region are not listed. The game's copy of the table and of the rules is engine/net/net.h's
 NET_REGION_TABLE and engine/net/lobby/net_region.c, the Windows launcher's OpenSmash.Core/ServerRegion.cs
-(tests/test_launcher_defaults.py compares the tables). The files are the same ones:
+(tests/test_launcher_defaults.py compares the tables). They are kept in the same places:
 
-    config/server_region.txt        "auto" (the default: the region whose lobby answers soonest) or a region's id
+    config/settings.ini, region     "auto" (the default: the region whose lobby answers soonest) or a region's id
     config/server_region_auto.txt   Auto's last pick, "<id> <ms> <unix time>": the game starts on it without waiting
 
 An override (SSBU_OFFICIAL_LOBBY, config/official_lobby.txt) is that server: no regions.
@@ -22,6 +22,11 @@ import sys
 import threading
 import time
 
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if TOOLS not in sys.path:
+    sys.path.insert(0, TOOLS)
+import saved_settings   # noqa: E402
+
 # (id, the name shown, the lobby: a DNS name and its port, never an address in numbers); the first is the fallback
 REGIONS = (
     ("eu", "EU", "eu.lobby.opensmashultimate.com:39421"),
@@ -29,7 +34,7 @@ REGIONS = (
     ("sa", "South America", "sa.lobby.opensmashultimate.com:39421"),
 )
 AUTO = "auto"
-SETTING_FILE, AUTO_FILE = "server_region.txt", "server_region_auto.txt"
+AUTO_FILE = "server_region_auto.txt"
 SAMPLES, SAMPLE_WAIT, WAIT = 3, 0.35, 2.5
 KEEP_MARGIN_MS = 10   # Auto stays on its last pick unless another region answers this much sooner (no hopping)
 IDS = tuple(r[0] for r in REGIONS)
@@ -79,26 +84,12 @@ def override(root=None):
 
 
 def setting(root):
-    """The saved choice: "auto" or a region's id (no file, a word that is no region: auto)."""
-    return by_id(_first_word(os.path.join(root, "config", SETTING_FILE))) or AUTO if root else AUTO
+    """The saved choice: "auto" or a region's id (none, a word that is no region: auto)."""
+    return by_id((saved_settings.get(root, "online.region") or "").split(" ")[0]) or AUTO if root else AUTO
 
 
 def set_setting(root, value):
-    value = by_id(value) or AUTO
-    path = os.path.join(root, "config", SETTING_FILE)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    try:
-        with open(path, encoding="utf-8") as f:
-            lines = f.read().splitlines()
-    except OSError:
-        lines = []
-    at = next((i for i, x in enumerate(lines) if x.strip() and not x.strip().startswith("#")), None)
-    if at is None:
-        lines.append(value)
-    else:
-        lines[at] = value
-    with open(path, "w", encoding="utf-8", newline="\n") as f:
-        f.write("\n".join(lines) + "\n")
+    saved_settings.put(root, "online.region", by_id(value) or AUTO)
 
 
 def median(ms):

@@ -1,4 +1,4 @@
-/* display.ini's motion (interpolate / extrapolate; the settings menu changes it at once): the in-between pictures of
+/* settings.ini's motion (interpolate / extrapolate; the settings menu changes it at once): the in-between pictures of
  * frame_rate 120/240 drawn with the game's motion blended between its last two logic frames, so the characters and the
  * camera move at 120/240 frames a second while the logic, and every frame-exact timing with it, stays at 60.
  *

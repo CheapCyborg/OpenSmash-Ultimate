@@ -8,6 +8,7 @@
 #include <windows.h>
 #endif
 #include "include/engine/setting.h"
+#include "core/saved.h"
 #include "core/settings.h"
 #include "ui/ui_catalog.generated.h"
 
@@ -64,9 +65,9 @@ static void ui_locale_select(const char *preference) {
     ui_locale_index = ui_locale_pick(code);
 }
 
-static void ui_locale_load(const char *path) {
+static void ui_locale_load(void) {
     char code[32] = "auto";
-    settings_ini_get(path, NULL, "ui_language", code, sizeof code);
+    if (!saved_get(SAVED_general_menu_language, code, sizeof code)) snprintf(code, sizeof code, "auto");
     ui_locale_select(code);
     ui_locale_initialized = 1;
 }

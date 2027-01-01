@@ -4,7 +4,7 @@
 // lobby's own: players on another region are not listed.
 // The game's copy of the table and of the rules is engine/net/net.h's NET_REGION_TABLE and engine/net/lobby/net_region.c
 // (tests/test_launcher_defaults.py compares the tables); the files are the same ones:
-//   config/server_region.txt        "auto" (the default: the region whose lobby answers soonest) or a region's id
+//   config/settings.ini, [online] region  "auto" (the default: the region whose lobby answers soonest) or a region's id
 //   config/server_region_auto.txt   Auto's last pick, "<id> <ms> <unix time>": the game starts on it without waiting
 // An override (OfficialLobby.Override: SSBU_OFFICIAL_LOBBY, config/official_lobby.txt) is that server: no regions.
 using System;
@@ -40,7 +40,7 @@ namespace OpenSmash.Core
         };
 
         public const string Auto = "auto";
-        public const string SettingFile = "server_region.txt", AutoFile = "server_region_auto.txt";
+        public const string Saved = "online.region", AutoFile = "server_region_auto.txt";   // (SavedSettings.cs; config/, the game's own note)
         public const int Samples = 3, SampleWaitMs = 350, WaitMs = 2500;
         /// <summary>Auto stays on its last pick unless another region answers this much sooner (two close regions: no hopping)</summary>
         public const int KeepMarginMs = 10;
@@ -52,33 +52,16 @@ namespace OpenSmash.Core
         public static ServerRegion OfLobby(string lobby) =>
             string.IsNullOrEmpty(lobby) ? null : All.FirstOrDefault(r => string.Equals(r.Lobby, lobby, StringComparison.OrdinalIgnoreCase) || string.Equals(r.Host, lobby, StringComparison.OrdinalIgnoreCase));
 
-        static string FirstWord(string file)
+        /// <summary>the saved choice: "auto" or a region's id (not set, no install, a word that is no region: auto)</summary>
+        public static string Setting(string root)
         {
-            try
-            {
-                if (!File.Exists(file)) return "";
-                string line = File.ReadLines(file).Select(l => l.Trim()).FirstOrDefault(l => l != "" && !l.StartsWith("#")) ?? "";
-                return line.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
-            }
-            catch (IOException) { return ""; }
-            catch (UnauthorizedAccessException) { return ""; }
+            if (string.IsNullOrEmpty(root)) return Auto;
+            try { return ById((SavedSettings.Get(root, Saved) ?? "").Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault())?.Id ?? Auto; }
+            catch (IOException) { return Auto; }
+            catch (UnauthorizedAccessException) { return Auto; }
         }
 
-        /// <summary>the saved choice: "auto" or a region's id (no file, no install, a word that is no region: auto)</summary>
-        public static string Setting(string root) =>
-            string.IsNullOrEmpty(root) ? Auto : ById(FirstWord(Path.Combine(root, "config", SettingFile)))?.Id ?? Auto;
-
-        /// <summary>writes the choice (the file's comments kept, as the game's settings menu writes it)</summary>
-        public static void SetSetting(string root, string value)
-        {
-            value = ById(value)?.Id ?? Auto;
-            string file = Path.Combine(root, "config", SettingFile);
-            Directory.CreateDirectory(Path.GetDirectoryName(file));
-            var lines = File.Exists(file) ? File.ReadAllLines(file).ToList() : new List<string>();
-            int at = lines.FindIndex(l => l.Trim() != "" && !l.Trim().StartsWith("#"));
-            if (at >= 0) lines[at] = value; else lines.Add(value);
-            File.WriteAllLines(file, lines);
-        }
+        public static void SetSetting(string root, string value) => SavedSettings.Set(root, Saved, ById(value)?.Id ?? Auto);
 
         // ---- the pick ---------------------------------------------------------------------------------------------
         /// <summary>the median of the samples that are >= 0; -1: none</summary>

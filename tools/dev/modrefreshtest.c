@@ -24,12 +24,11 @@ static int render_calls, render_context_ok = 1;
 u64 rt_native(GuestFn *fn, const char *name) { return 0; }
 u64 rt_hook_function(u64 target, u64 replace) { return 0; }
 GuestFn *rt_lookup(u64 address) { return NULL; }
-int settings_ini_get(const char *path, const char *section, const char *key, char *out, int size) {
-    if (strcmp(section, "opensmash") || strcmp(key, "hot_reload_mod_assets")) abort();
+int saved_get(enum Saved s, char *out, int size) {
+    if (s != SAVED_mods_hot_reload_assets) abort();
     if (!preference) return 0;
     snprintf(out, size, "%s", preference); return 1;
 }
-const char *config_path(enum ConfigFile file) { if (file != CONFIG_LAUNCHER) abort(); return "launcher.ini"; }
 u64 rt_symbol(const char *name) {
     if (strcmp(name, "_ZN3app9smashball16is_training_modeEv")) abort();
     return symbol_available ? 123 : 0;

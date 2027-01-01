@@ -4,9 +4,9 @@
 #
 #   launch.sh [--gui] play|offline|host|join|unlock|miis|build [arguments for unlock_all.py, miis.py or build_game.py]
 #
-#   play     the game, online: it joins the lobby online_server.txt names, where Local Wireless lists
-#            everyone's rooms (docs/player/multiplayer.md), as the name in online_name.txt (asked the first
-#            time); off in online_direct.txt keeps a room's traffic going through the lobby. If the
+#   play     the game, online: it joins the lobby that is set, where Local Wireless lists
+#            everyone's rooms (docs/player/multiplayer.md), as the name that is set (asked the first
+#            time); direct connections off keeps a room's traffic going through the lobby. If the
 #            lobby does not answer, the game plays offline
 #   offline  the game without going online
 #   host     the game as the host of a private room: it runs the relay the others join (UDP port
@@ -145,71 +145,80 @@ pick_game() {
     done < <(if [ "$(head -n 1 "$cfg" | tr -d '\r')" = layered ]; then tail -n +2 "$cfg"; else head -n 1 "$cfg"; fi)
 }
 
-# Where the game reads a settings file (engine/core/config_folder.h): config/ once the game has made it
-# (config/version.ini), else here; online_server.txt is config/'s only once there is one there.
-config_file() {
-    if [ -f config/version.ini ] && { [ "$1" != online_server.txt ] || [ -f "config/$1" ]; }; then
-        printf '%s\n' "config/$1"
+# What the player set (engine/core/saved.c): config/settings.ini's [online] $1; in an install that has none yet the first line
+# of $2 that is no comment, in config/ or, before that folder is made, here (the game carries it over at its start). The lobby: while none is set,
+# the one in this folder's online_server.txt, which the download came with.
+online_setting() {
+    local value= ini= file
+    [ -f config/settings.ini ] && ini=config/settings.ini
+    [ -z "$ini" ] && [ ! -f config/version.ini ] && [ -f settings.ini ] && ini=settings.ini   # (config/ could not be made)
+    if [ -n "$ini" ]; then
+        value=$(awk -v key="$1" '
+            NR == 1 { sub(/^\357\273\277/, "") }
+            { sub(/\r$/, "") }
+            /^[ \t]*([;#]|$)/ { next }
+            /^[ \t]*\[/ { s = tolower($0); gsub(/[ \t]/, "", s); on = s ~ /^\[online\]/; next }
+            on && (i = index($0, "=")) {
+                k = tolower(substr($0, 1, i - 1)); gsub(/[ \t]/, "", k)
+                if (k == key) { v = substr($0, i + 1); sub(/^[ \t]+/, "", v); sub(/[ \t]+$/, "", v); print v; exit }
+            }' "$ini")
     else
-        printf '%s\n' "$1"
+        file=config/$2
+        [ -f "$file" ] || [ -f config/version.ini ] || file=$2   # (config/ made: what is beside it does not count)
+        [ -f "$file" ] && value=$(first_line "$file")
+    fi
+    [ -z "$value" ] && [ "$1" = server ] && [ -f online_server.txt ] && value=$(first_line online_server.txt)
+    printf '%s' "$value"
+}
+
+first_line() {
+    awk 'NR == 1 { sub(/^\357\273\277/, "") } { sub(/\r$/, ""); sub(/^[ \t]+/, ""); sub(/[ \t]+$/, "") } /^#/ || $0 == "" { next } { print; exit }' "$1"
+}
+
+# The name the others see, asked for the first time
+keep_name() {
+    if [ -f config/settings.ini ]; then
+        NAME=$1 awk '
+            { print }
+            !done && tolower($0) ~ /^[ \t]*\[online\]/ { print "name = " ENVIRON["NAME"]; done = 1 }
+            END { if (!done) print "\n[online]\nname = " ENVIRON["NAME"] }' config/settings.ini > config/settings.ini.tmp && mv config/settings.ini.tmp config/settings.ini
+    elif [ -f config/version.ini ]; then
+        printf '%s\n' "$1" > config/online_name.txt
+    else
+        printf '%s\n' "$1" > online_name.txt
     fi
 }
 
-# Online play (docs/player/multiplayer.md): the lobby is the first line of online_server.txt that is not a
-# comment - host:port, then an optional lobby code (only players with the same code see each other's
-# rooms) - or "off". The name the other players see is kept in online_name.txt, asked the first time.
+# Online play (docs/player/multiplayer.md): the lobby set in the settings - host:port, then an optional lobby code (only players
+# with the same code see each other's rooms) - or "off".
 go_online() {
     local relay code rest name pick direct
-    local server_file name_file direct_file
-    server_file=$(config_file online_server.txt) name_file=$(config_file online_name.txt) direct_file=$(config_file online_direct.txt)
-    if [ -f "$server_file" ]; then
-        while read -r relay code rest || [ -n "$relay" ]; do
-            relay=${relay%$'\r'} code=${code%$'\r'}
-            case "$relay" in
-                '' | '#'*) relay= code= ; continue ;;
-            esac
-            break
-        done < "$server_file"
-        [ "$(lower "$relay")" = off ] && relay=
-        if [ -n "$relay" ]; then
-            SSBU_NET_RELAY=$relay
-            [ -n "$code" ] && SSBU_NET_ROOM=$code
-        fi
+    read -r relay code rest <<< "$(online_setting server online_server.txt)"
+    if [ -n "$relay" ] && [ "$(lower "$relay")" != off ]; then
+        SSBU_NET_RELAY=$relay
+        [ -n "$code" ] && SSBU_NET_ROOM=$code
     fi
     if [ -n "$SSBU_NET_RELAY" ]; then
-        if [ ! -f "$name_file" ]; then
+        name=$(online_setting name online_name.txt)
+        if [ -z "$name" ]; then
             pick="Player$((RANDOM % 9000 + 1000))"
             if [ "$gui" = 1 ]; then   # (never a question: signed in, the account's name is used)
                 name=$pick
             else
-                say "Online, other players see your name (it is kept in $name_file)."
+                say "Online, other players see your name (it is kept in the settings)."
                 name=$(ask "Your online name" "$pick") || exit 0
             fi
-            printf '%s\n' "$name" > "$name_file"
+            keep_name "$name"
         fi
-        while IFS= read -r name || [ -n "$name" ]; do
-            name=${name%$'\r'}
-            if [ -n "$name" ]; then
-                SSBU_NET_NAME=$name
-                break
-            fi
-        done < "$name_file"
+        SSBU_NET_NAME=$name
         [ -n "$account_name" ] && SSBU_NET_NAME=$account_name
     fi
-    # "off" in online_direct.txt: all of a room's traffic through the lobby (no direct connections, so
-    # the players in your rooms don't learn your internet address)
-    if [ -f "$direct_file" ]; then
-        while read -r direct rest || [ -n "$direct" ]; do
-            direct=${direct%$'\r'}
-            case "$direct" in
-                '' | '#'*) direct= ; continue ;;
-            esac
-            [ "$(lower "$direct")" = off ] && SSBU_NET_DIRECT=0
-            direct=
-        done < "$direct_file"
-    fi
+    # direct connections off: all of a room's traffic through the lobby (so the players in your rooms don't learn your
+    # internet address)
+    direct=$(online_setting direct online_direct.txt)
+    [ "$(lower "$direct")" = off ] && SSBU_NET_DIRECT=0
     if [ -z "$SSBU_NET_RELAY" ]; then
-        say "Playing offline (no lobby in online_server.txt)."
+        say "Playing offline (no lobby is set)."
     else
         say "Online: lobby $SSBU_NET_RELAY${SSBU_NET_ROOM:+ (lobby code $SSBU_NET_ROOM)}, as ${SSBU_NET_NAME:-the name the game picks}."
         say "To play offline: bash tools/mac/launch.sh offline"

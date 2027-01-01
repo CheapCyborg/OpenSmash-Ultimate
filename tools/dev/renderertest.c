@@ -25,7 +25,7 @@
 #pragma comment(lib, "winmm.lib")
 
 /* ---- what gpu_display.c reaches outside itself (none of it runs here) ---------------------- */
-const char *config_path(enum ConfigFile file) { (void)file; return "display.ini"; }   /* (SSBU_DISPLAY names the test's) */
+const char *config_path(enum ConfigFile file) { (void)file; return "settings.ini"; }   /* (SSBU_DISPLAY names the test's) */
 void *gfx_window_handle(void) { return NULL; }
 void *gfx_display_output(void) { return NULL; }
 int game_fight_on(void) { return 0; }
@@ -48,7 +48,6 @@ int main(int argc, char **argv) {
                    renderer_name(cfg.renderer), cfg.aspect, cfg.view, cfg.uw_online, cfg.timer, cfg.gpu);
         } else if (!strcmp(argv[i], "chosen")) printf("chosen %s\n", renderer_name(display_renderer()));
         else if (!strcmp(argv[i], "start")) printf("start %s\n", renderer_name(gfx_renderer_start(NULL)));
-        else if (!strcmp(argv[i], "default")) fputs(display_default_ini(), stdout);
         else if (!strcmp(argv[i], "mode") && i + 1 < argc) display_set_mode(atoi(argv[++i]));
         else if (!strcmp(argv[i], "shown")) {
             DisplaySettings ds;
@@ -60,3 +59,6 @@ int main(int argc, char **argv) {
     }
     return 0;
 }
+
+/* (core/exit.c, not linked here: the program's one end) */
+_Noreturn void rt_exit(int code, const char *reason) { (void)reason; exit(code); }

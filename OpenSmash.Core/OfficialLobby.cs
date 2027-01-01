@@ -5,7 +5,7 @@
 // One port: UDP for play, TCP for the lobby's read-only pages (/status.json, /leaderboard.json, /gsp/...). Those pages
 // are plain HTTP: the lobby itself serves no TLS, and they carry no account data (counts, opaque ids, chosen names).
 // Which lobby, as the game reads it (engine/net/lobby/net_region.c net_region_lobby): SSBU_OFFICIAL_LOBBY, else the install's
-// config/official_lobby.txt (Updater.WriteLobby writes the release's "lobby") - an override: that server and no
+// the setting [online] official_lobby (Updater.WriteLobby writes the release's "lobby") - an override: that server and no
 // regions; else the server region's (ServerRegion.cs: the one chosen, or with Auto the one that answers soonest);
 // Default (Europe's) is the first region's, where Auto has nothing measured yet.
 using System;
@@ -19,7 +19,7 @@ namespace OpenSmash.Core
         public const string Host = "eu.lobby.opensmashultimate.com";
         public const int Port = 39421;
         public const string Default = Host + ":39421";
-        /// <summary>the public lobbies before the official one (kept up only for installs that have not updated yet): their lines in online_server.txt mean it</summary>
+        /// <summary>the public lobbies before the official one (kept up only for installs that have not updated yet): set as the server they mean it</summary>
         public static readonly string[] Older = { "opensmash-lobby.duckdns.org", "smash.recomps.wtf" };
 
         /// <summary>host:port and nothing else (what the release, the file or the variable may say)</summary>
@@ -53,13 +53,8 @@ namespace OpenSmash.Core
             {
                 try
                 {
-                    string f = Path.Combine(root, "config", "official_lobby.txt");
-                    if (File.Exists(f))
-                    {
-                        string line = File.ReadLines(f).Select(l => l.Trim()).FirstOrDefault(l => l != "" && !l.StartsWith("#")) ?? "";
-                        string word = line.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
-                        if (Valid(word)) return word;
-                    }
+                    string word = (SavedSettings.Get(root, "online.official_lobby") ?? "").Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+                    if (Valid(word)) return word;
                 }
                 catch (IOException) { }
                 catch (UnauthorizedAccessException) { }
@@ -67,7 +62,7 @@ namespace OpenSmash.Core
             return null;
         }
 
-        /// <summary>online_server.txt's first word means the official lobby (engine/net/net_relay.c means_public_lobby)</summary>
+        /// <summary>the server's first word means the official lobby (engine/net/net_relay.c means_public_lobby)</summary>
         public static bool Means(string host, string root = null)
         {
             if (string.IsNullOrEmpty(host)) return false;

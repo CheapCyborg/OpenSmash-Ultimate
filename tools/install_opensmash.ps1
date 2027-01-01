@@ -40,7 +40,7 @@ Steps, each skipped when it is already done, so running it again carries on wher
                game build (tools\codec_libs.py).
   7. files     a window asking where your game files, keys and firmware are, filled in from yuzu's
                or Ryujinx's folders when they have them, showing what was found, and your online
-               name (online_name.txt), so the first start asks nothing. The firmware is optional,
+               name, so the first start asks nothing. The firmware is optional,
                for your console's own fonts: left empty, the game uses the open fonts of
                third_party\fonts_open (no Chinese, Japanese or Korean text).
   8. extras    a desktop shortcut to OpenSmash.exe and, if ticked, a Windows Firewall rule for
@@ -66,7 +66,7 @@ The firmware is optional.
 .PARAMETER NoFirmware
 No firmware, over one found: the game uses the open fonts of third_party\fonts_open.
 .PARAMETER OnlineName
-The online name to write into online_name.txt.
+The online name, kept in the settings.
 .PARAMETER NoWizard
 Ask in this window instead of opening the wizard. With -Game and -Keys, those answers are used and nothing is asked.
 .PARAMETER Shortcut
@@ -378,17 +378,52 @@ function Merge-OnlineServer {
     return $Local
 }
 
-function Get-ConfigPath {
-    <# Where the game reads a settings file (engine/core/config_folder.h): config\ once the game has made it
-       (config\version.ini), else the port's folder; online_server.txt is config\'s only once there
-       is one there. (tools\launcher.ps1 has the same.) #>
-    param([string]$Root, [string]$Name)
-    $inFolder = Join-Path (Join-Path $Root 'config') $Name
-    if (-not (Test-Path -LiteralPath (Join-Path (Join-Path $Root 'config') 'version.ini') -PathType Leaf) -or
-        ($Name -eq 'online_server.txt' -and -not (Test-Path -LiteralPath $inFolder -PathType Leaf))) {
-        return Join-Path $Root $Name
+function Get-OnlineName {
+    <# The name the others see, as the game reads it (engine/core/saved.c): config\settings.ini's [online] name; in an install
+       that has none yet, online_name.txt, in config\ or, before that folder is made, in the port's folder. '' for none. #>
+    param([string]$Root)
+    $ini = Join-Path $Root 'config\settings.ini'
+    if (Test-Path -LiteralPath $ini -PathType Leaf) {
+        $online = $false
+        foreach ($line in [IO.File]::ReadAllLines($ini)) {
+            $t = $line.Trim()
+            if ($t.StartsWith('[')) { $online = $t -match '^\[\s*online\s*\]' }
+            elseif ($online -and $t -match '^name\s*=(.*)$') { return $Matches[1].Trim() }
+        }
+        return ''
     }
-    return $inFolder
+    $made = Test-Path -LiteralPath (Join-Path $Root 'config\version.ini') -PathType Leaf   # (config\ made: what is beside it does not count)
+    foreach ($file in @((Join-Path $Root 'config\online_name.txt'), (Join-Path $Root 'online_name.txt'))[0..[int](-not $made)]) {
+        if (Test-Path -LiteralPath $file -PathType Leaf) {
+            return [string]([IO.File]::ReadAllLines($file) | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') } | Select-Object -First 1)
+        }
+    }
+    return ''
+}
+
+function Set-OnlineName {
+    <# Where Get-OnlineName reads it; the game carries online_name.txt over at its start. #>
+    param([string]$Root, [string]$Name)
+    if (-not $Name -or $Name -ceq (Get-OnlineName $Root)) { return }
+    $ini = Join-Path $Root 'config\settings.ini'
+    if (-not (Test-Path -LiteralPath $ini -PathType Leaf)) {
+        $folder = if (Test-Path -LiteralPath (Join-Path $Root 'config\version.ini') -PathType Leaf) { Join-Path $Root 'config' } else { $Root }
+        [IO.File]::WriteAllText((Join-Path $folder 'online_name.txt'), $Name + "`r`n")
+        return
+    }
+    $lines = New-Object System.Collections.Generic.List[string]
+    $online = $false; $done = $false
+    foreach ($line in [IO.File]::ReadAllLines($ini)) {
+        $t = $line.Trim()
+        if ($t.StartsWith('[')) {
+            $lines.Add($line)
+            $online = $t -match '^\[\s*online\s*\]'
+            if ($online -and -not $done) { $lines.Add("name = $Name"); $done = $true }
+        } elseif (-not ($online -and $t -match '^name\s*=')) { $lines.Add($line) }
+    }
+    if (-not $done) { $lines.Add(''); $lines.Add('[online]'); $lines.Add("name = $Name") }
+    [IO.File]::WriteAllText("$ini.tmp", ($lines -join "`r`n") + "`r`n")
+    Move-Item -LiteralPath "$ini.tmp" -Destination $ini -Force
 }
 
 function Join-CommandLine {
@@ -2320,7 +2355,7 @@ function Show-Wizard {
     }
 
     $nameLabel = New-Object Windows.Forms.Label
-    $nameLabel.Text = 'Your online name (what other players see; kept in online_name.txt):'
+    $nameLabel.Text = 'Your online name (what other players see):'
     $nameLabel.Location = New-Object Drawing.Point(16, $y)
     $nameLabel.Size = New-Object Drawing.Size(500, 20)
     $form.Controls.Add($nameLabel)
@@ -2479,9 +2514,8 @@ function Step-GameFiles {
     foreach ($k in @('Game', 'Keys', 'Firmware')) {
         if ($detected[$k]) { Write-Info "$($k.ToLower()): $($detected[$k])" } elseif ($k -eq 'Firmware') { Write-Info 'firmware: none (optional: without it the game uses the open fonts of third_party\fonts_open)' } else { Write-Info "$($k.ToLower()): not found on this PC (to be chosen)" }
     }
-    $nameFile = Get-ConfigPath $Root 'online_name.txt'
     $default = $OnlineName
-    if (-not $default -and (Test-Path -LiteralPath $nameFile)) { $default = ([IO.File]::ReadAllText($nameFile)).Trim() }
+    if (-not $default) { $default = Get-OnlineName $Root }
     if (-not $default) { $default = 'Player' + (Get-Random -Minimum 1000 -Maximum 9999) }
     # The OpenSmash window already asked. -NoWizard with -Game and -Keys uses those answers and does not open this window or ask in the console.
     if ($NoWizard -and $ScriptBound.ContainsKey('Game') -and $ScriptBound.ContainsKey('Keys')) {
@@ -2500,7 +2534,7 @@ function Step-GameFiles {
             }
             if (-not $pair.Result.Ok -and -not $DryRun) { throw $pair.Result.Text }
         }
-        if (-not $DryRun -and $default -and -not (Test-Path -LiteralPath $nameFile)) { [IO.File]::WriteAllText($nameFile, $default + "`r`n") }
+        if (-not $DryRun -and -not (Get-OnlineName $Root)) { Set-OnlineName $Root $default }
         Write-Info "online name: $default"
         return @{ Game = $Game; Keys = $Keys; Firmware = $fw; OnlineName = $default; Shortcut = [bool]$Shortcut; Firewall = [bool]$Firewall; Shaders = [bool]$Shaders }
     }
@@ -2515,9 +2549,7 @@ function Step-GameFiles {
         if (-not $NoWizard -and -not $answers) { throw 'Cancelled. Run OpenSmash.exe again when you are ready.' }
     }
     if ($NoWizard) { $answers = Read-Answers $detected $default }
-    if (($answers.OnlineName -and $answers.OnlineName -ne $default) -or -not (Test-Path -LiteralPath $nameFile)) {
-        [IO.File]::WriteAllText($nameFile, $answers.OnlineName + "`r`n")
-    }
+    Set-OnlineName $Root $answers.OnlineName
     Write-Info "online name: $($answers.OnlineName)"
     return $answers
 }

@@ -77,7 +77,7 @@ u64 gfx_stat_clears, gfx_stat_presented;
 static u64 gfx_stat_standin_draws, gfx_stat_mixed_left;   /* (mixed_targets) */
 
 /* ---- surfaces: render targets on the host ------------------------------------------- */
-/* Render scale (display.ini render_scale): every render target is made this many times the
+/* Render scale (settings.ini render_scale): every render target is made this many times the
  * game's size in each direction, and the draw state given in the game's pixels (viewports,
  * scissors, blits, the fragment position) is scaled to match. 1 = the game's own size. Fixed at
  * the device's start (see init). */
@@ -291,7 +291,7 @@ static int scale_skipped(u32 w, u32 h) {
     return 0;
 }
 
-/* The render scale display.ini asks for (auto: the picture's height in the window as it is now, over
+/* The render scale settings.ini asks for (auto: the picture's height in the window as it is now, over
  * the game's 1080). Taken at the start and, when it changes (the menu, the window's size, the picture's
  * shape), at a present: render targets are made again at it. */
 static float scale_wanted(void) {
@@ -568,7 +568,7 @@ static void driver_stacks(void) {
 
 /* ---- the graphics card ---------------------------------------------------------------------
  * Laptops with two graphics chips make the processor's own (Intel's) the system's default, and
- * the game used to draw with that. display.ini's gpu: "auto" takes the card Windows calls
+ * the game used to draw with that. settings.ini's gpu: "auto" takes the card Windows calls
  * high-performance (the NVIDIA or AMD chip beside it; on a PC with one card, that card), any
  * other text the first card whose name contains it ("intel", "radeon", "4060"), "warp" Windows'
  * software renderer (slow: for tests). The two exports ask the NVIDIA and AMD drivers of such
@@ -685,7 +685,7 @@ static IDXGIAdapter1 *pick_adapter(int *warp) {
     IDXGIFactory1_Release(f1);
     fprintf(stderr, "[gfx] graphics cards: %s\n", list[0] ? list : "none listed");
     if (any) return fastest;
-    if (!named) { fprintf(stderr, "[gfx] display.ini: no graphics card's name contains '%s': using the fastest\n", want); return fastest; }
+    if (!named) { fprintf(stderr, "[gfx] settings.ini: no graphics card's name contains '%s': using the fastest\n", want); return fastest; }
     if (fastest) IDXGIAdapter1_Release(fastest);
     return named;
 }
@@ -757,7 +757,7 @@ static BOOL CALLBACK init(PINIT_ONCE o, PVOID p, PVOID *c) {
 #else
     game_lock_take();   /* (the same for Linux: WARM_GAME_LOCK) */
 #endif
-    gfx_renderer_start(window);   /* (display.ini's renderer: this one draws unless another can: gpu_renderer.c) */
+    gfx_renderer_start(window);   /* (settings.ini's renderer: this one draws unless another can: gpu_renderer.c) */
 
     D3D_FEATURE_LEVEL levels[] = {D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0};
     UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
@@ -870,7 +870,7 @@ static BOOL CALLBACK init(PINIT_ONCE o, PVOID p, PVOID *c) {
     warm_mode = wv ? atoi(wv) : 0;
 #endif
     warm_adapter = ad.AdapterLuid;
-    /* The back buffer is the window's inside (display.ini sizes the window). Where the system
+    /* The back buffer is the window's inside (settings.ini sizes the window). Where the system
      * allows it, the swap chain may tear, which VRR pacing asks for at each Present. */
     IDXGIFactory5 *factory5;
     BOOL tearing = FALSE;
@@ -2505,7 +2505,7 @@ static DWORD WINAPI warm_worker(void *arg) {
     return 0;
 }
 
-/* The adapter "auto" means: the card the game itself draws on (pick_adapter: display.ini's or SSBU_GPU's, else the
+/* The adapter "auto" means: the card the game itself draws on (pick_adapter: settings.ini's or SSBU_GPU's, else the
  * fastest; not the first one listed, which on a laptop is the integrated one), as its LUID. 0 when that is not an
  * AMD card (any: not a hardware card), since only AMD's driver compiles at the first draw. */
 static u64 warm_auto_adapter(int any) {
@@ -5665,7 +5665,7 @@ void interp_probe_cb(int kind, u64 program, const char *name, u32 bank, u64 va, 
 void interp_probe_draw(u64 vs, u64 ps, u64 data, u32 count, u64 target);
 void interp_probe_dispatch(u64 program);
 static int interp_probing = -1;
-void motion_draw(u64 vs, u64 ps, u64 data, u32 count, u64 target);   /* (gpu_motion.c: display.ini's motion) */
+void motion_draw(u64 vs, u64 ps, u64 data, u32 count, u64 target);   /* (gpu_motion.c: settings.ini's motion) */
 void motion_dispatch(u64 program);
 int motion_active(void);
 const void *motion_block(int compute, u32 bank, u32 tex_bank, u64 va, u32 size, void (*read)(u64, u32, void *));
@@ -5682,7 +5682,7 @@ static void bind_resources(const u32 *regs, const CbBinding cb[STAGES][18], int 
         if (size > 0x10000) size = 0x10000;
         if (size > s->info.cbuf_extent[b]) size = s->info.cbuf_extent[b];   /* only what the program can read */
         if (interp_probing) interp_probe_cb(stage == SHADER_VERTEX ? 0 : 1, s->hash, s->name, b, cb[mstage][b].address, size, read_gpu);
-        if (stage == SHADER_VERTEX && motion_active()) {   /* (display.ini's motion: blended) */
+        if (stage == SHADER_VERTEX && motion_active()) {   /* (settings.ini's motion: blended) */
             const void *m = motion_block(0, b, regs[M_BINDLESS_TEXTURE] & 0x1F, cb[mstage][b].address, size, read_gpu);
             if (m) { srv[b] = upload_raw(stage, b, m, size); continue; }
         }

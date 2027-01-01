@@ -37,8 +37,9 @@ static class OldLauncherChecks
 
         // ---- and back ----
         s.ChangeSetting("renderer", "direct3d11"); s.ChangeSetting("unlock_fighters", "off"); s.ChangeSetting("complete_save", "on");
-        string display = At("display.ini"), launcher = At("launcher.ini");
-        Check(IniFile.Value(display, "", "renderer") == "direct3d11" && IniFile.Value(display, "", "renderer_menu") == "direct3d11" && Read("display.ini").StartsWith("; my notes\r\n"), "back to the old launcher: the renderer in both of its lines, the rest of the file as it was");
+        string launcher = At("launcher.ini");
+        Check(SavedFile.Display(root) == "window = borderless\nwidth = 1920\nheight = 1080\nrenderer = direct3d11\nvolume = 60\n" && SavedSettings.Get(root, "online.server") == "10.0.0.2:39420", "the first change carries the old files over to settings.ini: " + SavedFile.Display(root));
+        Check(!File.Exists(At("display.ini")) && Read("old/display.ini").StartsWith("; my notes\r\n") && Read("old/online_server.txt") != "" && Read("controllers.ini") != "", "and the old ones are kept in config/old");
         Check(CompleteSave.SettingOn(root) && !CompleteSave.UnlockSettingOn(root), "back to the old launcher: the save's switches");
         Check(Read("telemetry.txt") == "off\n" && IniFile.Value(launcher, "opensmash", "theme_preset") == "violet" && IniFile.Value(launcher, "opensmash", "window_w") == "1200", "back to the old launcher: what only it has is left alone");
         // (changed by the other launcher, or by hand, while this one is open)

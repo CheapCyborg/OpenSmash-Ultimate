@@ -9,7 +9,7 @@ namespace OpenSmash;
 // browser: the accounts site, or Discord straight from Supabase with PKCE, back to a loopback address of this launcher.
 // The session stays on this computer for this user only (Account.cs: DPAPI on Windows; elsewhere config/session.dat
 // made 0600 before anything is written to it, readable by this user alone). At Play a lobby ticket goes to
-// build/cache/online_pass.txt (OnlinePass: 0600 off Windows too) and SSBU_ONLINE_TICKET_FILE names it to the game, which
+// build/cache/[online] pass (OnlinePass: 0600 off Windows too) and SSBU_ONLINE_TICKET_FILE names it to the game, which
 // reads it again while it runs; the launcher renews it at half its life until the game exits. The official lobbies let in
 // only a game that sends one. The ticket is also written as soon as the player is signed in (sign-in, or the session
 // resumed when the launcher opens) and kept fresh while the launcher is open, for a game started without it (macOS's
@@ -229,7 +229,7 @@ public sealed partial class MainWindow
     IReadOnlyDictionary<string, string>? AccountPassLater(string root) => !AccountMode || _account is not { } a || !a.SignedIn && !a.HasSession ? null
         : WithAccountName(a, new() { ["SSBU_ONLINE_TICKET_FILE"] = new OnlinePass(a, root).File });
 
-    /// <summary>signed in, the game's online name is the account's, in every kind of room; config/online_name.txt keeps the player's own
+    /// <summary>signed in, the game's online name is the account's, in every kind of room; [online] name keeps the player's own
     /// for when nobody is signed in</summary>
     internal static Dictionary<string, string> WithAccountName(Account account, Dictionary<string, string> environment)
     {

@@ -137,19 +137,19 @@ class MaxPingWiring(unittest.TestCase):
         self.assertEqual(ovl.count('if (srch) search_draw((float)w);'), 2)
 
     def test_setting(self):
-        """One file, one list, one default: the game's menu and both launchers."""
+        """One setting, one list: the game's menu and both launchers."""
         header, defaults, catalog = read('engine/core/net_maxping.h'), read('OpenSmash.Launcher/SettingDefaults.cs'), read('OpenSmash.Launcher/SettingCatalog.cs')
         step, top = (int(re.search(r'#define MAX_PING_%s (\d+)' % n, header).group(1)) for n in ('STEP', 'TOP'))
         self.assertIn(f'MaxPingStep = {step}, MaxPingTop = {top};', defaults)
-        self.assertIn('("online_max_ping.txt", "", "", "off")', defaults)
+        self.assertIn('["max_ping"] = "online.max_ping"', defaults)
         self.assertRegex(catalog, r'new\(\) \{ Key = "max_ping", Tab = "Online",')
         menu = read('engine/ui/gpu_menu.c')
-        self.assertIn('settings_line_write(config_path(CONFIG_ONLINE_MAX_PING), most ? v : "off");', menu)
+        self.assertIn('saved_set(SAVED_online_max_ping, most ? v : "off");', menu)
         label = re.search(r'Key = "max_ping"[^\n]*GameLabel = "([^"]+)"', catalog).group(1)
         self.assertIn(f'add(R_NET_MAX_PING, K_CHOICE, W_NOW, "{label}",', menu)
         for rel in ('OpenSmash.Launcher/LauncherForm.cs', 'OpenSmash.Avalonia/Visuals/SettingsDefinitions.cs'):
             text = read(rel)
-            self.assertIn('"online_max_ping.txt"), _iniValues.GetValueOrDefault("max_ping"', text, rel)
+            self.assertRegex(text, r'foreach \(string key in new\[\] \{[^}]*"max_ping"[^}]*\}\)\s*if \(_changed', rel)
             self.assertIn('SettingDefaults.MaxPing(', text, rel)
 
 

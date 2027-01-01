@@ -6,7 +6,7 @@
  * window through Android's IGraphicBufferProducer protocol, sent as binder transactions to
  * the relay service (IHOSBinderDriver). The queue's consumer is a native vsync thread: 60
  * times a second it presents the oldest queued buffer and returns the previous one, which
- * paces the game exactly as the console's compositor does. With display.ini's frame_rate 120 or
+ * paces the game exactly as the console's compositor does. With settings.ini's frame_rate 120 or
  * 240 it does so 120 / 240 times a second, as an emulator's compositor does for the game's 120/240
  * FPS mods (their swap interval 0 / -1); hle_frame_rate.c keeps the game's logic at 60. */
 #define _CRT_SECURE_NO_WARNINGS
@@ -417,7 +417,7 @@ static void show_fast(void) {
     WakeAllConditionVariable(&queue.freed);
 }
 
-/* ---- low_latency (display.ini; ssbu-recomp's latency = low) -----------------------------
+/* ---- low_latency (settings.ini; ssbu-recomp's latency = low) -----------------------------
  * The game starts a frame when a buffer comes free - the one shown before, freed as the refresh shows
  * the next (SSBU_LAT_TRACE: the pad read 0.5-1 ms after the present, whatever the refresh signal did) -
  * reads the controller, draws and queues the frame, and waits for the next. Holding only the refresh
@@ -689,7 +689,7 @@ static DWORD WINAPI vsync_thread(LPVOID unused) {
         double lat_tick_ms = 0;
         LONG64 refresh_at = 0;   /* (low_latency: the release is timed from the refresh, not from after SSBU_VI_READY's wait and the take) */
         if (!fast) {
-            display_wait_tick();   /* the next refresh (display.ini's pacing and frame_rate) */
+            display_wait_tick();   /* the next refresh (settings.ini's pacing and frame_rate) */
             refresh_at = qpc_now();
             gft_refreshed(refresh_at);
             if (lat_tf) lat_tick_ms = lat_ms();
@@ -987,7 +987,7 @@ static void transact(u32 code, In *in, Out *out, Cpu *c) {
             {   int interp_probe_on(void); void interp_probe_frame(u64 mark, u32 ticks);
                 /* (SSBU_INTERP_PROBE, gpu_interp_probe.c: the picture's submissions, and the logic frames its pass ran) */
                 if (interp_probe_on() == 1) interp_probe_frame(queue.slots[slot].gpu_mark, *P(u32, 0x710523d000ull));
-                void motion_frame(u64 mark);   /* (gpu_motion.c: the same, for display.ini's motion) */
+                void motion_frame(u64 mark);   /* (gpu_motion.c: the same, for settings.ini's motion) */
                 motion_frame(queue.slots[slot].gpu_mark); }
             vi_ready_queued((int)slot);
             /* (rollback build, M4: a frame of a catch-up is not shown. Freed here and the game told at

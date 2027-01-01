@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The settings files' reader and writer (display.ini, controllers.ini, launcher.ini and the one-line files such as
+// The settings files' reader and writer (settings.ini, controllers.ini, launcher.ini and the one-line files such as
 // online_server.txt), shared by both launchers. Each launcher had its own copy; the Windows one was the careful one
 // and is this, moved: edits made as the game's settings menu makes them (engine/sdk/hle_settings.c settings_ini_set), so
 // a file the launcher and the Esc menu both write keeps its comments, its unknown keys and its line ends, and a crash
@@ -28,8 +28,9 @@ namespace OpenSmash.Core
 
         /// <summary>The value of key in section ("": the keys before any section), its trailing comment cut; null when
         /// the file or the key is missing. Section null: anywhere in the file, as the game reads display.ini. last: of a key
-        /// that is there twice the last one, as the game's own reading of display.ini and controllers.ini ends up with.</summary>
-        public static string Value(string path, string section, string key, bool last = false)
+        /// that is there twice the last one, as the game's own reading of display.ini and controllers.ini ends up with. whole:
+        /// all after the '=' is the value (settings.ini: a comment has a line of its own there).</summary>
+        public static string Value(string path, string section, string key, bool last = false, bool whole = false)
         {
             if (!File.Exists(path)) return null;
             bool inSection = string.IsNullOrEmpty(section);
@@ -51,7 +52,7 @@ namespace OpenSmash.Core
                 if (!line.Substring(0, eq).Trim().Equals(key, StringComparison.OrdinalIgnoreCase)) continue;
                 string v = line.Substring(eq + 1).Trim();
                 int cut = v.Length;
-                for (int i = 1; i < v.Length; i++)
+                for (int i = 1; i < v.Length && !whole; i++)
                     if ((v[i] == ';' || v[i] == '#') && (v[i - 1] == ' ' || v[i - 1] == '\t')) { cut = i; break; }
                 found = v.Substring(0, cut).Trim();
                 if (!last) break;
@@ -120,10 +121,11 @@ namespace OpenSmash.Core
         /// <summary>key = value in the section ("": the keys before any section), as the game's settings menu writes it
         /// (engine/sdk/hle_settings.c settings_ini_set): the line changed in place with its comment kept, every other line
         /// (comments, keys the launcher does not know) left as it is, nothing written when the value is already there. Section null: anywhere in the file, as the game reads
-        /// display.ini. every: a key that is there twice is changed on each of its lines, so it counts whichever is read.</summary>
-        public static void Set(string path, string section, string key, string value, bool every = false) => Patiently(path, () => SetOnce(path, section, key, value, every));
+        /// display.ini. every: a key that is there twice is changed on each of its lines, so it counts whichever is read.
+        /// whole: as Value's. value null: the key's lines go.</summary>
+        public static void Set(string path, string section, string key, string value, bool every = false, bool whole = false) => Patiently(path, () => SetOnce(path, section, key, value, every || value == null, whole));
 
-        static void SetOnce(string path, string section, string key, string value, bool every)
+        static void SetOnce(string path, string section, string key, string value, bool every, bool whole)
         {
             var (lines, nl, before, encoding) = ReadForEdit(path);
             bool inSection = string.IsNullOrEmpty(section);
@@ -146,6 +148,12 @@ namespace OpenSmash.Core
                 int eq = line.IndexOf('=');
                 if (eq > 0 && line.Substring(0, eq).Trim().Equals(key, StringComparison.OrdinalIgnoreCase)) { keysAt.Add(i); if (!every) break; }
             }
+            if (value == null)
+            {
+                for (int i = keysAt.Count; i-- > 0;) lines.RemoveAt(keysAt[i]);
+                if (keysAt.Count > 0) WriteForEdit(path, lines, nl, before, encoding);
+                return;
+            }
             string row = key + " = " + value;
             foreach (int keyAt in keysAt)
             {
@@ -154,7 +162,7 @@ namespace OpenSmash.Core
                 int eq = raw.IndexOf('=');
                 string rest = raw.Substring(eq + 1).TrimStart(' ', '\t');
                 int cut = rest.Length;
-                for (int i = 1; i < rest.Length; i++)
+                for (int i = 1; i < rest.Length && !whole; i++)
                     if ((rest[i] == ';' || rest[i] == '#') && (rest[i - 1] == ' ' || rest[i - 1] == '\t')) { cut = i; break; }
                 int ws = cut;
                 if (cut < rest.Length) while (ws > 0 && (rest[ws - 1] == ' ' || rest[ws - 1] == '\t')) ws--;

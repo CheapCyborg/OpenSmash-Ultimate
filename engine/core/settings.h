@@ -1,10 +1,8 @@
-/* Settings written back (hle_settings.c): the settings menu (gpu_menu.c) changes display.ini,
- * controllers.ini and the online_*.txt files (in config/: config_folder.h) in place, keeping their
- * comments and every line it does not change, so the files stay what players and the docs edit
- * by hand.
+/* Settings files written back (hle_settings.c): settings.ini (through saved.h) and controllers.ini are changed in place, keeping
+ * their comments and every line that is not changed, so the files stay what players edit by hand.
  *
  * Started with --online (Play SSBU.bat, tools/linux/play.sh), the game takes its netplay settings from
- * online_server.txt, online_name.txt and online_direct.txt itself (net_relay.c); SSBU_NET_*
+ * settings.ini itself (net_relay.c); SSBU_NET_*
  * variables still win. */
 #pragma once
 #include <stddef.h>
@@ -19,8 +17,13 @@ int settings_ini_get(const char *path, const char *section, const char *key, cha
  * section (made at the end of the file when missing). value NULL removes the key. The file is
  * replaced in one step (a .tmp written first). Returns 1 on success. */
 int settings_ini_set(const char *path, const char *section, const char *key, const char *value);
+/* The same with INI_WHOLE: all after the = is the value, no comment ends it (settings.ini: saved.h); INI_LAST: of a key that is there
+ * twice the last, as display.ini was read. */
+enum { INI_WHOLE = 1, INI_LAST = 2 };
+int settings_ini_read(const char *path, const char *section, const char *key, char *out, int size, int how);
+int settings_ini_write(const char *path, const char *section, const char *key, const char *value, int how);
 
-/* The one-line files (online_*.txt): the first line that is neither empty nor a '#' comment, as
+/* The one-line files (server_region_auto.txt, and what settings.ini replaced): the first line that is neither empty nor a '#' comment, as
  * Play SSBU.bat reads it. write replaces that line (or adds it), keeping the comments. */
 int settings_line_read(const char *path, char *out, int size);
 int settings_line_write(const char *path, const char *line);

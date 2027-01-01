@@ -18,7 +18,8 @@ static const char *const NAMES[] = {
 #define FLAG(name, otherwise, scope, text) #name,
 #define NUMBER(name, otherwise, scope, text) #name,
 #define WORDS(name, scope, text) #name,
-#define SAVED(file, key, env, values, otherwise, apply, text)
+#define SAVED(section, key, file, old, env, values, otherwise, apply, text)
+#define KEPT(file, key, env, values, otherwise, apply, text)
 #include "include/engine/settings.inc"
 };
 

@@ -1,5 +1,5 @@
 /* The online input delay of the game's own netcode, chosen by hand (the settings menu's Online >
- * Input delay, config/online_delay.txt: "auto" or 0-25 frames). Idea from saad-script's
+ * Input delay, [online] delay: "auto" or 0-25 frames). Idea from saad-script's
  * ssbu-online-deluxe "latency slider" (AGPL-3.0); reimplemented here from its description, no
  * code taken.
  *
