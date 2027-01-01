@@ -4865,10 +4865,18 @@ static int warm_head_fits(const void *list, const WarmHeader *head) {
     return !memcmp(&h, head, sizeof h);
 }
 
+/* Is the computed list for this card? Only where its pipelines need not go into our own file, which is read whole at each start: NVIDIA's driver
+ * and AMD's on Windows keep them themselves (driver_keeps). Of Mesa's and Intel's it is not known what they would keep of 84,000, so these
+ * are prepared with the listed ones alone, until somebody has measured it: SSBU_VK_COMPUTED=1 does it there. */
+static int computed_here(void) {
+    const char *e = setting(SSBU_VK_COMPUTED);
+    return limits_vendor == 0x10DE || driver_keeps() || (e && *e == '1');
+}
+
 /* The computed list's records (gpu_vk_computed.h) put after the n that are there. Not in the card's own list: that is what this PC drew. */
 static u32 warm_computed_join(u32 n, const WarmHeader *head) {
     computed_from = n;
-    if (!load_all() || !vk_warm_only()) return n;   /* (the game asks for one as it is drawn: gpu_vk_ask.h) */
+    if (!load_all() || !vk_warm_only() || !computed_here()) return n;   /* (the game asks for one as it is drawn: gpu_vk_ask.h) */
     computed = vk_computed_open(cache_dir(), head, sizeof *head, sizeof(WarmRecord));
     WarmRecord *all = computed.n ? malloc((size_t)(n + computed.n) * sizeof *all) : NULL;
     u32 k = n;
@@ -5607,6 +5615,33 @@ static void prep_note_from(const char *line) {
 #ifndef _WIN32
 static volatile pid_t prep_child;   /* (the preparation this start runs: it ends with the game) */
 static void prep_child_stop(void) { pid_t c = prep_child; if (c > 0) kill(-c, SIGTERM); }
+#else
+/* This process's environment for the tool, with which translation this game reads (Linux: prep_run says the same). The tool asks that of
+ * this program too (ssbu --drawing-card), and would have to guess where it gets no answer. In the tool's alone: a start that follows
+ * inherits nothing of it. malloc's; NULL: as it is. */
+static wchar_t *prep_environment(void) {
+    wchar_t *all = GetEnvironmentStringsW(), *out = NULL;
+    if (!all) return NULL;
+    size_t n = 1, k = 0;
+    for (const wchar_t *s = all; *s; s += wcslen(s) + 1) n += wcslen(s) + 1;
+    if ((out = malloc((n + 64) * sizeof *out)) != NULL) {
+        for (const wchar_t *s = all; *s; s += wcslen(s) + 1) {
+            if (!_wcsnicmp(s, L"SSBU_VK_VERTEX_INPUT=", 21) || !_wcsnicmp(s, L"SSBU_EXACT_F16=", 15)) continue;
+            size_t len = wcslen(s) + 1;
+            memcpy(out + k, s, len * sizeof *s);
+            k += len;
+        }
+        const wchar_t *const said[2] = {vertex_input ? L"SSBU_VK_VERTEX_INPUT=1" : L"SSBU_VK_VERTEX_INPUT=0", shader_exact_f16() ? L"SSBU_EXACT_F16=1" : L"SSBU_EXACT_F16=0"};
+        for (int i = 0; i < 2; i++) {
+            size_t len = wcslen(said[i]) + 1;
+            memcpy(out + k, said[i], len * sizeof *said[i]);
+            k += len;
+        }
+        out[k] = 0;
+    }
+    FreeEnvironmentStringsW(all);
+    return out;
+}
 #endif
 /* Runs the tool with its output read line by line (the progress above), until it ends. 1 when the cache is
  * complete afterwards. */
@@ -5739,9 +5774,13 @@ static int prep_run(const char *root) {
     PROCESS_INFORMATION pi;
     LOG_I(vulkan, "preparing shaders: %s (in %s)", cmd, cwd);
     /* (suspended until it is in the job: a worker it starts at once cannot get out of it) */
-    if (!CreateProcessA(NULL, cmd, NULL, NULL, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED, NULL, cwd, &si, &pi)) {
+    wchar_t *env = prep_environment();
+    BOOL started = CreateProcessA(NULL, cmd, NULL, NULL, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED | (env ? CREATE_UNICODE_ENVIRONMENT : 0), env, cwd, &si, &pi);
+    DWORD start_error = GetLastError();
+    free(env);
+    if (!started) {
         LOG_W(vulkan, "preparing shaders: cannot run the tool (error %lu): the programs are translated at their first use",
-              (unsigned long)GetLastError());
+              (unsigned long)start_error);
         CloseHandle(rd);
         CloseHandle(wr);
         return 0;
@@ -6526,7 +6565,7 @@ static LONG warm_one(u32 i, int keep) {
         t.key = key;
         t.warm = 1;
         t.given = !keep;
-        t.apart = i >= computed_from && (limits_vendor == 0x10DE || driver_keeps());
+        t.apart = i >= computed_from;   /* (never in our own file: computed_here) */
         t.wvs = r->vs; t.wps = r->ps;
         pipe_make(&t);
         if (t.state == 1 && t.pipe) vkDestroyPipeline(device, t.pipe, NULL);
@@ -7139,7 +7178,7 @@ static void ready_write(void) {
     char path[1200];
     MadeHead h;
     if (warm_stopped || load_safe) return;
-    if (!vk_warm_only() && vk_computed_there(cache_dir())) return;   /* (a game does not load that one: the preparation alone can say it) */
+    if (!vk_warm_only() && computed_here() && vk_computed_there(cache_dir())) return;   /* (a game does not load that one: the preparation alone can say it) */
     ready_path(path, sizeof path);
     ready_head(&h);
     for (u32 i = computed_from; i < warm_nrecords && warm_taken[i] && warm_taken[i] != 7; i++) h.nofile++;
@@ -7187,7 +7226,7 @@ static int ready_lost(void) {
     vk_ready_ask(&r, warm_records, warm_nrecords, sizeof(WarmRecord), ready_one);
     int listed_there = r.asked && vk_ready_said(&r) == VK_READY_YES;
     WarmHeader head = {"OSVKWRM", sizeof(WarmRecord), sizeof(PipeKey), spv_version(), spirv_glslang_version(), WARM_LIST_VERSION, 0};
-    VkComputed more = computed_made ? vk_computed_open(cache_dir(), &head, sizeof head, sizeof(WarmRecord)) : (VkComputed){0};
+    VkComputed more = computed_made && computed_here() ? vk_computed_open(cache_dir(), &head, sizeof head, sizeof(WarmRecord)) : (VkComputed){0};
     vk_ready_ask(&r, more.records, more.n < computed_made ? more.n : computed_made, sizeof(WarmRecord), ready_one);
     free(more.records);
     int said = vk_ready_said(&r);

@@ -651,7 +651,7 @@ WORDS(SSBU_VK_CACHE_DROP, DEV, "Vulkan: pipeline cache memory freed for a match:
 WORDS(SSBU_VK_CACHE_QUIT, DEV, "Vulkan: 0 saves the pipeline cache at close without waiting for work under way, as before")
 FLAG(SSBU_VK_CLEAN_IDLE, 1, DEV, "Vulkan: 0 turns off the memory clean-up after loading and after a match")
 WORDS(SSBU_VK_CLEAN_NET, DEV, "Vulkan: any value also does the memory clean-up before a networked match")
-WORDS(SSBU_VK_COMPUTED, DEV, "Vulkan: 0 does not read the second, computed list of pipelines")
+WORDS(SSBU_VK_COMPUTED, DEV, "Vulkan: 0 does not read the second, computed list of pipelines; 1 reads it also on cards with Mesa's or Intel's driver")
 WORDS(SSBU_VK_COMPUTED_S, DEV, "Vulkan: seconds allowed for the computed pipeline list; default at least 90")
 WORDS(SSBU_VK_DRAWN_CLEARS, DEV, "Vulkan testing: a non-zero number draws every colour clear as a rectangle")
 WORDS(SSBU_VK_DROP_UNSAVED, DEV, "Vulkan: 1 frees the pipeline cache before a fight even if its file does not have all of it")

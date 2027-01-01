@@ -147,6 +147,16 @@ int vk_card_fetches_vertices(PFN_vkGetInstanceProcAddr gipa, VkInstance instance
     VkPhysicalDeviceProperties p;
     vkGetPhysicalDeviceProperties(card, &p);
     if (hand < 0 && p.vendorID != 0x10de) return 0;   /* (measured on NVIDIA's alone: the others by hand until they are) */
+#ifdef __linux__
+    if (hand < 0) {   /* (and with its own driver, 555 or later: nobody has measured Mesa's for the same cards) */
+        VkPhysicalDeviceDriverProperties driver = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
+        VkPhysicalDeviceProperties2 p2 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &driver};
+        PFN_vkGetPhysicalDeviceProperties2 more = (PFN_vkGetPhysicalDeviceProperties2)gipa(instance, "vkGetPhysicalDeviceProperties2");
+        if (!more || p.apiVersion < VK_API_VERSION_1_2) return 0;
+        more(card, &p2);
+        if (driver.driverID != VK_DRIVER_ID_NVIDIA_PROPRIETARY) return 0;
+    }
+#endif
     static const char *const needs[] = {"VK_EXT_vertex_input_dynamic_state", "VK_EXT_legacy_vertex_attributes", "VK_EXT_extended_dynamic_state"};
     uint32_t n = 0, found = 0;
     if (vkEnumerateDeviceExtensionProperties(card, NULL, &n, NULL) != VK_SUCCESS || !n) return 0;

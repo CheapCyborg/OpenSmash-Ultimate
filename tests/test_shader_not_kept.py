@@ -49,6 +49,7 @@ static u8 *read_file(const char *path, size_t *size) {
     FILE *f = fopen(path, "rb"); if (!f) return NULL;
     u8 *b = malloc(4096); *size = fread(b, 1, 4096, f); fclose(f); return b;
 }
+static int computed_here(void) { return 1; }   /* (a card whose driver keeps them: gpu_vk.c) */
 static void write_file(const char *path, const void *b, size_t n) { FILE *f = fopen(path, "wb"); fwrite(b, 1, n, f); fclose(f); }
 static VkComputed vk_computed_open(const char *d, const WarmHeader *h, size_t n, size_t r) {
     VkComputed c = {calloc(640, sizeof(WarmRecord)), 640};

@@ -75,6 +75,9 @@ preparation was without them.
 
 ## Open
 
+- **Mesa's and Intel's drivers get the listed pipelines alone** (2027-01-01). Elsewhere the driver keeps the computed ones itself; what these would keep of 84,000 is not known, and in
+  our own file, read whole at each start, they would cost more than they save. `SSBU_VK_COMPUTED=1` tries it.
+- **Offered to upstream** on 2027-01-01, on 0.6.8: OpenSmash-Ultimate/OpenSmash-Ultimate#932. What is found there about other cards belongs here too.
 - **AMD, Intel, Mesa and the Steam Deck were not run.** The fault of the second set is known of NVIDIA on Windows only.
 - Mods are not in the computed list. A mod's effect is missing for some frames at its first use, once.
 - A compute program on no list holds the game for up to 250 ms and is then skipped. It should be waited for (ADR 0001); none was met.

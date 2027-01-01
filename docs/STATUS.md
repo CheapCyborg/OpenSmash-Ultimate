@@ -192,7 +192,7 @@ Setup's page after that build, on the same PC, 2026-12-31: it stood at "100 / 10
 - **C1:** a real lobby told goodbye and a real router's port given back (only against a made-up lobby); a fatal error in the middle of a match; a save of shaders that takes
   long; macOS (not compiled); the real game on Linux.
 - **What v0.6.7 brought for online play** (Max ping, mods compared, arenas with spectators): its tests pass, no match between two PCs was played.
-- **Shaders on AMD, Intel, a two-card laptop, Linux and the Steam Deck:** nothing of A2 was run there. It builds on Linux, its last changes too (2026-12-31). NVIDIA installs need one new preparation after it.
+- **Shaders on AMD, Intel, a two-card laptop, Linux and the Steam Deck:** nothing of A2 was run there. It builds on Linux. What a review found wrong for these was mended (2027-01-01), from the code and not from a run. NVIDIA installs need one new preparation after it.
 - **B1 on macOS and on a real Linux PC.** macOS's source list is the same as before; nothing was compiled there. The real game was not run on Linux.
 - **macOS: never built with `dev`.** Only its commands were compared with the old build's.
 - `.github/workflows/foundation.yml` on macOS: GitHub gave the job no machine yet.

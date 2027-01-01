@@ -49,8 +49,10 @@ def of(card):
     exact, vertices = by_hand("SSBU_EXACT_F16"), by_hand("SSBU_VK_VERTEX_INPUT")
     digits = re.sub(r"\D", "", ".".join(driver.split(".")[-2:]))   # (Windows: 32.0.16.2140 is NVIDIA's 621.40)
     number = int(digits[-5:-2] or 0) if driver.count(".") == 3 else int((re.match(r"\d+", driver) or [0])[0])
-    return Card(name, driver, vendor == "1002" if exact is None else exact,
-                vendor == "10de" and number >= FETCH_DRIVER if vertices is None else vertices)
+    # (Linux: AMD's cards draw with Mesa's RADV nearly everywhere, the Steam Deck too, which reads the plain translation. And a driver without a
+    # version of its own, Mesa's, comes here as a file's size: no version of NVIDIA's has four digits)
+    return Card(name, driver, vendor == "1002" and not sys.platform.startswith("linux") if exact is None else exact,
+                vendor == "10de" and FETCH_DRIVER <= number < 1000 if vertices is None else vertices)
 
 
 def program(root):

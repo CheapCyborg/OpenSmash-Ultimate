@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import shader_aot as S  # noqa: E402
 from shaders import card as C  # noqa: E402
 
+EXACT = not sys.platform.startswith("linux")   # (the guess for AMD's cards: Mesa's RADV reads the plain translation)
 AMD, NVIDIA, INTEL = ("1002:7550", "32.0.21013.1000"), ("10de:2684", "32.0.16.2140"), ("8086:4680", "31.0.101.5186")
 
 
@@ -81,12 +82,17 @@ class DrawingCard(unittest.TestCase):
         self.assertEqual(self.drawing([AMD, NVIDIA]), NVIDIA)   # (an AMD processor's graphics beside an NVIDIA card)
         self.assertEqual(self.drawing([AMD, INTEL]), AMD)       # (an AMD card beside an Intel processor's graphics)
         self.assertEqual(self.drawing([("1414:008c", "1")]), ("1414:008c", "1"))
-        self.assertEqual(C.of(AMD), C.Card(*AMD, True, False))
+        self.assertEqual(C.of(AMD), C.Card(*AMD, EXACT, False))
         self.assertEqual(C.of(NVIDIA), C.Card(*NVIDIA, False, True))
         self.assertFalse(C.of((NVIDIA[0], "31.0.15.5222")).vertices)   # (552.22)
         self.assertTrue(C.of((NVIDIA[0], "580.196.11")).vertices)      # (Linux)
         self.assertFalse(C.of((NVIDIA[0], "550.163.01")).vertices)
         self.assertFalse(C.of((NVIDIA[0], "?")).vertices)
+        self.assertFalse(C.of((NVIDIA[0], "23456789.1700000000")).vertices)   # (Mesa's for an NVIDIA card: a file's size and date)
+        with mock.patch.object(sys, "platform", "linux"):
+            self.assertFalse(C.of(AMD).exact)
+        with mock.patch.object(sys, "platform", "win32"):
+            self.assertTrue(C.of(AMD).exact)
         os.environ.update(SSBU_EXACT_F16="0", SSBU_VK_VERTEX_INPUT="1")
         self.assertEqual(C.of(AMD), C.Card(*AMD, False, True))
 
@@ -131,7 +137,7 @@ class WhatIsMadeForIt(unittest.TestCase):
 
     def test_the_translation_is_the_drawing_cards(self):
         with tempfile.TemporaryDirectory() as cache:
-            for card, exact, vertices in ((AMD, True, False), (NVIDIA, False, True), (INTEL, False, False)):
+            for card, exact, vertices in ((AMD, EXACT, False), (NVIDIA, False, True), (INTEL, False, False)):
                 self.assertEqual(S.state_parts(str(ROOT), cache, [card])["files"][2:], [exact, vertices])
         S.make_for([C.Card(*NVIDIA, False, True)])
         self.assertEqual((os.environ["SSBU_EXACT_F16"], os.environ["SSBU_VK_VERTEX_INPUT"]), ("0", "1"))

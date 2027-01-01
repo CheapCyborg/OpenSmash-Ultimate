@@ -669,7 +669,7 @@ both players need the same.
 | `SSBU_VK_CACHE_QUIT` | Vulkan: 0 saves the pipeline cache at close without waiting for work under way, as before |  |
 | `SSBU_VK_CLEAN_IDLE` | Vulkan: 0 turns off the memory clean-up after loading and after a match | on |
 | `SSBU_VK_CLEAN_NET` | Vulkan: any value also does the memory clean-up before a networked match |  |
-| `SSBU_VK_COMPUTED` | Vulkan: 0 does not read the second, computed list of pipelines |  |
+| `SSBU_VK_COMPUTED` | Vulkan: 0 does not read the second, computed list of pipelines; 1 reads it also on cards with Mesa's or Intel's driver |  |
 | `SSBU_VK_COMPUTED_S` | Vulkan: seconds allowed for the computed pipeline list; default at least 90 |  |
 | `SSBU_VK_DRAWN_CLEARS` | Vulkan testing: a non-zero number draws every colour clear as a rectangle |  |
 | `SSBU_VK_DROP_UNSAVED` | Vulkan: 1 frees the pipeline cache before a fight even if its file does not have all of it |  |

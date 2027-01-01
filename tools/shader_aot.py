@@ -1487,13 +1487,13 @@ def warm_lists(cache):
         return []
 
 
-def known_first(cache, keys):
+def known_first(cache, keys, lists=None):
     """(the keys the game is known to draw with, the others): the shipped list's programs (media/vulkan_pipelines.warm: play
     of every fighter and stage, 13,000 of the 65,000 programs in the game's files), this PC's own lists' and those its games
-    made at a first draw. SSBU_SHADER_KNOWN_FIRST=0, or no list: everything at once, as 0.6.4."""
+    made at a first draw. lists: other lists than all_lists. SSBU_SHADER_KNOWN_FIRST=0, or no list: everything at once, as 0.6.4."""
     if os.environ.get("SSBU_SHADER_KNOWN_FIRST", "1").strip() == "0":
         return keys, []
-    known = listed_keys(all_lists(cache))
+    known = listed_keys(all_lists(cache) if lists is None else lists)
     if not known:
         return keys, []
     known |= {k.key for k in drawn_keys(cache)}
@@ -1550,7 +1550,8 @@ def d3d11_known(cache, keys):
     on = ("1", "on", "yes")
     if HOST_LINUX or os.environ.get("SSBU_SHADER_ALL", "").strip().lower() in on or os.environ.get("SSBU_SHADER_DXBC", "").strip().lower() in on:
         return keys
-    known, others = known_first(cache, keys)
+    # (not the computed list's: 2,000 more, at a second each, which the Vulkan renderer alone asks for)
+    known, others = known_first(cache, keys, [os.path.join(ROOT, "media", "vulkan_pipelines.warm"), *warm_lists(cache)])
     if not others:
         return keys
     chosen = {k.key for k in known} | d3d11_listed_keys() | d3d11_listed_keys(kind="vs")
@@ -2215,9 +2216,12 @@ def store_shaders(tree, cache, log, busy):
             compact.run_from_env(tree, only=("shaders",), log=log, busy=busy)
             return True
         t0, files = time.time(), stored.left(cache, how, BEGAN)
+        pack = os.path.join(tree, "dump", "aot", "programs.pack")
+        if not drop_unused_on(tree) and os.path.isfile(pack):   # (else it is removed after this: drop_pack)
+            files.append(pack)
         if files:
             compact.compress(files, how, busy=busy)
-            log(f"  {len(files):,} shader files looked at, and stored compressed by Windows, in {time.time() - t0:.0f} s")
+            log(f"  {len(files):,} files of the shaders looked at, and stored compressed by Windows, in {time.time() - t0:.0f} s")
         stored.note(cache, how, BEGAN)
         return True
     except Exception as e:
