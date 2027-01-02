@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 sys.path.insert(0, str(ROOT / 'tests'))
 import cc
-from rb_code import fight_found
+from rb_code import fight_found, fight_play
 from test_rb_net import HAVE_CLANG
 from setting_h import SETTING_H  # noqa: E402
 
@@ -26,7 +26,8 @@ SOURCE = r'''
 typedef unsigned char u8; typedef uint32_t u32; typedef uint64_t u64;
 #define GLOBAL_GEN 0x71052391c0ull
 #define SCRIPT 0x5000ull
-static u64 *net_final; static u32 net_key0 = 1; static int net_mode = 2, net_local = 0, net_n = 2;
+static u64 *net_final; static int net_mode = 2, net_local = 0, net_n = 2;
+@@PLAY@@
 @@FOUND@@
 static u32 conf, state[2][2][4];   /* [game][generator]: the other game's are this test's own */
 static int script_there = 1, sent[2];
@@ -48,13 +49,13 @@ static void rbl_send(const void *b, int n) { RbnGen g; if (rbn_gen_parse(b, (siz
 static void draw(u32 *s) { u32 t = s[0]; t ^= t << 11; t ^= t >> 8; t ^= s[3] ^ s[3] >> 19; s[0] = s[1]; s[1] = s[2]; s[2] = s[3]; s[3] = t; }
 int main(int argc, char **argv) {
     int which = atoi(argv[1]); u32 at = (u32)atoi(argv[2]); script_there = atoi(argv[3]); int newer = atoi(argv[4]);   /* from frame `at` the other game's generator `which` had one draw more; newer 0: it sends the global one only */
-    static u32 theirs[2][1000]; net_final = calloc(1u << 20, 8);
+    static u32 theirs[2][1000]; PL.net_key0 = 1; net_final = calloc(1u << 20, 8);
     for (int g = 0; g < 2; g++) for (int q = 0; q < 2; q++) for (int k = 0; k < 4; k++) state[g][q][k] = 7u + (u32)k + 100u * (u32)q;
     { u32 x[4] = {1, 2, 3, 4}, y[4] = {1, 2, 3, 4}; draw(y); if (rbn_gen_draws(x, y, 2) != 1) { printf("not the game's step\n"); return 1; } }
     for (u32 f = 1; f < 900; f++) {
         for (int g = 0; g < 2; g++) for (int q = 0; q < 2; q++) if (f % (q ? 2 : 5) == 0) draw(state[g][q]);
         if (f == at) draw(state[1][which]);
-        net_final[f - net_key0] = f; gen_note(f); conf = f > 6 ? f - 6 : 0;
+        net_final[f - PL.net_key0] = f; gen_note(f); conf = f > 6 ? f - 6 : 0;
         for (int q = 0; q < 2; q++) { u32 h = (u32)hfnv(0xcbf29ce484222325ull, state[1][q], 16); theirs[q][f] = h ? h : 1; }
         if (f % 16 == 5 && f > 40) for (int q = 0; q < (newer ? 2 : 1); q++) {   /* (the other game's message: its last 32 final frames) */
             RbnGen g = {1, 32, f - 38}; u8 b[RBN_GEN_HEAD + 4 * RBN_GEN_MAX]; g.which = q; for (int i = 0; i < 32; i++) g.h[i] = theirs[q][g.first + (u32)i];
@@ -81,7 +82,7 @@ class GenCheck(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory(prefix='rbgencheck ')
         src, net = os.path.join(cls.tmp.name, 'gencheck.c'), str(ROOT / 'engine' / 'rollback/hle_rb_net.c')
-        Path(src).write_text(SETTING_H + SOURCE.replace('@@GEN_CHECK@@', block()).replace('@@FOUND@@', fight_found()), encoding='utf-8')
+        Path(src).write_text(SETTING_H + SOURCE.replace('@@GEN_CHECK@@', block()).replace('@@PLAY@@', fight_play()).replace('@@FOUND@@', fight_found()), encoding='utf-8')
         cls.exe = os.path.join(cls.tmp.name, 'gencheck.exe' if os.name == 'nt' else 'gencheck')
         if os.name == 'nt':
             cmd = [cc.CLANG, '/nologo', '-DLOG_ALONE', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src, net, '/Fe' + cls.exe,

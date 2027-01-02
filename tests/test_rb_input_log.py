@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 sys.path.insert(0, str(ROOT / 'tests'))
 import cc
-from rb_code import fight_found
+from rb_code import fight_found, fight_play
 from test_rb_net import HAVE_CLANG
 from setting_h import SETTING_H  # noqa: E402
 
@@ -34,8 +34,9 @@ static u64 ld64(u64 a) { u64 v; at(a, 8); memcpy(&v, mem + a, 8); return v; }
 static void st32(u64 a, u32 v) { memcpy(mem + a, &v, 4); }
 static void st64(u64 a, u64 v) { memcpy(mem + a, &v, 8); }
 #define G2H(a) ((void *)(mem + (a)))
-static int net_mode = 2, rb_fast, catch_last; static u32 conf;
+static int net_mode = 2, rb_fast; static u32 conf;
 void rb_upper_get(long long *used, long long *unmarked, char *where, size_t cap) { static int n; *used = 5 + n; *unmarked = n; n += 2; if (cap) snprintf(where, cap, " a.dll+0x10"); }
+@@PLAY@@
 @@FOUND@@
 static FFrame now; static u32 pads = 1; static u64 gens = 1;
 #define rbn_confirmed() conf
@@ -72,7 +73,7 @@ int main(int argc, char **argv) {
     conf = 100;
     for (u32 f = 98; f <= 102; f++) note(f);                             /* 98 to 101: real pads behind them; 102: a guess */
     rb_fast = 2; note(101); mem[MODULE + 0x154 + 5] = 6; note(102);   /* run again; one frame of life less */
-    rb_fast = 0; catch_last = 1; conf = 102; note(103);
+    rb_fast = 0; PL.catch_last = 1; conf = 102; note(103);
     for (u32 f = 104; f < 2000; f++) if (argc > 3) note(f);              /* (the ring goes round) */
     in_show(argc > 3 ? 1990 : 99, argc > 3 ? 1992 : 103);
     return 0;
@@ -92,7 +93,7 @@ class InputLog(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory(prefix='rbinputlog ')
         src = os.path.join(cls.tmp.name, 'inputlog.c')
-        Path(src).write_text(SETTING_H + SOURCE.replace('@@INPUT_LOG@@', block()).replace('@@FOUND@@', fight_found()), encoding='utf-8')
+        Path(src).write_text(SETTING_H + SOURCE.replace('@@INPUT_LOG@@', block()).replace('@@PLAY@@', fight_play()).replace('@@FOUND@@', fight_found()), encoding='utf-8')
         cls.exe = os.path.join(cls.tmp.name, 'inputlog.exe' if os.name == 'nt' else 'inputlog')
         if os.name == 'nt':
             cmd = [cc.CLANG, '/nologo', '-DLOG_ALONE', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src, '/Fe' + cls.exe, '/Fo' + cls.tmp.name + os.sep, '/link', *cc.LINK_OPTIONS]

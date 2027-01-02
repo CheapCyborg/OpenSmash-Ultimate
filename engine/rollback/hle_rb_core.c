@@ -390,6 +390,51 @@ static void auto_cost_fight_end(void);   /* (0.6.0 Auto delay v5: this PC's roll
 static void ms_gn_frame(void);
 static void ms_sample(void);
 static void ap_step(u32 key, int over);   /* (what both games said of the frames after a desync, below) */
+/* The fight under way as it is played: where it began, the pads and who has them, the wait for a player, the pace, the catch-up under
+ * way. It decides which pad a frame gets and when this game waits for another. What lasts longer stays outside: which frames' pads came
+ * (net_got, by frame - net_key0), the input delay (net_delay), the saves' spacing (net_save_every); and what other threads write under
+ * a lock of its own: the pad tape (tape), the I/O barrier (io_*). */
+typedef struct PaceCount {
+    double t; u32 key; long long frames, timed, late, behind, still; double game_ms;
+    long long rollbacks, rerun, waits, holds; double catch_ms, wait_ms;
+    u32 heard[RBN_PLAYERS]; long long msgs[RBN_PLAYERS], msgs_behind[RBN_PLAYERS];
+} PaceCount;
+typedef struct FightPlay {
+    /* where it began and how far it is */
+    u32 net_key0;                                   /* the logic frame the fight started at */
+    double net_t0;                                  /* and when (ms) */
+    u32 net_low;                                    /* (loop mode) every frame below this delivered */
+    int net_done;                                   /* its report is written */
+    u32 we_sp_key; int we_sp_ok;                    /* the last real safe point's logic frame: rb_wait_point */
+    /* the pads, as the game read them last */
+    u32 net_last_key[8];
+    RbnPad net_last_pad[RBN_PLAYERS];
+    RbnPad net_live_pad;                            /* (SSBU_RB_NET_LIVE) this game's controllers: its next pad */
+    u32 early_key;                                  /* the logic frame whose first read sent its pad; 0: none this fight */
+    /* ... and who has them */
+    u32 net_acked_by[RBN_PLAYERS];                  /* the newest frame of our pads each player has all of */
+    u32 net_heard[RBN_PLAYERS];                     /* the newest frame each player said it was running */
+    double net_sent_ms[RBN_RING]; u32 net_sent_at[RBN_RING];
+    int32_t net_adv_ours, net_adv_peer;
+    /* the wait for a player */
+    double lw_gap;
+    int lw_p;                                       /* the player waited for now; -1: none */
+    double net_arrived_ms[RBN_PLAYERS];             /* each player's newest message, as the link's thread got it */
+    /* the pace (rbn_pace) */
+    RbnPace pace;
+    double pace_end_ms;                             /* 0: no frame timed yet this fight */
+    int pace_excused, pace_behind, pace_pending;    /* pace_pending: this fight's verdict not yet printed */
+    PaceCount pace_now, pace_win;                   /* the fight's counts so far; as they were at the window's start */
+    int pace_peer_behind[RBN_PLAYERS];
+    /* the catch-up under way */
+    int catch_last; u32 catch_from, catch_hash_from;   /* this frame ends a catch-up; the logic frame it loaded */
+    /* (by part (r26: 14 ms on average, 31-36 at worst, against a 16.7 ms frame): the load, then each frame run
+     * again, by depth; one over SSBU_RB_CATCH_SLOW ms (25) gets its own line, 40 a fight at most) */
+    double catch_load_ms, catch_at[17];
+    int catch_n, catch_depth;
+} FightPlay;
+static FightPlay PL = {.lw_p = -1};
+
 /* What the two games found of each other in the fight under way: the hashes compared, the resync that joins them again, and what a
  * desync's report is made of. Unlike FightCounts it has a say in the fight: net_resync and net_rollback go by it. What lasts longer
  * stays outside: the hashes themselves (net_final, net_peer_check) and the split log's ring (in_recs).
@@ -1166,24 +1211,16 @@ static int net_mode = -1, net_delay = 2, net_lag_lo = 1, net_lag_hi = 6, net_los
 #include "net/net_ping.h"
 static NetPingHist ping_hist[RBN_PLAYERS];
 static volatile int net_delay_how;
-static u32 net_key0;            /* the logic frame the fight started at */
-static double net_t0;           /* and when (ms) */
 static u8 *net_got;             /* by frame - net_key0: delivered */
-static u32 net_low;             /* every frame below this delivered */
 static u64 *net_final;          /* by frame - net_key0: the fight hash once final (0: none) */
 static void net_cmp_seen(u32 f) { if (FC.net_last_cmp && f > FC.net_last_cmp && f - FC.net_last_cmp > FC.net_gap_max) FC.net_gap_max = f - FC.net_last_cmp; if (f > FC.net_last_cmp) FC.net_last_cmp = f; }
 static int net_resync_deep = -1;
-static int catch_last; static u32 catch_from, catch_hash_from;
 static int rerun_keep_back(void) {   /* (SSBU_RB_RERUN_KEEP_BACK: see the catch-up's saves in net_step) */
     static int n = -1;
     if (n < 0) { const char *e = setting(SSBU_RB_RERUN_KEEP_BACK); n = e && *e ? atoi(e) : 8; if (n < 1) n = 1; }
     return n;
-}   /* (this frame ends a catch-up; the logic frame it loaded) */
-/* A catch-up by part (r26: 14 ms on average, 31-36 at worst, against a 16.7 ms frame): the load, then each frame run
- * again, by depth; one over SSBU_RB_CATCH_SLOW ms (25) gets its own line, 40 a fight at most. */
-static double catch_load_ms, catch_at[17];
+}
 int rb_put_side(void);   /* (hle_rb_state.c: SSBU_RB_UNDO_ONCE=2, a test: the side of this load; -1: no turns) */
-static int catch_n, catch_depth;
 /* (2026-11-16) THE SAVES' SPACING, chosen each second (SSBU_RB_NET_SAVE_EVERY=auto, experimental). Saves made only every K-th guessed
  * logic frame cost N/K saves a second (N: the guessed frames) and each rollback (R a second) runs about (K - 1) / 2 frames
  * more; with Cs a save's time and Cr a frame run again, the time a second is N Cs / K + R Cr (K - 1) / 2, least at
@@ -1273,22 +1310,19 @@ static void catch_done(u32 key, double ms) {
     static double slow = -1;
     if (slow < 0) { const char *e = setting(SSBU_RB_CATCH_SLOW); slow = e && *e ? atof(e) : 25; }
     bn_catch();
-    int d = catch_depth < 15 ? catch_depth : 15;
-    FC.catch_d_n[d]++; FC.catch_d_ms[d] += ms; FC.catch_d_load[d] += catch_load_ms;
-    if (rb_put_side() >= 0) { int s = rb_put_side(); FC.catch_s_n[s][d]++; FC.catch_s_ms[s][d] += ms; FC.catch_s_load[s][d] += catch_load_ms; }
-    { void perf_rb_catch(int depth, double ms); perf_rb_catch(catch_depth, ms); }   /* (debug_perf_session.c: the session's summary) */
+    int d = PL.catch_depth < 15 ? PL.catch_depth : 15;
+    FC.catch_d_n[d]++; FC.catch_d_ms[d] += ms; FC.catch_d_load[d] += PL.catch_load_ms;
+    if (rb_put_side() >= 0) { int s = rb_put_side(); FC.catch_s_n[s][d]++; FC.catch_s_ms[s][d] += ms; FC.catch_s_load[s][d] += PL.catch_load_ms; }
+    { void perf_rb_catch(int depth, double ms); perf_rb_catch(PL.catch_depth, ms); }   /* (debug_perf_session.c: the session's summary) */
     auto_cost_catch(ms);   /* (0.6.0 Auto delay v5) */
-    if (catch_depth > 0 && ms > catch_load_ms) net_sp_cr += ((ms - catch_load_ms) / catch_depth - net_sp_cr) * 0.05;   /* (the saves' spacing) */
+    if (PL.catch_depth > 0 && ms > PL.catch_load_ms) net_sp_cr += ((ms - PL.catch_load_ms) / PL.catch_depth - net_sp_cr) * 0.05;   /* (the saves' spacing) */
     if (ms > 1000.0 / 60) FC.catch_over++;
     if (ms < slow || FC.catch_lines >= 40) return;
     FC.catch_lines++;
     char t[256] = ""; size_t k = 0;
-    for (int i = 1; i <= catch_n && k < sizeof t - 12; i++) k += snprintf(t + k, sizeof t - k, " %.1f", catch_at[i] - catch_at[i - 1]);
-    LOG_I(rb, "slow catch-up at logic %u: %.1f ms, depth %d: load %.1f, frames run again%s", key, ms, catch_depth, catch_load_ms, t);
+    for (int i = 1; i <= PL.catch_n && k < sizeof t - 12; i++) k += snprintf(t + k, sizeof t - k, " %.1f", PL.catch_at[i] - PL.catch_at[i - 1]);
+    LOG_I(rb, "slow catch-up at logic %u: %.1f ms, depth %d: load %.1f, frames run again%s", key, ms, PL.catch_depth, PL.catch_load_ms, t);
 }
-static int net_done;
-static u32 net_last_key[8];
-static RbnPad net_last_pad[RBN_PLAYERS];
 /* ---- M5 step 3: net mode, two games ---------------------------------------------------------
  * SSBU_RB_NET=net,<local player 0|1>,<my port>,<peer port>[,<delay>[,<frames>[,<peer host>]]]: two games
  * (on one PC: two instances, ports swapped), each driving its own player with its bot (net_pad) and
@@ -1311,14 +1345,11 @@ static int net_every = -1;
  * the frame `delay` on, sent to the peer like the bot's. The other player's slot ignores the controllers
  * here (they may reach both windows): only the peer's pads count. */
 static int net_live = -1;
-static RbnPad net_live_pad;
 static char net_host[64] = "127.0.0.1";
 /* M7, 3+ players: what is kept of each other player (by player index; this game's own unused). Through the host:
  * player 1's game is the host, every other game talks to it only, and it passes each player's PADS and CHOICE on to
  * the rest (net_receive, net_choice_take). */
 static int net_n = 2;                       /* players (the host's SSBU_RB_NET_PLAYERS; the others take it from its hello) */
-static u32 net_acked_by[RBN_PLAYERS];      /* the newest frame of our pads each player has all of */
-static u32 net_heard[RBN_PLAYERS];         /* the newest frame each player said it was running */
 static u32 *net_peer_check[RBN_PLAYERS];   /* by frame - net_key0: each player's hash (low 32 bits); 0: none */
 static int net_ts_frames = -1;      /* (SSBU_RB_TS=frames: the time sync leaves whole refreshes out, as before 2026-11-16) */
 int display_tick_stretch(double ms);   /* (gpu_display.c) */
@@ -1510,23 +1541,11 @@ static void check_desync_show(u32 key) {
 extern volatile LONG rb_vsync_skip;
 extern volatile LONG64 rb_vsync_skipped;
 static int net_hold_sleep = -1;
-static double net_sent_ms[RBN_RING]; static u32 net_sent_at[RBN_RING];
-static int32_t net_adv_ours, net_adv_peer;
 /* Pace: which PC could not keep full speed (hle_rb_net.h, rbn_pace). Each normal frame is timed from the end of the
  * last one's net work (pads, waits, holds) to the end of this net_step's save: the game's own time, its saves included. A
  * frame after a catch-up, a wait for pads or a hold is not timed. Every 600 frames a "net pace" line; at the fight's
  * end a verdict. Each game's behind bit goes out in its PADS. SSBU_RB_TEST_FRAME_COST_US=<us>: this game spins that
  * long at every fight frame in net mode, a test of a PC too slow for the game (both sides' logs must name this one). */
-static RbnPace pace;
-static double pace_end_ms;   /* (0: no frame timed yet this fight) */
-static int pace_excused, pace_behind, pace_pending;   /* (pace_pending: this fight's verdict not yet printed) */
-typedef struct PaceCount {
-    double t; u32 key; long long frames, timed, late, behind, still; double game_ms;
-    long long rollbacks, rerun, waits, holds; double catch_ms, wait_ms;
-    u32 heard[RBN_PLAYERS]; long long msgs[RBN_PLAYERS], msgs_behind[RBN_PLAYERS];
-} PaceCount;
-static PaceCount pace_now, pace_win;   /* (the fight's counts so far; as they were at the window's start) */
-static int pace_peer_behind[RBN_PLAYERS];
 static void pace_spin(void) {
     static double us = -1;
     if (us < 0) {
@@ -1541,26 +1560,26 @@ static void pace_spin(void) {
 static void pace_fill(PaceCount *c) {   /* (the counts kept elsewhere, as they are now) */
     c->t = now_ms(); c->rollbacks = FC.net_rollbacks; c->rerun = FC.net_rerun; c->waits = FC.net_waits; c->holds = FC.net_sync_waits;
     c->catch_ms = FC.net_catch_ms; c->wait_ms = FC.net_wait_ms;
-    for (int p = 0; p < RBN_PLAYERS; p++) c->heard[p] = net_heard[p];
+    for (int p = 0; p < RBN_PLAYERS; p++) c->heard[p] = PL.net_heard[p];
 }
 static void pace_reset(u32 key) {
-    rbn_pace_reset(&pace); pace_end_ms = 0; pace_excused = 1; pace_behind = 0; pace_pending = 1;
-    memset(&pace_now, 0, sizeof pace_now); memset(pace_peer_behind, 0, sizeof pace_peer_behind);
-    pace_fill(&pace_now); pace_now.key = key; pace_win = pace_now;
+    rbn_pace_reset(&PL.pace); PL.pace_end_ms = 0; PL.pace_excused = 1; PL.pace_behind = 0; PL.pace_pending = 1;
+    memset(&PL.pace_now, 0, sizeof PL.pace_now); memset(PL.pace_peer_behind, 0, sizeof PL.pace_peer_behind);
+    pace_fill(&PL.pace_now); PL.pace_now.key = key; PL.pace_win = PL.pace_now;
 }
 /* (a normal frame: end_ms is when net_step has finished the game's frame and its save) */
 static void pace_frame(u32 key, int lf_new, double end_ms) {
-    pace_now.frames++;
-    if (!lf_new) pace_now.still++;
-    if (key > pace_now.key) pace_now.key = key;
-    if (pace_end_ms > 0 && !pace_excused) {
-        double g = end_ms - pace_end_ms;
-        pace_now.timed++; pace_now.game_ms += g;
-        pace_now.late += rbn_pace_frame(&pace, g);
+    PL.pace_now.frames++;
+    if (!lf_new) PL.pace_now.still++;
+    if (key > PL.pace_now.key) PL.pace_now.key = key;
+    if (PL.pace_end_ms > 0 && !PL.pace_excused) {
+        double g = end_ms - PL.pace_end_ms;
+        PL.pace_now.timed++; PL.pace_now.game_ms += g;
+        PL.pace_now.late += rbn_pace_frame(&PL.pace, g);
     }
-    pace_excused = 0;
-    pace_behind = rbn_pace_behind(&pace);
-    if (pace_behind) pace_now.behind++;
+    PL.pace_excused = 0;
+    PL.pace_behind = rbn_pace_behind(&PL.pace);
+    if (PL.pace_behind) PL.pace_now.behind++;
 }
 static const char *pace_verdict_text(int v) {
     switch (v) {
@@ -1584,7 +1603,7 @@ static double pace_peer_share(const PaceCount *a, const PaceCount *b, int *who) 
     return worst;
 }
 static void pace_line(u32 key) {
-    PaceCount *a = &pace_now, *b = &pace_win;
+    PaceCount *a = &PL.pace_now, *b = &PL.pace_win;
     pace_fill(a);
     double sec = (a->t - b->t) / 1000;
     if (sec <= 0) return;
@@ -1593,29 +1612,29 @@ static void pace_line(u32 key) {
     for (int p = 0; p < net_n && k < sizeof peers - 100; p++) if (p != net_local)
         k += snprintf(peers + k, sizeof peers - k, "; player %d: %.1f logic frames/s heard, behind in %lld of %lld messages%s", p + 1,
                       (double)(int32_t)(a->heard[p] - b->heard[p]) / sec, a->msgs_behind[p] - b->msgs_behind[p], a->msgs[p] - b->msgs[p],
-                      pace_peer_behind[p] ? " (behind now)" : "");
+                      PL.pace_peer_behind[p] ? " (behind now)" : "");
     LOG_I(rb, "net pace, fight frame %lld (logic %u), the last %.1f s: %.1f frames/s, %.1f logic frames/s (%lld frames the logic frame stood still); "
           "this PC: %lld of %lld frames timed late (%.0f%%), %.1f ms of its own a frame, behind at %lld of %lld frames%s; "
           "%lld rollbacks (%lld frames run again, %.1f ms), %lld waits for pads (%.1f ms), %lld holds; frame advantage ours %d, the peer's %d%s; hashes compared %lld, at most %u logic frames apart",
           S.frames, key, sec, fr / sec, (double)(a->key - b->key) / sec, a->still - b->still,
           a->late - b->late, timed, timed ? 100.0 * (a->late - b->late) / timed : 0.0, timed ? (a->game_ms - b->game_ms) / timed : 0.0,
-          a->behind - b->behind, fr, pace_behind ? " (behind now)" : "",
+          a->behind - b->behind, fr, PL.pace_behind ? " (behind now)" : "",
           a->rollbacks - b->rollbacks, a->rerun - b->rerun, a->catch_ms - b->catch_ms, a->waits - b->waits, a->wait_ms - b->wait_ms,
-          a->holds - b->holds, net_adv_ours, net_adv_peer, peers, FF.net_checks, FC.net_gap_max);
-    pace_win = pace_now;
+          a->holds - b->holds, PL.net_adv_ours, PL.net_adv_peer, peers, FF.net_checks, FC.net_gap_max);
+    PL.pace_win = PL.pace_now;
 }
 static void pace_verdict(void) {
     PaceCount start; memset(&start, 0, sizeof start);
-    pace_behind = 0;   /* (the fight is over: no stale bit in a PADS sent before the next fight's reset) */
-    pace_fill(&pace_now);
+    PL.pace_behind = 0;   /* (the fight is over: no stale bit in a PADS sent before the next fight's reset) */
+    pace_fill(&PL.pace_now);
     /* (the fight's time and speed run to its last normal frame, not to now: the GAME! freeze after it is not slow play) */
-    double sec = (pace_end_ms - net_t0) / 1000;
-    if (sec <= 0 || !pace_now.frames) return;
-    double own = (double)pace_now.behind / pace_now.frames;
-    int who; double peer = pace_peer_share(&pace_now, &start, &who);
+    double sec = (PL.pace_end_ms - PL.net_t0) / 1000;
+    if (sec <= 0 || !PL.pace_now.frames) return;
+    double own = (double)PL.pace_now.behind / PL.pace_now.frames;
+    int who; double peer = pace_peer_share(&PL.pace_now, &start, &who);
     int known = peer >= 0;
-    double speed = (double)(pace_now.key - net_key0) / (sec * 60);
-    double catch_share = pace_now.catch_ms / (sec * 1000);
+    double speed = (double)(PL.pace_now.key - PL.net_key0) / (sec * 60);
+    double catch_share = PL.pace_now.catch_ms / (sec * 1000);
     int v = rbn_pace_verdict(own, known ? peer : 0, speed, catch_share);
     char peer_text[96] = "no pace data came from the other PC";
     if (known) snprintf(peer_text, sizeof peer_text, "player %d said behind in %.0f%% of its messages", who + 1, 100 * peer);
@@ -1625,8 +1644,8 @@ static void pace_verdict(void) {
     else snprintf(head, sizeof head, "%s", pace_verdict_text(v));
     LOG_I(rb, "net pace verdict: %s. This PC behind at %.0f%% of its frames (%lld of %lld timed late, %.1f ms of its own a frame), %.0f%% of its time in frames run again after rollbacks; "
           "%s; the fight ran %.1f logic frames/s (%.0f%% speed) over %.1f s (to its last frame), %.1f frames/s",
-          head, 100 * own, pace_now.late, pace_now.timed, pace_now.timed ? pace_now.game_ms / pace_now.timed : 0.0, 100 * catch_share,
-          peer_text, speed * 60, 100 * speed, sec, pace_now.frames / sec);
+          head, 100 * own, PL.pace_now.late, PL.pace_now.timed, PL.pace_now.timed ? PL.pace_now.game_ms / PL.pace_now.timed : 0.0, 100 * catch_share,
+          peer_text, speed * 60, 100 * speed, sec, PL.pace_now.frames / sec);
 }
 static void net_work(int k, double t0) { double ms = now_ms() - t0; FC.net_w_ms[k] += ms; if (ms > FC.net_w_max[k]) FC.net_w_max[k] = ms; FC.net_w_n[k]++; }
 int rbl_open(int local, int my_port, const char *host, int peer_port);
@@ -1696,16 +1715,13 @@ static int net_wait_note_on(void) {
  * fight, and at its end how many there were (net_report). */
 #define LW_MS 250
 #define LW_LINES 60
-static double lw_gap;
-static int lw_p = -1;                      /* (the player waited for now; -1: none) */
-static double net_arrived_ms[RBN_PLAYERS]; /* (each player's newest message, as the link's thread got it) */
 static void lw_arrived(int p, double at) {
-    if (p == lw_p && net_arrived_ms[p] > 0 && at - net_arrived_ms[p] > lw_gap) lw_gap = at - net_arrived_ms[p];
-    net_arrived_ms[p] = at;
+    if (p == PL.lw_p && PL.net_arrived_ms[p] > 0 && at - PL.net_arrived_ms[p] > PL.lw_gap) PL.lw_gap = at - PL.net_arrived_ms[p];
+    PL.net_arrived_ms[p] = at;
 }
 typedef struct { long long in, out; u32 ours, frame, pads; } LongWait;
 static LongWait lw_look(int p) {
-    LongWait w = {pace_now.msgs[p], FC.net_msgs_out, net_acked_by[p], net_heard[p], rbn_remote_newest(p)};
+    LongWait w = {PL.pace_now.msgs[p], FC.net_msgs_out, PL.net_acked_by[p], PL.net_heard[p], rbn_remote_newest(p)};
     return w;
 }
 static int lw_whom(void) {   /* (the player whose pads end first) */
@@ -1720,7 +1736,7 @@ static void lw_over(int p, const LongWait *a, u32 key, double ms) {
     LongWait b = lw_look(p);
     LOG_I(rb, "long wait %lld: %.0f ms at logic frame %u for player %d%s: %lld messages came meanwhile (the longest gap between two %.0f ms), %lld sent; "
           "of our pads (to %u) it had those to %u at the start, to %u at the end; its game was at frame %u, then %u; its pads were here to %u, then %u",
-          FC.lw_n, ms, key, p + 1, rbn_gone_after(p) ? " (gone)" : "", b.in - a->in, lw_gap, b.out - a->out,
+          FC.lw_n, ms, key, p + 1, rbn_gone_after(p) ? " (gone)" : "", b.in - a->in, PL.lw_gap, b.out - a->out,
           rbn_local_newest(), a->ours, b.ours, a->frame, b.frame, a->pads, b.pads);
 }
 static void net_wait_note(u32 key, int on) {
@@ -2007,9 +2023,9 @@ static RbnPad net_pad(int who, u32 f) {
      * two runs differed in one frame's stick. Online the first frames' pads are nobody's: the input delay's.) */
     static int det_rest = -1;
     if (det_rest < 0) { const char *e = setting(SSBU_DETERMINISTIC); det_rest = e && *e && *e != '0'; }
-    if (det_rest && net_mode == 1 && f - net_key0 < 12) { RbnPad n = {0}; return rbn_rest(n); }
+    if (det_rest && net_mode == 1 && f - PL.net_key0 < 12) { RbnPad n = {0}; return rbn_rest(n); }
     if (bn_on_ > 0) {   /* (the rollback bench: the same pads at the same fight frame in every fight; player 1 walks off the stage at the end) */
-        f -= net_key0;
+        f -= PL.net_key0;
         if (who == 0 && bn_walk_from >= 0 && (long long)f >= bn_walk_from) { RbnPad w = {0}; w.lx = -32767; return rbn_rest(w); }
     }
     u64 h = net_mix((u64)who * 7919 + 1, f / (u32)(5 + who * 4));
@@ -2045,7 +2061,7 @@ static RbnPad net_pad(int who, u32 f) {
  * early and nothing was ever guessed: loop1.) */
 static double net_arrival(u32 f) {
     if (net_lag_hi < 0) return -1e18;
-    u64 h = net_mix(0xa11, bn_on_ > 0 ? f - net_key0 : f);
+    u64 h = net_mix(0xa11, bn_on_ > 0 ? f - PL.net_key0 : f);
     int lag = net_lag_lo + (int)(h % (u64)(net_lag_hi - net_lag_lo + 1));
     if ((int)((h >> 20) % 100) < net_loss) lag += 1 + (int)((h >> 28) % 3);
     return (double)f - net_delay + lag;
@@ -2056,13 +2072,13 @@ static void net_deliver(u32 now, int force) {
     /* (at most 64 frames ahead of now: with every pad known at once (lag max -1), going 128 past
      * net_low each frame overran rb_net's 256-frame ring within two frames, and player 2 got
      * nothing but empty pads: seed2) */
-    for (u32 f = net_low; f < net_low + 128 && f <= now + 64 && f - net_key0 < 1u << 20; f++) {
-        u32 i = f - net_key0;
+    for (u32 f = PL.net_low; f < PL.net_low + 128 && f <= now + 64 && f - PL.net_key0 < 1u << 20; f++) {
+        u32 i = f - PL.net_key0;
         if (net_got[i] || (net_arrival(f) > now && !(force && !rbn_can_run(now + 1)))) continue;
         rbn_remote(1, f, net_pad(1, f));
         net_got[i] = 1;
     }
-    while (net_low - net_key0 < 1u << 20 && net_got[net_low - net_key0]) net_low++;
+    while (PL.net_low - PL.net_key0 < 1u << 20 && net_got[PL.net_low - PL.net_key0]) PL.net_low++;
 }
 unsigned rb_ring_memory(char *buf, size_t size);   /* (hle_rb_state.c; returns MB) */
 void rb_prof_report(const char *when); void rb_prof_reset(void); static int rb_prof_bench(void) { return setting_on(SSBU_RB_PROF); }   /* (hle_rb_state.c: every save's and load's parts, round 5) */
@@ -2108,7 +2124,6 @@ static void rg_end(void) {   /* (a round frame a little before the last one, so 
     if (c >= 38) rg_say((c - 8) / 30 * 30, " (the fight's end)");
     FF.rg_last = 0;
 }
-static u32 we_sp_key;   /* (the last real safe point's logic frame; below) */
 static void in_say(int start);   /* (the split log: below) */
 static void net_report(void) {
     char name[64];
@@ -2123,12 +2138,12 @@ static void net_report(void) {
      * few on guesses nothing runs again, and a wrong one made two equal games' files differ at their last frame. What is left out is
      * said, with its hashes, and a game that ran further past the pads than it may is a failure, not a guess: counted by the frames it
      * ran, as one whose rollback is put off again and again hashes none of them.) */
-    u32 real = rbn_real_to(), newest = we_sp_key;
+    u32 real = rbn_real_to(), newest = PL.we_sp_key;
     int left = 0; char lt[400] = ""; size_t lk = 0;
     for (u32 i = 0; i < (u32)net_frames + 600 && i < 1u << 20; i++) {
         if (!net_final[i]) continue;
-        if (net_key0 + i > real) {
-            if (net_key0 + i > newest) newest = net_key0 + i;
+        if (PL.net_key0 + i > real) {
+            if (PL.net_key0 + i > newest) newest = PL.net_key0 + i;
             if (left++ < 8) lk += (size_t)snprintf(lt + lk, sizeof lt - lk, " %u:%016llx", i, (unsigned long long)net_final[i]);
             continue;
         }
@@ -2218,8 +2233,8 @@ static void net_report(void) {
 static u32 net_final_frame(u32 key, u64 *h) {
     u32 c = rbn_confirmed();
     if (c > key) c = key;
-    for (u32 f = c; f >= net_key0 && f + 8 + (u32)net_every > c; f--) {
-        u32 i = f - net_key0;
+    for (u32 f = c; f >= PL.net_key0 && f + 8 + (u32)net_every > c; f--) {
+        u32 i = f - PL.net_key0;
         if (i < 1u << 20 && net_final[i]) { *h = net_final[i]; return f; }
     }
     return 0;
@@ -2260,16 +2275,16 @@ static void gen_note(u32 key) {   /* (where a frame's hash is taken) */
     }
 }
 static u32 gen_hash(int q, u32 f) {   /* 0: this game's frame f was not hashed, or runs again */
-    u32 i = f - net_key0;
-    if (f < net_key0 || i >= 1u << 20 || !net_final[i] || FF.gen_own[q][f % 256].key != f) return 0;
+    u32 i = f - PL.net_key0;
+    if (f < PL.net_key0 || i >= 1u << 20 || !net_final[i] || FF.gen_own[q][f % 256].key != f) return 0;
     u32 h = (u32)hfnv(0xcbf29ce484222325ull, FF.gen_own[q][f % 256].w, 16);
     return h ? h : 1;
 }
 static void gen_lines(int q, u32 to, int n) {   /* the frames up to `to`, each with how often it was drawn from since the one before */
     char t[600]; size_t k = 0; t[0] = 0;
-    for (u32 f = to >= net_key0 + (u32)n ? to - (u32)n : net_key0; f <= to && k < sizeof t - 40; f++) {
+    for (u32 f = to >= PL.net_key0 + (u32)n ? to - (u32)n : PL.net_key0; f <= to && k < sizeof t - 40; f++) {
         if (!gen_hash(q, f)) continue;
-        int d = f > net_key0 && gen_hash(q, f - 1) ? rbn_gen_draws(FF.gen_own[q][(f - 1) % 256].w, FF.gen_own[q][f % 256].w, 4096) : -1;
+        int d = f > PL.net_key0 && gen_hash(q, f - 1) ? rbn_gen_draws(FF.gen_own[q][(f - 1) % 256].w, FF.gen_own[q][f % 256].w, 4096) : -1;
         k += (size_t)snprintf(t + k, sizeof t - k, d < 0 ? " %u:%08x" : " %u:%08x+%d", f, gen_hash(q, f), d);
     }
     LOG_I(rb, "  %s here (information only), frame:state's hash+draws since the frame before:%s", gen_name[q], t);
@@ -2292,11 +2307,11 @@ static int net_gen_take(const u8 *buf, int len) {
 static void gen_step_one(int q, u32 c) {   /* c: the newest frame whose pads are all real */
     static RbnGen g;
     static u8 out[RBN_GEN_HEAD + 4 * RBN_GEN_MAX];
-    g.which = q; g.player = net_local; g.count = c - net_key0 >= RBN_GEN_MAX ? RBN_GEN_MAX : (int)(c - net_key0) + 1; g.first = c - (u32)g.count + 1;
+    g.which = q; g.player = net_local; g.count = c - PL.net_key0 >= RBN_GEN_MAX ? RBN_GEN_MAX : (int)(c - PL.net_key0) + 1; g.first = c - (u32)g.count + 1;
     for (int i = 0; i < g.count; i++) g.h[i] = gen_hash(q, g.first + (u32)i);
     size_t k = rbn_gen_build(out, sizeof out, &g);
     if (k) rbl_send(out, (int)k);
-    for (u32 f = c > net_key0 + 128 ? c - 128 : net_key0; f <= c; f++) for (int p = 0; p < net_n; p++) {
+    for (u32 f = c > PL.net_key0 + 128 ? c - 128 : PL.net_key0; f <= c; f++) for (int p = 0; p < net_n; p++) {
         u32 mine = gen_hash(q, f);
         if (p == net_local || !mine || FF.gen_peer[q][p][f % 256].key != f || (rbn_gone_after(p) && f > rbn_gone_after(p))) continue;
         FF.gen_peer[q][p][f % 256].key = 0; FF.gen_peer[q][p][f % 256].done = f;   /* (each frame once: a frame comes in two messages) */
@@ -2313,7 +2328,7 @@ static void gen_step(u32 key) {   /* (every 16 frames of the fight, at the safe 
     if (!gen_on() || key % 16) return;
     u32 c = rbn_confirmed();   /* (final: see net_final_frame) */
     if (c > key) c = key;
-    if (c < net_key0) return;
+    if (c < PL.net_key0) return;
     for (int q = 0; q < RBN_GENS; q++) gen_step_one(q, c);
 }
 /* GEN_CHECK end */
@@ -2408,7 +2423,7 @@ static void net_resync(u32 f, u32 key) {
     /* (back to the frame after the last one both games hashed alike: the frames between, run on a wrong guess, had
      * their hashes cleared and are not compared, so the first one found different can lie after the wrong guess) */
     u32 seen = f;
-    if (FF.net_last_good >= net_key0 && FF.net_last_good + 1 < f) f = FF.net_last_good + 1;
+    if (FF.net_last_good >= PL.net_key0 && FF.net_last_good + 1 < f) f = FF.net_last_good + 1;
     if (on < 0) on = setting_on(SSBU_RB_RESYNC);
     /* (counted by the frame found different: the target stays at the last frame alike until the games agree again) */
     if (!on || FF.net_resyncs >= 30 || (FF.net_resync_seen && seen < FF.net_resync_seen + 30)) return;
@@ -2476,7 +2491,7 @@ static void net_compare(u32 key) {
     u32 c = rbn_confirmed();   /* (final: see net_final_frame) */
     if (c > key) c = key;
     for (u32 f = FF.net_checked + 1; f <= c; f++) {
-        u32 i = f - net_key0;
+        u32 i = f - PL.net_key0;
         if (i >= 1u << 20 || !net_final[i]) continue;
         for (int p = 0; p < net_n; p++) {
             if (p == net_local || !net_peer_check[p] || !net_peer_check[p][i]) continue;
@@ -2510,7 +2525,7 @@ static void watch_feed(u32 key) {
     }
     for (u32 f = FF.net_checked + 1; net_peer_check[0] && f <= key + 32 && f <= have; f++) {
         u32 h;
-        if (f >= net_key0 && f - net_key0 < 1u << 20 && rbw_watch_check(f, &h)) net_peer_check[0][f - net_key0] = h ? h : 1;
+        if (f >= PL.net_key0 && f - PL.net_key0 < 1u << 20 && rbw_watch_check(f, &h)) net_peer_check[0][f - PL.net_key0] = h ? h : 1;
     }
 }
 /* (player 1's game) every frame whose pads are final, to the watchers' stream. over: the fight has ended: the last ones as they were played */
@@ -2550,7 +2565,7 @@ static void watch_catch_up(u32 key) {
         on = 0;
         LOG_I(rbw, "caught up: %u frames in hand, %u before, in %.1f s", hand, from, (now_ms() - t0) / 1000);
     }
-    if (on) { pace_excused = 1; display_tick_sooner(1.0); }
+    if (on) { PL.pace_excused = 1; display_tick_sooner(1.0); }
 }
 static void watch_fight_over(void) {
     if (net_mode != 2 || !online_match || !net_got) return;
@@ -2590,22 +2605,22 @@ static void net_receive(u32 key) {
         if (net_local == 0) for (int k = 1; k < net_n; k++) if (k != p) rbl_send_to(k, buf, n);   /* (the host passes it on: M7) */
         FC.net_msgs_in++;
         lw_arrived(p, rbl_last_arrival_ms());
-        pace_now.msgs[p]++; pace_now.msgs_behind[p] += m.behind; pace_peer_behind[p] = m.behind;
+        PL.pace_now.msgs[p]++; PL.pace_now.msgs_behind[p] += m.behind; PL.pace_peer_behind[p] = m.behind;
         net_pads_heard_ms[p] = now_ms();
         for (int k = 0; k < m.count; k++) rbn_remote(p, m.first + (u32)k, m.pads[k]);
         u32 ack = m.ack[net_local];
-        if (ack > net_acked_by[p] && net_sent_at[ack & (RBN_RING - 1)] == ack) {
-            double rtt = rbl_last_arrival_ms() - net_sent_ms[ack & (RBN_RING - 1)];   /* (by arrival: the link's thread) */
+        if (ack > PL.net_acked_by[p] && PL.net_sent_at[ack & (RBN_RING - 1)] == ack) {
+            double rtt = rbl_last_arrival_ms() - PL.net_sent_ms[ack & (RBN_RING - 1)];   /* (by arrival: the link's thread) */
             if (rtt < FC.net_rtt_min_s) FC.net_rtt_min_s = rtt;
             FC.net_rtt_sum += rtt; FC.net_rtt_n++;
             net_ping_sample(&ping_hist[p], now_ms(), rtt);
             perf_fight_rtt(rtt);
             path_trip(p, rtt);
         }
-        if (ack > net_acked_by[p]) net_acked_by[p] = ack;
-        if (m.frame > net_heard[p]) net_heard[p] = m.frame;
-        if (m.check_frame >= net_key0 && m.check_frame - net_key0 < 1u << 20 && net_peer_check[p]) {
-            u32 i = m.check_frame - net_key0;
+        if (ack > PL.net_acked_by[p]) PL.net_acked_by[p] = ack;
+        if (m.frame > PL.net_heard[p]) PL.net_heard[p] = m.frame;
+        if (m.check_frame >= PL.net_key0 && m.check_frame - PL.net_key0 < 1u << 20 && net_peer_check[p]) {
+            u32 i = m.check_frame - PL.net_key0;
             net_peer_check[p][i] = m.check ? m.check : 1;
             ap_theirs(p, m.check_frame, net_peer_check[p][i]);
             static u32 last_arrival[RBN_PLAYERS];   /* (a player repeats its newest final frame in several messages: counted once) */
@@ -2629,8 +2644,8 @@ static void net_receive(u32 key) {
             }
         }
         /* (each side's advantage as each measures it, late alike: the difference cancels the trip) */
-        net_adv_ours = (int32_t)key - (int32_t)(net_heard[p] + 1); net_adv_peer = (int32_t)m.frame - (int32_t)(m.heard[net_local] + 1);
-        rbn_sync_sample(p, net_adv_ours, net_adv_peer);
+        PL.net_adv_ours = (int32_t)key - (int32_t)(PL.net_heard[p] + 1); PL.net_adv_peer = (int32_t)m.frame - (int32_t)(m.heard[net_local] + 1);
+        rbn_sync_sample(p, PL.net_adv_ours, PL.net_adv_peer);
     }
     /* a wrong guess these pads showed: the frames after it are not what they will be once run again,
      * so their hashes go now, before anything is compared or sent (net3: the hashes of a pass about to
@@ -2638,7 +2653,7 @@ static void net_receive(u32 key) {
      * step still to come). The rollback itself comes at the end of net_step. */
     u32 bad = rbn_take_mismatch();
     if (bad) {
-        for (u32 f = bad; f <= key; f++) if (f - net_key0 < 1u << 20) net_final[f - net_key0] = 0;   /* (bad too: M6, net_final_frame) */
+        for (u32 f = bad; f <= key; f++) if (f - PL.net_key0 < 1u << 20) net_final[f - PL.net_key0] = 0;   /* (bad too: M6, net_final_frame) */
         ap_old(bad, key);
         rbn_put_mismatch(bad);
     }
@@ -2650,12 +2665,12 @@ static void net_send(u32 key) {
     memset(m.ack, 0, sizeof m.ack); memset(m.heard, 0, sizeof m.heard);
     u32 low = ~0u;   /* (from the oldest frame of ours any player lacks: M7) */
     for (int p = 0; p < net_n; p++) if (p != net_local) {
-        if (net_acked_by[p] < low && !rbn_gone_after(p)) low = net_acked_by[p];   /* (not a gone player's: it acks no more) */
-        m.ack[p] = rbn_remote_newest(p); m.heard[p] = net_heard[p];
+        if (PL.net_acked_by[p] < low && !rbn_gone_after(p)) low = PL.net_acked_by[p];   /* (not a gone player's: it acks no more) */
+        m.ack[p] = rbn_remote_newest(p); m.heard[p] = PL.net_heard[p];
     }
     m.first = (low == ~0u ? 0 : low) + 1;
     for (u32 f = m.first; f <= rbn_local_newest() && m.count < RBN_MAX_PADS; f++) rbn_local_get(f, &m.pads[m.count++]);
-    m.frame = key; m.behind = pace_behind;
+    m.frame = key; m.behind = PL.pace_behind;
     u64 h = 0;
     m.check_frame = net_final_frame(key, &h); m.check = (u32)h;
     size_t len = rbn_build(buf, sizeof buf, &m);
@@ -2673,18 +2688,17 @@ static void net_send(u32 key) {
  * (a few ms earlier). Nothing else changes: the queue, the guesses, the frame advantage (each message says the frame its
  * sender runs, K here), the time sync, the handshake. =2: both sends (the early one and the safe point's). */
 static int early_on = -1;
-static u32 early_key;                    /* (the logic frame whose first read sent its pad; 0: none this fight) */
 static int early_send_on(void) {
     if (early_on < 0) { const char *e = setting(SSBU_RB_EARLY_SEND); early_on = e && *e ? atoi(e) : 1; if (early_on < 0 || early_on > 2) early_on = 1; }
     return early_on;
 }
 static void net_early_send(u32 key) {
-    if (net_watching || !early_send_on() || !S.in_fight || !net_armed || !net_got || net_done || rb_catchup || FF.net_resync_pending) return;
-    if (GetCurrentThreadId() != S.thread || key != pr_sp_lf || key == early_key || key < net_key0) return;
-    early_key = key;
-    rbn_local(key + 1, net_live == 1 ? net_live_pad : net_pad(net_local, key + 1));
+    if (net_watching || !early_send_on() || !S.in_fight || !net_armed || !net_got || PL.net_done || rb_catchup || FF.net_resync_pending) return;
+    if (GetCurrentThreadId() != S.thread || key != pr_sp_lf || key == PL.early_key || key < PL.net_key0) return;
+    PL.early_key = key;
+    rbn_local(key + 1, net_live == 1 ? PL.net_live_pad : net_pad(net_local, key + 1));
     u32 nw = rbn_local_newest();
-    if (net_sent_at[nw & (RBN_RING - 1)] != nw) { net_sent_at[nw & (RBN_RING - 1)] = nw; net_sent_ms[nw & (RBN_RING - 1)] = now_ms(); }
+    if (PL.net_sent_at[nw & (RBN_RING - 1)] != nw) { PL.net_sent_at[nw & (RBN_RING - 1)] = nw; PL.net_sent_ms[nw & (RBN_RING - 1)] = now_ms(); }
     net_send(key);
     FC.early_sends++;
 }
@@ -2922,14 +2936,14 @@ static void bn_real_point(u32 key) {
     if (!bn_on() || bn_fight != S.fights) return;
     bn_sp = 1; bn_real++;
     if (bn_state == 0 && bn_real > bn_warm) { bn_state = 1; bn_nt = 0; bn_snap(); if (rb_prof_bench()) rb_prof_reset(); LOG_I(rb, "BENCH segment %d starts at logic frame %u", bn_done + 1, key); }
-    else if (bn_state == 1 && bn_real > (long long)bn_warm + bn_meas) { bn_state = 2; bn_segment_end(key - 1); bn_walk_from = (long long)(key - net_key0) + 10; }
+    else if (bn_state == 1 && bn_real > (long long)bn_warm + bn_meas) { bn_state = 2; bn_segment_end(key - 1); bn_walk_from = (long long)(key - PL.net_key0) + 10; }
     if (bn_state == 2) bn_last_stock();   /* (again each frame: a load may bring the old count back) */
 }
 /* catch_done: a catch-up ended in this tick (its load's and frames' times: catch_at) */
 static void bn_catch(void) {
     if (bn_on_ <= 0 || bn_fight != S.fights) return;
-    bn_nrb++; bn_k += catch_depth;
-    if (catch_n >= 1) { bn_rr1 += catch_at[1] - catch_at[0]; bn_rrn += catch_at[catch_n] - catch_at[1]; }
+    bn_nrb++; bn_k += PL.catch_depth;
+    if (PL.catch_n >= 1) { bn_rr1 += PL.catch_at[1] - PL.catch_at[0]; bn_rrn += PL.catch_at[PL.catch_n] - PL.catch_at[1]; }
 }
 
 /* ---- THREAD PLACEMENT (SSBU Arena's PIN, e5c915e, and COPYCCX, 6cecfbe) ------------------------------------------------
@@ -3021,7 +3035,6 @@ static void rb_pin(int on) {
 }
 
 static void net_rollback(Cpu *c, u64 frame, u32 key, u32 m);
-static u32 we_sp_key; static int we_sp_ok;   /* (the last real safe point's logic frame: rb_wait_point) */
 /* ---- (2026-11-20) the barrier before an irreversible event (SSBU_RB_IO_BARRIER, default on; =0: off) ----------------
  * A load is refused across a guest thread made or ended (the number of threads, "a guest thread was made since the
  * save") and across a game file closed that was open at the save (hle_fs.c; read-only RomFS files are put back by the
@@ -3123,7 +3136,7 @@ static int rb_io_enter(void *kthread, const char *what) {
     if (!io_on || !io_fighting()) return 0;
     InterlockedIncrement64(&io_req);
     if (GetCurrentThreadId() == S.thread) {   /* the main thread itself, mid-frame */
-        u32 sp = we_sp_key;
+        u32 sp = PL.we_sp_key;
         double t0 = now_ms(), last = t0;
         io_inline++;
         if (rb_fast <= 0 && io_peer_silent()) io_said_silent(sp, what);
@@ -3163,8 +3176,8 @@ static int rb_io_enter(void *kthread, const char *what) {
         static int mw_on = -1;   /* (SSBU_RB_IO_MAINWAIT=0: not looked at - the 500 ms heartbeat alone) */
         if (mw_on < 0) mw_on = setting_on(SSBU_RB_IO_MAINWAIT);
         int main_waits = mw_on && now - io_main_ms > 50 && kernel_rb_main_wait_ms() > 50;
-        if (main_waits && io_confirmed(we_sp_key + 1)) {
-            u32 sp = we_sp_key;
+        if (main_waits && io_confirmed(PL.we_sp_key + 1)) {
+            u32 sp = PL.we_sp_key;
             io_want--; io_inside++; ReleaseSRWLockExclusive(&io_lock);
             io_force_save = 1;
             if (InterlockedIncrement64(&io_t_mainwait) <= 5)
@@ -3205,8 +3218,8 @@ static int rb_io_late(void *kthread, int start) {
     (void)kthread;
     if (!io_on || late_on <= 0 || !io_fighting() || GetCurrentThreadId() != S.thread) return 0;
     if (!start) { late_made++; return 1; }
-    if (rb_fast <= 0 && io_confirmed(we_sp_key + 1)) { late_real++; return 0; }   /* (nothing guessed: started now, by the barrier's own way) */
-    if (!kernel_rb_late()) late_key = we_sp_key;
+    if (rb_fast <= 0 && io_confirmed(PL.we_sp_key + 1)) { late_real++; return 0; }   /* (nothing guessed: started now, by the barrier's own way) */
+    if (!kernel_rb_late()) late_key = PL.we_sp_key;
     late_asked++; if (rb_fast > 0) late_catch++;
     return 1;
 }
@@ -3214,7 +3227,7 @@ static int rb_io_late(void *kthread, int start) {
 static int rb_late_wait(int how, double ms) {
     static double sent;
     if (!io_fighting()) return 1;
-    u32 sp = we_sp_key;
+    u32 sp = PL.we_sp_key;
     int silent = io_peer_silent();
     if (how == 2) ms = now_ms() - io_main_ms;   /* (since the last safe point; only a loop of 8 short waits or more comes here) */
     if (!silent && !io_confirmed(sp + 1)) {   /* (in a catch-up too: else the other game takes this one for silent after 500 ms, and nobody sees the missing pads
@@ -3316,7 +3329,7 @@ static void rb_io_gate(u32 key) {
     io_force_save = 1;
     double w = now_ms() - t0;
     io_sp_waits++; io_note_wait(w);
-    pace_excused = 1;
+    PL.pace_excused = 1;
     if (io_sp_waits <= 20 || w > 50) LOG_I(rb, "io barrier: logic frame %u: a guest thread's event let go after %.1f ms (pads real through %u)", key, w, key + 1);
 }
 static void rb_io_loaded(void) { io_force_save = 0; AcquireSRWLockExclusive(&io_lock); io_want = io_inside = io_open = 0; io_gen++; ReleaseSRWLockExclusive(&io_lock); }
@@ -3459,7 +3472,7 @@ static void in_note(u32 key, const FFrame *f, u64 gens, u32 pads) {
     if (have && old == &in_recs[slot]) { before = *old; old = &before; }   /* (its place is taken now) */
     InRec *r = &in_recs[slot];
     memset(r, 0, sizeof *r);
-    r->run = ++FF.in_runs; r->key = key; r->pads = pads; r->gens = gens; r->again = rb_fast > 0 || catch_last; r->guess = key && rbn_confirmed() + 1 < key;
+    r->run = ++FF.in_runs; r->key = key; r->pads = pads; r->gens = gens; r->again = rb_fast > 0 || PL.catch_last; r->guess = key && rbn_confirmed() + 1 < key;
     for (u32 k = 0; k < f->n && r->n < 4; k++) {
         InFighter *o = &r->f[r->n++];
         o->r = f->f[k]; memcpy(o->body, f->body[k], sizeof o->body);
@@ -3548,7 +3561,7 @@ static void net_step(Cpu *c, u64 frame) {
     int bn_was_real = rb_fast <= 0;
     if (bn_was_real) { gc_catch_tick = 0; gc_frame_ms = 0; }   /* (rb_gc_step) */
     pace_spin();
-    if (rb_fast > 0) pace_excused = 1;   /* (a catch-up's frames, the one that ends it too, are not timed) */
+    if (rb_fast > 0) PL.pace_excused = 1;   /* (a catch-up's frames, the one that ends it too, are not timed) */
     u32 key = ld32(LOGIC_FRAME);
     bn_mark("sp", key);
     int lf_new = logic_frame_new(key);
@@ -3591,14 +3604,14 @@ static void net_step(Cpu *c, u64 frame) {
         rbn_sync_reset(); display_tick_stretch_reset();
         /* (the first frame's local pad is taken before this fight's first read: without this it was the last fight's last
          * controls, a press nobody made - a lone up + B at the start sent Steve off the stage) */
-        net_live_pad = (RbnPad){0};
-        memset(net_last_pad, 0, sizeof net_last_pad);
+        PL.net_live_pad = (RbnPad){0};
+        memset(PL.net_last_pad, 0, sizeof PL.net_last_pad);
         found_begin(key);
-        memset(net_acked_by, 0, sizeof net_acked_by); memset(net_heard, 0, sizeof net_heard);
+        memset(PL.net_acked_by, 0, sizeof PL.net_acked_by); memset(PL.net_heard, 0, sizeof PL.net_heard);
         net_countdown = 0;
         rb_io_reset(); perf_reset();
         net_save_spacing(0, 0, 0, 0, 1);
-        catch_last = 0;
+        PL.catch_last = 0;
         {   /* (the draws and clears of a catch-up's frames left out on the GPU thread, all but the last frame's, as run-ahead's
              * hidden frames: nobody sees them, and the GPU's queue a load or save waits for is shorter. A frame run again
              * went from 2.5 to 1.7 ms; SSBU_RB_NET_HIDE=0: drawn, as before) */
@@ -3606,14 +3619,14 @@ static void net_step(Cpu *c, u64 frame) {
             const char *e = setting(SSBU_RB_NET_HIDE);
             if (!(e && *e == '0')) gpu_hide_fast = 2;
         }
-        memset(rbn_miss, 0, sizeof rbn_miss); catch_hash_from = 0;
-        lw_p = -1; memset(net_arrived_ms, 0, sizeof net_arrived_ms);
-        net_adv_ours = net_adv_peer = 0;
-        memset(net_sent_at, 0, sizeof net_sent_at);
+        memset(rbn_miss, 0, sizeof rbn_miss); PL.catch_hash_from = 0;
+        PL.lw_p = -1; memset(PL.net_arrived_ms, 0, sizeof PL.net_arrived_ms);
+        PL.net_adv_ours = PL.net_adv_peer = 0;
+        memset(PL.net_sent_at, 0, sizeof PL.net_sent_at);
         rbl_stats(&net_link_base[0], &net_link_base[1], &net_link_base[2]);
-        net_key0 = net_low = key; net_t0 = now_ms(); net_done = 0;
-        early_key = 0;   /* (SSBU_RB_EARLY_SEND) */
-        we_sp_ok = 0;
+        PL.net_key0 = PL.net_low = key; PL.net_t0 = now_ms(); PL.net_done = 0;
+        PL.early_key = 0;   /* (SSBU_RB_EARLY_SEND) */
+        PL.we_sp_ok = 0;
         pace_reset(key);
         LOG_I(rb, "loop mode: fight starts at logic frame %u", key);
         if (net_mode == 2 && online_match) {
@@ -3667,18 +3680,18 @@ static void net_step(Cpu *c, u64 frame) {
         u64 rb = rng_base();
         for (int q = 0; q < 9 && rb; q++) k += snprintf(g + k, sizeof g - k, " %u", ld32(rb + 20ull * q + 16));
         LOG_I(rb, "loop mode, fight frame %lld (logic %u): generators %u calls (each:%s), %016llx; pads slot 0 %#llx %d,%d, slot 1 %#llx %d,%d",
-              S.frames, key, f.rng_calls, g, (unsigned long long)f.rng, (unsigned long long)net_last_pad[0].buttons, net_last_pad[0].lx, net_last_pad[0].ly,
-              (unsigned long long)net_last_pad[1].buttons, net_last_pad[1].lx, net_last_pad[1].ly);
+              S.frames, key, f.rng_calls, g, (unsigned long long)f.rng, (unsigned long long)PL.net_last_pad[0].buttons, PL.net_last_pad[0].lx, PL.net_last_pad[0].ly,
+              (unsigned long long)PL.net_last_pad[1].buttons, PL.net_last_pad[1].lx, PL.net_last_pad[1].ly);
     }
     if (rb_fast > 0 && InterlockedDecrement(&rb_fast) == 0) {
         rb_catchup = 0;
         double ms = now_ms() - ring_load_t0;
         FC.net_catch_ms += ms; if (ms > FC.net_catch_max) FC.net_catch_max = ms;
-        if (catch_n < 16) catch_at[++catch_n] = ring_load_t0 + ms;
+        if (PL.catch_n < 16) PL.catch_at[++PL.catch_n] = ring_load_t0 + ms;
         catch_done(key, ms);
-        catch_last = 1;
+        PL.catch_last = 1;
         gc_catch_tick = 1; gc_frame_ms = 0;
-    } else if (rb_fast > 0 && catch_n < 16) catch_at[++catch_n] = now_ms();
+    } else if (rb_fast > 0 && PL.catch_n < 16) PL.catch_at[++PL.catch_n] = now_ms();
     lite_in_post = rb_fast > 0;   /* (a frame run again, from its safe point to its poll: rb_pad clears it) */
     if (lf_new) rg_frame(key);
     {   /* (tests: SSBU_RB_TEST_OWN=<logic frame>: on player 1's game a script generator is one bit off from that frame on, in every run of
@@ -3690,20 +3703,20 @@ static void net_step(Cpu *c, u64 frame) {
             LOG_I(rb, "TEST: a generator one bit off here alone, logic frame %u", key);
         }
     }
-    FFrame lf; int lf_read = lf_new && !net_done && in_log_on();   /* (the split log: every frame run; the hash below takes the same reading) */
+    FFrame lf; int lf_read = lf_new && !PL.net_done && in_log_on();   /* (the split log: every frame run; the hash below takes the same reading) */
     if (lf_read) {
         double t0 = now_ms();
         fight_frame(c, &lf);
         if (rb_fast <= 0) t0 = now_ms();   /* (the hash's own work, done here) */
         u32 pads = 0x811c9dc5u;
         for (int p = 0; p < (net_mode == 2 ? net_n : 2); p++) {   /* (the pad last read, and this frame's own: part of a frame follows it, net_final_frame) */
-            pads = in_pad(pads, net_last_pad[p]);
+            pads = in_pad(pads, PL.net_last_pad[p]);
             if (net_mode == 2 || p) pads = in_pad(pads, rbn_get(p, key, NULL));
         }
         in_note(key, &lf, gens_hash(0xcbf29ce484222325ull), pads);
         in_cost(now_ms() - t0, rb_fast > 0);
     }
-    u32 i = key - net_key0;
+    u32 i = key - PL.net_key0;
     if (i < 1u << 20) {
         if (net_every < 0) { const char *e = setting(SSBU_RB_NET_CHECK_EVERY); net_every = e && atoi(e) > 0 ? atoi(e) : 1; }   /* (v0.9.6: every frame, was 10: a desync's first frame exact) */
         /* (#389) A frame run again in a catch-up with every pad real is final: hashed too, one in 4 and the newest such,
@@ -3714,8 +3727,8 @@ static void net_step(Cpu *c, u64 frame) {
         u32 conf = rbn_confirmed();
         static int catch_hash = -1;
         if (catch_hash < 0) catch_hash = setting_on(SSBU_RB_CATCH_HASH);   /* (0: as before, first passes only) */
-        int catch_final = catch_hash && rb_fast > 0 && key >= catch_hash_from && key <= conf && (key % 4 == 0 || key == conf);
-        if ((rb_fast <= 0 || catch_final) && !net_done && key % (u32)net_every == 0 && lf_new) {
+        int catch_final = catch_hash && rb_fast > 0 && key >= PL.catch_hash_from && key <= conf && (key % 4 == 0 || key == conf);
+        if ((rb_fast <= 0 || catch_final) && !PL.net_done && key % (u32)net_every == 0 && lf_new) {
             /* the fighters and the generators, all but generator 1: something outside the fight (on Final
              * Destination; its background?) draws from it every other frame, starting at a different frame
              * each run, while the fighters stay the same to the last bit (dbg1-3, seed6: 30 s alike) */
@@ -3729,16 +3742,16 @@ static void net_step(Cpu *c, u64 frame) {
             check_again(key, &f, net_final[i]);
             if (net_mode == 2) ap_ours(key, (u32)net_final[i]);
         }
-        else if (lf_new && !(rb_fast > 0 && key < catch_hash_from)) net_final[i] = 0;   /* (run again in the middle of a catch-up: not hashed, but for the frames before the wrong guess; a later frame of the same logic frame keeps its first's) */
+        else if (lf_new && !(rb_fast > 0 && key < PL.catch_hash_from)) net_final[i] = 0;   /* (run again in the middle of a catch-up: not hashed, but for the frames before the wrong guess; a later frame of the same logic frame keeps its first's) */
     }
-    if (!net_done && S.frames >= net_frames) { net_done = 1; net_report(); }
+    if (!PL.net_done && S.frames >= net_frames) { PL.net_done = 1; net_report(); }
     if (rb_fast <= 0 && S.frames % 60 == 0 && S.frames <= net_frames) {   /* (once a second: who reads which pad, where the fighters are) */
         double t0 = now_ms();
         FFrame f; fight_frame(c, &f);
         char t[1024]; size_t k = 0;
         for (int p = 0; p < 8; p++) if (FC.net_reads[p])
-            k += snprintf(t + k, sizeof t - k, " | slot %d: %lld reads (key %u), last %#llx %d,%d", p, FC.net_reads[p], net_last_key[p],
-                          p < 2 ? (unsigned long long)net_last_pad[p].buttons : 0ull, p < 2 ? net_last_pad[p].lx : 0, p < 2 ? net_last_pad[p].ly : 0);
+            k += snprintf(t + k, sizeof t - k, " | slot %d: %lld reads (key %u), last %#llx %d,%d", p, FC.net_reads[p], PL.net_last_key[p],
+                          p < 2 ? (unsigned long long)PL.net_last_pad[p].buttons : 0ull, p < 2 ? PL.net_last_pad[p].lx : 0, p < 2 ? PL.net_last_pad[p].ly : 0);
         for (u32 q = 0; q < f.n; q++) k += snprintf(t + k, sizeof t - k, " | P%d st %#x pos %.1f,%.1f", f.f[q].entry + 1, f.f[q].st, f.f[q].x, f.f[q].y);
         LOG_I(rb, "loop mode, fight frame %lld:%s", S.frames, t);
         memset(FC.net_reads, 0, sizeof FC.net_reads);
@@ -3879,12 +3892,12 @@ static void net_step(Cpu *c, u64 frame) {
         if (last_save < 0) last_save = setting_on(SSBU_RB_RERUN_LAST_SAVE);
         static int last_defer = -1;
         if (last_defer < 0) last_defer = setting_on(SSBU_RB_RERUN_LAST_DEFER);
-        if (catch_last && !skip_save && !last_save && rb_fast <= 0 && rb_ring_count() && (last_defer ? key - rb_ring_tag(0) <= (u32)rerun_keep_back() : rb_ring_tag(0) > catch_from) && rb_ring_tag(0) < key) {
+        if (PL.catch_last && !skip_save && !last_save && rb_fast <= 0 && rb_ring_count() && (last_defer ? key - rb_ring_tag(0) <= (u32)rerun_keep_back() : rb_ring_tag(0) > PL.catch_from) && rb_ring_tag(0) < key) {
             u32 alive, waiting, sleeping, nbusy; u64 busy[1];
             kernel_rb_census(c->thread, &alive, &waiting, &sleeping, busy, 0, &nbusy);
             if (alive == rb_ring_threads(0)) { skip_save = 1; FC.net_saves_after_catch++; }
         }
-        caught_up = catch_last; catch_last = 0;
+        caught_up = PL.catch_last; PL.catch_last = 0;
     }
     if (io_force_save && rb_fast <= 0) { skip_save = 0; io_force_save = 0; }   /* (SSBU_RB_IO_BARRIER: the state after the event) */
     if (skip_save) { FC.net_saves_skipped++; rb_save_ms[0] = rb_save_ms[1] = rb_save_ms[2] = 0; bn_mark("nosave", key); }
@@ -3897,10 +3910,10 @@ static void net_step(Cpu *c, u64 frame) {
         if (r == 2) {
             rb_io_loaded();
             rb_load_anyframe = 0; lite_in_post = 1;
-            logic_frame_loaded(); catch_total = pending_fast; rb_fast = pending_fast; catch_from = ld32(LOGIC_FRAME);
-            catch_depth = (int)pending_fast; catch_n = 0; catch_at[0] = now_ms(); catch_load_ms = catch_at[0] - ring_load_t0;
-            if (bn_on_ > 0) bn_load += catch_load_ms;
-            if (FC.first_load == 1) { FC.first_load = 2; LOG_I(rb, "the fight's first rollback: the older state is back (%.1f ms)", catch_load_ms); }
+            logic_frame_loaded(); catch_total = pending_fast; rb_fast = pending_fast; PL.catch_from = ld32(LOGIC_FRAME);
+            PL.catch_depth = (int)pending_fast; PL.catch_n = 0; PL.catch_at[0] = now_ms(); PL.catch_load_ms = PL.catch_at[0] - ring_load_t0;
+            if (bn_on_ > 0) bn_load += PL.catch_load_ms;
+            if (FC.first_load == 1) { FC.first_load = 2; LOG_I(rb, "the fight's first rollback: the older state is back (%.1f ms)", PL.catch_load_ms); }
             return;
         }
         if (rb_fast <= 0) { net_work(1, t0); if (bn_on_ > 0) bn_save += now_ms() - t0; }
@@ -3911,25 +3924,25 @@ static void net_step(Cpu *c, u64 frame) {
         pace_frame(key, lf_new, now_ms());   /* (after the save: this PC's own saves are part of its frame) */
         /* this game's pad for the frame `delay` on; the peer's that came; ours to the peer; then the next
          * frame waits while it would run too far ahead of the peer's pads, or for the frame advantage */
-        rbn_local(key, net_live == 1 ? net_live_pad : net_pad(net_local, key));
+        rbn_local(key, net_live == 1 ? PL.net_live_pad : net_pad(net_local, key));
         u32 nw = rbn_local_newest();
-        if (net_sent_at[nw & (RBN_RING - 1)] != nw) { net_sent_at[nw & (RBN_RING - 1)] = nw; net_sent_ms[nw & (RBN_RING - 1)] = now_ms(); }
+        if (PL.net_sent_at[nw & (RBN_RING - 1)] != nw) { PL.net_sent_at[nw & (RBN_RING - 1)] = nw; PL.net_sent_ms[nw & (RBN_RING - 1)] = now_ms(); }
         net_receive(key);
         net_compare(key);
         if (net_local == 0 && online_match) watch_give(key, 0);
         gen_step(key);
-        if (early_send_on() == 1 && early_key && early_key + 1 == key) FC.early_skipped++;   /* (SSBU_RB_EARLY_SEND: sent at the frame's first read) */
+        if (early_send_on() == 1 && PL.early_key && PL.early_key + 1 == key) FC.early_skipped++;   /* (SSBU_RB_EARLY_SEND: sent at the frame's first read) */
         else net_send(key);
         { u32 fiber_rb_sweep_fight(int busy); fiber_rb_sweep_fight(caught_up || rbn_peek_mismatch()); }   /* (hle_fiber.c SSBU_RB_FIBER_FIGHT: stacks no state has any more; busy: a rollback's last frame, or one waiting) */
         net_gone_check(key, 0);
         rb_io_gate(key);   /* (SSBU_RB_IO_BARRIER: a guest thread's irreversible event let go here) */
         if (!rbn_can_run(key + 1)) {
-            FC.net_waits++; pace_excused = 1;
+            FC.net_waits++; PL.pace_excused = 1;
             double w0 = now_ms(), last = w0;
             /* (10 min: two PCs a room apart, started by one person; but a player heard from this fight and quiet for
              * NET_GONE_MS, or whose fight is over, is gone and waited for no more: rb_net - v0.9) */
             int noted = 0;
-            LongWait lw = {0}; lw_gap = 0; lw_p = lw_whom(); if (lw_p >= 0) lw = lw_look(lw_p);
+            LongWait lw = {0}; PL.lw_gap = 0; PL.lw_p = lw_whom(); if (PL.lw_p >= 0) lw = lw_look(PL.lw_p);
             while (!rbn_can_run(key + 1) && now_ms() - w0 < 600000) {
                 Sleep(1);
                 net_receive(key);
@@ -3940,7 +3953,7 @@ static void net_step(Cpu *c, u64 frame) {
             }
             if (noted) net_wait_note(key, 0);
             FC.net_wait_ms += now_ms() - w0;
-            lw_over(lw_p, &lw, key, now_ms() - w0); lw_p = -1;
+            lw_over(PL.lw_p, &lw, key, now_ms() - w0); PL.lw_p = -1;
             if (!rbn_can_run(key + 1)) LOG_I(rb, "net mode: no pads from the peer for 10 min (logic frame %u): going on with guesses", key);
         }
         if (net_hold_sleep < 0) { const char *e = setting(SSBU_RB_NET_HOLD); net_hold_sleep = e && !strcmp(e, "sleep"); }
@@ -3952,13 +3965,13 @@ static void net_step(Cpu *c, u64 frame) {
         if (net_ts_frames < 0) { const char *e = setting(SSBU_RB_TS); net_ts_frames = e && !strcmp(e, "frames"); }
         if (net_ts_frames || net_hold_sleep) {
             if (rbn_sync_wait(key + 1)) {
-                FC.net_sync_waits++; pace_excused = 1;
+                FC.net_sync_waits++; PL.pace_excused = 1;
                 if (net_hold_sleep) Sleep(16); else InterlockedIncrement(&rb_vsync_skip);
             }
         } else {
             if (net_watching) watch_catch_up(key);
             double ex = net_watching ? 0 : rbn_sync_extra_ms(key + 1, 1000.0 / 60);
-            if (ex > 0) { pace_excused = 1; FC.net_ts_n++; FC.net_ts_ms += ex; if (display_tick_stretch(ex)) InterlockedIncrement(&rb_vsync_skip); }
+            if (ex > 0) { PL.pace_excused = 1; FC.net_ts_n++; FC.net_ts_ms += ex; if (display_tick_stretch(ex)) InterlockedIncrement(&rb_vsync_skip); }
         }
         if (S.frames % 60 == 1) perf_net_live();
         if (FF.ap_nwin) ap_step(key, 0);
@@ -3980,13 +3993,13 @@ static void net_step(Cpu *c, u64 frame) {
             if (report_at > 600 && S.frames >= 600 && S.frames < report_at && prof_from < 0) { prof_from = S.frames; rb_prof_reset(); }   /* (round 5: the profile from fight frame 600, past the state map's settling) */
             LOG_I(rb, "net sync, fight frame %lld (logic %u): frame advantage ours %d, the peer's %d; %lld holds (%lld refreshes left out), "
                   "%lld rollbacks, %lld waits for pads; ack round trip %.1f ms least this second, %.1f mean; pads sent in %lld messages, %.0f bytes on average, %lld at most",
-                  S.frames, key, net_adv_ours, net_adv_peer, FC.net_sync_waits, (long long)rb_vsync_skipped, FC.net_rollbacks, FC.net_waits,
+                  S.frames, key, PL.net_adv_ours, PL.net_adv_peer, FC.net_sync_waits, (long long)rb_vsync_skipped, FC.net_rollbacks, FC.net_waits,
                   FC.net_rtt_min_s < 1e9 ? FC.net_rtt_min_s : -1.0, FC.net_rtt_n ? FC.net_rtt_sum / FC.net_rtt_n : -1.0,
                   FC.net_msgs_s, FC.net_msgs_s ? (double)FC.net_bytes_s / FC.net_msgs_s : 0.0, FC.net_bytes_max_s);
             FC.net_bytes_s = FC.net_msgs_s = FC.net_bytes_max_s = 0;
             /* (round 4: said each second, so a pair test stopped before the fight's end has its count too) */
             LOG_I(rb, "net compare, fight frame %lld: %u final frames compared with the other games so far (to logic frame %u), %lld of them DIFFERENT",
-                  S.frames, FF.net_checked >= net_key0 ? FF.net_checked - net_key0 : 0, FF.net_checked, (long long)FF.net_desyncs);
+                  S.frames, FF.net_checked >= PL.net_key0 ? FF.net_checked - PL.net_key0 : 0, FF.net_checked, (long long)FF.net_desyncs);
             if (S.frames % 600 == 0)
                 LOG_I(rb, "this game's player %d so far: %lld pad reads in this fight, %lld with input (the first at logic frame %u); "
                       "%lld hashes compared with the other games', %lld DIFFERENT",
@@ -4022,15 +4035,15 @@ static void net_step(Cpu *c, u64 frame) {
             FC.rb_ff_get_ms = FC.rb_rng_slow_ms = 0; FC.rb_ff_get_n = FC.rb_rng_slow_n = 0;
             FC.net_rtt_min_s = 1e9;
         }
-        if (pace_now.frames % 600 == 0) pace_line(key);
-        pace_end_ms = now_ms();
+        if (PL.pace_now.frames % 600 == 0) pace_line(key);
+        PL.pace_end_ms = now_ms();
         perf_frame_start();   /* (SSBU_RB_PERF) */
     } else {
         /* the pads that came; the next frame waits while it would run too far ahead of them */
         net_deliver(key, 0);
         if (!rbn_can_run(key + 1)) { FC.net_waits++; net_deliver(key, 1); }
     }
-    we_sp_key = key; we_sp_ok = 1;
+    PL.we_sp_key = key; PL.we_sp_ok = 1;
     u32 m = rbn_take_mismatch();
     if (!m || m > key) { rb_release_held(); return; }
     int tl = 0;
@@ -4055,7 +4068,7 @@ static const char *no_state_ever(int age) {
     if (!give_up_on()) return NULL;
     for (int k = age; k <= age + 3; k++) {
         u32 tag = rb_ring_tag(k);
-        if (k > age && (!tag || tag < net_key0)) break;
+        if (k > age && (!tag || tag < PL.net_key0)) break;
         const char *why = rb_ring_never(k);
         if (!why) return NULL;
         if (!first) first = why;
@@ -4112,8 +4125,8 @@ static void net_rollback(Cpu *c, u64 frame, u32 key, u32 m) {
      * catch-up keeping no state of its own, cleared a third of the frames compared before) */
     /* (sound while a guess is the newest real pad before the frame, held - rbn_get: a frame before m is guessed again
      * alike. A guess made otherwise, a stick carried on, must clear from found + 1 again) */
-    catch_hash_from = m;
-    for (u32 f = m; f <= key; f++) if (f - net_key0 < 1u << 20) net_final[f - net_key0] = 0;
+    PL.catch_hash_from = m;
+    for (u32 f = m; f <= key; f++) if (f - PL.net_key0 < 1u << 20) net_final[f - PL.net_key0] = 0;
     ap_old(m, key);
     pending_fast = depth;
     ring_load_t0 = now_ms();
@@ -4129,10 +4142,10 @@ static void net_rollback(Cpu *c, u64 frame, u32 key, u32 m) {
      * every thread where it is now. Up to 3 more, each a frame or so further back; the frames since go again. */
     for (int older = age + 1; older <= age + 3; older++) {
         u32 tag = rb_ring_tag(older);
-        if (!tag || tag < net_key0) break;
+        if (!tag || tag < PL.net_key0) break;
         int d = (int)(key - tag);
         FC.net_rollbacks++; FC.net_rerun += d; FC.net_depth[d < 15 ? d : 15]++; FC.net_older++;
-        for (u32 f = tag + 1; f <= key; f++) if (f - net_key0 < 1u << 20) net_final[f - net_key0] = 0;   /* (ap_old: from m, above. The frames before m are not hashed again: theirs stand) */
+        for (u32 f = tag + 1; f <= key; f++) if (f - PL.net_key0 < 1u << 20) net_final[f - PL.net_key0] = 0;   /* (ap_old: from m, above. The frames before m are not hashed again: theirs stand) */
         pending_fast = d;
         rb_hist_add(key, tag, 1);
         rb_load_age(c, frame, older);   /* (returns only if refused) */
@@ -4170,7 +4183,7 @@ void rb_wait_point(Cpu *c) {
         if (u && atof(u) > 0) gap_ms = atof(u) / 1000.0;
         if (setting(SSBU_RB_TEST_IGNORE) || setting(SSBU_RB_TEST_REFUSE) || setting(SSBU_RB_TEST_DROP)) on = 0;   /* (those count safe points) */
     }
-    if (!on || !rb_on || !S.in_fight || !net_mode || (net_mode == 2 && !net_armed) || rb_fast > 0 || rb_catchup || !we_sp_ok || !net_got || net_done) return;
+    if (!on || !rb_on || !S.in_fight || !net_mode || (net_mode == 2 && !net_armed) || rb_fast > 0 || rb_catchup || !PL.we_sp_ok || !net_got || PL.net_done) return;
     if (GetCurrentThreadId() != S.thread || c->thread != rb_main_kthread || FF.net_resync_pending || ra_engaged) return;
     if (kind == 2) {
 #ifdef SSBU_STORE_MARKS
@@ -4183,15 +4196,15 @@ void rb_wait_point(Cpu *c) {
         if (now - last < gap_ms) return;
         last = now;
     }
-    u32 key = we_sp_key + 1, lf = ld32(LOGIC_FRAME);
-    if (lf != key && lf != we_sp_key) return;   /* (the logic frame stands still or jumped: left to the safe point) */
+    u32 key = PL.we_sp_key + 1, lf = ld32(LOGIC_FRAME);
+    if (lf != key && lf != PL.we_sp_key) return;   /* (the logic frame stands still or jumped: left to the safe point) */
     FC.rb_we_n[2]++;
-    if (net_mode == 2) net_receive(we_sp_key); else net_deliver(key, 0);
+    if (net_mode == 2) net_receive(PL.we_sp_key); else net_deliver(key, 0);
     u32 m = rbn_peek_mismatch();
-    if (!m || m > we_sp_key || FF.net_resync_pending) return;   /* (only a guess a frame already ran on) */
+    if (!m || m > PL.we_sp_key || FF.net_resync_pending) return;   /* (only a guess a frame already ran on) */
     {   /* SSBU_RB_WAITEND_MAXD=<n>: roll back from here only when the catch-up is at most n frames; a deeper one is left to the safe point (0: no limit) */
         static int maxd = -1; if (maxd < 0) { const char *e = setting(SSBU_RB_WAITEND_MAXD); maxd = e && *e ? atoi(e) : 0; if (maxd < 0) maxd = 0; }
-        if (maxd > 0 && (int)(we_sp_key - m + 1) > maxd) return;
+        if (maxd > 0 && (int)(PL.we_sp_key - m + 1) > maxd) return;
     }
     m = rbn_take_mismatch();
     if (bn_on_ > 0) { bn_mark(kind == 2 ? "inwait" : "waitend-rb", key); if (kind != 2) bn_real_point(key); }
@@ -4218,10 +4231,10 @@ static int net_pad_for(u32 id, u32 key, u64 *buttons, i32 *lx, i32 *ly, i32 *rx,
         *buttons = p.buttons; *lx = p.lx; *ly = p.ly; *rx = p.rx; *ry = p.ry; *lt = p.lt; *rt = p.rt;
         return 1;
     }
-    if (id < 8) { FC.net_reads[id]++; net_last_key[id] = key; }
+    if (id < 8) { FC.net_reads[id]++; PL.net_last_key[id] = key; }
     if (net_mode == 2 && net_live == 1 && (int)id == net_local && rb_fast <= 0) {   /* (the controllers now: this game's next pad) */
         RbnPad l = {*buttons, (int16_t)*lx, (int16_t)*ly, (int16_t)*rx, (int16_t)*ry, (int16_t)*lt, (int16_t)*rt};
-        net_live_pad = rbn_rest(l);
+        PL.net_live_pad = rbn_rest(l);
     }
     if (net_mode == 2 && (int)id == net_local && rb_fast <= 0) net_early_send(key);   /* (SSBU_RB_EARLY_SEND) */
     if ((int)id >= (net_mode == 2 ? net_n : 2)) return 0;
@@ -4240,7 +4253,7 @@ static int net_pad_for(u32 id, u32 key, u64 *buttons, i32 *lx, i32 *ly, i32 *rx,
         }
     }
     *buttons = p.buttons; *lx = p.lx; *ly = p.ly; *rx = p.rx; *ry = p.ry; *lt = p.lt; *rt = p.rt;
-    net_last_pad[id] = p;
+    PL.net_last_pad[id] = p;
     return 1;
 }
 
@@ -5815,9 +5828,9 @@ static void savestates(Cpu *c, u64 frame) {
     if (net_mode && !S.in_fight && FF.rg_last) rg_end();
     /* (net mode: a fight that ended before <frames> still gets its report, and the whole fight is checked:
      * the launcher's 7200 is a floor, not a window - twopc8's report never came, its fight ending sooner) */
-    if (net_mode == 2 && !S.in_fight && net_got && pace_pending) { pace_pending = 0; pace_verdict(); rb_io_summary(); perf_summary((pace_end_ms - net_t0) / 1000, pace_now.key - net_key0); }   /* (the whole fight's, not the first <frames> of it that net_report covers) */
-    if (net_mode == 2 && !S.in_fight && net_got && !net_done) {
-        net_done = 1; net_report(); ch_have_mine = 0; memset(ch_have_peer, 0, sizeof ch_have_peer);
+    if (net_mode == 2 && !S.in_fight && net_got && PL.pace_pending) { PL.pace_pending = 0; pace_verdict(); rb_io_summary(); perf_summary((PL.pace_end_ms - PL.net_t0) / 1000, PL.pace_now.key - PL.net_key0); }   /* (the whole fight's, not the first <frames> of it that net_report covers) */
+    if (net_mode == 2 && !S.in_fight && net_got && !PL.net_done) {
+        PL.net_done = 1; net_report(); ch_have_mine = 0; memset(ch_have_peer, 0, sizeof ch_have_peer);
         rules_have = 0; rules_id = 0; rules_chunks = 0;   /* (the next set-up's rules again: the host's may change) */
         /* (an Online match: its players are forgotten once its results are over, net_results_frame: until then the other
          * player's controller slot stays one here, or the game would stop at its "connect a controller" screen) */
@@ -6302,7 +6315,7 @@ static u64 fm_impl(void) {
 #define WATCH_CUT_FROM 300u
 int rb_online_watch_cut(void) { return net_watching && watch_cut; }   /* (hle_online_delay.c) */
 int rb_online_match_now(void) {
-    if (watch_cut && ld32(LOGIC_FRAME) >= net_key0 + WATCH_CUT_FROM) return 0;
+    if (watch_cut && ld32(LOGIC_FRAME) >= PL.net_key0 + WATCH_CUT_FROM) return 0;
     return net_mode == 2 && net_online && online_match ? net_n : 0;
 }
 /* (ipc_vi.c, low_latency's hold) a fight of net mode under way - Online, a relay's or a direct link's - with no run-ahead:
@@ -6505,12 +6518,12 @@ static void ms_fight_end(void) {
  * reports of one fight can be put side by side (the other side's version is in its own report: no message carries it). */
 static void in_fields(PerfFightNet *n) {   /* (the split log's, for the testers' report) */
     long long used = -1, unmarked = -1; rb_upper_get(&used, &unmarked, NULL, 0);
-    n->own_same = FF.in_own.same; n->own_diff = FF.in_own.diff; n->own_diff_resync = FF.in_own.rs_diff; n->own_frame = FF.in_own.diff ? (long long)FF.in_own.frame - (long long)net_key0 : 0; n->own_what = FF.in_own.what;
+    n->own_same = FF.in_own.same; n->own_diff = FF.in_own.diff; n->own_diff_resync = FF.in_own.rs_diff; n->own_frame = FF.in_own.diff ? (long long)FF.in_own.frame - (long long)PL.net_key0 : 0; n->own_what = FF.in_own.what;
     n->upper = used < 0 ? -1 : used - FF.in_upper0[0]; n->upper_unmarked = unmarked < 0 ? -1 : unmarked - FF.in_upper0[1];
 }
 static void perf_net_over(void) {
     static const char *const END[3] = {"normal", "time", "left"};
-    PerfFightNet n = {net_delay, FC.net_waits, rb_vsync_skipped, FF.net_desyncs, FF.net_resyncs, FF.net_first_desync - (long long)net_key0,
+    PerfFightNet n = {net_delay, FC.net_waits, rb_vsync_skipped, FF.net_desyncs, FF.net_resyncs, FF.net_first_desync - (long long)PL.net_key0,
                       hs_agreed && hs_seed ? net_mix(hs_seed, 0x6265746164617461ull) : 0, MS.ready && MS.end >= 0 && MS.end < 3 ? END[MS.end] : NULL};
     char m[768];
     n.mem_mb = rb_ring_memory(m, sizeof m);
@@ -6536,9 +6549,9 @@ static void desync_first(int p, u32 f, u32 ours, u32 theirs, u32 key) {
     records++;
     char a[200], b[200], t[600];
     size_t at = 0;
-    long long good = FF.net_last_good >= net_key0 ? (long long)FF.net_last_good - (long long)net_key0 : -1;
+    long long good = FF.net_last_good >= PL.net_key0 ? (long long)FF.net_last_good - (long long)PL.net_key0 : -1;
     LOG_I(desync, "fight %lld: the first difference at fight frame %lld (logic frame %u, found at %u) with player %d: ours %08x, theirs %08x; %lld frames compared, the last alike %lld%s",
-          (long long)S.fights, (long long)f - (long long)net_key0, f, key, p + 1, ours, theirs, FF.net_checks, good, good < 0 ? " (none: the games did not start the same match)" : "");
+          (long long)S.fights, (long long)f - (long long)PL.net_key0, f, key, p + 1, ours, theirs, FF.net_checks, good, good < 0 ? " (none: the games did not start the same match)" : "");
     LOG_I(desync, "match %016llx%s: %d players, this game player %d; input delay %d; %s, round trip %d ms; %lld rollbacks, %lld frames run again, %lld wrong guesses with no state to go back to; stage %#x",
           hs_agreed && hs_seed ? net_mix(hs_seed, 0x6265746164617461ull) : 0ull, hs_agreed ? "" : " (NO agreed seed)", net_n, net_local + 1, net_delay,
           net_rb_straight_now() ? "straight" : "through the server", net_ping_shown(&ping_hist[p], now_ms()), FC.net_rollbacks, FC.net_rerun, FC.net_impossible, ld32(MELEE_INFO + 0x420));
@@ -6562,12 +6575,12 @@ static void desync_first(int p, u32 f, u32 ours, u32 theirs, u32 key) {
     }
     LOG_I(desync, "the last rollbacks, by logic frame:%s", at ? t : " none");
     if (FF.in_own.diff) LOG_I(desync, "frames run again with the same pads here: %lld alike, %lld NOT (%lld of them after a resync), the first at fight frame %lld: %s", FF.in_own.same, FF.in_own.diff, FF.in_own.rs_diff,
-                           (long long)FF.in_own.frame - (long long)net_key0, FF.in_own.what >= 0 && FF.in_own.what < (int)(sizeof IN_WHAT / sizeof *IN_WHAT) ? IN_WHAT[FF.in_own.what] : "?");
+                           (long long)FF.in_own.frame - (long long)PL.net_key0, FF.in_own.what >= 0 && FF.in_own.what < (int)(sizeof IN_WHAT / sizeof *IN_WHAT) ? IN_WHAT[FF.in_own.what] : "?");
     else LOG_I(desync, "frames run again with the same pads here: %lld, all alike", FF.in_own.same);
 }
 /* ... and while it runs, once a second: a copy in this program's memory, for a fight that a crash cuts off */
 static void perf_net_live(void) {
-    PerfFightNet n = {net_delay, FC.net_waits, rb_vsync_skipped, FF.net_desyncs, FF.net_resyncs, FF.net_first_desync - (long long)net_key0,
+    PerfFightNet n = {net_delay, FC.net_waits, rb_vsync_skipped, FF.net_desyncs, FF.net_resyncs, FF.net_first_desync - (long long)PL.net_key0,
                       hs_agreed && hs_seed ? net_mix(hs_seed, 0x6265746164617461ull) : 0, NULL};
     n.impossible = FC.net_impossible; n.unguarded = (long long)io_row;
     in_fields(&n);
@@ -6635,7 +6648,7 @@ u64 rb_match_seed(void) { return hs_seed; }
 int rb_match_checks(u32 *out, int cap) {
     int n = 0;
     if (!net_final) return 0;
-    for (u32 i = MATCH_CHECK_EVERY; n < cap && i < 1u << 20 && net_key0 + i <= FF.net_checked; i += MATCH_CHECK_EVERY) out[n++] = (u32)net_final[i];
+    for (u32 i = MATCH_CHECK_EVERY; n < cap && i < 1u << 20 && PL.net_key0 + i <= FF.net_checked; i += MATCH_CHECK_EVERY) out[n++] = (u32)net_final[i];
     return n;
 }
 static void online_report_match(void) {

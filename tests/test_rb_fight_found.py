@@ -107,7 +107,7 @@ class FightFound(unittest.TestCase):
     def test_begun_once_at_the_nets_first_step(self):
         """With the fight's first frame, before anything of that step is compared, and by nothing but found_begin."""
         self.assertEqual(len(re.findall(r'(?<!static void )found_begin\(', CORE)), 1)
-        start = CORE[CORE.index('if (net_fight != S.fights || !net_got) {'):CORE.index('we_sp_ok = 0;\n        pace_reset(key);')]
+        start = CORE[CORE.index('if (net_fight != S.fights || !net_got) {'):CORE.index('PL.we_sp_ok = 0;\n        pace_reset(key);')]
         self.assertIn('found_begin(key);', start)
         self.assertNotRegex(start, r'\bFF\.|&FF\b|net_final|net_peer_check')   # (one cleared by hand is one that somebody could forget)
 

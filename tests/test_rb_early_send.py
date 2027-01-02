@@ -22,25 +22,25 @@ class EarlySend(unittest.TestCase):
         f = c[c.index('static void net_early_send(u32 key) {'):]
         f = f[:f.index('\n}\n')]
         # the safe point K + 1 queues rbn_local(K + 1, ...) with the pad read in frame K: the early send queues the same
-        self.assertIn('rbn_local(key + 1, net_live == 1 ? net_live_pad : net_pad(net_local, key + 1));', f)
-        self.assertIn('rbn_local(key, net_live == 1 ? net_live_pad : net_pad(net_local, key));', c)
+        self.assertIn('rbn_local(key + 1, net_live == 1 ? PL.net_live_pad : net_pad(net_local, key + 1));', f)
+        self.assertIn('rbn_local(key, net_live == 1 ? PL.net_live_pad : net_pad(net_local, key));', c)
         # only a real pass of the frame after the safe point, on the safe point's thread, once a frame
-        for cond in ('GetCurrentThreadId() != S.thread', 'key != pr_sp_lf', 'key == early_key', 'rb_catchup', 'net_done'):
+        for cond in ('GetCurrentThreadId() != S.thread', 'key != pr_sp_lf', 'key == PL.early_key', 'rb_catchup', 'PL.net_done'):
             self.assertIn(cond, f)
         self.assertIn('net_send(key);', f)
 
     def test_hooked_after_the_live_pad(self):
         c = core()
         f = c[c.index('static int net_pad_for(u32 id, u32 key, u64 *buttons'):]
-        live = f.index('net_live_pad = rbn_rest(l);')
+        live = f.index('PL.net_live_pad = rbn_rest(l);')
         hook = f.index('net_early_send(key);')
         self.assertLess(live, hook, 'the live pad of this read is taken before it is sent')
         self.assertIn('rb_fast <= 0) net_early_send(key);', f[:hook + 40], 'never from a frame run again')
 
     def test_safe_point_sends_only_what_was_not_sent(self):
         c = core()
-        self.assertIn('if (early_send_on() == 1 && early_key && early_key + 1 == key) FC.early_skipped++;', c)
-        self.assertIn('early_key = 0;   /* (SSBU_RB_EARLY_SEND) */', c, 'reset as a fight starts')   # (its counts: test_rb_fight_counts.py)
+        self.assertIn('if (early_send_on() == 1 && PL.early_key && PL.early_key + 1 == key) FC.early_skipped++;', c)
+        self.assertIn('PL.early_key = 0;   /* (SSBU_RB_EARLY_SEND) */', c, 'reset as a fight starts')   # (its counts: test_rb_fight_counts.py)
 
 
 if __name__ == '__main__':
