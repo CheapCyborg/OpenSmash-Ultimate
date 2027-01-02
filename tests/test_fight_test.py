@@ -240,19 +240,30 @@ def made_up_hash_lines(frames, fighters):
     return out
 
 
-@unittest.skipUnless(os.name != 'nt' and POSIX_CLANG, 'needs clang and the engine\'s POSIX headers (macOS or Linux)')
+def build_runtime(out):
+    rt, name = ROOT / 'engine', 'fightruntest'
+    sources = [str(ROOT / 'tools' / 'dev' / 'fightruntest.c'), *(str(rt / f) for f in (
+        'game/fight_test/hle_fight_test.c', 'core/hle_each_frame.c', 'core/events.c', 'core/play_state.c'))]
+    if os.name == 'nt':
+        exe = os.path.join(out, name + '.exe')
+        return [cc.CLANG, '/nologo', '-DLOG_ALONE', '/O1', *cc.LINK_FLAGS, *cc.BASE_CFLAGS, '/I', cc.RUNTIME, *sources, '/Fe' + exe, '/Fo' + out + os.sep,
+                '/link', *cc.LINK_OPTIONS], exe
+    exe = os.path.join(out, name)
+    return [POSIX_CLANG, '-DLOG_ALONE', '-O1', '-Wall', '-Werror', '-pthread', '-I', str(rt / 'platform/macos/include'), '-I', str(rt / 'platform/posix/include'),
+            '-I', str(rt), *sources, '-o', exe], exe
+
+
+NOT_ON_WINDOWS = unittest.skipIf(os.name == 'nt', 'fightruntest.c has this scenario on macOS and Linux')
+
+
+@unittest.skipUnless(HAVE, WHY)
 class RuntimeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.dir = tempfile.mkdtemp()
         cls.addClassCleanup(shutil.rmtree, cls.dir, ignore_errors=True)
-        cls.exe = os.path.join(cls.dir, 'fightruntest')
-        rt = ROOT / 'engine'
-        r = subprocess.run([POSIX_CLANG, '-DLOG_ALONE', '-O1', '-Wall', '-Werror', '-pthread', '-I', str(rt / 'platform/macos/include'), '-I', str(rt / 'platform/posix/include'),
-                            '-I', str(rt), str(ROOT / 'tools' / 'dev' / 'fightruntest.c'), str(rt / 'game/fight_test/hle_fight_test.c'), str(rt / 'core/hle_each_frame.c'),
-                            str(rt / 'core/events.c'), str(rt / 'core/play_state.c'),
-                            '-o', cls.exe],
-                           capture_output=True, text=True)
+        cmd, cls.exe = build_runtime(cls.dir)
+        r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:
             raise AssertionError('fightruntest did not build:\n' + r.stdout + r.stderr)
 
@@ -305,6 +316,17 @@ class RuntimeTests(unittest.TestCase):
         r = self.run_scenario('det', SSBU_DETERMINISTIC='1')
         self.assertIn('[fight] SSBU_DETERMINISTIC: the 9 script random generators set to a fixed state, counters 0', r.stderr)
 
+    def test_the_next_match_at_the_same_addresses(self):
+        """The game may put a match's fighters where the last match's were (seen 2027-01-01: the 20 matches counted 19 fights). Each is a
+        fight of its own all the same, from frame 1; frame lines the old fighters still have after the set-up are the old fight's."""
+        path = os.path.join(self.dir, 'again.txt')
+        r = self.run_scenario('again', SSBU_DETERMINISTIC='1', SSBU_FIGHT_HASH=path)
+        with open(path) as f:
+            numbers = [int(line.split()[1]) for line in f]
+        want = [n for frames in (12, 11, 10, 10, 10) for n in range(1, frames + 1) for _ in range(2)]
+        self.assertEqual(numbers, want)
+        self.assertEqual(re.findall(r'"fight" and "(fight:\d)" raised', r.stderr), [f'fight:{n}' for n in range(1, 6)])
+
     def test_deterministic_off_mask(self):
         r = self.run_scenario('off', SSBU_DETERMINISTIC='1', SSBU_DET_OFF='7')
         self.assertNotIn('set to a fixed state', r.stderr)
@@ -337,11 +359,13 @@ class RuntimeTests(unittest.TestCase):
         clocks = re.findall(r'^\[fight\] fixed seed: the clock read at ([0-9a-f]+) gave the constant$', r.stderr, re.M)
         self.assertEqual(clocks, ['7100047d20', '7100138534', '710366d7a0', '710366d938'], 'each once, the first time')
 
+    @NOT_ON_WINDOWS
     def test_fixed_seed_from_many_threads(self):
         r = self.run_scenario('race', SSBU_FIXED_SEED='42')
         clocks = re.findall(r'^\[fight\] fixed seed: the clock read at ([0-9a-f]+) gave the constant$', r.stderr, re.M)
         self.assertEqual(sorted(clocks), ['7100047d20', '7100138534', '710366d7a0', '710366d938'], 'each once')
 
+    @NOT_ON_WINDOWS
     def test_debug_end(self):
         """A fight from frame 3 to 52, then the next from 56: 120 fight frames are the 120th frame of
         the second fight (the count starts again), frame 175. 2s is 120 frames; so is 120."""

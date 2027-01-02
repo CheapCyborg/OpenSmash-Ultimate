@@ -95,6 +95,11 @@ int net_match_now(void);   /* (host.c) */
  * game's thread holds it while it waits for the renderer, and the first try froze the game that way. */
 /* (the frame line, below: a fight has ended since its fighters were listed - the next fighter seen starts the next fight) */
 static volatile LONG fight_ended;
+/* (the same: a match has been set up since. Its fighters may lie where the last match's did, so an address seen before says nothing:
+ * once the fighters have had no frame line for LINES_STOPPED frame ends, the next one is the new match's. The old fighters' lines stop
+ * before the set-up, and the loading after it takes some 200 frame ends, both in the runs of 2027-01-01) */
+#define LINES_STOPPED 10
+static volatile LONG match_set_up, no_lines;   /* no_lines: frame ends since the last frame line */
 int rb_ra_predicting(void);   /* (hle_rb_core.c: a run-ahead frame, thrown away at the load) */
 /* The flag as a pre-release's test data takes it (debug_perf_session.c), and only that. The controls screen's test area
  * (stage 309, "settingstage" in the game's stage table) sets the ready-go flag too, and leaving the screen does not clear
@@ -184,6 +189,7 @@ static void match_over(void) {
 static void fight_flag_hook(Cpu *c, const u64 args[8], void *unused) {
     (void)c; (void)args; (void)unused;
     LONG on = ready_go(), was = game_fight_set((int)on);
+    if (no_lines < LINES_STOPPED) InterlockedIncrement(&no_lines);
     stale_look((int)on);
     { void online_search_frame(void); online_search_frame(); }   /* (hle_online_delay.c: is a Quickplay search on) */
     data_flag(on && !game_fight_stale());   /* (a pre-release's fight by fight, over too once its scene has been left; game_fight_on(), which the rest of the runtime reads, is the game's own) */
@@ -298,32 +304,43 @@ static void give_final(Cpu *c, u64 boma, int entry, long long f) {
 /* (run-ahead, hle_rb_core.c: a predicted frame, thrown away at the load, is no fight frame: neither counted for
  * SSBU_SEQ's steps nor in the hash log, which then reads as a run without run-ahead) */
 int rb_ra_predicting(void);
+static int next_match(void) { return match_set_up && no_lines >= LINES_STOPPED; }
+static void set_up_hook(Cpu *c, const u64 args[8], void *unused) {
+    (void)c; (void)unused;
+    if ((int)args[1] == 0) InterlockedExchange(&match_set_up, 1);
+}
 static void frame_line(Cpu *c) {
     if (rb_ra_predicting()) return;
     u64 agent = c->x[0], boma = agent ? ld64(agent + 0x40) : 0;
     if (!boma || ld32(boma + 8) >> 28 != 0) return;
     int k = 0;
     while (k < fighter_count && fighters[k].boma != boma) k++;
-    if (k == fighter_count) {
+    if (k == fighter_count || next_match()) {
         /* (a fighter added under the lock: two threads' new fighters at once must not take one slot, nor one of them
          * land in the list the other just started again) */
         static SRWLOCK adding = SRWLOCK_INIT;
         AcquireSRWLockExclusive(&adding);
         k = 0;
         while (k < fighter_count && fighters[k].boma != boma) k++;
-        int added = k == fighter_count;
+        int next = next_match(), added = next || k == fighter_count;
         if (added) {
-            /* A fighter not seen yet after a fight ended (its ready-go cleared): the next fight - the next match of
-             * the process, a sudden death. The list starts again, so that fight has its first battle frame too (the
-             * "fight" marks, the fixed generators) and its frames count from 1. (Before, the list kept the first
-             * fight's fighters: a second fight never raised "fight", and the ninth fighter of a run had no lines.) */
-            if (fight_ended && InterlockedExchange(&fight_ended, 0)) k = fighter_count = 0;
+            /* The first fighter of the next match (above), or one not seen yet after a fight ended (its ready-go
+             * cleared): the next fight - a match of the process, a sudden death. The list starts again, so that fight
+             * has its first battle frame too (the "fight" marks, the fixed generators) and its frames count from 1.
+             * (Before, the list kept the first fight's fighters: a second fight never raised "fight", and the ninth
+             * fighter of a run had no lines. Then a match whose fighters lay where the last one's had was no new fight.) */
+            if (next || fight_ended || !fighter_count) {   /* (none yet: the process's first fight; its set-up is used up too, or a pause in it would read as a next match) */
+                k = fighter_count = 0;
+                InterlockedExchange(&fight_ended, 0);
+                InterlockedExchange(&match_set_up, 0);
+            }
             if (k == 8) { ReleaseSRWLockExclusive(&adding); return; }
             fighters[k].boma = boma;
             fighters[k].frame = 0;
             fighters[k].entry = -1;
             fighter_count = k + 1;
         }
+        InterlockedExchange(&no_lines, 0);   /* (under the lock: a second thread's fighter is the same match's) */
         ReleaseSRWLockExclusive(&adding);
         if (added) {
             u64 id;
@@ -331,6 +348,7 @@ static void frame_line(Cpu *c) {
             if (k == 0) first_battle_frame(fighters[k].entry);
         }
     }
+    if (no_lines) InterlockedExchange(&no_lines, 0);
     FightFrame fr = {++fighters[k].frame, fighters[k].entry};
     if (k == 0) game_first_fighter_frame = fr.f;
     if (final_first && fr.f >= final_first) {   /* (one fighter at a time, in turn: SSBU_DEBUG_FINAL above) */
@@ -680,6 +698,7 @@ void test_fight_start(void) {
         LOG_I(fight, "SSBU_FIGHT_HASH %s, SSBU_DETERMINISTIC %d (off mask %d)%s: the fighters' frame line is watched",
               hash_on ? "on" : "off", det, det_off, input_seq_on() ? ", SSBU_SEQ's fight mark" : "");
         frame_hook_add(FRAME_HOOK_LINE, FRAME_ORDER_FIGHT_TEST, frame_line_hook, NULL, NULL);
+        frame_hook_add(FRAME_HOOK_RECORD, FRAME_ORDER_FIGHT_TEST, set_up_hook, NULL, NULL);
     }
     if (det) frame_hook_add(FRAME_HOOK_END, FRAME_ORDER_FIGHT_TEST, NULL, frame_end_hook, NULL);
     if (input_seq_on()) {

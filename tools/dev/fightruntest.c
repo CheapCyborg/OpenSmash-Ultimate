@@ -2,21 +2,25 @@
  * as the game would call them (the frame line's and the frame end's through engine/core/hle_each_frame.c,
  * the frame hooks' wraps), with the runtime's calls stubbed here and made-up guest memory
  * mapped at the game addresses it reads (game_addr.h), as the runtime maps the game. The getters
- * answer from made-up fighters. macOS and Linux (the runtime's POSIX headers); not Windows.
+ * answer from made-up fighters. On Windows without two of the scenarios: "race" (pthread) and "end" (its own CreateThread and Sleep).
  *
  *   clang -pthread -I engine/platform/macos/include -I engine/platform/posix/include -I engine tools/dev/fightruntest.c \
  *         engine/game/fight_test/hle_fight_test.c engine/core/hle_each_frame.c engine/core/events.c engine/core/play_state.c -o fightruntest && ./fightruntest unset
  *
  * One scenario a run, its switches set by the caller (tests/test_fight_test.py): unset, hash,
- * stdout, det, off, match, list, seed, race, end. Prints "<n> checks, 0 failed" (and the numbers the test works
+ * stdout, det, again, off, match, list, seed, race, end. Prints "<n> checks, 0 failed" (and the numbers the test works
  * out on its own) and exits 0; "end" exits through SSBU_DEBUG_END's own exit. */
 #define _GNU_SOURCE
-#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <pthread.h>
 #include <sys/mman.h>
 #include <unistd.h>
+#endif
 
 #include "core/host.h"
 #include "core/game_addr.h"
@@ -49,11 +53,15 @@ static int failures, checks;
 enum { B_STATUS = 0x100, B_MOTION = 0x108, B_FRAME = 0x110, B_X = 0x114, B_Y = 0x118, B_DAMAGE = 0x11c, B_ENTRY = 0x120 };
 
 static void map_guest(void) {
-    /* (from the game's global generator's page, 13.0.5 0x71052391c0, which SSBU_DETERMINISTIC sets: one mapping, as
-     * macOS gives a second one near the first elsewhere) */
-    const u64 lo = 0x7105230000ull;
+    /* (from the page of the stage's history, 13.0.5 0x71050c6ad0, which SSBU_DETERMINISTIC sets like the game's global
+     * generator at 0x71052391c0: one mapping, as macOS gives a second one near the first elsewhere) */
+    const u64 lo = 0x71050c0000ull;
     void *want = RT_HOST(lo);
+#ifdef _WIN32
+    void *got = VirtualAlloc(want, GUEST + GUEST_SIZE - lo, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+#else
     void *got = mmap(want, GUEST + GUEST_SIZE - lo, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
+#endif
     if (got != want) { printf("cannot map the made-up guest memory at %p (got %p)\n", want, got); exit(3); }
 }
 static void stf(u64 a, float f) { memcpy(RT_HOST(a), &f, 4); }
@@ -134,9 +142,9 @@ int kernel_read64(u64 addr, u64 *out) {
     *out = ld64(addr);
     return 1;
 }
-static char marks[8][SEQ_TEXT];
+static char marks[16][SEQ_TEXT];
 static int mark_count;
-void input_seq_mark(const char *what) { if (mark_count < 8) snprintf(marks[mark_count++], SEQ_TEXT, "%s", what); }
+void input_seq_mark(const char *what) { if (mark_count < 16) snprintf(marks[mark_count++], SEQ_TEXT, "%s", what); }
 static SeqStepsFn *steps_fn;
 static int steps_set;
 void input_seq_set_steps(SeqStepsFn *fn) { steps_fn = fn; steps_set++; }
@@ -155,6 +163,7 @@ void perf_fight_flag(int fight, int online, unsigned stage_id) { (void)fight; (v
 int pad_get(u32 slot, PadState *out) { (void)slot; (void)out; return 0; }   /* (hle_pad.c: no pad on any slot here) */
 static LPTHREAD_START_ROUTINE thread_fn;
 static int threads;
+#ifndef _WIN32
 HANDLE CreateThread(void *security, SIZE_T stack, LPTHREAD_START_ROUTINE fn, LPVOID param, DWORD flags, DWORD *id) {
     (void)security; (void)stack; (void)param; (void)flags; (void)id;
     thread_fn = fn;
@@ -164,10 +173,11 @@ HANDLE CreateThread(void *security, SIZE_T stack, LPTHREAD_START_ROUTINE fn, LPV
 BOOL CloseHandle(HANDLE h) { (void)h; return 1; }
 static void (*sleep_tick)(void);
 void Sleep(DWORD ms) { (void)ms; if (sleep_tick) sleep_tick(); }
+#endif
 void gfx_match_want(unsigned long long key, int first) { (void)key; (void)first; }   /* (gpu_backend.c: no renderer here) */
 void gfx_match_wait(void) {}
 void gfx_warm_hint(unsigned long long key, int pick) { (void)key; (void)pick; }
-_Noreturn void rt_exit(int code, const char *reason) { fprintf(stderr, "(rt_exit: %s)\n", reason); fflush(NULL); _exit(code); }   /* (core/exit.c, not linked here) */
+_Noreturn void rt_exit(int code, const char *reason) { fprintf(stderr, "(rt_exit: %s)\n", reason); fflush(NULL); _Exit(code); }   /* (core/exit.c, not linked here) */
 
 /* the game's own functions behind the wraps */
 static int orig_calls;
@@ -398,6 +408,63 @@ static void det(void) {
     st64(AGENT(0) + 0x40, BOMA(0));
 }
 
+/* SSBU_DETERMINISTIC=1, SSBU_FIGHT_HASH: matches one after the other, whose fighters the game puts where the last match's were
+ * (the test reads the frames' numbers in the hash log). */
+static int rng_is_fixed(void) {
+    u32 want[FIGHT_RNG_WORDS];
+    fight_rng_fixed(want);
+    for (int i = 0; i < FIGHT_RNG_WORDS; i++) if (ld32(RNG + 4ull * i) != want[i]) return 0;
+    return 1;
+}
+static void frames(int n) { for (; n > 0; n--) { frame_line(0); frame_line(1); frame_end(0, 0); } }
+static void set_up(void) {
+    make_states();
+    for (int i = 0; i < 4; i++) record(i);
+}
+static void loading(void) { for (int i = 0; i < 60; i++) frame_end(0, 0); }
+static void played(void) {   /* (the entrances, the fight, its end and the results, where its fighters stay) */
+    frames(3);
+    set_ready_go(1);
+    frames(4);
+    set_ready_go(0);
+    frames(3);
+}
+static void again(void) {
+    test_fight_start();
+    set_up(); loading();
+    played();
+    CHECK(mark_count == 2 && !strcmp(marks[1], "fight:1"), "the first match: %d marks", mark_count);
+    /* the second, both at the same addresses; the last one's fighters have two frames more after the set-up */
+    set_up();
+    frames(2);
+    CHECK(mark_count == 2, "late frame lines of the old fight after the set-up: no new fight");
+    loading();
+    st32(RNG, 5);
+    frame_line(0);
+    CHECK(mark_count == 4 && !strcmp(marks[2], "fight") && !strcmp(marks[3], "fight:2"), "the next match's fighter at the last one's address: a new fight (%d marks)", mark_count);
+    CHECK(rng_is_fixed(), "... and the generators' fixed state");
+    st32(RNG, 5);
+    frame_line(1);
+    CHECK(mark_count == 4 && ld32(RNG) == 5, "its second fighter: the same fight");
+    frame_end(0, 0);
+    played();
+    CHECK(mark_count == 4, "nor anything else in it");
+    /* the third: one at an address of before, and the other at one not seen; then the other way round */
+    for (int k = 0; k < 2; k++) {
+        set_up(); loading();
+        st64(AGENT(k) + 0x40, BOMA(3 + k));
+        st32(BOMA(3 + k) + 8, 0x00000003u);
+        played();
+        CHECK(mark_count == 6 + 2 * k, "match %d, one fighter at an address of before: one new fight (%d marks)", 3 + k, mark_count);
+    }
+    /* a sudden death, with no set-up: fighters not seen yet are a new fight, as before, and once */
+    st64(AGENT(0) + 0x40, BOMA(0));
+    st64(AGENT(1) + 0x40, BOMA(1));
+    loading();
+    played();
+    CHECK(mark_count == 10 && !strcmp(marks[9], "fight:5"), "a sudden death's new fighters: a new fight (%d marks)", mark_count);
+}
+
 /* SSBU_DETERMINISTIC=1 SSBU_DET_OFF=7: none of the three. */
 static void off(void) {
     test_fight_start();
@@ -469,6 +536,7 @@ static void seed(void) {
     printf("\n");
 }
 
+#ifndef _WIN32
 /* SSBU_FIXED_SEED: the four clock reads from many threads at once, as the game reads the tick:
  * the log has each one's first time once. */
 enum { RACERS = 16 };
@@ -518,11 +586,15 @@ static void end_run(void) {
     printf("FAIL: the run went on\n");
     exit(6);
 }
+#endif
 
 int main(int argc, char **argv) {
     static const struct { const char *name; void (*run)(void); } SCENARIOS[] = {
-        {"unset", unset}, {"hash", hash}, {"stdout", hash_stdout}, {"det", det}, {"off", off}, {"match", match}, {"list", list},
-        {"seed", seed}, {"race", race}, {"end", end_run},
+        {"unset", unset}, {"hash", hash}, {"stdout", hash_stdout}, {"det", det}, {"again", again}, {"off", off}, {"match", match}, {"list", list},
+        {"seed", seed},
+#ifndef _WIN32
+        {"race", race}, {"end", end_run},
+#endif
     };
     map_guest();
     make_game();
@@ -532,6 +604,6 @@ int main(int argc, char **argv) {
             printf("%d checks, %d failed\n", checks, failures);
             return failures != 0;
         }
-    printf("usage: fightruntest unset|hash|stdout|det|off|match|list|seed|race|end\n");
+    printf("usage: fightruntest unset|hash|stdout|det|again|off|match|list|seed|race|end\n");
     return 2;
 }

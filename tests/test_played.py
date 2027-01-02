@@ -131,6 +131,39 @@ class Judging(unittest.TestCase):
         self.assertIn("grew by", played.CHECKS["growth_handles"][1](3, self.run_of(sizes=leak)))
         self.assertIn("too few", played.CHECKS["growth_mb"][1](60, self.run_of(sizes=leak[:3])))
 
+    def test_the_keyboard_s_handles_are_no_growth_and_a_leak_is(self):
+        """Windows takes 21 handles when the game's window first gets the keyboard, whenever somebody clicks it (seen at match 16)."""
+        def sizes(at, leak=0, **kinds):
+            kinds = kinds or {"Event": 4, "Thread": 2, "ALPC Port": 4, "EtwRegistration": 4, "IoCompletionReserve": 1, "WaitCompletionPacket": 6}
+            return [{"mb": 4700, "handles": 680 + leak * i + (i >= at) * sum(kinds.values()),
+                     "kinds": {"Event": 200 + leak * i, **{k: 30 + (200 + leak * i - 30) * (k == "Event") + n * (i >= at) for k, n in kinds.items()}}} for i in range(20)]
+        check = lambda s: played.CHECKS["growth_handles"][1](3, self.run_of(sizes=s))  # noqa: E731
+        for at in range(21):
+            self.assertIsNone(check(sizes(at)), at)
+            for leak in (1, 2, 3):
+                self.assertIn("grew by", check(sizes(at, leak)) or "", (at, leak))
+        self.assertIn("grew by 20, more than 3 (+12 Event, +8 Thread; by match", check(sizes(15, Event=12, Thread=8)))   # (another step of that size)
+        twice = sizes(13)
+        for x in twice[16:]:
+            x["handles"] += 21
+            x["kinds"] = {**x["kinds"], "IoCompletionReserve": 32, "WaitCompletionPacket": 42}
+        self.assertIn("grew by 21", check(twice))
+
+    @unittest.skipUnless(os.name == "nt", "Windows says what a handle is of")
+    def test_a_process_s_handles_by_kind(self):
+        from build import seen
+        before = seen.kinds(os.getpid()).get("Event", 0)
+        kernel = seen.kernel
+        made = [kernel.CreateEventW(None, 0, 0, None) for _ in range(30)]
+        try:
+            now = seen.kinds(os.getpid())
+        finally:
+            for h in made:
+                kernel.CloseHandle(seen.ctypes.c_void_p(h))
+        self.assertGreaterEqual(now["Event"] - before, 25)
+        self.assertGreaterEqual(now["Thread"], 1)
+        self.assertLess(abs(sum(now.values()) - seen.size(os.getpid())["handles"]), 45)
+
     def test_rollback_that_did_nothing_is_no_pass(self):
         self.assertIn("was not tested", played.check_rolled_back(1, self.run_of()))
         self.assertIn("refused", played.check_refused(0, self.run_of(log=["[rb] net mode: ROLLBACK IMPOSSIBLE: a wrong guess"])))

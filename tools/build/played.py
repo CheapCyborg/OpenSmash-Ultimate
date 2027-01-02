@@ -226,7 +226,7 @@ class Reader:
             self.done = self.done or ENDED in line
         if self.due and time.monotonic() >= self.due:
             self.due = None
-            self.measured.append({"match": self.match, "at": round(time.monotonic() - t0, 1), **seen.size(self.process.pid)})
+            self.measured.append({"match": self.match, "at": round(time.monotonic() - t0, 1), **seen.size(self.process.pid), "kinds": seen.kinds(self.process.pid)})
         if gone and not self.done:
             return f"the game ended by itself, exit {self.process.returncode}"
         stalled = self.test.get("run", {}).get("stalled", 120 if self.test["kind"] == "pairs" else 60)   # (a pair's minute of fight is a minute)
@@ -455,9 +455,25 @@ def middle(values):
     return sorted(values)[len(values) // 2]
 
 
+KEYBOARD = 21   # the handles Windows takes, once, for a window that gets the keyboard for the first time (its text input). Measured 2027-01-01
+
+
+def handles(sizes):
+    """The handles at each match, without KEYBOARD from the match on where they came: somebody clicked the game's window then. They are known
+    by their kinds, and left out once, so what else grows still counts."""
+    out, left_out = [x["handles"] for x in sizes], False
+    for i in range(1, len(sizes)):
+        a, b = (sizes[k].get("kinds") or {} for k in (i - 1, i))
+        more = {k: b.get(k, 0) - a.get(k, 0) for k in ("IoCompletionReserve", "WaitCompletionPacket")}
+        if a and not left_out and more["IoCompletionReserve"] == 1 and more["WaitCompletionPacket"] >= 5:
+            left_out, step = True, max(0, min(KEYBOARD, sizes[i]["handles"] - sizes[i - 1]["handles"]))
+            out[i:] = [n - step for n in out[i:]]
+    return out
+
+
 def growth(run, key):
     """From the matches after the first two fifths to the last ones, the middle of each: what the first matches load once is no growth."""
-    s = [x[key] for x in run["sizes"]]
+    s = handles(run["sizes"]) if key == "handles" else [x[key] for x in run["sizes"]]
     if len(s) < 6:
         return None
     start = len(s) * 2 // 5
@@ -465,12 +481,20 @@ def growth(run, key):
     return middle(s[-part:]) - middle(s[start:start + part])
 
 
+def more_of(run):
+    """Which kinds of handles there are more of at the last match than after the first two fifths: ' (+12 Event, +8 Thread)'."""
+    s = [x.get("kinds") or {} for x in run["sizes"]]
+    a, b = s[len(s) * 2 // 5], s[-1]
+    more = sorted(((n - a.get(k, 0), k) for k, n in b.items() if n > a.get(k, 0)), reverse=True) if a else []
+    return f" ({', '.join(f'+{n} {k}' for n, k in more)}; by match: result.json)" if more else ""
+
+
 def check_grows(key, unit):
     def check(limit, run):
         g = growth(run, key)
         if g is None:
             return f"too few matches to see whether {key} grows"
-        return f"{key} grew by {g}{unit}, more than {limit}" if g > limit else None
+        return f"{key} grew by {g}{unit}, more than {limit}" + (more_of(run) if key == "handles" else "") if g > limit else None
     return check
 
 

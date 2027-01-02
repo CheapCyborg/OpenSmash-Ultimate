@@ -303,9 +303,9 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
 - On Linux `test_kernel_waits.py` fails in a container (also before B1).
 - `[power]` lines of the Linux log are in no list of what a pre-release may send (`OpenSmash.Core/BetaClean.cs`).
 - `tests/test_compact.py` fails now and then on a busy PC; not of A2.
-- `fights/twenty-matches-rollback` can fail for two reasons of the test's own (seen once, 2027-01-01). Its log knows a new fight by a fighter at an address not seen before (`frame_line`, `engine/game/fight_test/hle_fight_test.c`): when the
-  game puts a match's fighters where the last match's were, it counts on and leaves out the fixed random seeds. And the engine takes some 20 handles once, at a moment that differs from run to run (before match 1 to match 16; also
-  before part 3), which the test calls growth when it comes late. Whose handles they are is not known.
+- `fights/twenty-matches-rollback` no longer fails for the two reasons of its own seen on 2027-01-01. A match whose fighters lie where the last one's did is a new fight (`test_fight_test.py`). The 21 handles taken once at any moment are Windows' own, for the
+  text input of a window that gets the keyboard for the first time: whenever somebody clicks the game. The test knows them by their kinds and leaves them out once; the limit stays at 3, and `result.json` has each match's handles by kind.
+  Left: the 20 matches passed once with the first change, before the second, and neither the same address nor the late step is known to have come in that run; both are tested without the game.
 - Vulkan, not Direct3D 11, is the Windows default on AMD, NVIDIA and Intel cards; section 8 of the architecture says otherwise.
 - The ranked proof of concept is still in the engine, off unless `SSBU_COMPETITIVE=1`. It is not being worked on. Its open
   points are in [`research/2026-12-30-phase-1-first-ranked-matches.md`](research/2026-12-30-phase-1-first-ranked-matches.md).

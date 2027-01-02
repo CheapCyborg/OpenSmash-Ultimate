@@ -45,7 +45,7 @@ played through to the select screen), and `split` (a frame: from there the first
 `desyncs`, `reports` (each game wrote its report of each fight), `sudden_deaths`, for a `split` `resyncs` (each fight's report in each game: frames came out different, at least so many resyncs, none different 30 frames after the last;
 `in_step` holds there too, as the frames a resync runs again get new hashes), and of those below `matches`, `rolled_back`, `refused_rollbacks`, `growth_mb`, `growth_handles` and `closes`, asked of each game.
 
-`[expect]`, at least one: `screens` (in this order, others between), `fighters` (`"*"`: whoever), `stage`, `matches` played to their end, `same_fight`, `growth_mb` and `growth_handles` (from six matches on), `rolled_back`,
+`[expect]`, at least one: `screens` (in this order, others between), `fighters` (`"*"`: whoever), `stage`, `matches` played to their end, `same_fight`, `growth_mb` and `growth_handles` (from six matches on; `result.json` has each match's handles by kind), `rolled_back`,
 `refused_rollbacks`, `closes`, and in `whole/` `same_as_shortcut`: the match picked on the screens is played a second time by the shortcut, and has to be the same fight frame by frame. A new one is a function in `CHECKS`, [`tools/build/played.py`](../../tools/build/played.py).
 
 `covers` names rows of [`areas.toml`](../../tests/play/areas.toml). A new area, or a fault worth a test, gets its row there first: it is then a gap until a file covers it.

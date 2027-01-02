@@ -21,6 +21,39 @@ def hash40(text):
     return len(text) << 32 | zlib.crc32(text.encode())
 
 
+def kinds(pid):
+    """{"Event": 200, "Thread": 60, ...}: a process's open handles by what they are; {} when Windows does not say."""
+    nt, h = ctypes.WinDLL("ntdll"), kernel.OpenProcess(0x400, False, pid)   # (PROCESS_QUERY_INFORMATION)
+
+    def ask(call, *first):
+        size = 1 << 16
+        while size < 1 << 24:
+            b = ctypes.create_string_buffer(size)
+            r = call(*first, b, size, None) & 0xffffffff
+            if r != 0xC0000004:   # (STATUS_INFO_LENGTH_MISMATCH: a larger buffer)
+                return None if r else b.raw
+            size *= 2
+        return None
+    try:
+        held = h and ask(nt.NtQueryInformationProcess, ctypes.c_void_p(h), 51)   # (ProcessHandleInformation: a count, then 40 bytes a handle)
+        types = held and ask(nt.NtQueryObject, None, 3)   # (ObjectTypesInformation: a count, then each type with its name behind it)
+        if not types:
+            return {}
+        names, at = {}, 8
+        for _ in range(struct.unpack_from("<I", types)[0]):
+            length, room = struct.unpack_from("<HH", types, at)
+            names[types[at + 90]] = types[at + 104:at + 104 + length].decode("utf-16-le")
+            at += 104 + (room + 7 & ~7)
+        out = {}
+        for i in range(struct.unpack_from("<Q", held)[0]):
+            n = struct.unpack_from("<I", held, 16 + 40 * i + 28)[0]
+            out[names.get(n, str(n))] = out.get(names.get(n, str(n)), 0) + 1
+        return out
+    finally:
+        if h:
+            kernel.CloseHandle(ctypes.c_void_p(h))
+
+
 def size(pid):
     """{"mb": private memory, "handles": open handles} of a process, {} when it is gone."""
     h = kernel.OpenProcess(0x1000 | 0x10, False, pid)
