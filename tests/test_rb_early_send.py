@@ -40,7 +40,6 @@ class EarlySend(unittest.TestCase):
     def test_safe_point_sends_only_what_was_not_sent(self):
         c = core()
         self.assertIn('if (early_send_on() == 1 && PL.early_key && PL.early_key + 1 == key) FC.early_skipped++;', c)
-        self.assertIn('PL.early_key = 0;   /* (SSBU_RB_EARLY_SEND) */', c, 'reset as a fight starts')   # (its counts: test_rb_fight_counts.py)
 
 
 if __name__ == '__main__':

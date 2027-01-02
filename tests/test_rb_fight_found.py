@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT / 'tests'))
 import rb_code  # noqa: E402
 
 CORE = (ROOT / 'engine/rollback/hle_rb_core.c').read_text(encoding='utf-8')
-OVER = 'ON_EVENT(EV_FIGHT_OVER, 20, found_over)\n'
+OVER = 'ON_EVENT(EV_FIGHT_OVER, 20, fight_over)\n'
 
 # (in one piece: the builder's Windows half looks in no folder of the engine's)
 EVENTS = (ROOT / 'engine/core/events.h').read_text(encoding='utf-8').replace('#pragma once\n', '') + re.sub(
@@ -31,6 +31,7 @@ static int sd_holding, net_mode = 2, net_n = 3, net_local = 1, net_countdown;
 static struct { long long fights; } S;
 static u64 *net_final; static u32 *net_peer_check[RBN_PLAYERS];
 @@EVENTS@@
+@@PLAY@@
 @@FOUND@@
 static void in_say(int start) { if (start) FF.in_upper0[0] = 7; }
 /* what sd_hold_end does beside: the match's report, which reads the fight's numbers, and the rest */
@@ -86,7 +87,7 @@ def function(source, head):
 
 def program():
     a = CORE.index('#define AP_KEEP 512')
-    parts = {'ENGINE': (ROOT / 'engine').as_posix(), 'EVENTS': EVENTS, 'FOUND': CORE[a:CORE.index(OVER) + len(OVER)],
+    parts = {'ENGINE': (ROOT / 'engine').as_posix(), 'EVENTS': EVENTS, 'PLAY': rb_code.fight_play(), 'FOUND': CORE[a:CORE.index(OVER) + len(OVER)],
              'BEGIN': function(CORE, 'static void found_begin(u32 key) {'), 'HOLD_END': function(CORE, 'static void sd_hold_end(const char *why) {\n')}
     return re.sub(r'@@(\w+)@@', lambda m: parts[m[1]], PROGRAM)
 
@@ -107,7 +108,7 @@ class FightFound(unittest.TestCase):
     def test_begun_once_at_the_nets_first_step(self):
         """With the fight's first frame, before anything of that step is compared, and by nothing but found_begin."""
         self.assertEqual(len(re.findall(r'(?<!static void )found_begin\(', CORE)), 1)
-        start = CORE[CORE.index('if (net_fight != S.fights || !net_got) {'):CORE.index('PL.we_sp_ok = 0;\n        pace_reset(key);')]
+        start = CORE[CORE.index('if (net_fight != S.fights || !net_got) {'):CORE.index('LOG_I(rb, "loop mode: fight starts at logic frame %u"')]
         self.assertIn('found_begin(key);', start)
         self.assertNotRegex(start, r'\bFF\.|&FF\b|net_final|net_peer_check')   # (one cleared by hand is one that somebody could forget)
 
@@ -119,7 +120,8 @@ class FightFound(unittest.TestCase):
 
     def test_the_ends(self):
         # (the report without a tie is written in the safe point, and net_report in savestates: both before EV_FIGHT_OVER, test_rb_fight_counts.py)
-        self.assertEqual(len(re.findall(r'(?<!static void )\bfound_clear\(\)', CORE)), 3)   # (the beginning, the end, a sudden death that does not come)
+        self.assertEqual(len(re.findall(r'(?<!static void )\bfound_clear\(\)', CORE)), 2)   # (the beginning, and fight_clear)
+        self.assertEqual(len(re.findall(r'(?<!static void )\bfight_clear\(\)', CORE)), 2)   # (the end, a sudden death that does not come)
         point = function(CORE, 'static void safe_point(Cpu *c, uintptr_t sp) {\n    S.points++;')
         self.assertLess(point.index('if (!hold) online_restore();'), point.index('if (hold) sd_hold_arm(c);'))
 

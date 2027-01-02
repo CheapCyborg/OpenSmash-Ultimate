@@ -34,8 +34,8 @@ class OnlineMatch(unittest.TestCase):
     def test_no_controls_left_from_the_last_fight(self):
         core = src('rollback/hle_rb_core.c')
         start = core.index('rbn_reset(net_mode == 2 ? net_n : 2')
-        self.assertIn('PL.net_live_pad = (RbnPad){0};', core[start:core.index('rbn_local(key, net_live == 1', start)],
-                      'a fight\'s first local pad starts empty, not as the last fight ended')
+        self.assertIn('play_begin(key);', core[start:core.index('rbn_local(key, net_live == 1', start)],
+                      'a fight\'s first local pad starts empty, not as the last fight ended')   # (test_rb_fight_play.py)
 
     def test_setup(self):
         core = src('rollback/hle_rb_core.c')

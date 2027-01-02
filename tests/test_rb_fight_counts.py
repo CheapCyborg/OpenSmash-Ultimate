@@ -77,7 +77,7 @@ class FightCounts(unittest.TestCase):
 
     def test_none_is_cleared_elsewhere(self):
         """One cleared by hand as the fight starts is one that somebody could forget. Once a second the lines of that second are."""
-        start = CORE[CORE.index('if (net_fight != S.fights || !net_got) {'):CORE.index('PL.we_sp_ok = 0;\n        pace_reset(key);')]
+        start = CORE[CORE.index('if (net_fight != S.fights || !net_got) {'):CORE.index('LOG_I(rb, "loop mode: fight starts at logic frame %u"')]
         self.assertNotRegex(start, r'\bFC\.\w+(\[\w+\])*\s*=[^=]|memset\(FC')
         self.assertEqual(len(re.findall(r'(?<!static FightCounts )\bFC\s*=[^=]', CORE)), 1)
 

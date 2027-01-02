@@ -393,7 +393,9 @@ static void ap_step(u32 key, int over);   /* (what both games said of the frames
 /* The fight under way as it is played: where it began, the pads and who has them, the wait for a player, the pace, the catch-up under
  * way. It decides which pad a frame gets and when this game waits for another. What lasts longer stays outside: which frames' pads came
  * (net_got, by frame - net_key0), the input delay (net_delay), the saves' spacing (net_save_every); and what other threads write under
- * a lock of its own: the pad tape (tape), the I/O barrier (io_*). */
+ * a lock of its own: the pad tape (tape), the I/O barrier (io_*).
+ * It begins at the net's first step of a fight (play_begin) and ends with FightFound, below, and by its rule (fight_over): the match's
+ * report reads net_key0. At rest it is not all zeros: play_rest. A field needs no line of its own, but there if its "nothing" is not 0. */
 typedef struct PaceCount {
     double t; u32 key; long long frames, timed, late, behind, still; double game_ms;
     long long rollbacks, rerun, waits, holds; double catch_ms, wait_ms;
@@ -404,12 +406,14 @@ typedef struct FightPlay {
     u32 net_key0;                                   /* the logic frame the fight started at */
     double net_t0;                                  /* and when (ms) */
     u32 net_low;                                    /* (loop mode) every frame below this delivered */
-    int net_done;                                   /* its report is written */
+    int net_done;                                   /* its report is written, or there is no fight: at 0 outside one savestates would write another, and rb_wait_point and net_early_send would run */
     u32 we_sp_key; int we_sp_ok;                    /* the last real safe point's logic frame: rb_wait_point */
     /* the pads, as the game read them last */
     u32 net_last_key[8];
     RbnPad net_last_pad[RBN_PLAYERS];
-    RbnPad net_live_pad;                            /* (SSBU_RB_NET_LIVE) this game's controllers: its next pad */
+    /* (SSBU_RB_NET_LIVE) this game's controllers: its next pad. The first frame's is taken before the fight's first read: left from the last
+     * fight, it was a press nobody made - a lone up + B at the start sent Steve off the stage */
+    RbnPad net_live_pad;
     u32 early_key;                                  /* the logic frame whose first read sent its pad; 0: none this fight */
     /* ... and who has them */
     u32 net_acked_by[RBN_PLAYERS];                  /* the newest frame of our pads each player has all of */
@@ -433,13 +437,16 @@ typedef struct FightPlay {
     double catch_load_ms, catch_at[17];
     int catch_n, catch_depth;
 } FightPlay;
-static FightPlay PL = {.lw_p = -1};
+#define PLAY_REST {.net_done = 1, .lw_p = -1}
+static const FightPlay play_rest = PLAY_REST;
+static FightPlay PL = PLAY_REST;
+static void play_clear(void) { memcpy(&PL, &play_rest, sizeof PL); }
 
 /* What the two games found of each other in the fight under way: the hashes compared, the resync that joins them again, and what a
  * desync's report is made of. Unlike FightCounts it has a say in the fight: net_resync and net_rollback go by it. What lasts longer
  * stays outside: the hashes themselves (net_final, net_peer_check) and the split log's ring (in_recs).
  * It begins at the net's first step of a fight (found_begin) and is gone after it. After a tie the match's report is still to come, and
- * reads it (online_report_match): then it stays until the sudden death begins, or until none came (sd_hold_end). A field needs no line
+ * reads it (online_report_match): then it stays, and FightPlay with it, until the sudden death begins, or until none came (sd_hold_end). A field needs no line
  * of its own for any of that. Cleared in place: it is too large for a copy on the guest's stack. */
 #define AP_KEEP 512
 #define RB_HIST 32
@@ -492,10 +499,11 @@ typedef struct FightFound {
     long long in_upper0[2];                         /* rb_upper_get's counts as the fight began */
 } FightFound;
 static FightFound FF = {.net_first_desync = -1};
-static int found_kept;   /* (the last fight's end left it: a sudden death may follow) */
-static void found_clear(void) { memset(&FF, 0, sizeof FF); FF.net_first_desync = -1; found_kept = 0; }
-static void found_over(const void *none) { (void)none; if (sd_holding) found_kept = 1; else found_clear(); }
-ON_EVENT(EV_FIGHT_OVER, 20, found_over)
+static void found_clear(void) { memset(&FF, 0, sizeof FF); FF.net_first_desync = -1; }
+static int fight_kept;   /* (the last fight's end left both, FightPlay and FightFound: a sudden death may follow) */
+static void fight_clear(void) { play_clear(); found_clear(); fight_kept = 0; }
+static void fight_over(const void *none) { (void)none; if (sd_holding) fight_kept = 1; else fight_clear(); }
+ON_EVENT(EV_FIGHT_OVER, 20, fight_over)
 
 static void safe_point(Cpu *c, uintptr_t sp) {
     S.points++;
@@ -1561,11 +1569,6 @@ static void pace_fill(PaceCount *c) {   /* (the counts kept elsewhere, as they a
     c->t = now_ms(); c->rollbacks = FC.net_rollbacks; c->rerun = FC.net_rerun; c->waits = FC.net_waits; c->holds = FC.net_sync_waits;
     c->catch_ms = FC.net_catch_ms; c->wait_ms = FC.net_wait_ms;
     for (int p = 0; p < RBN_PLAYERS; p++) c->heard[p] = PL.net_heard[p];
-}
-static void pace_reset(u32 key) {
-    rbn_pace_reset(&PL.pace); PL.pace_end_ms = 0; PL.pace_excused = 1; PL.pace_behind = 0; PL.pace_pending = 1;
-    memset(&PL.pace_now, 0, sizeof PL.pace_now); memset(PL.pace_peer_behind, 0, sizeof PL.pace_peer_behind);
-    pace_fill(&PL.pace_now); PL.pace_now.key = key; PL.pace_win = PL.pace_now;
 }
 /* (a normal frame: end_ms is when net_step has finished the game's frame and its save) */
 static void pace_frame(u32 key, int lf_new, double end_ms) {
@@ -3536,9 +3539,22 @@ static u32 in_pad(u32 h, RbnPad p) {   /* (field by field: the struct has bytes 
     return h;
 }
 /* INPUT_LOG end */
-/* A fight's first step, at logic frame `key`: nothing found yet, and the hashes of the fight before wiped. */
+/* A fight's first step, at logic frame `key`: no pad read, none come, nobody waited for, no frame timed. */
+static void play_begin(u32 key) {
+    if (!fight_kept) {   /* (said, not judged, as in found_begin) */
+        const u8 *b = (const u8 *)&PL, *rest = (const u8 *)&play_rest;
+        size_t n = 0, first = 0;
+        for (size_t i = 0; i < sizeof PL; i++) if (b[i] != rest[i] && !n++) first = i;
+        if (n) LOG_I(rb, "fight %lld: %zu bytes of the fight as it is played were written between the fights, the first at %zu of %zu", S.fights, n, first, sizeof PL);
+    }
+    play_clear();
+    PL.net_key0 = PL.net_low = key; PL.net_t0 = now_ms(); PL.net_done = 0;
+    PL.pace_excused = PL.pace_pending = 1;
+    pace_fill(&PL.pace_now); PL.pace_now.key = key; PL.pace_win = PL.pace_now;
+}
+/* ... nothing found yet, and the hashes of the fight before wiped. */
 static void found_begin(u32 key) {
-    if (!found_kept) {   /* (said, not judged: what wrote here since the last fight's end, where nothing should) */
+    if (!fight_kept) {   /* (said, not judged: what wrote here since the last fight's end, where nothing should) */
         const u8 *b = (const u8 *)&FF;
         size_t n = 0, first = 0, none = offsetof(FightFound, net_first_desync);   /* (the one field that is not 0 when clear) */
         for (size_t i = 0; i < sizeof FF; i++) if (b[i] != (i >= none && i < none + sizeof FF.net_first_desync ? 0xff : 0) && !n++) first = i;
@@ -3602,16 +3618,11 @@ static void net_step(Cpu *c, u64 frame) {
             }
         }
         rbn_sync_reset(); display_tick_stretch_reset();
-        /* (the first frame's local pad is taken before this fight's first read: without this it was the last fight's last
-         * controls, a press nobody made - a lone up + B at the start sent Steve off the stage) */
-        PL.net_live_pad = (RbnPad){0};
-        memset(PL.net_last_pad, 0, sizeof PL.net_last_pad);
+        play_begin(key);
         found_begin(key);
-        memset(PL.net_acked_by, 0, sizeof PL.net_acked_by); memset(PL.net_heard, 0, sizeof PL.net_heard);
         net_countdown = 0;
         rb_io_reset(); perf_reset();
         net_save_spacing(0, 0, 0, 0, 1);
-        PL.catch_last = 0;
         {   /* (the draws and clears of a catch-up's frames left out on the GPU thread, all but the last frame's, as run-ahead's
              * hidden frames: nobody sees them, and the GPU's queue a load or save waits for is shorter. A frame run again
              * went from 2.5 to 1.7 ms; SSBU_RB_NET_HIDE=0: drawn, as before) */
@@ -3619,15 +3630,8 @@ static void net_step(Cpu *c, u64 frame) {
             const char *e = setting(SSBU_RB_NET_HIDE);
             if (!(e && *e == '0')) gpu_hide_fast = 2;
         }
-        memset(rbn_miss, 0, sizeof rbn_miss); PL.catch_hash_from = 0;
-        PL.lw_p = -1; memset(PL.net_arrived_ms, 0, sizeof PL.net_arrived_ms);
-        PL.net_adv_ours = PL.net_adv_peer = 0;
-        memset(PL.net_sent_at, 0, sizeof PL.net_sent_at);
+        memset(rbn_miss, 0, sizeof rbn_miss);
         rbl_stats(&net_link_base[0], &net_link_base[1], &net_link_base[2]);
-        PL.net_key0 = PL.net_low = key; PL.net_t0 = now_ms(); PL.net_done = 0;
-        PL.early_key = 0;   /* (SSBU_RB_EARLY_SEND) */
-        PL.we_sp_ok = 0;
-        pace_reset(key);
         LOG_I(rb, "loop mode: fight starts at logic frame %u", key);
         if (net_mode == 2 && online_match) {
             u32 id = watch_match_id(++watch_fight);
@@ -5521,7 +5525,7 @@ static void sd_hold_end(const char *why) {
     dcd_pre_drop("a sudden death's hold ended");
     LOG_I(rb, "sudden death: %s: the match is over", why);
     online_restore();
-    found_clear();   /* (the match's report is written: found_over left it for that) */
+    fight_clear();   /* (the match's report is written: fight_over left them for that) */
     if (net_mode == 2) net_left_send();
     tag_restore("the fight is over");
     int rb_shadow_drop(void);

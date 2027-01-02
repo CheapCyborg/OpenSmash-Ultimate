@@ -30,11 +30,11 @@ def fight_found():
 
 
 def fight_play():
-    """the fight as it is played (FightPlay, its variable PL) with the type it is made of: for a piece that uses it. It needs u32 and
-    hle_rb_net.h before it"""
+    """the fight as it is played (FightPlay, its variable PL) with the type it is made of and its state at rest: for a piece that uses
+    it. It needs u32 and hle_rb_net.h before it"""
     core = (ROOT / 'engine/rollback/hle_rb_core.c').read_text(encoding='utf-8')
     a = core.index('typedef struct PaceCount {')
-    return core[a:core.index('\n', core.index('\nstatic FightPlay PL', a) + 1) + 1]
+    return core[a:core.index('\n', core.index('\nstatic void play_clear', a) + 1) + 1]
 
 
 def build(code, folder, name):
