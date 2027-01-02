@@ -398,6 +398,66 @@ class Runner(Case):
         self.assertEqual((r["result"], r["output"].split()), ("fail", ["said", "stopped", "after", "2", "s"]))
 
 
+class Reports(Case):
+    """Every run of `dev test` keeps what each file did, so that a run nobody watched can still be asked."""
+    def run_them(self, work, codes=(0, 1), **more):
+        made = [(f"tests/test_{i}.py", [sys.executable, "-c", f"print('said {i}'); raise SystemExit({c})"], ()) for i, c in enumerate(codes)]
+        said = []
+        with mock.patch.object(workspace, "path", lambda *p: os.path.join(work, *p)), mock.patch.object(testing, "find", lambda paths: made):
+            code = testing.run(say=said.append, **more)
+        return code, "\n".join(said)
+
+    def last(self, work):
+        said = []
+        with mock.patch.object(workspace, "path", lambda *p: os.path.join(work, *p)), \
+             mock.patch.object(testing, "find", side_effect=AssertionError("nothing is to run")):
+            code = testing.last(said.append)
+        return code, "\n".join(said)
+
+    def test_a_run_keeps_its_report_and_says_where(self):
+        work = self.folder()
+        code, said = self.run_them(work)
+        kept = os.listdir(os.path.join(work, "reports", "tests"))
+        self.assertEqual((code, len(kept)), (1, 1))
+        self.assertIn(kept[0], said)
+        with open(os.path.join(work, "reports", "tests", kept[0]), encoding="utf-8") as f:
+            results = {r["test"]: r for r in json.load(f)}
+        self.assertEqual({n: r["result"] for n, r in results.items()}, {"tests/test_0.py": "pass", "tests/test_1.py": "fail"})
+        self.assertIn("said 1", results["tests/test_1.py"]["output"])
+
+    def test_the_last_run_is_told_again_without_running(self):
+        work = self.folder()
+        self.assertEqual(self.last(work)[0], 1)   # (none yet)
+        self.run_them(work)
+        code, said = self.last(work)
+        self.assertEqual(code, 1)
+        self.assertIn("FAIL  tests/test_1.py", said)
+        self.assertIn("said 1", said)
+        self.assertIn("1 of 2 test files passed", said)
+
+    def test_only_the_last_ones_are_kept(self):
+        work = self.folder()
+        folder = os.path.join(work, "reports", "tests")
+        os.makedirs(folder)
+        for i in range(testing.KEPT + 5):
+            with open(os.path.join(folder, f"tests-20260101-{i:06d}.json"), "w") as f:
+                f.write("[]")
+        with open(os.path.join(folder, "mine.json"), "w") as f:   # (not the runner's: left alone)
+            f.write("[]")
+        self.run_them(work, codes=(0,))
+        names = sorted(os.listdir(folder))
+        self.assertEqual(len(names), testing.KEPT + 1)
+        self.assertIn("mine.json", names)
+        self.assertNotIn("tests-20260101-000000.json", names)
+
+    def test_a_report_asked_for_is_not_among_the_kept(self):
+        work = self.folder()
+        there = os.path.join(work, "asked", "r.json")
+        self.run_them(work, report=there)
+        self.assertTrue(os.path.isfile(there))
+        self.assertFalse(os.path.isdir(os.path.join(work, "reports", "tests")))
+
+
 class Command(Case):
     def test_every_command_says_what_it_does(self):
         spec = engine.load("osn_cli", os.path.join(ROOT, "tools", "dev", "cli.py"), [])

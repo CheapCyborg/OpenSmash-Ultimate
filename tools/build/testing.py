@@ -11,7 +11,10 @@ A test file says what it needs in a module-level tuple, read without running it:
 
 A need this PC does not meet is a SKIP with its reason, never a failure; --strict makes it one. A file that fails beside
 many others is run once more beside few: if it then passes, it is reported as such, since a test that cannot run beside
-others is a defect of the test. The report is written as results come, so a run that is stopped leaves what it had."""
+others is a defect of the test.
+
+Every run keeps its report, work/reports/tests/tests-<when>.json (the last KEPT of them; --report: there instead). It is
+written as results come, so a run that is stopped leaves what it had. `dev test --last` tells the last one again."""
 import ast
 import json
 import os
@@ -159,20 +162,75 @@ def one(test, limit, heard=None):
             **({"output": said[-6000:]} if code else {})}
 
 
+KEPT = 20
+
+
+def reports():
+    """The reports the runner kept by itself, oldest first."""
+    folder = workspace.path("reports", "tests")
+    names = sorted(n for n in (os.listdir(folder) if os.path.isdir(folder) else ()) if re.fullmatch(r"tests-\d{8}-\d{6}\.json", n))
+    return [os.path.join(folder, n) for n in names]
+
+
+def shown(path):
+    try:
+        return os.path.relpath(path, ROOT)
+    except ValueError:   # (another drive)
+        return path
+
+
+def told(results, say, outputs=True, seconds=None):
+    """What a run's results say at its end; the exit code but for --strict."""
+    count = {k: [r for r in results if r["result"] == k] for k in ("pass", "alone", "skip", "fail")}
+    for r in count["alone"]:
+        say(f"ALONE {r['test']}: {r['why']}")
+    whys = {}
+    for r in count["skip"]:
+        whys[r["why"]] = whys.get(r["why"], 0) + 1
+    for why, n in sorted(whys.items()):
+        say(f"SKIP  {n} file{'s' if n != 1 else ''}: {why}")
+    for r in count["fail"]:
+        if outputs:
+            say(f"\n==== {r['test']}\n{r.get('output', '')[-2500:]}")
+    if seconds is None:
+        seconds = sum(r["seconds"] for r in results)
+    say(f"\n{len(count['pass']) + len(count['alone'])} of {len(results)} test files passed ({sum(r['ran'] for r in results)} tests), "
+        f"{len(count['fail'])} failed, {len(count['skip'])} skipped, in {seconds:.0f} s")
+    return count
+
+
+def last(say=print):
+    """The last run's report told again, and nothing run."""
+    kept = reports()
+    if not kept:
+        say("no run has kept a report yet")
+        return 1
+    with open(kept[-1], encoding="utf-8") as f:
+        results = json.load(f)
+    say(f"{shown(kept[-1])} (the files' own seconds are added up: the run took less)")
+    count = told(results, say)
+    for r in count["fail"]:
+        say(f"FAIL  {r['test']}")
+    return 1 if count["fail"] else 0
+
+
 def run(paths=(), strict=False, jobs=None, limit=300, report=None, say=print):
-    """Run them; returns the exit code. report: also written there as JSON."""
+    """Run them; returns the exit code. report: written there as JSON, and not among the kept ones."""
     tests = find(paths)
     if not tests:
         say("no tests there")
         return 1
+    if not report:
+        for old in reports()[:-(KEPT - 1)]:
+            os.remove(old)
+        report = workspace.path("reports", "tests", time.strftime("tests-%Y%m%d-%H%M%S.json"))
     jobs = jobs or max(2, min(12, (os.cpu_count() or 4) - 4))
     t0, results = time.monotonic(), []
 
     def keep():
-        if report:
-            os.makedirs(os.path.dirname(os.path.abspath(report)), exist_ok=True)
-            with open(report, "w", encoding="utf-8") as f:
-                json.dump(results, f, indent=1)
+        os.makedirs(os.path.dirname(os.path.abspath(report)), exist_ok=True)
+        with open(report, "w", encoding="utf-8") as f:
+            json.dump(results, f, indent=1)
 
     heard = say if live.on() and len(tests) == 1 else None   # (one alone: what it says, as it says it)
 
@@ -209,17 +267,7 @@ def run(paths=(), strict=False, jobs=None, limit=300, report=None, say=print):
                 failed[r["test"]].update(result="alone", why="it fails beside many tests and passes beside few")
     results.sort(key=lambda r: r["test"])
     keep()
-    count = {k: [r for r in results if r["result"] == k] for k in ("pass", "alone", "skip", "fail")}
-    for r in count["alone"]:
-        say(f"ALONE {r['test']}: {r['why']}")
-    whys = {}
-    for r in count["skip"]:
-        whys[r["why"]] = whys.get(r["why"], 0) + 1
-    for why, n in sorted(whys.items()):
-        say(f"SKIP  {n} file{'s' if n != 1 else ''}: {why}")
-    for r in count["fail"]:
-        if not heard:
-            say(f"\n==== {r['test']}\n{r['output'][-2500:]}")
-    say(f"\n{len(count['pass']) + len(count['alone'])} of {len(results)} test files passed ({sum(r['ran'] for r in results)} tests), "
-        f"{len(count['fail'])} failed, {len(count['skip'])} skipped, in {time.monotonic() - t0:.0f} s")
+    count = told(results, say, not heard, time.monotonic() - t0)
+    if count["fail"] or len(results) > 1:
+        say(f"each file's result: {shown(report)}" + (" (dev test --last)" if os.path.dirname(report) == workspace.path("reports", "tests") else ""))
     return 1 if count["fail"] or (strict and count["skip"]) else 0

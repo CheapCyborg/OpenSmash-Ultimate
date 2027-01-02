@@ -30,7 +30,7 @@ No game files? `dev game --made-up` makes a stand-in game library that the build
 | Try it as a player does (Windows): the app, the shaders' preparation, Play | `dev app` |
 | Run, with a save of its own per profile | `dev run --profile two`; `-- <arguments>` go to the game |
 | See the game's log as it runs | `dev run` shows it; `--log all` or `off`, `--console`; `dev log` in a second terminal ([below](#what-you-see-while-it-runs)) |
-| Test | `dev test`, or `dev test tests/test_rb_net.py`; `--strict` makes a skip a failure |
+| Test | `dev test`, or `dev test tests/test_rb_net.py`; `--strict` makes a skip a failure. Every run keeps what each file did in `work/reports/tests/` (the last 20); `dev test --last` tells the last one again and runs nothing |
 | Test in the game itself | `dev play-test` ([played tests](played-tests.md)) |
 | Measure | `dev bench build`, `startup` or `match`, then `dev bench compare`; `accept` makes the last reports the baseline |
 | Remove generated files | `dev clean engine`, `game`, `runs`, `tools`, `made-up` or `install` |

@@ -212,6 +212,8 @@ def app(a):
 
 def test(a):
     from build import testing
+    if a.last:
+        return testing.last(say)
     return testing.run(a.paths, a.strict, a.jobs, a.limit, a.report, say)
 
 
@@ -282,7 +284,8 @@ def parser():
     c.add_argument("--strict", action="store_true", help="a skipped file fails the run (CI)")
     c.add_argument("--jobs", type=int)
     c.add_argument("--limit", type=int, default=300, help="seconds for one file")
-    c.add_argument("--report", help="write the results there, as JSON")
+    c.add_argument("--report", help="write the results there, as JSON, and not in work/reports/tests/ as every run does")
+    c.add_argument("--last", action="store_true", help="tell the last run's results again, and run nothing")
     c = command("play-test", play_test, "play the game and check what came of it (tests/play/)")
     c.add_argument("tests", nargs="*", help="a kind or a test: menus, fights/twenty-matches (default: all)")
     c.add_argument("--list", action="store_true", help="the tests, and how each went here last")
