@@ -221,7 +221,8 @@ typedef struct SetUp { int said; u64 stage; u32 form; int hazards; } SetUp;   /*
  * rest. Directly and through a relay nothing but the next set-up leaves a match. What stays outside, each for a reason:
  * - net_armed and net_armed_at: the pad threads and the overlay's read them. match_left turns net_armed off;
  * - ch_peer, ch_have_peer and rules_*: what the other games say of a set-up comes before this game's own, while it is still in its menus or
- *   its results; they are forgotten after each fight's report. Another thread reads the first two (rb_slot_remote_gc);
+ *   its results; they are forgotten after each fight's report. Another thread reads the first two (rb_slot_remote_gc). They have no
+ *   structure of their own: the first two would stay outside it, and on the host rules_* are its own rules, read at its set-up;
  * - record_caller: each record's, whoever builds it, offline too. */
 typedef struct MatchSetUp {
     int begun;                                      /* in use; 0: at rest */
@@ -1294,7 +1295,6 @@ static int net_left_take(const u8 *buf, int len);
 static void net_gone_check(u32 key, double waited_ms);
 int net_rb_straight_now(void);              /* (net_relay.c) */
 int net_server_ping(void);                  /* (net_relay.c) */
-static int online_reported_path;           /* (net_path_since counts this match) */
 static int net_mode = -1, net_delay = 2, net_lag_lo = 1, net_lag_hi = 6, net_loss = 10, net_frames = 1800;
 /* (the ping overlay, net_ping.h: SSBU_NET_PING) each player's round trips as the overlay shows them, from the HELLOs and
  * the PADS acks below (this game's thread); how the input delay was chosen (NET_DELAY_*: the host's own, the others'
@@ -1426,7 +1426,47 @@ static void catch_done(u32 key, double ms) {
  * sides shows up as a desync at once. */
 static int net_local, net_port, net_peer_port;
 u64 rb_match_seed(void);
-static u64 hs_seed;    /* (the match seed of the handshake, below savestates) */
+#define PATH_TRIPS 45
+/* Who the games are to each other, and what they agreed: the match seed, and the input delay with what it was measured from. All of it is
+ * the game's own thread's.
+ * It begins with the hellos, field by field (net_hello, net_join, net_hello_heard), before any set-up. It has no one end:
+ * - directly and through a relay it has none: the seed and the delay are agreed once and stay for every match of the program's run;
+ * - Online, online_forget clears hs_seed, hs_agreed, hs_delay_ready, hs_agreed_by, hs_peer_t*, hs_rtt_min, hs_rtt_t0, hs_rtt_n,
+ *   hs_rtt_ring_n and hs_peer_cost, when a match is left and when its set-up is given up;
+ * - a slot given to another game clears that player's part (net_forget_player), and hs_agreed;
+ * - a direct path lost before the delay is chosen clears the round trips (net_hello_heard);
+ * - each fight's start clears path_base, path_n and path_again (path_reset), and the trips are counted anew;
+ * - comp_refused is cleared as an Online set-up begins (online_setup_try), nowhere else.
+ * Nothing clears hs_join_id, hs_slot_id and hs_heard_ms (but for a slot given away), hs_rtt_ring and path_ring (their counts say what
+ * holds), peer_runs (each hello writes it) and path_losses_seen. Two of them must outlive a match: hs_join_id, by which the host knows this
+ * game again, and path_losses_seen, a place in a count of net_relay.c's that never goes back.
+ * What stays outside, each for a reason:
+ * - net_delay: the fight reads it at every frame, path_trip changes it there, other modes use it. Who agrees on it is here;
+ * - net_delay_how: the render thread reads it (rb_net_ping_view);
+ * - net_local, net_n and net_pending: the link's. Other threads read the first two (rb_slot_phys, rb_net_ping_view);
+ * - ping_hist: the overlay's, read by the render thread. */
+typedef struct Handshake {
+    u64 hs_seed;                                    /* the match seed: player 1's game proposes it, the others take it */
+    int hs_agreed;                                  /* every player has it */
+    int hs_agreed_by[RBN_PLAYERS];                  /* the host: which players have the seed */
+    int hs_delay_ready;                             /* player 1: net_delay is chosen; player 2: taken from player 1 */
+    int comp_refused;                               /* a peer whose competitive profile differs sent a hello: a game with the profile on does not hand that match to the game's own netcode */
+    /* who they are */
+    u64 hs_join_id;                                 /* a joiner: its id */
+    u64 hs_slot_id[RBN_PLAYERS];                    /* the host: each player's join id */
+    double hs_heard_ms[RBN_PLAYERS];                /* the host: when each player was last heard */
+    int peer_runs[RBN_PLAYERS];                     /* what each other game runs on, as its hello said: a desync's record */
+    int hs_peer_cost[RBN_PLAYERS];                  /* (0.6.0) the host: each joiner's hello cost byte, RbnHello.cost; 0: not said */
+    /* the round trips */
+    u64 hs_peer_t[RBN_PLAYERS], hs_peer_t_at[RBN_PLAYERS];   /* each player's newest hello clock, and when (our us) it came */
+    double hs_rtt_min[RBN_PLAYERS], hs_rtt_t0[RBN_PLAYERS]; int hs_rtt_n[RBN_PLAYERS];   /* the least: once n > 0 */
+    long hs_rtt_ring[RBN_PLAYERS][RBAD_V3_WINDOW]; int hs_rtt_ring_n[RBN_PLAYERS];   /* (0.6.0 Auto v5) the newest round trips, us */
+    /* the way they go, and what the delay stands for (path_trip) */
+    long path_losses_seen;                          /* net_rb_path_losses when the delay was chosen, or last looked at in a fight */
+    double path_ring[PATH_TRIPS], path_base;        /* the newest trips; the median trip of the way the delay stands for (0: not known yet) */
+    int path_n, path_again;                         /* path_again: a path was lost, measuring the way taken now */
+} Handshake;
+static Handshake HS;
 /* SSBU_RB_NET_CHECK_EVERY=<n>: the fight hash (some 5 ms of getter calls) only on logic frames
  * that are multiples of n (default 10), in both games alike; the others go unhashed and uncompared. The hash every
  * frame made the test's window play in slow motion ("responsive once the logger stopped"). */
@@ -1745,16 +1785,79 @@ static int net_pending;
 /* SSBU_RB_NET=online: the game's own Online mode (Quickplay): each match's players come from its set-up (online_setup) */
 static u64 net_mix(u64 a, u64 b);
 static int net_online, online_delay_set = -1;
+#define ONLINE_HDR 0x580   /* (the match block's rule header: the records follow, 0x260 bytes each) */
+#define ONLINE_REC 0x260
+/* A match of the game's Online mode played with rollback (Quickplay, a Battle Arena, a Local Wireless room's), a watched one too: what the
+ * game set up, kept to be put back, and what is said of it to the lobby. All of it is the game's own thread's (the Online step, which
+ * hle_online_delay.c hooks, asks for online_reported and online_arena_decided: taken for that thread's too, never seen).
+ * It begins in online_setup_try: ring_* as the players are worked out, online_mods* once they are found, the rest when they have agreed; the
+ * records, the panels and online_hdr_rb as the set-up's records are built (record_before_steps, record_after).
+ * It ends in two places, each a part of it:
+ * - online_restore, its last fight over: online_reported_path, and but for a room's match, which keeps them, online_hdr_rb_have and ring_on
+ *   (ring_back takes it over). It writes online_reported and online_arena_decided, for what follows;
+ * - online_forget, its results over or its set-up given up: ring_on, ring_back, online_reported, online_arena_decided, online_agreed_ms, and
+ *   after a watched match online_reported_path.
+ * rb_online_match_reported takes online_reported as it is asked. The next set-up clears online_hdr_rb_have, online_rec_have and ring_back
+ * again. Nothing clears online_lw, online_hdr*, online_panel, online_rec, ring_at, ring_number and online_mods*: the next match writes over them.
+ * One is used in other matches too: online_reported_path, set by the first fight of a direct or a relay's match and never cleared there.
+ * What stays outside, each for a reason:
+ * - online_match, that there is one: the vsync thread reads it (rb_online_match_now), and whoever asks the time (rb_net_fixed_clock);
+ * - online_peer_ip: the quit watch's thread reads it (quit_look), after the match; a match of the game's own netcode writes it too;
+ * - online_own_pad: the pad threads read it (rb_slot_phys);
+ * - ch_peer, ch_have_peer and rules_*: see MatchSetUp;
+ * - what this game says to the lobby between matches (online_up, online_left, here_*): the session's. */
+typedef struct OnlineMatch {
+    int online_lw;                                  /* a Local Wireless room's, not a Quickplay one: online_restore */
+    double online_agreed_ms;                        /* when its handshake agreed: the match's length for the lobby's count */
+    int online_reported;                            /* reported to the lobby: the Online step's "over" that follows is not reported again */
+    int online_reported_path;                       /* net_path_since counts this match */
+    int online_arena_decided;                       /* see rb_online_arena_decided */
+    /* What the game set up, put back as the fight ends: its own results and what follows them - the GSP, the next search - run on the
+     * Online match, melee mode 14 and the other player a network player, as without rollback */
+    u8 online_hdr[ONLINE_HDR];
+    /* ... and the header as rollback's set-up left it (its rules from the host, SSBU_RB_TEST_TIME), taken once that set-up is
+     * done: online_restore keeps the sudden death's own bytes (+ 9 and + 0xa) where the game changed them in the match. A tie's
+     * sudden death is set up with the header's + 0xa at 1 (0 at the first fight's GO!, 1 at the sudden death's, every tie run
+     * 2026-11-17; main+0x14ffeb8 stores it). Put back to 0 for the results, it broke the stage f1 crashed on (Wuhu Island, the
+     * only Wuhu tie of those runs): the stage object's per-frame update (vtable main+0x51607f0, slot 24, main+0x300da20)
+     * takes main+0x300df70 when + 0xa is 0 (or + 9 is set), which reads the list at its + 0xd88 + 0x30 without checking it,
+     * and its slot 21 (main+0x300cae8) fills that list only on the same condition: set up with + 0xa 1, updated with + 0xa 0,
+     * both games read address 0x48 there at the results' first frame */
+    u8 online_hdr_rb[ONLINE_HDR];
+    int online_hdr_rb_have;
+    u8 online_panel[RBN_PLAYERS][0x460];
+    u8 online_rec[RBM_PLACES][ONLINE_REC];
+    int online_rec_have[RBM_PLACES];
+    /* (a Battle Arena) The match's places are the arena's members, not its fighters: with the first member looking on, the fighters are at
+     * places 2 and 3, and any two can be. Rollback's player p is panel, record, controller slot and fighter p all through, so while it plays,
+     * record k is built from place ring_at[k]: the fighters first, by their sides of the ring, then the empty places. The game's own record of
+     * every place goes back once the results are over (ring_places_back). ring_on 0: the fighters are the first places already, nothing is moved. */
+    int ring_on, ring_at[RBM_PLACES];
+    int ring_back;                                  /* the fight is over, the places are still to go back: ring_places_back */
+    int ring_number[RBM_PLACES];                    /* the fighters' numbers as the game gave them, by place */
+    /* the two games' mods, for a desync's record (desync_first) */
+    ModPlay online_mods[2];                         /* the match's: this game's, the other's */
+    int online_mods_word, online_mods_have;         /* mod_play_word; bit 0 this game's read, bit 1 the other's said */
+} OnlineMatch;
+static OnlineMatch OM;
 /* ---- delayed spectating (hle_rb_spec.h, hle_rb_watch.h) ----
  * A Battle Arena match others in the arena look on at was left to the game's own netcode, and so was one with somebody merely
  * standing in the arena. Now player 1's game also gives every watcher both players' final pads, and a watcher's game runs the
  * fight behind them: it is nobody's (net_local = net_n, so every player is a remote one), its link says nothing to the players
  * (hle_rb_relay.c), and no frame of it runs before both its pads are here. The players never wait for it. */
 static int watch_cut;                      /* (the players' game went away in the middle of the fight: this match is being left) */
-static int online_arena_decided;
 static int net_watching;                   /* (this match: this game only looks on) */
-static u32 watch_host, watch_key, watch_fight;   /* (player 1's address; the match's key; the match's fights so far: a sudden death is the second) */
-static u32 watch_match_id(u32 fight) { return (u32)(net_mix(hs_seed, 0x7370656374617465ull + fight) >> 32) | 1; }
+/* A match watched: whose it is. All of it is the game's own thread's.
+ * It begins once player 1's game is found (online_watch). online_forget clears watch_fight; nothing clears the other two, which the next
+ * watched match writes over and nobody reads without one.
+ * What stays outside, as other threads read it: net_watching, that this game only looks on (net_early_send, from any pad read), and
+ * watch_cut (rb_online_match_now, the vsync thread). */
+typedef struct Watched {
+    u32 watch_host, watch_key;                      /* player 1's address; the match's key */
+    u32 watch_fight;                                /* the match's fights so far: a sudden death is the second */
+} Watched;
+static Watched WA;
+static u32 watch_match_id(u32 fight) { return (u32)(net_mix(HS.hs_seed, 0x7370656374617465ull + fight) >> 32) | 1; }
 void rbl_players(int n);
 void rbl_send(const void *buf, int len);
 void rbl_send_to(int p, const void *buf, int len);
@@ -1851,12 +1954,6 @@ static void net_hello_send(void);
  * 112.6 ms at least and gave delay 3; later the least was ~85 ms, delay 2.) */
 #define HS_RTT_SAMPLES 30
 #define HS_RTT_MS 5000.0
-static int hs_delay_ready;                 /* (player 1: net_delay is chosen; player 2: taken from player 1) */
-static u64 hs_peer_t[RBN_PLAYERS], hs_peer_t_at[RBN_PLAYERS];   /* each player's newest hello clock, and when (our us) it came */
-static double hs_rtt_min[RBN_PLAYERS], hs_rtt_t0[RBN_PLAYERS]; static int hs_rtt_n[RBN_PLAYERS];   /* (the least: once n > 0) */
-static long hs_rtt_ring[RBN_PLAYERS][RBAD_V3_WINDOW]; static int hs_rtt_ring_n[RBN_PLAYERS];   /* (0.6.0 Auto v5: the newest round trips, us) */
-static int hs_peer_cost[RBN_PLAYERS];     /* (0.6.0, the host: each joiner's hello cost byte, RbnHello.cost; 0 = not said) */
-static int hs_agreed_by[RBN_PLAYERS];      /* (the host: which players have the seed) */
 /* (0.6.4) Rooms and Battle Arenas play straight between two games where it goes (net_relay.c), and a path lost in a fight goes on
  * through the relay: a longer trip than the one Auto chose the input delay for. So: lost while the handshake measures, what it
  * measured is thrown away; lost in a fight, the trips are measured again on the relay (path_trip) and this game's own delay gets
@@ -1864,33 +1961,29 @@ static int hs_agreed_by[RBN_PLAYERS];      /* (the host: which players have the 
  * itself: a pad is read by its frame, whatever its sender's delay. Only with Auto; SSBU_RB_PATH_DELAY=0: the delay stays. */
 long net_rb_path_losses(void);
 int net_path_since(void);
-#define PATH_TRIPS 45
-static long path_losses_seen;              /* (net_rb_path_losses when the delay was chosen, or last looked at in a fight) */
-static double path_ring[PATH_TRIPS], path_base;   /* the newest trips; the median trip of the way the delay stands for (0: not known yet) */
-static int path_n, path_again;             /* path_again: a path was lost, measuring the way taken now */
-static void path_reset(void) { path_n = path_again = 0; path_base = 0; }   /* (a fight starts; lost since the choice: path_trip sees it) */
+static void path_reset(void) { HS.path_n = HS.path_again = 0; HS.path_base = 0; }   /* (a fight starts; lost since the choice: path_trip sees it) */
 static int double_order(const void *a, const void *b) { double x = *(const double *)a, y = *(const double *)b; return x < y ? -1 : x > y; }
 static void path_trip(int p, double rtt) {
     static int on = -1;
     if (on < 0) on = setting_on(SSBU_RB_PATH_DELAY);
     if (!on) return;
     long losses = net_rb_path_losses();
-    if (losses != path_losses_seen) {
-        path_losses_seen = losses;
-        if (path_base <= 0 && hs_rtt_n[p] > 0) path_base = hs_rtt_min[p] + 12;   /* (lost before a ring was full: the handshake's trip, and the wait for the other game's frame) */
-        path_again = 1; path_n = 0;
+    if (losses != HS.path_losses_seen) {
+        HS.path_losses_seen = losses;
+        if (HS.path_base <= 0 && HS.hs_rtt_n[p] > 0) HS.path_base = HS.hs_rtt_min[p] + 12;   /* (lost before a ring was full: the handshake's trip, and the wait for the other game's frame) */
+        HS.path_again = 1; HS.path_n = 0;
     }
-    path_ring[path_n++] = rtt;
-    if (path_n < PATH_TRIPS) return;
-    path_n = 0;
-    if (!path_again && path_base > 0) return;
+    HS.path_ring[HS.path_n++] = rtt;
+    if (HS.path_n < PATH_TRIPS) return;
+    HS.path_n = 0;
+    if (!HS.path_again && HS.path_base > 0) return;
     double sorted[PATH_TRIPS];
-    memcpy(sorted, path_ring, sizeof sorted);
+    memcpy(sorted, HS.path_ring, sizeof sorted);
     qsort(sorted, PATH_TRIPS, sizeof sorted[0], double_order);
-    double now_is = sorted[PATH_TRIPS / 2], before = path_base;
-    path_base = now_is;
-    if (!path_again) return;
-    path_again = 0;
+    double now_is = sorted[PATH_TRIPS / 2], before = HS.path_base;
+    HS.path_base = now_is;
+    if (!HS.path_again) return;
+    HS.path_again = 0;
     double longer = before > 0 ? (now_is - before) / 2 : 0;   /* (one way) */
     int more = longer > 0 ? (int)(longer * 60 / 1000 + 0.7) : 0, was = net_delay;
     if (more > 0 && net_delay_how == NET_DELAY_AUTO) net_delay = rbn_delay_more(more, was > RBAD_V4_MAX ? was : RBAD_V4_MAX);
@@ -1938,30 +2031,26 @@ u32 rb_slot_phys(u32 id) {
  * -1 and the id, and the host gives it the lowest free player (rbl_assign), says which in every hello to it after (assign),
  * and knows it again by the id when its address changes. A slot whose game has said nothing for 5 s outside a fight goes
  * to a newcomer (a friend whose game started again: another port, another id). */
-static u64 hs_join_id;                     /* (a joiner: its id) */
-static u64 hs_slot_id[RBN_PLAYERS];        /* (the host: each player's join id) */
-static double hs_heard_ms[RBN_PLAYERS];    /* (the host: when each player was last heard) */
-static int hs_agreed;
 static void net_forget_player(int p) {      /* (the host: a slot given to another game) */
-    hs_rtt_n[p] = 0; hs_rtt_min[p] = 0; hs_peer_t[p] = 0; hs_agreed_by[p] = 0; hs_slot_id[p] = 0;
-    hs_rtt_ring_n[p] = 0; hs_peer_cost[p] = 0;
-    hs_agreed = 0;   /* (the newcomer must take the seed too) */
+    HS.hs_rtt_n[p] = 0; HS.hs_rtt_min[p] = 0; HS.hs_peer_t[p] = 0; HS.hs_agreed_by[p] = 0; HS.hs_slot_id[p] = 0;
+    HS.hs_rtt_ring_n[p] = 0; HS.hs_peer_cost[p] = 0;
+    HS.hs_agreed = 0;   /* (the newcomer must take the seed too) */
 }
 static int net_join(u64 id) {
     int p = rbl_who();
-    if (p >= 1 && p < net_n) { if (id) hs_slot_id[p] = id; return p; }   /* (this address's already) */
+    if (p >= 1 && p < net_n) { if (id) HS.hs_slot_id[p] = id; return p; }   /* (this address's already) */
     for (int q = 1; q < net_n; q++)
-        if (id && hs_slot_id[q] == id) { rbl_assign(q); return q; }      /* (the same game from another port) */
+        if (id && HS.hs_slot_id[q] == id) { rbl_assign(q); return q; }      /* (the same game from another port) */
     for (int q = 1; q < net_n; q++)
         if (!rbl_has_peer(q)) {
-            rbl_assign(q); net_forget_player(q); hs_slot_id[q] = id; hs_heard_ms[q] = now_ms();
+            rbl_assign(q); net_forget_player(q); HS.hs_slot_id[q] = id; HS.hs_heard_ms[q] = now_ms();
             LOG_I(rb, "handshake: a game joined: it is player %d of %d", q + 1, net_n);
             return q;
         }
     if (!S.in_fight)
         for (int q = 1; q < net_n; q++)
-            if (now_ms() - hs_heard_ms[q] > 5000) {
-                rbl_assign(q); net_forget_player(q); hs_slot_id[q] = id; hs_heard_ms[q] = now_ms();
+            if (now_ms() - HS.hs_heard_ms[q] > 5000) {
+                rbl_assign(q); net_forget_player(q); HS.hs_slot_id[q] = id; HS.hs_heard_ms[q] = now_ms();
                 LOG_I(rb, "handshake: player %d's game went quiet: a new joiner takes its place", q + 1);
                 return q;
             }
@@ -2020,7 +2109,6 @@ static void runs_text(char *s, size_t n, int v) {
     snprintf(s, n, "%s, %s, %s processor%s, mods %s, build %s", sys[v & 3], isa[v >> 2 & 3], maker[v >> 4 & 3], v >> 6 & 1 ? " with FMA" : " without FMA",
              v >> 7 & 1 ? "on" : "off", build);
 }
-static int comp_refused;   /* (a peer whose competitive profile differs sent a hello: a game with the profile on does not hand that match to the game's own netcode) */
 /* A competitive game that cannot agree with the other game plays no match: the rules could differ, and the game's own netcode
  * would play it. Says why, closes as the window's close does (gpu_window.c) and does not return. */
 static void comp_close(const char *why) {
@@ -2029,13 +2117,12 @@ static void comp_close(const char *why) {
     for (double c0 = now_ms(); now_ms() - c0 < 4000; ) { watchdog_present(); Sleep(16); }
     rt_exit(RT_EXIT_NO_START, "no competitive match with the other game");
 }
-static int peer_runs[RBN_PLAYERS];   /* (what each other game runs on, as its hello said: a desync's record) */
 static void desync_first(int p, u32 f, u32 ours, u32 theirs, u32 key);   /* (below) */
 static int net_hello_heard(const RbnHello *h) {
     int p = h->player;
     if (h->version != RBN_VERSION) return 0;
     if (rbn_rule_hash && h->comp_hash != rbn_rule_hash) {   /* (only a game with the profile on checks: others are as before) */
-        comp_refused = 1;
+        HS.comp_refused = 1;
         static int said;
         if (!said++) LOG_I(rb, "handshake: the peer's competitive profile hash %08x is not this game's %08x: no agreement (both PCs need SSBU_COMPETITIVE=1 and the same build)",
                            (unsigned)h->comp_hash, (unsigned)rbn_rule_hash);
@@ -2049,8 +2136,8 @@ static int net_hello_heard(const RbnHello *h) {
         if (net_local == 0 && p >= net_n) return 0;  /* (the host: a player past the count) */
         if (rbl_accept(p) < 0) return 0;
     }
-    if (net_local == 0) { hs_heard_ms[p] = now_ms(); hs_peer_cost[p] = h->cost; }
-    peer_runs[p] = h->runs;
+    if (net_local == 0) { HS.hs_heard_ms[p] = now_ms(); HS.hs_peer_cost[p] = h->cost; }
+    HS.peer_runs[p] = h->runs;
     static int runs_said[RBN_PLAYERS];
     if (runs_said[p] != h->runs + 1) {   /* (once a player, and again when another one comes) */
         char a[160], b[160];
@@ -2060,20 +2147,20 @@ static int net_hello_heard(const RbnHello *h) {
     }
     if (net_local != 0 && h->assign) net_take_number(h->assign - 1, h->players);
     u64 now = (u64)(rbl_last_arrival_ms() * 1000.0);
-    if (h->t) { hs_peer_t[p] = h->t; hs_peer_t_at[p] = now; }
-    if (!hs_delay_ready && net_rb_path_losses() != path_losses_seen) {   /* (a direct path lost meanwhile: the trips so far were of another way) */
-        path_losses_seen = net_rb_path_losses();
-        memset(hs_rtt_min, 0, sizeof hs_rtt_min); memset(hs_rtt_n, 0, sizeof hs_rtt_n); memset(hs_rtt_ring_n, 0, sizeof hs_rtt_ring_n);
+    if (h->t) { HS.hs_peer_t[p] = h->t; HS.hs_peer_t_at[p] = now; }
+    if (!HS.hs_delay_ready && net_rb_path_losses() != HS.path_losses_seen) {   /* (a direct path lost meanwhile: the trips so far were of another way) */
+        HS.path_losses_seen = net_rb_path_losses();
+        memset(HS.hs_rtt_min, 0, sizeof HS.hs_rtt_min); memset(HS.hs_rtt_n, 0, sizeof HS.hs_rtt_n); memset(HS.hs_rtt_ring_n, 0, sizeof HS.hs_rtt_ring_n);
     }
     if (h->echo && h->echo + h->hold <= now) {
         double rtt = (double)(now - h->echo - h->hold) / 1000.0;
-        if (!hs_rtt_n[p] || rtt < hs_rtt_min[p]) hs_rtt_min[p] = rtt;
-        hs_rtt_ring[p][hs_rtt_ring_n[p]++ % RBAD_V3_WINDOW] = (long)(rtt * 1000.0 + 0.5);   /* (0.6.0 Auto v5) */
-        if (hs_rtt_ring_n[p] >= 2 * RBAD_V3_WINDOW) hs_rtt_ring_n[p] -= RBAD_V3_WINDOW;
-        if (!hs_rtt_n[p]) hs_rtt_t0[p] = now_ms();
+        if (!HS.hs_rtt_n[p] || rtt < HS.hs_rtt_min[p]) HS.hs_rtt_min[p] = rtt;
+        HS.hs_rtt_ring[p][HS.hs_rtt_ring_n[p]++ % RBAD_V3_WINDOW] = (long)(rtt * 1000.0 + 0.5);   /* (0.6.0 Auto v5) */
+        if (HS.hs_rtt_ring_n[p] >= 2 * RBAD_V3_WINDOW) HS.hs_rtt_ring_n[p] -= RBAD_V3_WINDOW;
+        if (!HS.hs_rtt_n[p]) HS.hs_rtt_t0[p] = now_ms();
         net_ping_sample(&ping_hist[p], now_ms(), rtt);
-        if (hs_rtt_n[p]++ < 3 || !(hs_rtt_n[p] % 3000))   /* (a wait at the set-up measures thousands: M7 logs fewer) */
-            LOG_I(rb, "handshake: round trip to player %d %.1f ms (least so far %.1f, %d measured)", p + 1, rtt, hs_rtt_min[p], hs_rtt_n[p]);
+        if (HS.hs_rtt_n[p]++ < 3 || !(HS.hs_rtt_n[p] % 3000))   /* (a wait at the set-up measures thousands: M7 logs fewer) */
+            LOG_I(rb, "handshake: round trip to player %d %.1f ms (least so far %.1f, %d measured)", p + 1, rtt, HS.hs_rtt_min[p], HS.hs_rtt_n[p]);
     }
     return 1;
 }
@@ -2638,7 +2725,7 @@ static void watch_lost(u32 key) {
     double quiet = rbw_watch_quiet_ms();
     int past = rbw_watch_past(key, 90);
     if (quiet < (rbw_watch_have() ? WATCH_QUIET_MS : WATCH_FIRST_MS) && !past) return;
-    watch_cut = 1; online_arena_decided = 1;
+    watch_cut = 1; OM.online_arena_decided = 1;
     LOG_I(rbw, "%s at logic frame %u: this game stops watching and goes back to the arena",
           past ? "the players' fight ended before this one" : "nothing more came from player 1's game", key);
 }
@@ -2674,7 +2761,7 @@ static void net_receive(u32 key) {
         RbnMsg m;
         RbnHello hh;
         if (rbn_hello_parse(buf, (size_t)n, &hh)) {   /* (a game still at its set-up: it waits for our answer) */
-            if (net_hello_heard(&hh) && net_local != 0 && hs_agreed && hh.seed == hs_seed) net_hello_send();
+            if (net_hello_heard(&hh) && net_local != 0 && HS.hs_agreed && hh.seed == HS.hs_seed) net_hello_send();
             continue;
         }
         if (net_rules_take(buf, n)) continue;
@@ -2687,7 +2774,7 @@ static void net_receive(u32 key) {
         if (!rbn_parse(buf, (size_t)n, &m) || m.player == net_local || m.player >= net_n) continue;
         if (rbl_accept(m.player) < 0) continue;
         int p = m.player;
-        if (net_local == 0) hs_heard_ms[p] = now_ms();   /* (Host/Join: pads count as heard: a fight's players are no quiet slots) */
+        if (net_local == 0) HS.hs_heard_ms[p] = now_ms();   /* (Host/Join: pads count as heard: a fight's players are no quiet slots) */
         if (net_local == 0) for (int k = 1; k < net_n; k++) if (k != p) rbl_send_to(k, buf, n);   /* (the host passes it on: M7) */
         FC.net_msgs_in++;
         lw_arrived(p, rbl_last_arrival_ms());
@@ -3674,7 +3761,7 @@ static void net_step(Cpu *c, u64 frame) {
         if (net_delay < 0) { net_delay = 2; net_delay_how = NET_DELAY_FIXED; LOG_I(rb, "net mode: no input delay agreed (no handshake): 2"); }
         if (net_mode == 2) {
             int measured = 0;
-            for (int p = 0; p < RBN_PLAYERS; p++) measured |= hs_rtt_n[p] > 0;
+            for (int p = 0; p < RBN_PLAYERS; p++) measured |= HS.hs_rtt_n[p] > 0;
             LOG_I(rb, "net mode: %d players, this game player %d; input delay %d this fight%s", net_n, net_local + 1, net_delay,
                   measured ? "" : " (no round trip measured)");
         }
@@ -3682,15 +3769,15 @@ static void net_step(Cpu *c, u64 frame) {
         if (net_mode == 2) for (int p = 0; p < net_n && p < RBN_PLAYERS; p++) if (LO.net_lost_before[p]) rbn_gone(p, 0, 0);   /* (its record of who is gone began anew too) */
         if (net_mode == 2) {
             path_reset();
-            if (!online_reported_path) net_path_since();   /* (counted from the match's first fight: online_report_match) */
-            online_reported_path = 1;
+            if (!OM.online_reported_path) net_path_since();   /* (counted from the match's first fight: online_report_match) */
+            OM.online_reported_path = 1;
             /* (#389) The states kept reach back as far as a RESYNC must go: to the frame after the last one both games
              * hashed alike, which a game learns a round trip plus the input delay after playing it. A ring of
              * RBN_MAX_BACK + 3 states held 19 logic frames; at 300 ms (input delay 9) the frames last alike were older
              * than that, and every resync was "ROLLBACK IMPOSSIBLE". Older states cost only their undo pages, and
              * rollbacks still go back RBN_MAX_BACK frames at most. SSBU_RB_RING_STATES=<n>: that many. */
             double worst = 0;
-            for (int p = 0; p < RBN_PLAYERS; p++) if (p != net_local && hs_rtt_n[p] > 0 && hs_rtt_min[p] > worst) worst = hs_rtt_min[p];
+            for (int p = 0; p < RBN_PLAYERS; p++) if (p != net_local && HS.hs_rtt_n[p] > 0 && HS.hs_rtt_min[p] > worst) worst = HS.hs_rtt_min[p];
             int want = rbn_max_back() + 3 + (int)(worst / 16.6667 + 0.999) + net_delay + 4 + (net_rb_straight_now() ? 6 : 0);   /* (6: should the direct path be lost, the relay's longer trip) */
             const char *e = setting(SSBU_RB_RING_STATES);
             if (e && atoi(e) > 0) want = atoi(e);
@@ -3720,13 +3807,13 @@ static void net_step(Cpu *c, u64 frame) {
         rbl_stats(&net_link_base[0], &net_link_base[1], &net_link_base[2]);
         LOG_I(rb, "loop mode: fight starts at logic frame %u", key);
         if (net_mode == 2 && online_match) {
-            u32 id = watch_match_id(++watch_fight);
-            if (net_watching) { rbw_watch_begin(watch_host, id, net_n); rbw_watch_ready(); }
+            u32 id = watch_match_id(++WA.watch_fight);
+            if (net_watching) { rbw_watch_begin(WA.watch_host, id, net_n); rbw_watch_ready(); }
             else if (net_local == 0) rbw_host_fight(id, net_n);
         }
         bn_fight_start();
         rb_pin(1);
-        if (net_mode == 2) LOG_I(rb, "net mode: the match seed %s (%016llx)", hs_agreed ? "was agreed" : "was NOT agreed: the start may differ", (unsigned long long)hs_seed);
+        if (net_mode == 2) LOG_I(rb, "net mode: the match seed %s (%016llx)", HS.hs_agreed ? "was agreed" : "was NOT agreed: the start may differ", (unsigned long long)HS.hs_seed);
         /* SSBU_RB_SEED=<n>: the 9 script random generators (4 state words and a call count each) set
          * from <n> now, so two fights can start alike (two runs differed from frame 0: loop2). A
          * stand-in for step 3's handshake, which agrees on a seed between two PCs. */
@@ -4358,14 +4445,14 @@ static int net_pad_for(u32 id, u32 key, u64 *buttons, i32 *lx, i32 *ly, i32 *rx,
 /* The game's global xorshift128 (GLOBAL_GEN) set from the agreed seed. */
 static void net_seed_global(const char *why) {
     const u64 g = GLOBAL_GEN;
-    if (!hs_agreed || !readable(g, 16)) return;
+    if (!HS.hs_agreed || !readable(g, 16)) return;
     static int shown;
     if (shown < 4) {
         shown++;
         LOG_I(rb, "net mode: the global generator %#llx was %08x %08x %08x %08x; set from the agreed seed (%s)",
               (unsigned long long)g, ld32(g), ld32(g + 4), ld32(g + 8), ld32(g + 12), why);
     }
-    u64 z = hs_seed ^ 0x5eed5eedull;
+    u64 z = HS.hs_seed ^ 0x5eed5eedull;
     for (int k = 0; k < 4; k++) {
         z += 0x9e3779b97f4a7c15ull;
         u64 y = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ull; y = (y ^ (y >> 27)) * 0x94d049bb133111ebull; y ^= y >> 31;
@@ -4375,22 +4462,22 @@ static void net_seed_global(const char *why) {
 /* (M7: one hello to each game this one talks to - the host to each player, the others to the host - each with the
  * echo of that game's clock) */
 static void net_hello_send(void) {
-    if (net_watching) { rbw_ask(watch_host, watch_key); return; }   /* (a watcher asks player 1's game for the match's set-up) */
+    if (net_watching) { rbw_ask(WA.watch_host, WA.watch_key); return; }   /* (a watcher asks player 1's game for the match's set-up) */
     for (int p = 0; p < net_n; p++) {
         if (p == net_local || (net_local != 0 && p != 0)) continue;
-        RbnHello h = {net_local, RBN_VERSION, hs_agreed, 0, (net_local == 0 && hs_delay_ready) || hs_agreed ? hs_seed : 0};
+        RbnHello h = {net_local, RBN_VERSION, HS.hs_agreed, 0, (net_local == 0 && HS.hs_delay_ready) || HS.hs_agreed ? HS.hs_seed : 0};
         h.comp_hash = rbn_rule_hash;
         if (net_local == 0) { h.players = net_n; h.assign = p + 1; }   /* (Host/Join: its number, every time) */
         if (net_local < 0) {   /* (a joiner with no number yet: its join id) */
-            if (!hs_join_id) { LARGE_INTEGER t; QueryPerformanceCounter(&t); hs_join_id = net_mix((u64)t.QuadPart, (u64)GetCurrentProcessId()) | 1; }
-            h.seed = hs_join_id;
+            if (!HS.hs_join_id) { LARGE_INTEGER t; QueryPerformanceCounter(&t); HS.hs_join_id = net_mix((u64)t.QuadPart, (u64)GetCurrentProcessId()) | 1; }
+            h.seed = HS.hs_join_id;
         }
-        if (net_local == 0 && hs_delay_ready) { h.input_delay = net_delay + 1; h.delay_how = net_delay_how; }
+        if (net_local == 0 && HS.hs_delay_ready) { h.input_delay = net_delay + 1; h.delay_how = net_delay_how; }
         h.runs = rb_runs();
         if (auto_v5_on()) h.cost = 1 + auto_v5_bump();   /* (0.6.0 Auto v5: what this PC's rollback cost adds, for the host) */
         u64 now = now_us();
         h.t = now;
-        if (hs_peer_t[p]) { h.echo = hs_peer_t[p]; h.hold = (u32)(now - hs_peer_t_at[p]); }
+        if (HS.hs_peer_t[p]) { h.echo = HS.hs_peer_t[p]; h.hold = (u32)(now - HS.hs_peer_t_at[p]); }
         u8 out[RBN_HELLO_COMP_BYTES];
         size_t k = rbn_hello_build(out, sizeof out, &h);
         if (k) rbl_send_to(p, out, (int)k);
@@ -4405,17 +4492,17 @@ static void net_hello(int now) {
         net_pending = 0; net_local = p;
         if (p == 0) { rbl_players(net_n); LOG_I(rb, "net mode: %d players (SSBU_RB_NET_PLAYERS)", net_n); }
     }
-    if (!hs_seed && net_local == 0) {
+    if (!HS.hs_seed && net_local == 0) {
         const char *sd = setting(SSBU_RB_SEED);
-        if (sd && *sd) hs_seed = strtoull(sd, NULL, 0);
+        if (sd && *sd) HS.hs_seed = strtoull(sd, NULL, 0);
         else {
             LARGE_INTEGER t; QueryPerformanceCounter(&t);
-            hs_seed = net_mix((u64)t.QuadPart, ((u64)GetCurrentProcessId() << 32) ^ (u64)time(NULL));
+            HS.hs_seed = net_mix((u64)t.QuadPart, ((u64)GetCurrentProcessId() << 32) ^ (u64)time(NULL));
         }
-        if (!hs_seed) hs_seed = 1;
-        LOG_I(rb, "handshake: this game (player 1) proposes the match seed %016llx", (unsigned long long)hs_seed);
+        if (!HS.hs_seed) HS.hs_seed = 1;
+        LOG_I(rb, "handshake: this game (player 1) proposes the match seed %016llx", (unsigned long long)HS.hs_seed);
     }
-    if (net_local == 0 && !hs_delay_ready) {   /* (the seed goes out with the delay, not before) */
+    if (net_local == 0 && !HS.hs_delay_ready) {   /* (the seed goes out with the delay, not before) */
         /* (M7: every other player measured, each over HS_RTT_MS at least; the delay from the longest of their trips:
          * two players' pads meet at the host, each about half its own trip away from it) */
         int ready = net_delay >= 0;
@@ -4424,8 +4511,8 @@ static void net_hello(int now) {
             ready = 1;
             for (int p = 1; p < net_n; p++) {
                 /* (an Online match is set up on both games at once: its handshake measures for 1.5 s, not 5) */
-                if (hs_rtt_n[p] < (net_online ? 20 : HS_RTT_SAMPLES) || now_ms() - hs_rtt_t0[p] < (net_online ? 1500.0 : HS_RTT_MS)) { ready = 0; break; }
-                if (hs_rtt_min[p] > worst) worst = hs_rtt_min[p];
+                if (HS.hs_rtt_n[p] < (net_online ? 20 : HS_RTT_SAMPLES) || now_ms() - HS.hs_rtt_t0[p] < (net_online ? 1500.0 : HS_RTT_MS)) { ready = 0; break; }
+                if (HS.hs_rtt_min[p] > worst) worst = HS.hs_rtt_min[p];
             }
         }
         if (ready) {
@@ -4439,17 +4526,17 @@ static void net_hello(int now) {
                     if (r && !strcmp(r, "online")) net_delay = rbn_online_delay_for_rtt(worst);
                 }
                 char t[200] = ""; size_t k = 0;
-                for (int p = 1; p < net_n; p++) k += snprintf(t + k, sizeof t - k, "%s player %d %.1f ms", p > 1 ? "," : "", p + 1, hs_rtt_min[p]);
+                for (int p = 1; p < net_n; p++) k += snprintf(t + k, sizeof t - k, "%s player %d %.1f ms", p > 1 ? "," : "", p + 1, HS.hs_rtt_min[p]);
                 LOG_I(rb, "handshake: round trips (the least of %d over 5 s or more):%s; the longest %.1f ms: input delay %d%s", HS_RTT_SAMPLES, t, worst, net_delay,
                       auto_v5_on() ? " by the 0.5.x rule (Auto v5 below)" : " (0.5.x rule: SSBU_RB_AUTO_DELAY_V5=0)");
                 if (auto_v5_on()) {   /* (0.6.0) Auto v5, SSBU Arena's rule (above auto_v5_on) */
                     long eff_worst = 0; int bump = auto_v5_bump(), bump_own = bump; char u[240] = ""; size_t ku = 0;
                     for (int p = 1; p < net_n; p++) {
-                        int kk = hs_rtt_ring_n[p] < RBAD_V3_WINDOW ? hs_rtt_ring_n[p] : RBAD_V3_WINDOW;
-                        long p90 = rbad_p90_us(hs_rtt_ring[p], kk), p50 = rbad_p50_us(hs_rtt_ring[p], kk);
-                        if (p90 < 0) p90 = (long)(hs_rtt_min[p] * 1000.0 + 0.5);
+                        int kk = HS.hs_rtt_ring_n[p] < RBAD_V3_WINDOW ? HS.hs_rtt_ring_n[p] : RBAD_V3_WINDOW;
+                        long p90 = rbad_p90_us(HS.hs_rtt_ring[p], kk), p50 = rbad_p50_us(HS.hs_rtt_ring[p], kk);
+                        if (p90 < 0) p90 = (long)(HS.hs_rtt_min[p] * 1000.0 + 0.5);
                         long eff = rbad_v4_eff_us(p50, p90); if (eff > eff_worst) eff_worst = eff;
-                        int pc = hs_peer_cost[p] >= 1 ? hs_peer_cost[p] - 1 : -1; if (pc > bump) bump = pc;
+                        int pc = HS.hs_peer_cost[p] >= 1 ? HS.hs_peer_cost[p] - 1 : -1; if (pc > bump) bump = pc;
                         ku += snprintf(u + ku, sizeof u - ku, "%s player %d p50 %.1f p90 %.1f ms (%d), cost +%s", p > 1 ? ";" : "", p + 1, p50 / 1000.0, p90 / 1000.0, kk,
                                        pc < 0 ? "? (an older game)" : pc == 0 ? "0" : pc == 1 ? "1" : "2");
                         if (ku >= sizeof u) ku = sizeof u - 1;
@@ -4461,7 +4548,7 @@ static void net_hello(int now) {
                 }
                 net_delay_how = NET_DELAY_AUTO;
             } else { LOG_I(rb, "handshake: input delay %d (set)", net_delay); net_delay_how = NET_DELAY_FIXED; }
-            hs_delay_ready = 1;
+            HS.hs_delay_ready = 1;
         }
     }
     static u8 buf[2048];
@@ -4480,22 +4567,22 @@ static void net_hello(int now) {
             continue;
         }
         if (!net_hello_heard(&h)) continue;
-        if (net_local > 0 && h.player == 0 && h.seed && h.seed != hs_seed && h.input_delay) {
+        if (net_local > 0 && h.player == 0 && h.seed && h.seed != HS.hs_seed && h.input_delay) {
             int was = net_delay;
-            hs_seed = h.seed; hs_agreed = 1;
-            net_delay = h.input_delay - 1; hs_delay_ready = 1; net_delay_how = h.delay_how;
+            HS.hs_seed = h.seed; HS.hs_agreed = 1;
+            net_delay = h.input_delay - 1; HS.hs_delay_ready = 1; net_delay_how = h.delay_how;
             if (h.players >= 2 && h.players <= RBN_PLAYERS) net_n = h.players;   /* (M7: how many play, from the host) */
             if (net_local >= net_n) LOG_I(rb, "handshake: the host plays %d players, but this PC is set up as player %d: start it as player 2-%d",
                                           net_n, net_local + 1, net_n);
-            LOG_I(rb, "handshake: took player 1's match seed %016llx, input delay %d, %d players%s", (unsigned long long)hs_seed, net_delay, net_n,
+            LOG_I(rb, "handshake: took player 1's match seed %016llx, input delay %d, %d players%s", (unsigned long long)HS.hs_seed, net_delay, net_n,
                   was >= 0 && was != net_delay ? " (this PC was set to another delay: player 1's counts)" : "");
         }
-        if (net_local == 0 && h.player >= 1 && h.player < net_n && h.seed && h.seed == hs_seed && !hs_agreed_by[h.player]) {
-            hs_agreed_by[h.player] = 1;
+        if (net_local == 0 && h.player >= 1 && h.player < net_n && h.seed && h.seed == HS.hs_seed && !HS.hs_agreed_by[h.player]) {
+            HS.hs_agreed_by[h.player] = 1;
             int all = 1;
-            for (int p = 1; p < net_n; p++) all &= hs_agreed_by[p];
+            for (int p = 1; p < net_n; p++) all &= HS.hs_agreed_by[p];
             LOG_I(rb, "handshake: player %d has the match seed%s", h.player + 1, all ? ": every player has it, agreed" : "");
-            if (all) hs_agreed = 1;
+            if (all) HS.hs_agreed = 1;
         }
     }
     if (n++ % 10 && !now) return;
@@ -5647,7 +5734,7 @@ static void sd_hold_arm(u32 over_at) {
     if (!TH.sd_holding) rest_look("the wait for a sudden death", &TH, sizeof TH);
     tie_clear();
     TH.sd_holding = 1; TH.sd_lf0 = over_at;
-    if (net_watching) rbw_watch_begin(watch_host, watch_match_id(watch_fight + 1), net_n);
+    if (net_watching) rbw_watch_begin(WA.watch_host, watch_match_id(WA.watch_fight + 1), net_n);
     net_countdown = 1;
     net_pre_reset();   /* (the frames to the next fight stepped with the other games, as a loading) */
 }
@@ -5818,17 +5905,17 @@ static void net_results_frame(Cpu *c) {
 }
 
 static void net_hello_wait(void) {
-    if (hs_agreed) return;
+    if (HS.hs_agreed) return;
     LOG_I(rb, "handshake: the match is being set up but the seed is not agreed: waiting for the other games (up to 10 min)");
     double t0 = now_ms();
-    while (!hs_agreed && now_ms() - t0 < 600000) {
+    while (!HS.hs_agreed && now_ms() - t0 < 600000) {
         net_hello(1);
-        if (rbn_rule_hash && comp_refused && now_ms() - t0 >= 5000) comp_close("the other game is not on this game's competitive profile");
+        if (rbn_rule_hash && HS.comp_refused && now_ms() - t0 >= 5000) comp_close("the other game is not on this game's competitive profile");
         net_wait_say(net_pending ? "Waiting for the room's players..." : net_local == 0 ? "Waiting for players to join..." : "Waiting for the host...");
         Sleep(16);
     }
     net_wait_say(NULL);
-    if (hs_agreed) {
+    if (HS.hs_agreed) {
         LOG_I(rb, "handshake: agreed after %.1f s of waiting", (now_ms() - t0) / 1000);
         for (int k = 0; k < 5; k++) { net_hello_send(); Sleep(20); }   /* (player 2's answer, again: one lost would leave player 1 waiting) */
     } else LOG_I(rb, "handshake: no agreement after 10 min: going on (the start may differ)");
@@ -6394,32 +6481,6 @@ static int online_match;   /* (the match set up now is an Online one played with
 static u32 online_peer_ip;   /* (the other game's address, a 1-on-1 match's: the opponent-quit notice, quit_watch) */
 static volatile double quit_room_end_ms;   /* (0.6.2: a Battle Arena rollback 1-on-1's normal fight end, no watch armed: quit_notice_room_end_drop) */
 static volatile LONG quit_gen;   /* (its watch: a new one, or this game's results over, ends the one under way) */
-static int online_lw;      /* (... and a Local Wireless room's, not a Quickplay one: online_restore) */
-static double online_agreed_ms;   /* (when its handshake agreed: the match's length for the lobby's count) */
-static int online_reported;       /* (reported to the lobby: the Online step's "over" that follows is not reported again) */
-/* (what the game set up, put back as the fight ends: its own results and what follows them - the GSP, the next
- * search - run on the Online match, melee mode 14 and the other player a network player, as without rollback) */
-#define ONLINE_HDR 0x580   /* (the match block's rule header: the records follow, 0x260 bytes each) */
-#define ONLINE_REC 0x260
-static u8 online_hdr[ONLINE_HDR];
-/* (... and the header as rollback's set-up left it (its rules from the host, SSBU_RB_TEST_TIME), taken once that set-up is
- * done: online_restore keeps the sudden death's own bytes (+ 9 and + 0xa) where the game changed them in the match. A tie's
- * sudden death is set up with the header's + 0xa at 1 (0 at the first fight's GO!, 1 at the sudden death's, every tie run
- * 2026-11-17; main+0x14ffeb8 stores it). Put back to 0 for the results, it broke the stage f1 crashed on (Wuhu Island, the
- * only Wuhu tie of those runs): the stage object's per-frame update (vtable main+0x51607f0, slot 24, main+0x300da20)
- * takes main+0x300df70 when + 0xa is 0 (or + 9 is set), which reads the list at its + 0xd88 + 0x30 without checking it,
- * and its slot 21 (main+0x300cae8) fills that list only on the same condition: set up with + 0xa 1, updated with + 0xa 0,
- * both games read address 0x48 there at the results' first frame) */
-static u8 online_hdr_rb[ONLINE_HDR];
-static int online_hdr_rb_have;
-static u8 online_panel[RBN_PLAYERS][0x460];
-static u8 online_rec[RBM_PLACES][ONLINE_REC];
-static int online_rec_have[RBM_PLACES];
-/* (a Battle Arena) The match's places are the arena's members, not its fighters: with the first member looking on, the fighters are at
- * places 2 and 3, and any two can be. Rollback's player p is panel, record, controller slot and fighter p all through, so while it plays,
- * record k is built from place ring_at[k]: the fighters first, by their sides of the ring, then the empty places. The game's own record of
- * every place goes back once the results are over (ring_places_back). ring_on 0: the fighters are the first places already, nothing is moved. */
-static int ring_on, ring_at[RBM_PLACES];
 static u64 fm_impl(void) {
     static u64 inst = 1;
     if (inst == 1) inst = rt_symbol("_ZN3lib9SingletonIN3app14FighterManagerEE9instance_E");
@@ -6642,7 +6703,7 @@ static void in_fields(PerfFightNet *n) {   /* (the split log's, for the testers'
 static void perf_net_over(void) {
     static const char *const END[3] = {"normal", "time", "left"};
     PerfFightNet n = {net_delay, FC.net_waits, rb_vsync_skipped, FF.net_desyncs, FF.net_resyncs, FF.net_first_desync - (long long)PL.net_key0,
-                      hs_agreed && hs_seed ? net_mix(hs_seed, 0x6265746164617461ull) : 0, MS.ready && MS.end >= 0 && MS.end < 3 ? END[MS.end] : NULL};
+                      HS.hs_agreed && HS.hs_seed ? net_mix(HS.hs_seed, 0x6265746164617461ull) : 0, MS.ready && MS.end >= 0 && MS.end < 3 ? END[MS.end] : NULL};
     char m[768];
     n.mem_mb = rb_ring_memory(m, sizeof m);
     n.impossible = FC.net_impossible; n.unguarded = (long long)io_row;
@@ -6655,13 +6716,11 @@ static void perf_net_over(void) {
  * So they hold by themselves what a desync's cause is looked for in: when, the two games' versions and systems, whether their
  * mods agree, the last rollbacks, whether this game's own frames came out alike when run again. No name and no address. */
 #define DESYNC_RECORDS 4
-static ModPlay online_mods[2];                 /* (the match's: this game's, the other's) */
-static int online_mods_word, online_mods_have;   /* (mod_play_word; bit 0 this game's read, bit 1 the other's said) */
 static const char *const MODS_WORD[MOD_PLAY_WORDS] = {"not known", "the same", "the same where they change the game, not where they may", "DIFFERENT"};
 static void desync_first(int p, u32 f, u32 ours, u32 theirs, u32 key) {
     static int records;
     void perf_rb_desync_mods(int word);   /* (debug_perf_session.c) */
-    int word = net_online ? online_mods_word : MOD_PLAY_UNKNOWN, have = net_online ? online_mods_have : 0;
+    int word = net_online ? OM.online_mods_word : MOD_PLAY_UNKNOWN, have = net_online ? OM.online_mods_have : 0;
     perf_rb_desync_mods(word);
     if (records >= DESYNC_RECORDS) return;
     records++;
@@ -6671,16 +6730,16 @@ static void desync_first(int p, u32 f, u32 ours, u32 theirs, u32 key) {
     LOG_I(desync, "fight %lld: the first difference at fight frame %lld (logic frame %u, found at %u) with player %d: ours %08x, theirs %08x; %lld frames compared, the last alike %lld%s",
           (long long)S.fights, (long long)f - (long long)PL.net_key0, f, key, p + 1, ours, theirs, FF.net_checks, good, good < 0 ? " (none: the games did not start the same match)" : "");
     LOG_I(desync, "match %016llx%s: %d players, this game player %d; input delay %d; %s, round trip %d ms; %lld rollbacks, %lld frames run again, %lld wrong guesses with no state to go back to; stage %#x",
-          hs_agreed && hs_seed ? net_mix(hs_seed, 0x6265746164617461ull) : 0ull, hs_agreed ? "" : " (NO agreed seed)", net_n, net_local + 1, net_delay,
+          HS.hs_agreed && HS.hs_seed ? net_mix(HS.hs_seed, 0x6265746164617461ull) : 0ull, HS.hs_agreed ? "" : " (NO agreed seed)", net_n, net_local + 1, net_delay,
           net_rb_straight_now() ? "straight" : "through the server", net_ping_shown(&ping_hist[p], now_ms()), FC.net_rollbacks, FC.net_rerun, FC.net_impossible, ld32(MELEE_INFO + 0x420));
-    runs_text(a, sizeof a, rb_runs()); runs_text(b, sizeof b, peer_runs[p]);
+    runs_text(a, sizeof a, rb_runs()); runs_text(b, sizeof b, HS.peer_runs[p]);
     const char *build = rt_build_commit();
     LOG_I(desync, "this game: build %.8s, %s", build ? build : "not known", a);
-    if (have & 2 && online_mods[1].build) LOG_I(desync, "the other's: build %08x, %s", online_mods[1].build, b);
+    if (have & 2 && OM.online_mods[1].build) LOG_I(desync, "the other's: build %08x, %s", OM.online_mods[1].build, b);
     else LOG_I(desync, "the other's: build not said (0.6.5 or older, or a private room's), %s", b);
     at = (size_t)snprintf(t, sizeof t, "mods: %s", MODS_WORD[word]);
     for (int k = 0; k < 2 && at < sizeof t - 120; k++) {
-        const ModPlay *m = &online_mods[k];
+        const ModPlay *m = &OM.online_mods[k];
         if (have >> k & 1) at += (size_t)snprintf(t + at, sizeof t - at, "; %s: %u files that change the game (%016llx), %u that may (%016llx)", k ? "the other's" : "this game's",
                                                   m->ngame, (unsigned long long)m->game, m->nmaybe, (unsigned long long)m->maybe);
         else at += (size_t)snprintf(t + at, sizeof t - at, "; %s: not known", k ? "the other's" : "this game's");
@@ -6699,7 +6758,7 @@ static void desync_first(int p, u32 f, u32 ours, u32 theirs, u32 key) {
 /* ... and while it runs, once a second: a copy in this program's memory, for a fight that a crash cuts off */
 static void perf_net_live(void) {
     PerfFightNet n = {net_delay, FC.net_waits, rb_vsync_skipped, FF.net_desyncs, FF.net_resyncs, FF.net_first_desync - (long long)PL.net_key0,
-                      hs_agreed && hs_seed ? net_mix(hs_seed, 0x6265746164617461ull) : 0, NULL};
+                      HS.hs_agreed && HS.hs_seed ? net_mix(HS.hs_seed, 0x6265746164617461ull) : 0, NULL};
     n.impossible = FC.net_impossible; n.unguarded = (long long)io_row;
     in_fields(&n);
     perf_fight_live(&n);
@@ -6760,7 +6819,7 @@ int rb_match_take(MatchSeen *out, int me) {
 /* (the fight over, no sudden death to follow) the match to the public lobby's count of matches played (net_results.c,
  * tools/nex/matches.py): its id from the handshake's match seed, the same on every game of this match alone, so the
  * lobby counts it once whichever game's report comes first. Quickplay, Battle Arenas and Local Wireless rooms alike. */
-u64 rb_match_seed(void) { return hs_seed; }
+u64 rb_match_seed(void) { return HS.hs_seed; }
 /* the fight's hashes at every MATCH_CHECK_EVERY-th frame, as final on this game (0: not taken there): both games' reports are
  * compared by the referee, which trusts neither */
 int rb_match_checks(u32 *out, int cap) {
@@ -6770,35 +6829,34 @@ int rb_match_checks(u32 *out, int cap) {
     return n;
 }
 static void online_report_match(void) {
-    if (!hs_seed || net_watching) return;   /* (the players report it) */
+    if (!HS.hs_seed || net_watching) return;   /* (the players report it) */
     MatchEnd m = {0};
-    m.seed = hs_seed;
-    m.mode = online_hdr[0];
+    m.seed = HS.hs_seed;
+    m.mode = OM.online_hdr[0];
     m.players = net_n;
-    m.seconds = online_agreed_ms > 0 ? (int)((now_ms() - online_agreed_ms) / 1000.0) : 0;
+    m.seconds = OM.online_agreed_ms > 0 ? (int)((now_ms() - OM.online_agreed_ms) / 1000.0) : 0;
     m.rollback = 1;
-    m.path = net_path_since(); online_reported_path = 0;
+    m.path = net_path_since(); OM.online_reported_path = 0;
     m.desyncs = FF.net_desyncs; m.resyncs = FF.net_resyncs;
     rb_match_take(&m.seen, net_local);
-    online_reported = 1;
+    OM.online_reported = 1;
     event_raise(EV_MATCH_END, &m);
 }
 /* (hle_online_delay.c, at the Online step's "over") 1: this match was reported here already; asked once */
 int rb_online_match_reported(void) {
-    int r = online_reported;
-    online_reported = 0;
+    int r = OM.online_reported;
+    OM.online_reported = 0;
     return r;
 }
 static void quit_watch_arm(void);   /* (the opponent-quit notice, below) */
 /* (hle_online_delay.c arena_scene_end) 1: rollback's match that just ended was a Battle Arena's of two and its fight
  * decided it - the last stock or the time limit, both games there to the end. 0: any other match, and one that a player
  * left, was lost from, or that this game was cut off from: those keep the end they have. */
-static int online_arena_decided;
-int rb_online_arena_decided(void) { return online_arena_decided; }
+int rb_online_arena_decided(void) { return OM.online_arena_decided; }
 static int arena_decided_now(void) {
-    if (net_watching) return !online_lw && online_hdr[0] == ARENA_MELEE;   /* (nothing it does decides the match: always back to the arena) */
+    if (net_watching) return !OM.online_lw && OM.online_hdr[0] == ARENA_MELEE;   /* (nothing it does decides the match: always back to the arena) */
     int p = 1 - net_local;
-    if (online_lw || online_hdr[0] != ARENA_MELEE || net_n != 2 || net_local < 0 || net_local > 1) return 0;
+    if (OM.online_lw || OM.online_hdr[0] != ARENA_MELEE || net_n != 2 || net_local < 0 || net_local > 1) return 0;
     if (LO.net_self_cut || (LO.net_gone_after[p] && LO.net_gone_shown[p])) return 0;   /* (as quit_watch_arm) */
     return MS.ready && MS.end != MATCH_END_LEFT;
 }
@@ -6807,7 +6865,6 @@ static int arena_decided_now(void) {
  * and 1 until the results are over, as in the fight; then every record goes to its arena place (ring_places_back). */
 #define RBM_REC_ROW 0x14
 #define RBM_REC_PLACE 0xa7
-static int ring_back;
 static void ring_results(u64 rec, int row, int fighter) {
     st32(rec + RBM_REC_FIGHTER, (u32)fighter);
     st32(rec + 0x10, (u32)row + 1);
@@ -6815,22 +6872,22 @@ static void ring_results(u64 rec, int row, int fighter) {
     st8(rec + RBM_REC_PLACE, (u8)row);
 }
 static void ring_places_back(void) {
-    if (!ring_back) return;
-    ring_back = 0;
+    if (!OM.ring_back) return;
+    OM.ring_back = 0;
     for (int k = 0; k < RBM_PLACES; k++) {
-        int p = ring_at[k];
-        if (!online_rec_have[p]) continue;
+        int p = OM.ring_at[k];
+        if (!OM.online_rec_have[p]) continue;
         u64 rec = MELEE_INFO + ONLINE_HDR + (u64)p * ONLINE_REC;
-        memcpy(G2W(rec, ONLINE_REC), online_rec[p], ONLINE_REC);
+        memcpy(G2W(rec, ONLINE_REC), OM.online_rec[p], ONLINE_REC);
         st32(rec + RBM_REC_FIGHTER, k < 2 ? (u32)k : ~0u);
         if (k < 2) st32(rec + 0x10, (u32)k + 1);
     }
-    LOG_I(rb, "online: the fighters go back to the arena's places %d and %d", ring_at[0] + 1, ring_at[1] + 1);
+    LOG_I(rb, "online: the fighters go back to the arena's places %d and %d", OM.ring_at[0] + 1, OM.ring_at[1] + 1);
 }
 static void online_restore(void) {
     if (!online_match) return;
     quit_watch_arm();
-    online_arena_decided = arena_decided_now();   /* (before the match's report, which takes MS) */
+    OM.online_arena_decided = arena_decided_now();   /* (before the match's report, which takes MS) */
     rbw_host_close();
     online_report_match();
     /* A Local Wireless room's match (#180): its results go on rollback's own set-up, every player local as in the fight.
@@ -6842,7 +6899,7 @@ static void online_restore(void) {
      * panels anew, the other player a network player again. Quickplay keeps the game's set-up: its results, GSP and next
      * search need the Online one. SSBU_RB_LW_RESTORE=1: a room's match too, as before (and the room's melee mode with it,
      * which the fight no longer has: #181). */
-    if (online_lw) {
+    if (OM.online_lw) {
         const char *e = setting(SSBU_RB_LW_RESTORE);
         if (!(e && *e == '1')) {
             LOG_I(rb, "online: the fight is over: a Local Wireless room's: its results on rollback's set-up (every player local)");
@@ -6855,44 +6912,44 @@ static void online_restore(void) {
          * run as without rollback. Only those: the rest - the stage the game picked for a "random" one, the time limit of
          * SSBU_RB_TEST_TIME - goes back to the set-up's, the next search's as before. SSBU_RB_RESTORE_ALL=1: all of it, as before) */
         const char *e = setting(SSBU_RB_RESTORE_ALL);
-        int all = (e && *e == '1') || !online_hdr_rb_have;
+        int all = (e && *e == '1') || !OM.online_hdr_rb_have;
         int undone = 0, kept = 0;
         char said[200]; size_t n = 0;
         said[0] = 0;
         for (u32 k = 0; k < ONLINE_HDR; k++) {
             u8 now = ld8(MELEE_INFO + k);
-            if (now == online_hdr[k]) continue;
-            if (all || (k != 9 && k != 0xa) || now == online_hdr_rb[k]) { st8(MELEE_INFO + k, online_hdr[k]); undone++; continue; }
+            if (now == OM.online_hdr[k]) continue;
+            if (all || (k != 9 && k != 0xa) || now == OM.online_hdr_rb[k]) { st8(MELEE_INFO + k, OM.online_hdr[k]); undone++; continue; }
             if (kept++ < 8 && n < sizeof said - 40)
-                n += (size_t)snprintf(said + n, sizeof said - n, " +%#x %u (before the match %u)", k, now, online_hdr[k]);
+                n += (size_t)snprintf(said + n, sizeof said - n, " +%#x %u (before the match %u)", k, now, OM.online_hdr[k]);
         }
         LOG_I(rb, "online: the match block's header back: %d byte%s put back, %d of the sudden death's kept%s%s",
               undone, undone == 1 ? "" : "s", kept, kept ? ":" : "", said);
-        online_hdr_rb_have = 0;
+        OM.online_hdr_rb_have = 0;
     }
     {   /* (and the fighter manager's copy of the melee mode, which it took at the match's start: + 0xc0; only
          * another with SSBU_RB_ONLINE_MODE, or after a Local Wireless room's fight, a local melee: #181) */
         u64 impl = fm_impl();
-        if (impl && readable(impl + 0xc0, 4) && ld8(impl + 0xc0) != online_hdr[0]) {
-            LOG_I(rb, "online: the fighter manager's melee mode %u -> %u", ld32(impl + 0xc0), online_hdr[0]);
-            st8(impl + 0xc0, online_hdr[0]);
+        if (impl && readable(impl + 0xc0, 4) && ld8(impl + 0xc0) != OM.online_hdr[0]) {
+            LOG_I(rb, "online: the fighter manager's melee mode %u -> %u", ld32(impl + 0xc0), OM.online_hdr[0]);
+            st8(impl + 0xc0, OM.online_hdr[0]);
         }
     }
     int n = 0, keep;   /* (rbm_record_back: the fighters' numbers stay. SSBU_RB_KEEP_FIGHTER=0: the whole record back, as up to 0.6.4-rc.5) */
     { keep = setting_on(SSBU_RB_KEEP_FIGHTER); }
     for (int p = 0; p < RBM_PLACES; p++) {
-        int from = ring_on ? ring_at[p] : p;   /* (ring_on: the fighters stay the first records for the results: ring_results) */
-        if (!online_rec_have[from]) continue;
+        int from = OM.ring_on ? OM.ring_at[p] : p;   /* (ring_on: the fighters stay the first records for the results: ring_results) */
+        if (!OM.online_rec_have[from]) continue;
         u64 rec = MELEE_INFO + ONLINE_HDR + (u64)p * ONLINE_REC;
-        rbm_record_back(G2W(rec, ONLINE_REC), online_rec[from], ONLINE_REC, keep); n++;
-        if (ring_on) ring_results(rec, p, p < 2 ? p : -1);
+        rbm_record_back(G2W(rec, ONLINE_REC), OM.online_rec[from], ONLINE_REC, keep); n++;
+        if (OM.ring_on) ring_results(rec, p, p < 2 ? p : -1);
         LOG_I(rb, "online: player %d's record back, its fighter's number %d%s", from + 1, (int)ld32(rec + RBM_REC_FIGHTER), keep ? " (the fight's)" : "");
     }
-    ring_back = ring_on;
+    OM.ring_back = OM.ring_on;
     LOG_I(rb, "online: the fight is over: the game's own match set-up back (melee mode %u, %d players' records) for its results",
           ld8(MELEE_INFO), n);
     { void net_rb_counts_report(void); net_rb_counts_report(); }
-    online_match = 0; ring_on = 0;
+    online_match = 0; OM.ring_on = 0;
 }
 static void online_forget(const char *why) {
     if (!net_online) return;
@@ -6901,15 +6958,15 @@ static void online_forget(const char *why) {
     rbl_relay_online_end();
     if (net_watching) rbw_watch_end();
     rbw_host_close();
-    if (net_watching) online_reported_path = 0;   /* (a watcher reports no match: its next one counts its own datagrams) */
-    net_watching = 0; watch_fight = 0; watch_cut = 0; ring_on = 0;
+    if (net_watching) OM.online_reported_path = 0;   /* (a watcher reports no match: its next one counts its own datagrams) */
+    net_watching = 0; WA.watch_fight = 0; watch_cut = 0; OM.ring_on = 0;
     InterlockedIncrement(&quit_gen);   /* (a watch of the opponent-quit notice under way ends: this game's results are over) */
-    online_match = 0; online_reported = 0; online_arena_decided = 0; online_agreed_ms = 0; quit_room_end_ms = 0;
+    online_match = 0; OM.online_reported = 0; OM.online_arena_decided = 0; OM.online_agreed_ms = 0; quit_room_end_ms = 0;
     net_local = -1; net_pending = 1; online_own_pad = -1;
-    hs_agreed = 0; hs_seed = 0; hs_delay_ready = 0; net_delay = online_delay_set;
-    memset(hs_agreed_by, 0, sizeof hs_agreed_by); memset(hs_peer_t, 0, sizeof hs_peer_t); memset(hs_peer_t_at, 0, sizeof hs_peer_t_at);
-    memset(hs_rtt_min, 0, sizeof hs_rtt_min); memset(hs_rtt_t0, 0, sizeof hs_rtt_t0); memset(hs_rtt_n, 0, sizeof hs_rtt_n);
-    memset(hs_rtt_ring_n, 0, sizeof hs_rtt_ring_n); memset(hs_peer_cost, 0, sizeof hs_peer_cost);
+    HS.hs_agreed = 0; HS.hs_seed = 0; HS.hs_delay_ready = 0; net_delay = online_delay_set;
+    memset(HS.hs_agreed_by, 0, sizeof HS.hs_agreed_by); memset(HS.hs_peer_t, 0, sizeof HS.hs_peer_t); memset(HS.hs_peer_t_at, 0, sizeof HS.hs_peer_t_at);
+    memset(HS.hs_rtt_min, 0, sizeof HS.hs_rtt_min); memset(HS.hs_rtt_t0, 0, sizeof HS.hs_rtt_t0); memset(HS.hs_rtt_n, 0, sizeof HS.hs_rtt_n);
+    memset(HS.hs_rtt_ring_n, 0, sizeof HS.hs_rtt_ring_n); memset(HS.hs_peer_cost, 0, sizeof HS.hs_peer_cost);
     for (int p = 0; p < RBN_PLAYERS; p++) net_ping_reset(&ping_hist[p]);
     net_delay_how = NET_DELAY_UNKNOWN;
     MU.ch_have_mine = 0; memset(ch_have_peer, 0, sizeof ch_have_peer);
@@ -7213,10 +7270,10 @@ static void quit_watch_arm(void) {
     {   /* (0.6.2) Quickplay only: in a Battle Arena or a Local Wireless room both games fall silent to each other after every
          * normal end (QUIT_NOTICE_062 quit_notice_armed_for). SSBU_QUIT_NOTICE_ROOMS=1: watched there too, as 0.6.0/0.6.1. */
         const char *r = setting(SSBU_QUIT_NOTICE_ROOMS);
-        if (!(r && *r == '1') && !quit_notice_armed_for(online_hdr[0], online_lw)) {
-            if (!online_lw && online_hdr[0] == ARENA_MELEE) quit_room_end_ms = now_ms();   /* (its session's end error: quit_errq_hook) */
+        if (!(r && *r == '1') && !quit_notice_armed_for(OM.online_hdr[0], OM.online_lw)) {
+            if (!OM.online_lw && OM.online_hdr[0] == ARENA_MELEE) quit_room_end_ms = now_ms();   /* (its session's end error: quit_errq_hook) */
             LOG_I(rb, "quit notice: no watch: %s's match (the room's session, not the match's, goes on after the fight)",
-                  online_lw ? "a Local Wireless room" : "a Battle Arena");
+                  OM.online_lw ? "a Local Wireless room" : "a Battle Arena");
             return;
         }
     }
@@ -7486,11 +7543,11 @@ static int ring_places(int *mine) {
     *mine = -1;
     if (!readable(PLACES_TYPE, RBM_PLACES * PLACES_STEP)) return 0;
     for (int i = 0; i < RBM_PLACES; i++) { type[i] = ld32(PLACES_TYPE + (u64)i * PLACES_STEP); mark[i] = ld8(PLACES_MINE + (u64)i * PLACES_STEP); }
-    *mine = rbm_ring(type, mark, ring_at);
-    if (*mine >= 0 && (ring_at[0] != 0 || ring_at[1] != 1)) {
-        int a = ring_side(ring_at[0]), b = ring_side(ring_at[1]);
+    *mine = rbm_ring(type, mark, OM.ring_at);
+    if (*mine >= 0 && (OM.ring_at[0] != 0 || OM.ring_at[1] != 1)) {
+        int a = ring_side(OM.ring_at[0]), b = ring_side(OM.ring_at[1]);
         LOG_I(rbw, "the fighters' sides of the ring, by their places: %d %d", a, b);
-        if (a == 1 && b == 0) { int t = ring_at[0]; ring_at[0] = ring_at[1]; ring_at[1] = t; if (*mine < 2) *mine = 1 - *mine; }
+        if (a == 1 && b == 0) { int t = OM.ring_at[0]; OM.ring_at[0] = OM.ring_at[1]; OM.ring_at[1] = t; if (*mine < 2) *mine = 1 - *mine; }
     }
     return *mine >= 0;
 }
@@ -7524,12 +7581,12 @@ static int online_mods_differ(u32 ip, int arena) {
     const ModPlay *mine = mod_play_own();
     int said = rbl_relay_mods_said(ip, &theirs), v = mine && said ? mod_play_verdict(mine, &theirs) : MOD_PLAY_GO;
     void perf_rb_mods(int word);   /* (debug_perf_session.c) */
-    memset(online_mods, 0, sizeof online_mods);   /* (kept for a desync's record: desync_first) */
-    if (mine) online_mods[0] = *mine;
-    if (said) online_mods[1] = theirs;
-    online_mods_have = (mine != NULL) | (said ? 2 : 0);
-    online_mods_word = mod_play_word(mine, said ? &theirs : NULL);
-    perf_rb_mods(online_mods_word);
+    memset(OM.online_mods, 0, sizeof OM.online_mods);   /* (kept for a desync's record: desync_first) */
+    if (mine) OM.online_mods[0] = *mine;
+    if (said) OM.online_mods[1] = theirs;
+    OM.online_mods_have = (mine != NULL) | (said ? 2 : 0);
+    OM.online_mods_word = mod_play_word(mine, said ? &theirs : NULL);
+    perf_rb_mods(OM.online_mods_word);
     if (v == MOD_PLAY_GO && mine && said && mine->was != theirs.was) LOG_I(mods, "online: cloth, cameras or an added costume slot's parameters are not the same (here: %s): the match is played", *mod_play_names(1) ? mod_play_names(1) : "none");
     if (v == MOD_PLAY_GO) return 0;
     int was = theirs.old;   /* (a 0.6.6 or 0.6.7: by its rule, as it stops by it) */
@@ -7590,15 +7647,15 @@ static int online_watch(const u32 *seen, int peers, u32 key) {
                 ips[0] = seen[i]; ips[1] = other >= 0 ? seen[other] : 1;
                 if (!rbl_relay_online(2, 2, ips)) { LOG_I(rbw, "no link to player 1's game"); online_up.why = RBM_LINK; return 0; }
                 net_n = 2; net_local = 2; net_pending = 0; net_watching = 1; online_peer_ip = 0;
-                watch_host = seen[i]; watch_key = key; watch_fight = 0;
+                WA.watch_host = seen[i]; WA.watch_key = key; WA.watch_fight = 0;
             }
         }
         if (host >= 0) net_hello(1);
-        if (hs_agreed) {
-            rbw_watch_begin(watch_host, watch_match_id(1), net_n);
+        if (HS.hs_agreed) {
+            rbw_watch_begin(WA.watch_host, watch_match_id(1), net_n);
             net_wait_say(NULL);
             LOG_I(rbw, "watching: the match's set-up from player 1's game after %.1f s", (now_ms() - t0) / 1000);
-            online_mods_differ(watch_host, 1);   /* (its fight may look different here: said, and watched) */
+            online_mods_differ(WA.watch_host, 1);   /* (its fight may look different here: said, and watched) */
             return 1;
         }
         if (host < 0 && !waits && now_ms() - t0 > ONLINE_WAIT_MS) break;
@@ -7612,7 +7669,7 @@ static int online_watch(const u32 *seen, int peers, u32 key) {
     return 0;
 }
 static int online_setup_try(u64 st) {   /* (the last match is left by now: match_left) */
-    comp_refused = 0;
+    HS.comp_refused = 0;
     u8 mode = ld8(MELEE_INFO);
     u32 seen[8];
     int peers, room = 0;
@@ -7657,14 +7714,14 @@ static int online_setup_try(u64 st) {   /* (the last match is left by now: match
     if (may == RBM_WATCHER && rbw_on() && online_count_on() && key) {
         int mine;
         if (!ring_places(&mine)) mine = -1;
-        ring_on = mine >= 0 && (ring_at[0] != 0 || ring_at[1] != 1);
-        if (!ring_on && mine >= 0 && (mine == 0) != (own == 0)) mine = -1;   /* (it must agree with player 1's panel; a watcher's shows a network player's too) */
+        OM.ring_on = mine >= 0 && (OM.ring_at[0] != 0 || OM.ring_at[1] != 1);
+        if (!OM.ring_on && mine >= 0 && (mine == 0) != (own == 0)) mine = -1;   /* (it must agree with player 1's panel; a watcher's shows a network player's too) */
         others = 1;
         for (int i = 0; i < peers; i++) if (online_up.p[i].heard <= RBM_ARENA_MS && !rbw_can_said(seen[i], 30000)) others = 0;
-        LOG_I(rbw, "%d other games in the arena; the fighters are at places %d and %d; this game is %s; %s", peers, ring_at[0] + 1, ring_at[1] + 1,
+        LOG_I(rbw, "%d other games in the arena; the fighters are at places %d and %d; this game is %s; %s", peers, OM.ring_at[0] + 1, OM.ring_at[1] + 1,
               mine == 0 ? "player 1" : mine == 1 ? "player 2" : mine > 1 ? "looking on" : "not known",
               mine < 0 ? "not known" : others ? "all of them know delayed watching" : "not all of them know delayed watching");
-        if (mine < 0) others = ring_on = 0;
+        if (mine < 0) others = OM.ring_on = 0;
         if (mine > 1) {
             online_up.say.slot = mine;   /* (never a player's, should this game leave the match) */
             if (!online_watch(seen, peers, key)) return 0;
@@ -7673,16 +7730,16 @@ static int online_setup_try(u64 st) {   /* (the last match is left by now: match
         if (others) { may = RBM_OK; own = mine; online_up.say.slot = own; }
     } else if (may == RBM_OK && mode == ARENA_MELEE && rbw_on() && online_count_on() && key) {
         int mine;   /* (nobody else there, but the two are not the arena's first places: an older version can't play that with this one) */
-        if (ring_places(&mine) && (ring_at[0] != 0 || ring_at[1] != 1)) {
+        if (ring_places(&mine) && (OM.ring_at[0] != 0 || OM.ring_at[1] != 1)) {
             int known = 0;
             for (int i = 0; i < peers; i++) if (online_up.p[i].heard <= RBM_ARENA_MS) known = rbw_can_said(seen[i], 30000);
-            LOG_I(rbw, "the two fighters are at the arena's places %d and %d; this game is player %d", ring_at[0] + 1, ring_at[1] + 1, mine + 1);
-            if (known && (mine == 0 || mine == 1)) { ring_on = 1; own = mine; online_up.say.slot = own; }
+            LOG_I(rbw, "the two fighters are at the arena's places %d and %d; this game is player %d", OM.ring_at[0] + 1, OM.ring_at[1] + 1, mine + 1);
+            if (known && (mine == 0 || mine == 1)) { OM.ring_on = 1; own = mine; online_up.say.slot = own; }
             else may = RBM_PLAYERS;
         }
     }
     if (may != RBM_OK) {
-        ring_on = 0;
+        OM.ring_on = 0;
         online_up.why = may;
         LOG_I(rb, "online: %s with %d other players' games%s: left to the game's own netcode (rollback plays 2)", what, online_up.players - 1,
               may == RBM_WATCHER ? " and others looking on" : "");
@@ -7726,7 +7783,7 @@ static int online_setup_try(u64 st) {   /* (the last match is left by now: match
     double t0 = now_ms(), extended = 0, said_at = 0;
     for (;;) {
         if (!held) net_hello(1);
-        if (hs_agreed) break;
+        if (HS.hs_agreed) break;
         if (online_count_on() && now_ms() - said_at >= 100) {
             said_at = now_ms();
             online_say(RBL_MATCH_WAITS); online_listen();
@@ -7735,9 +7792,9 @@ static int online_setup_try(u64 st) {   /* (the last match is left by now: match
             int now_sure = 0, k = rbm_pick(online_up.p, peers, own, key, &now_sure);
             if (!sure && (now_sure || (held && !others && said_at - t0 >= RBM_HOLD_MS))) {
                 if (k != at) {
-                    int ring = ring_on;
+                    int ring = OM.ring_on;
                     online_forget("another of the addresses is the other player's");
-                    ring_on = ring;   /* (the same two fighters, only the address is another) */
+                    OM.ring_on = ring;   /* (the same two fighters, only the address is another) */
                     if (!online_take(own, seen[k])) { online_up.why = RBM_LINK; break; }
                     at = k;
                 }
@@ -7747,7 +7804,7 @@ static int online_setup_try(u64 st) {   /* (the last match is left by now: match
             }
         }
         double waited = now_ms() - t0, heard = rbl_relay_heard_ago(seen[at]);
-        if (rbn_rule_hash && comp_refused && waited >= 5000) break;   /* (a peer on another profile: no reason to wait the rest) */
+        if (rbn_rule_hash && HS.comp_refused && waited >= 5000) break;   /* (a peer on another profile: no reason to wait the rest) */
         if (waited >= ONLINE_WAIT_MS) {
             if (heard > ONLINE_HEARD_MS || waited >= ONLINE_WAIT_MAX_MS) break;
             if (!extended) {
@@ -7773,13 +7830,13 @@ static int online_setup_try(u64 st) {   /* (the last match is left by now: match
         online_up.why = 0;   /* (not left to the game's own netcode: stopped) */
         return 0;
     }
-    if (!hs_agreed && online_up.why) {
+    if (!HS.hs_agreed && online_up.why) {
         LOG_I(rb, "online: the other player's game leaves this match to the game's own netcode (%s), said after %.1f s: so does this one",
               rbm_word(online_up.why), (now_ms() - t0) / 1000);
         online_forget("no rollback on the other side");
         return 0;
     }
-    if (!hs_agreed) {
+    if (!HS.hs_agreed) {
         double heard = rbl_relay_heard_ago(seen[at]);
         online_up.why = heard > 1e11 ? RBM_NO_ANSWER : RBM_NO_AGREEMENT;
         LOG_I(rb, "online: no answer from the other game's rollback in %.0f s (%s): %s",
@@ -7791,13 +7848,13 @@ static int online_setup_try(u64 st) {   /* (the last match is left by now: match
             LOG_I(rb, "online: the other game's rollback speaks version %d, this one %d: no rollback between them", theirs, RBN_VERSION);
             event_raise(EV_NOTICE, &(EvNotice){theirs < RBN_VERSION ? "No rollback: the other player must update OpenSmash" : "No rollback: update OpenSmash, yours is older", 15000});
         }
-        if (rbn_rule_hash) comp_close(comp_refused ? "no agreement with the other game (its competitive profile differs)" : "no agreement with the other game (no competitive rollback there)");   /* (a match on the game's own netcode would run on rules that may differ) */
+        if (rbn_rule_hash) comp_close(HS.comp_refused ? "no agreement with the other game (its competitive profile differs)" : "no agreement with the other game (no competitive rollback there)");   /* (a match on the game's own netcode would run on rules that may differ) */
         online_forget("no rollback on the other side");
         return 0;
     }
     for (int k = 0; k < 5; k++) { net_hello_send(); Sleep(20); }   /* (the other's answer, again) */
     if (own == 0 && key && mode == ARENA_MELEE) {   /* (delayed spectating: from now on a watcher that asks is answered) */
-        RbnHello h = {0, RBN_VERSION, 1, net_delay + 1, hs_seed};
+        RbnHello h = {0, RBN_VERSION, 1, net_delay + 1, HS.hs_seed};
         u8 out[RBN_HELLO_BYTES];
         h.players = net_n; h.delay_how = net_delay_how;
         rbw_host_open(key);
@@ -7806,17 +7863,17 @@ static int online_setup_try(u64 st) {   /* (the last match is left by now: match
     LOG_I(rb, "online: agreed after %.1f s (input delay %d): %s is played with rollback, both players local on both games (the set-up's melee mode %u)",
           (now_ms() - t0) / 1000, net_delay, what, mode);
 agreed:
-    online_agreed_ms = now_ms();
-    memcpy(online_hdr, P(u8, MELEE_INFO), ONLINE_HDR);
-    online_hdr_rb_have = 0;   /* (taken once rollback's set-up is done: record_before) */
-    memset(online_rec_have, 0, sizeof online_rec_have);
-    ring_back = 0;
+    OM.online_agreed_ms = now_ms();
+    memcpy(OM.online_hdr, P(u8, MELEE_INFO), ONLINE_HDR);
+    OM.online_hdr_rb_have = 0;   /* (taken once rollback's set-up is done: record_before) */
+    memset(OM.online_rec_have, 0, sizeof OM.online_rec_have);
+    OM.ring_back = 0;
     /* (Quickplay and Battle Arenas: the melee mode stays the game's, 14 or 20: the scene loads as an Online match - its
      * results, the GSP and the next search run as without rollback, and so do its rules for the players, as the kick for
      * too many self-destructs. Only the players are local ones here. SSBU_RB_ONLINE_MODE=<n>, research: the fight set up
      * with melee mode n instead; 0, a local melee, plays alike but ends on a local results screen the Online scene never
      * leaves. A Local Wireless room's match: below) */
-    online_match = 1; online_lw = mode != ONLINE_MELEE && mode != ARENA_MELEE;
+    online_match = 1; OM.online_lw = mode != ONLINE_MELEE && mode != ARENA_MELEE;
     /* (#181: a Local Wireless room's fight is set up as a local melee, mode 0. With the room's own mode, 1, two games with
      * the same pads split on a fighter that had just used the C-stick: two games on one PC in a room, both players bots,
      * player 1's SSBU_RB_NET_BOT_CSTICK, SSBU_NET_SIM=70,0,5: DESYNC at logic frame 381 of the first match (player 1 in
@@ -7837,7 +7894,7 @@ agreed:
      * stays the default: the room's results already run as a local melee's.) */
     {   const char *e = setting(SSBU_RB_ONLINE_MODE);
         if (e && *e) st8(MELEE_INFO, (u8)atoi(e));
-        else if (online_lw) st8(MELEE_INFO, LOCAL_MELEE);
+        else if (OM.online_lw) st8(MELEE_INFO, LOCAL_MELEE);
     }
     return 1;
 }
@@ -7845,23 +7902,22 @@ agreed:
  * each one in this match), so a record moved to another place loses its fighter or gets none. The game's own numbers are kept for
  * after the fight, by place; the fight's are the records' own order. */
 #define ARENA_FIGHTERS 0x7105314494ull
-static int ring_number[RBM_PLACES];
 /* signature: 16 words, sha256 6d4738a989111ec5 */
 HLE_WRAP(7101789230) {
     u8 kind[RBM_PLACES];
-    int on = ring_on && online_match;
+    int on = OM.ring_on && online_match;
     for (int k = 0; on && k < RBM_PLACES; k++) kind[k] = ld8(MELEE_INFO + ONLINE_HDR + (u64)k * ONLINE_REC + 0xa);
     f_7101789230_orig(c);
     if (!on) return;
     for (int k = 0; k < RBM_PLACES; k++) {
         u64 rec = MELEE_INFO + ONLINE_HDR + (u64)k * ONLINE_REC;
-        ring_number[k] = (int)ld32(rec + RBM_REC_FIGHTER);
+        OM.ring_number[k] = (int)ld32(rec + RBM_REC_FIGHTER);
         st8(rec + 0xa, k < 2 ? kind[k] : 2);
         st32(rec + RBM_REC_FIGHTER, k < 2 ? (u32)k : ~0u);
         st32(rec + 0x10, (u32)k + 1);
     }
     LOG_I(rb, "online: the fighters numbered 1 and 2; the game's own numbers by place: %d %d %d %d (in the match: %#x)",
-          ring_number[0], ring_number[1], ring_number[2], ring_number[3], ld32(ARENA_FIGHTERS));
+          OM.ring_number[0], OM.ring_number[1], OM.ring_number[2], OM.ring_number[3], ld32(ARENA_FIGHTERS));
 }
 /* (ring_on) The VS screen makes an entry (0xd8 bytes, + 0xf0 to + 0xf8 of its x0) for every place of the game's table that fights, with
  * the name and the fighter from there, then takes the player's number and side from the record of the same index: with the fighters at
@@ -7870,11 +7926,11 @@ HLE_WRAP(7101789230) {
 /* signature: 16 words, sha256 0a5c29ab03201f21 */
 HLE_WRAP(7101ee9990) {
     u64 vs = c->x[0], at[RBM_PLACES]; u32 was[RBM_PLACES]; int n = 0;
-    if (ring_on && online_match && readable(vs, 0x100)) {
+    if (OM.ring_on && online_match && readable(vs, 0x100)) {
         u64 e = ld64(vs + 0xf0), end = ld64(vs + 0xf8);
         for (; e < end && n < RBM_PLACES && readable(e, 0xd8); e += 0xd8, n++) {
             at[n] = e; was[n] = ld32(e);
-            for (int k = 0; k < RBM_PLACES; k++) if ((u32)ring_at[k] == was[n]) { st32(e, (u32)k); break; }
+            for (int k = 0; k < RBM_PLACES; k++) if ((u32)OM.ring_at[k] == was[n]) { st32(e, (u32)k); break; }
         }
     }
     f_7101ee9990_orig(c);
@@ -7893,27 +7949,27 @@ static void ring_record(Cpu *c, int idx) {
     keep = *c;
     f_71017880c0_orig(c);
     *c = keep;
-    memcpy(online_rec[idx], P(u8, rec), ONLINE_REC); online_rec_have[idx] = 1;
+    memcpy(OM.online_rec[idx], P(u8, rec), ONLINE_REC); OM.online_rec_have[idx] = 1;
     memcpy(G2W(rec, ONLINE_REC), was, ONLINE_REC);
-    ring_panel(c, st, ring_at[idx]);
+    ring_panel(c, st, OM.ring_at[idx]);
 }
 /* (FRAME_HOOK_RECORD's after, SSBU_RB_LOG: the record as built and the match block's melee mode) */
 static void record_after(Cpu *c, const u64 args[8], void *ctx) {
     (void)c; (void)ctx;
     u64 rec = args[3];
     int idx = (int)args[1];
-    if (net_online && online_match && net_armed && idx >= 0 && idx < net_n && !ring_on && rec && readable(rec, ONLINE_REC) && readable(args[0], 0x460)) {
+    if (net_online && online_match && net_armed && idx >= 0 && idx < net_n && !OM.ring_on && rec && readable(rec, ONLINE_REC) && readable(args[0], 0x460)) {
         /* (the game's own record of this player, for after the fight: built again from the panel as the game left it) */
         static u8 conv_rec[ONLINE_REC], conv_panel[0x460];
         static Cpu keep;
         memcpy(conv_rec, P(u8, rec), ONLINE_REC);
         memcpy(conv_panel, P(u8, args[0]), 0x460);
-        memcpy(G2W(args[0], 0x460), online_panel[idx], 0x460);
+        memcpy(G2W(args[0], 0x460), OM.online_panel[idx], 0x460);
         keep = *c;
         for (int k = 0; k < 8; k++) c->x[k] = args[k];
         f_71017880c0_orig(c);
         *c = keep;
-        memcpy(online_rec[idx], P(u8, rec), ONLINE_REC); online_rec_have[idx] = 1;
+        memcpy(OM.online_rec[idx], P(u8, rec), ONLINE_REC); OM.online_rec_have[idx] = 1;
         memcpy(G2W(rec, ONLINE_REC), conv_rec, ONLINE_REC);
         memcpy(G2W(args[0], 0x460), conv_panel, 0x460);
     }
@@ -7943,7 +7999,7 @@ static void record_before_steps(Cpu *c) {
     int idx = (int)c->x[1];
     u64 st = c->x[0];
     record_caller = c->x[30];
-    if (idx > 0 && idx < RBM_PLACES && ring_on && online_match && net_armed && record_caller == MATCH_SETUP_CALLER) ring_record(c, idx);
+    if (idx > 0 && idx < RBM_PLACES && OM.ring_on && online_match && net_armed && record_caller == MATCH_SETUP_CALLER) ring_record(c, idx);
     ms_record(idx, st, c->x[30]);   /* (mastery: a match's set-up, and this game's own player as the game built the panel) */
     if (rb_log && readable(st, 0x460))
         LOG_I(rb, "record %d: panel type %u, slot %d, ui_chara %016llx, colour %u, +0x450 %02x %02x", idx, ld32(st + 0x78),
@@ -7968,7 +8024,7 @@ static void record_before_steps(Cpu *c) {
             watchdog_note("rollback: record_before -> online_setup (the other game's rollback, up to 15-45 s)");
             if (net_online) net_armed = net_armed && online_setup(st);   /* (Online mode: only its own matches, agreed) */
             if (net_armed) set_up_begin(st);   /* (before the waits below: what is read or heard in them is this match's) */
-            if (net_armed && online_match && ring_on) { ring_record(c, 0); ms_record(0, st, c->x[30]); }
+            if (net_armed && online_match && OM.ring_on) { ring_record(c, 0); ms_record(0, st, c->x[30]); }
             if (!net_armed) { void gfx_match_refused(void); gfx_match_refused(); }   /* (gpu_vk.c: a match that may never load) */
             watchdog_note("rollback: record_before (after online_setup)");
             if (net_armed && fight_flag()) { MU.net_leftover = 1; LOG_I(rb, "net mode: the controls screen's fight flag is still set: the fight starts once the game sets it anew"); }
@@ -7988,7 +8044,7 @@ static void record_before_steps(Cpu *c) {
         watchdog_note("rollback: record_before -> net_rules_setup (the host's rules, up to 10 min)");
         net_rules_setup(st);   /* (streamlining 2: the host's rules on every game) */
         watchdog_note("rollback: record_before (after the rules)");
-        if (online_match) { memcpy(online_hdr_rb, P(u8, MELEE_INFO), ONLINE_HDR); online_hdr_rb_have = 1; }   /* (online_restore) */
+        if (online_match) { memcpy(OM.online_hdr_rb, P(u8, MELEE_INFO), ONLINE_HDR); OM.online_hdr_rb_have = 1; }   /* (online_restore) */
         net_countdown = 1;
         net_pre_reset();       /* (the GO! freeze: a new set-up's loading watched again) */
         { extern void (*gfx_wait_hook)(void); gfx_wait_hook = net_load_keepalive; }   /* (round 4: heard through the match's shader wait) */
@@ -8017,7 +8073,7 @@ static void record_before_steps(Cpu *c) {
          * as a spare: its choice if no panel on its own slot comes by its own panel (it may join again once numbered) */
         static RbnChoice ch_spare; static int ch_have_spare;
         if (idx == 0) ch_have_spare = 0;
-        if (net_online) memcpy(online_panel[idx], P(u8, st), 0x460);   /* (as the game left it: record_after builds its own record too) */
+        if (net_online) memcpy(OM.online_panel[idx], P(u8, st), 0x460);   /* (as the game left it: record_after builds its own record too) */
         if (net_online) {   /* (an Online match: this game's own panel is the one not a network player's; it plays on its number's slot) */
             if (idx == net_local && online_own_pad < 0) {
                 if (type == 0 && !ld8(st + 0x451) && slot < 8) {   /* (PAD_SLOTS) */

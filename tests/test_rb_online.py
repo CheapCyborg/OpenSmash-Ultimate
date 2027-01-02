@@ -65,25 +65,25 @@ class OnlineMatch(unittest.TestCase):
     def test_game_setup_back(self):
         core = src('rollback/hle_rb_core.c')
         self.assertIn('f_71017880c0_orig(c);', core, 'the game\'s own record built again from its panel')
-        self.assertIn('memcpy(online_rec[idx], P(u8, rec), ONLINE_REC); online_rec_have[idx] = 1;', core)
+        self.assertIn('memcpy(OM.online_rec[idx], P(u8, rec), ONLINE_REC); OM.online_rec_have[idx] = 1;', core)
         # (the results page lost the loser's card and the names: the record's + 0xc, the fighter's number, stays the fight's)
-        self.assertIn('rbm_record_back(G2W(rec, ONLINE_REC), online_rec[from], ONLINE_REC, keep); n++;', core)
-        self.assertIn('int from = ring_on ? ring_at[p] : p;', core, 'each its own record, but for an arena pair moved to the first two')
-        self.assertIn('if (ring_on) ring_results(rec, p, p < 2 ? p : -1);', core, 'the pair stays the first two for the results')
+        self.assertIn('rbm_record_back(G2W(rec, ONLINE_REC), OM.online_rec[from], ONLINE_REC, keep); n++;', core)
+        self.assertIn('int from = OM.ring_on ? OM.ring_at[p] : p;', core, 'each its own record, but for an arena pair moved to the first two')
+        self.assertIn('if (OM.ring_on) ring_results(rec, p, p < 2 ? p : -1);', core, 'the pair stays the first two for the results')
         self.assertIn('    if (!net_online) return;\n    ring_places_back();', core, 'and goes back to its arena places after them')
         self.assertIn('keep = setting_on(SSBU_RB_KEEP_FIGHTER);', core)
         restore = core[core.index('static void online_restore(void) {'):core.index('static void online_forget(')]
-        self.assertNotIn('ONLINE_REC), online_rec[p], ONLINE_REC)', restore)
-        self.assertNotIn('ONLINE_REC), online_rec[from], ONLINE_REC)', restore)
+        self.assertNotIn('ONLINE_REC), OM.online_rec[p], ONLINE_REC)', restore)
+        self.assertNotIn('ONLINE_REC), OM.online_rec[from], ONLINE_REC)', restore)
         self.assertIn('if (!hold) match_decided("the fight is over");', core)   # (which calls it: tests/test_rb_match_ends.py)
-        self.assertIn('if (all || (k != 9 && k != 0xa) || now == online_hdr_rb[k]) { st8(MELEE_INFO + k, online_hdr[k]); undone++; continue; }', core,
+        self.assertIn('if (all || (k != 9 && k != 0xa) || now == OM.online_hdr_rb[k]) { st8(MELEE_INFO + k, OM.online_hdr[k]); undone++; continue; }', core,
                       'the header put back but for a sudden death: + 9 and + 0xa kept (Wuhu Island crashed at the results with + 0xa back to 0)')
-        self.assertIn('memcpy(online_hdr_rb, P(u8, MELEE_INFO), ONLINE_HDR); online_hdr_rb_have = 1;', core)
+        self.assertIn('memcpy(OM.online_hdr_rb, P(u8, MELEE_INFO), ONLINE_HDR); OM.online_hdr_rb_have = 1;', core)
         # a Local Wireless room's match: its results on rollback's set-up, every player local (#180)
-        self.assertIn('online_match = 1; online_lw = mode != ONLINE_MELEE && mode != ARENA_MELEE;', core,
+        self.assertIn('online_match = 1; OM.online_lw = mode != ONLINE_MELEE && mode != ARENA_MELEE;', core,
                       'Quickplay and Battle Arena matches get the game set-up back; Local Wireless room matches do not')
-        self.assertIn('if (online_lw) {', core)
-        self.assertIn('else if (online_lw) st8(MELEE_INFO, LOCAL_MELEE);', core,
+        self.assertIn('if (OM.online_lw) {', core)
+        self.assertIn('else if (OM.online_lw) st8(MELEE_INFO, LOCAL_MELEE);', core,
                       'a Local Wireless room fight is a local melee: the room mode split on C-stick inputs (#181)')
         self.assertIn('setting(SSBU_RB_LW_RESTORE)', core)
         self.assertIn('if (net_online) match_left("the results are over");', core,
@@ -182,11 +182,11 @@ class OnlineMatch(unittest.TestCase):
         self.assertEqual(len(re.findall(r'penalty_settle\(c\);\s+arena_scene_end\(c, self\);', step)), 2, 'both of its places')
         self.assertEqual(step.count('arena_scene_end(c, self);'), 2)
         d = core[core.index('static int arena_decided_now('):core.index('static void online_restore(void) {')]
-        for x in ('online_lw', 'online_hdr[0] != ARENA_MELEE', 'net_n != 2', 'LO.net_self_cut', 'LO.net_gone_shown[p]', 'MS.end != MATCH_END_LEFT'):
+        for x in ('OM.online_lw', 'OM.online_hdr[0] != ARENA_MELEE', 'net_n != 2', 'LO.net_self_cut', 'LO.net_gone_shown[p]', 'MS.end != MATCH_END_LEFT'):
             self.assertIn(x, d)
         r = core[core.index('static void online_restore(void) {'):]
         self.assertLess(r.index('arena_decided_now()'), r.index('online_report_match();'), 'read before the report takes it')
-        self.assertIn('online_reported = 0; online_arena_decided = 0;', core)
+        self.assertIn('OM.online_reported = 0; OM.online_arena_decided = 0;', core)
 
     def test_time_out_end(self):
         # (a time-out said "time", not "left" with nobody named - a report the lobby refused. SSBU_MASTERY_TIME_END=0)

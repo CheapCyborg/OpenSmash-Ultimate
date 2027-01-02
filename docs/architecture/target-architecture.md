@@ -1156,7 +1156,7 @@ The table has the rest, but for some 50 of the safe point and its hooks. Each pa
 | **2. What the two games found of each other**: hashes, resync, what a desync's report is made of | 65: 46 of them done, the rest are buffers, switches or belong to other parts | a fight; after a tie until the sudden death begins or none came |
 | **3. The fight as it is played**: pads, pace, the last catch-up | 50: 34 of them done, the rest have a lock of their own or belong to other parts | a fight; after a tie until the sudden death begins or none came |
 | **4. Before and after**: the wait for GO!, sudden death, a player gone, the results | 60, all done; the rest are switches or belong to part 5 | four stretches of a match, each its own: set-up to GO!, a fight to the next, a tie to its sudden death, a fight to the next set-up |
-| **5. The match agreed on**: handshake, rules, panels, arena, the watcher | 120; planned as two pieces: 13 of them done (5a), about 70 to move (5b), the rest stay outside | a match, some the online session |
+| **5. The match agreed on**: handshake, rules, panels, arena, the watcher | 120; 56 of them done in two pieces (13 in 5a, 43 in 5b), the rest stay outside: other threads read them, or they are the session's or the link's | a match, some the online session |
 | **6. The states and the copy of memory** | 450 | the program (buffers, threads, locks); the rest a fight, or one save or load |
 | Last, or left alone: the link, run-ahead, test tools, films | 270 | |
 
@@ -1237,7 +1237,7 @@ Part 4 as built (2027-01-02):
 - **`core/lifetime.h`: still not.** These four stretches end by being taken over (the fight takes the copy and the state map, the report reads what a tie left), which `SCOPE` and `IN_SCOPE` do not say. What is missing is smaller and belongs to part 5: the rollback core has no one place where a match ends. It ends in `net_results_frame` (three ways), in `sd_hold_end`, and at the next set-up. Part 5 makes that place, and the ends of part 4 move to it.
 - **Not checkable here:** the results of an Online match and their countdown, a Quickplay opponent's quit, three and more players, a tie in rules without sudden death. The results and such a tie were built alone (`tests/test_rb_around_fight.py`).
 
-Part 5 as planned (2027-01-02, approved by the owner the same day; 5a is built, and differs in places: "Part 5a as built", below):
+Part 5 as planned (2027-01-02, approved by the owner the same day; both pieces are built, and differ in places: "Part 5a as built" and "Part 5b as built", below):
 
 - **It is two pieces, by what can be played here.** A development build never touches the official lobby, so nothing of an Online match (Quickplay, an arena, a room, a watcher) is played by any test. A match between two games directly is
   played by all six `pairs/` tests. So the piece that a played test reaches gets a move and a logic commit as every part before, and the piece that none reaches is moved only.
@@ -1327,6 +1327,36 @@ Part 5a as built (2027-01-02):
 - **Found in the code, not part of this piece:** the other player's GameCube controller is forgotten after every fight, so in the sudden death and on the results this PC takes it for a Pro Controller, while on its own PC it stays a GameCube controller. Whether the sudden death comes apart by it was not played.
 - **`core/lifetime.h`: still not.** The two ends are all that a match's end needed.
 - **Read only:** every Online line of this piece, a match through a relay, the tags of a real save, a rematch with no set-up. They are built alone in `tests/test_rb_match_ends.py`.
+
+Part 5b as built (2027-01-02):
+
+- **A move and nothing else.** 43 variables of `hle_rb_core.c` are in three structures, under their names, where the plan had about 65. With the structures' names taken off, only declarations and comments differ. No line changed its place, no clear was gathered,
+  and `online_forget` and `online_restore` do what they did, line by line.
+
+  | Structure, its variable | Variables | Holds |
+  |---|---|---|
+  | `Handshake`, `HS` | 22 | the seed and who has it (`hs_seed`, `hs_agreed`, `hs_agreed_by`), the other games (`hs_join_id`, `hs_slot_id`, `hs_heard_ms`, `hs_peer_cost`, `peer_runs`, `comp_refused`), the round trips (`hs_delay_ready`, `hs_peer_t*`, `hs_rtt_*`) and the way they go (`path_*`) |
+  | `OnlineMatch`, `OM` | 18 | what the game set up, to be put back (`online_hdr*`, `online_panel`, `online_rec*`, `ring_*`), what is said of the match to the lobby (`online_lw`, `online_agreed_ms`, `online_reported*`, `online_arena_decided`), the two games' mods (`online_mods*`) |
+  | `Watched`, `WA` | 3 | `watch_host`, `watch_key`, `watch_fight` |
+
+- **Where each begins and where each part of it is cleared** is in the comment above it. In short: `HS` has no end in a direct match or a relay's, and Online ends in `online_forget` but for eleven fields that stay. `OM` ends in two halves, `online_restore` and `online_forget`, and ten of its fields nothing clears: the next match writes over them.
+  Of `WA`, `online_forget` clears `watch_fight`.
+- **Whoever clears them whole one day must know three things:**
+  - `hs_join_id` and `path_losses_seen` outlive a match on purpose: by the first the host knows a joiner again, and the second is a place in a count of `net_relay.c` that never goes back.
+  - A room's match keeps `ring_on` and `online_hdr_rb_have` at its fight's end; its results run on rollback's set-up.
+  - `online_reported_path` is used in direct matches too, and a set-up that looks for the other player at another address carries `ring_on` over an `online_forget`.
+- **What stays outside, each for a reason:**
+  - Another thread reads it: `net_delay_how` (the overlay, `rb_net_ping_view`), `online_match` (the vsync thread, `rb_online_match_now`; and whoever asks the time, `rb_net_fixed_clock`), `watch_cut` (the vsync thread), `net_watching` (any pad read, `net_early_send`),
+    `online_own_pad` (the pad threads, `rb_slot_phys`), `online_peer_ip` (the quit watch's thread, and it outlives the match there).
+  - **`ch_peer`, `ch_have_peer` and `rules_*` get no structure of their own.** 5a thought that one would fit. But the first two are read by another thread (`rb_slot_remote_gc`, for the kind of controller) and would stay outside, so the six, which are forgotten in one block, would be split. And on the host `rules_*` are not what
+    another game said: they are its own rules, read at its set-up. Once the other player's kind of controller is kept by itself, which the known issue about it asks for anyway, the six are the game's own thread's and the structure can be made.
+- **Seen in a run:** the record builder, the two functions of the game that an arena's match hooks (`0x7101789230`, `0x7101ee9990`, the one that builds the VS screen) and the fight's safe point are on one thread, in a fight against the loop's bot. So `ring_*` are that thread's alone.
+- **Read only:** every line that an Online match, an arena or a watcher runs. The Online step, which asks for `online_reported` and `online_arena_decided`, is taken for the game's own thread, as the code around it does; no run here shows it.
+- **Found in the code, not part of this piece, left as it is** (when each is mended: "To decide" in `docs/STATUS.md`):
+  - A joiner that takes a slot given up is not measured: `net_forget_player` forgets that all agreed, and that player's trips, but `hs_delay_ready` stays, so the input delay is still the one chosen for who was there before.
+  - With three or more players `path_trip` puts every player's round trips into one ring, and compares their median with one player's trip.
+  - A watcher's match sets no `online_reported` (`online_report_match` returns before it). If the arena scene's own end is not taken, or `SSBU_RB_ARENA_END=0`, "over" is asked, and the watcher would report the match to the lobby as one of the game's own netcode.
+- **Part 5 is whole with it:** 56 variables in four structures. What is left of its logic, one clear for an Online match, waits for something that can play one.
 
 ### Played tests, before the rest of C5 (accepted 2027-01-01; T1 to T3 built, [how to use it](../dev/played-tests.md))
 

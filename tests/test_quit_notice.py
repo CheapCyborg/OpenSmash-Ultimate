@@ -279,7 +279,7 @@ class QuitNoticeWiring(unittest.TestCase):
         core = read('engine/rollback/hle_rb_core.c')
         body = core[core.index('static void quit_watch_arm(void) {'):]
         body = body[:body.index('\n}\n')]
-        self.assertIn('quit_notice_armed_for(online_hdr[0], online_lw)', body)
+        self.assertIn('quit_notice_armed_for(OM.online_hdr[0], OM.online_lw)', body)
         self.assertIn('setting(SSBU_QUIT_NOTICE_ROOMS)', body)
         self.assertLess(body.index('quit_notice_armed_for('), body.index('CreateThread(NULL, 0, quit_watch,'))
         self.assertIn('quit_room_end_ms = now_ms();', body)

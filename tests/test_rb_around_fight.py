@@ -27,7 +27,7 @@ PROGRAM = r'''
 typedef unsigned char u8; typedef uint32_t u32; typedef uint64_t u64; typedef int32_t i32;
 typedef struct Cpu { u64 x[31]; } Cpu;
 static struct { long long fights; int in_fight; } S;
-static int net_mode = 2, net_n = 3, net_local = 1, net_watching, net_armed = 1, net_online, drop_on = 1, watch_host, watch_fight;
+static int net_mode = 2, net_n = 3, net_local = 1, net_watching, net_armed = 1, net_online, drop_on = 1; static struct { int watch_host, watch_fight; } WA;
 static volatile LONG net_countdown;
 static u32 lf; static double clock_ms = 100000;
 static double now_ms(void) { return clock_ms; }

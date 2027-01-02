@@ -28,7 +28,7 @@ PROGRAM = r'''
 typedef unsigned char u8; typedef uint32_t u32; typedef uint64_t u64; typedef int32_t i32;
 typedef struct Cpu { u64 x[31]; } Cpu;
 static struct { long long fights; int in_fight; } S;
-static int net_mode = 2, net_n = 2, net_local = 1, net_watching, net_online, online_match, ring_on, watch_host, watch_fight, drop_on = 1;
+static int net_mode = 2, net_n = 2, net_local = 1, net_watching, net_online, online_match, drop_on = 1; static struct { int watch_host, watch_fight; } WA;
 static int net_armed; static long long net_armed_at = -1;
 static volatile LONG net_countdown;
 static double clock_ms = 100000;
@@ -69,7 +69,7 @@ static int flag; static int fight_flag(void) { return flag; }
 #define MELEE_INFO 0
 #define ONLINE_HDR 4
 #define P(t, a) ((t *)(mem + (a)))
-static u8 online_hdr_rb[4]; static int online_hdr_rb_have;
+static struct { int ring_on; u8 online_hdr_rb[4]; int online_hdr_rb_have; } OM;
 /* what the other games said of their set-up */
 static RbnChoice ch_peer[RBN_PLAYERS]; static int ch_have_peer[RBN_PLAYERS], rules_have;
 @@TIE@@
