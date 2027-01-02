@@ -1156,7 +1156,7 @@ The table has the rest, but for some 50 of the safe point and its hooks. Each pa
 | **2. What the two games found of each other**: hashes, resync, what a desync's report is made of | 65: 46 of them done, the rest are buffers, switches or belong to other parts | a fight; after a tie until the sudden death begins or none came |
 | **3. The fight as it is played**: pads, pace, the last catch-up | 50: 34 of them done, the rest have a lock of their own or belong to other parts | a fight; after a tie until the sudden death begins or none came |
 | **4. Before and after**: the wait for GO!, sudden death, a player gone, the results | 60, all done; the rest are switches or belong to part 5 | four stretches of a match, each its own: set-up to GO!, a fight to the next, a tie to its sudden death, a fight to the next set-up |
-| **5. The match agreed on**: handshake, rules, panels, arena, the watcher | 120 | a match, some the online session |
+| **5. The match agreed on**: handshake, rules, panels, arena, the watcher | 120; planned as two pieces: 13 of them done (5a), about 70 to move (5b), the rest stay outside | a match, some the online session |
 | **6. The states and the copy of memory** | 450 | the program (buffers, threads, locks); the rest a fight, or one save or load |
 | Last, or left alone: the link, run-ahead, test tools, films | 270 | |
 
@@ -1236,6 +1236,97 @@ Part 4 as built (2027-01-02):
 - **A sudden death with a lost player was wrong, and was mended after the part, as a piece of its own:** both records of who is gone began anew with it (`net_gone_after`, and `rbn_gone` in `hle_rb_net.c`), so the lost player counted as never heard from. The game stood still for 30 s at the sudden death's first frame, then wrote a second report and showed a second box. Now `net_gone_reset` is told that it is the same match: who was gone stays gone (`net_lost_before`), and `rb_net` is told as its record begins. `pairs/sudden-death-alone` plays it.
 - **`core/lifetime.h`: still not.** These four stretches end by being taken over (the fight takes the copy and the state map, the report reads what a tie left), which `SCOPE` and `IN_SCOPE` do not say. What is missing is smaller and belongs to part 5: the rollback core has no one place where a match ends. It ends in `net_results_frame` (three ways), in `sd_hold_end`, and at the next set-up. Part 5 makes that place, and the ends of part 4 move to it.
 - **Not checkable here:** the results of an Online match and their countdown, a Quickplay opponent's quit, three and more players, a tie in rules without sudden death. The results and such a tie were built alone (`tests/test_rb_around_fight.py`).
+
+Part 5 as planned (2027-01-02, approved by the owner the same day; 5a is built, and differs in places: "Part 5a as built", below):
+
+- **It is two pieces, by what can be played here.** A development build never touches the official lobby, so nothing of an Online match (Quickplay, an arena, a room, a watcher) is played by any test. A match between two games directly is
+  played by all six `pairs/` tests. So the piece that a played test reaches gets a move and a logic commit as every part before, and the piece that none reaches is moved only.
+
+  | Piece | Structures | Variables | Commits | Proof |
+  |---|---|---|---|---|
+  | **5a. The set-up, and where a match ends** | `MatchSetUp` (`MU`) | about 30 | move, then logic | the script's comparison, `pairs/`, the 20 matches, the benchmarks |
+  | **5b. What the games agreed, and the Online match** | `Handshake` (`HS`), `OnlineMatch` (`OM`), `Watched` (`WA`) | about 65 | move only | the script's comparison, the test files built alone, the same `pairs/` runs |
+
+- **The structures, under the variables' own names:**
+
+  | Structure | Holds | Begins today | Is gone today |
+  |---|---|---|---|
+  | `MatchSetUp`, `MU` | what one set-up left for its match: `net_armed`, `net_armed_at`, `net_leftover`, `net_panel0`, `record_caller`, each game's choice (`ch_*`), the host's rules (`rules_*`), the set-up said to the other game (`su_*`), the name tags given (`tag_given`, `tag_kept`, `tag_nkept`, `tag_mine_slot`) | piece by piece in `record_before_steps`, at player 1's record | in five places: after the fight's report, in `online_forget`, at the next set-up, and for the tags at the fight's end and the results' end |
+  | `Handshake`, `HS` | who the games are to each other and what they agreed: `hs_*` (15), `net_delay_how`, `path_*`, `peer_runs`, `comp_refused` | `net_hello`, `net_join` | **directly: never.** The seed and the input delay are agreed once and stay for every match of the program's run. Online: `online_forget` |
+  | `OnlineMatch`, `OM` | a match of the Online mode: `online_match`, `online_lw`, `online_agreed_ms`, `online_reported*`, `online_arena_decided`, `online_hdr*`, `online_panel`, `online_rec*`, `ring_*`, `online_peer_ip`, `online_own_pad`, `online_mods*` | `online_setup_try` | `online_restore` (the fight's end) and `online_forget` (the results' end), each a part of it |
+  | `Watched`, `WA` | a match watched: `net_watching`, `watch_*` | `online_watch` | `online_forget` |
+
+- **5a's logic: one place where a match ends, in two steps,** as a match ends twice:
+  - **`match_decided(why)`:** its last fight is over and no sudden death follows. Today that is written twice, in another order each time: in the safe point when a fight ends with no tie, and in `sd_hold_end`. Both give the game's own set-up back and
+    report the match (`online_restore`), tell the others that this game's pads end (`net_left_send`), take the other players' name tags out (`tag_restore`), and let the fight's structures go. One function does it, in the safe point's order.
+  - **`match_left(why)`:** the results are over, the scene is gone, a new match is set up, or a fight comes with no set-up of its own. Today: three ways in `net_results_frame`, one in `fight_on`, and the next set-up. It clears `AfterFight`
+    and `MatchSetUp`, and for an Online match forgets the players (`online_forget`). `net_armed = 0`, written beside three of the calls today, goes into it.
+  - `MatchSetUp` begins whole at player 1's record of a set-up, and a line says if something wrote to it at rest, as in part 4.
+  - The ends of part 4 move to these two: `fight_clear` after a tie and `before_over` to `match_decided`, `after_clear` to `match_left`.
+- **What must not change, and how it is seen:** the fights, line by line and hash by hash, in the six `pairs/` tests and the 20 matches; the order of the lines at a fight's end in the log; the benchmark fight byte for byte.
+  What may change and is to be said: the order of the four steps after a tie that no sudden death follows, which becomes the safe point's.
+- **5b is a move and no more,** because its logic could only be read. A structure that is cleared wrongly there is a Quickplay match that does not start or a report the lobby refuses, and no run here would show it.
+  `online_forget` keeps its lines as they are, with the structures' names in front. Its logic waits for something that can play an Online match: a stand-in for the lobby in `pairs/`, or the test build between two people.
+- **What stays outside, each for a reason:**
+  - `MS`, what was seen of the match for its report: a structure already, with a beginning (`ms_fight_start`) and an end (`rb_match_take`). The game's own netcode uses it too (`ms_gn`), outside any rollback match.
+  - The quit watch (`quit_*`, 16): its own lock, a thread of its own, and a hook in the game. It outlives the match on purpose.
+  - What this game says to the lobby between matches (`online_up`, `online_left`, `here_*`, `online_here`'s clocks): the Online session's, not a match's.
+  - `net_local`, `net_n`, `net_pending`, `net_mode`, `net_online`, the ports, `ping_hist`: the link's. Last, with the link, as the table above says.
+  - `net_delay`: read by the fight at every frame and by other files; it is agreed by the handshake but changed in the fight (`path_trip`). It stays a variable, and `HS` says who sets it.
+  - `net_countdown` (the pad threads read it), `net_gone_last_check`, `rb_kept_path`, the switches read once, the buffers (`online_rec`, `online_panel` stay in `OM` as they are small; `net_hello`'s packet buffer and `tag_find`'s table stay the program's).
+- **To read before building, as the plan may be wrong there:**
+  - Whether `tag_restore` may run once in `match_decided` and again in `match_left` as today (it is called at four places; the second call finds nothing).
+  - The block after `net_report` that forgets the choices and the rules: it runs after every fight, a tied one too. If a sudden death never reads them it can move to `match_decided`; if not it stays and the plan says so.
+  - `online_restore` is reached with `online_match` already 0 after a room's match (`online_lw`): `match_decided` must not depend on it.
+  - A fight with no set-up of its own in a direct match (`net_armed` stays 1 from the set-up before): which end it has today.
+- **A question found by the inventory, not part of this part:** directly, the match seed is agreed once and every later match of the run has the same one. `pairs/three-matches` plays that. Whether three matches should have three seeds is the owner's to decide; part 5 keeps it.
+- **The checks,** in the two sets of part 4. Quick, after each commit: the move compared by script, the part's new test file (`tests/test_rb_match_ends.py`), the test files of the folder, the benchmark fight byte for byte with no late frame,
+  and `pairs/three-matches` (three matches, so two ends of each kind) with `pairs/sudden-death`. Full, once when 5a and 5b are both in: all of `pairs/`, the 20 matches, the rollback benchmark and `dev bench compare`, Linux in a container.
+- **`core/lifetime.h`:** decided after 5a. If `match_decided` and `match_left` are all that a match's end needs, it stays unwritten and the ADR says why.
+- **Not checkable here, and so read only:** every line of 5b; in 5a an Online match's results and the rematch with no set-up of its own.
+
+Part 5a as built (2027-01-02):
+
+- **`MatchSetUp` in `hle_rb_core.c`, its variable `MU`:** 13 variables in one structure, under their names, where the plan had 22. `net_leftover`, `net_panel0`, this game's own choice (`ch_mine`, `ch_have_mine`), `rules_note`, the set-up said to the other
+  game (`su_*`), and the name tags given (`tag_given`, `tag_kept`, `tag_nkept`, `tag_mine_slot`). All of it is the game's own thread's. It begins whole in one function (`set_up_begin`), is all zeros at rest, and a line says if something wrote to it there.
+- **What stays outside, each for a reason:**
+  - `ch_peer`, `ch_have_peer`, `rules_blob`, `rules_id`, `rules_have`, `rules_chunks`: **the plan was wrong here.** They are not what this game's set-up left but what the other games say of theirs, and that comes first when the other game is ahead: in
+    `pairs/three-matches` the joiner has the host's rules and choice 15 lines of the log before its own set-up. Cleared at the set-up they would be lost, asked for again and waited for. Their life goes from one fight's report to the next one's, where they are
+    forgotten in one block, and in `online_forget`. A structure of their own fits 5b. `rb_slot_remote_gc` also reads the first two for the controllers, on another thread.
+  - `net_armed` and `net_armed_at`: the pad threads and the overlay's thread read them. `match_left` turns `net_armed` off, and a record of a match's set-up turns it on, nothing else.
+  - `record_caller`: it belongs to each record, whoever builds it, offline too.
+- **`match_decided(why)`: the last fight is over and no sudden death follows.** `online_restore`, `net_left_send` in net mode, `tag_restore`, and after a tie `fight_clear` and `before_over`. Called in the safe point and in `sd_hold_end`, which keeps what is the hold's own: the tie, the
+  countdown, the pages, its line, and the copy of memory given back.
+- **`match_left(why)`: nothing of the match is wanted any more.** `after_clear`, the set-up's end with its tags put back first (`set_up_over`: `MU` holds their copies), `online_forget`, `net_armed = 0`. Called at four places: Online when the results are over, when the scene is gone or two minutes have passed, and
+  when a fight comes with no set-up; and always at the next set-up.
+- **A direct match is left at the next set-up alone.** The plan had "the results are over" for every match. Directly, and through a relay, `net_armed` stays on after them today: the results are still watched for 15 s, and a fight with no set-up of its own would still be rollback's. Leaving there would
+  change both, so it does not.
+- **The order after a tie that no sudden death follows,** the one order that changed:
+
+  | | 1 | 2 | 3 | 4 | 5 |
+  |---|---|---|---|---|---|
+  | Before | the match's report and the game's set-up back | the fight's structures go | LEFT to the others | the name tags back | the frames before a fight end (the state map off) |
+  | Now | the match's report and the game's set-up back | LEFT to the others | the name tags back | the fight's structures go | the frames before a fight end (the state map off) |
+
+  Before and after these steps nothing moved. No step reads what another one clears.
+- **What else moved, all of it outside a fight:**
+  - In the safe point LEFT and the name tags go out two calls earlier than before: `match_decided` stands where `online_restore` did, ahead of the state map's end and run-ahead's. So an Online match's report and its set-up come at the same moment as before, which no test here plays, and what moved is what a direct
+    match plays. It may move: LEFT only reads the logic frame and sends, run-ahead is never on in net mode, and a write to a page the state map holds opens that page (`sm_fault`), as it did for `online_restore`'s own writes there. After a tie the tags went back with the map on already.
+  - At a new set-up the last match is left before the other game is asked for rollback, not after it. So a set-up given up is cleaned up even if the next one is refused: before, the friend's name tags stayed in this PC's list then.
+  - This game's own choice from a set-up given up is forgotten before the waits for the seed and the rules, not after them: in between it could be sent to a game that asked.
+  - What the other game said of its set-up (`su_peer`, `su_colours`) is cleared before those waits too, where it was after them. **Nothing comes of it, in the log either:** both are written by `setup_heard` alone, and that is called at the other player's own panel, after the waits. What can be heard in the waits is the
+    choice itself (`ch_peer`), which stays outside and was not cleared there before.
+  - `AfterFight` is at rest once an Online match is left, not only at the next set-up. `online_forget` is called for a new set-up by `match_left`, no longer in `online_setup_try`.
+- **The four questions the plan left to read:**
+  - `tag_restore` may run in both ends. The second finds nothing; it is there for a set-up that never had its fight. The call as the results end is gone: no tag can be out by then.
+  - The block after `net_report` **stays where it is.** A sudden death does read one thing of it: the other player's controller (`rb_slot_remote_gc` reads `ch_have_peer` at any moment). See what was found, below.
+  - `match_decided` does not ask whether the match is Online. After a room's match `online_match` is 0 and `online_restore` has done its part.
+  - A direct fight with no set-up of its own has no end of its own. It is played with rollback on the last match's set-up, as before.
+- **Found wrong by the played test, and mended before this was written:** `fight_kept` ("a tie left its fight for the report") stayed 1 through the sudden death itself. Nothing minded before. `match_decided` goes by it, so the sudden death's fight was gone before its own report was written, in both games.
+  `pairs/sudden-death` failed on it ("1 fights' reports for 2 fights"); the test built alone had taken for granted that it was 0. It is 0 now once the sudden death begins (`found_begin`), and `tests/test_rb_fight_found.py` has the case.
+- **Found in the code, not part of this piece:** the other player's GameCube controller is forgotten after every fight, so in the sudden death and on the results this PC takes it for a Pro Controller, while on its own PC it stays a GameCube controller. Whether the sudden death comes apart by it was not played.
+- **`core/lifetime.h`: still not.** The two ends are all that a match's end needed.
+- **Read only:** every Online line of this piece, a match through a relay, the tags of a real save, a rematch with no set-up. They are built alone in `tests/test_rb_match_ends.py`.
 
 ### Played tests, before the rest of C5 (accepted 2027-01-01; T1 to T3 built, [how to use it](../dev/played-tests.md))
 

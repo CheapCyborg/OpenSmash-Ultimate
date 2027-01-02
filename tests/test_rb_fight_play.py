@@ -153,7 +153,7 @@ def program():
     ending = CORE.index('    if (net_mode == 2 && !S.in_fight && net_got && PL.pace_pending)')
     parts = {'ENGINE': (ROOT / 'engine').as_posix(), 'EVENTS': EVENTS, 'TIE': rb_code.tie_hold(), 'PLAY': rb_code.fight_play(), 'FOUND': CORE[a:CORE.index(OVER) + len(OVER)],
              'FILL': function(CORE, 'static void pace_fill(PaceCount *c) {'), 'BEGIN': function(CORE, 'static void play_begin(u32 key) {'),
-             'HOLD_END': function(CORE, 'static void sd_hold_end(const char *why) {\n'), 'ENDING': CORE[ending:CORE.index('\n    }\n', ending) + 7]}
+             'HOLD_END': function(CORE, 'static void match_decided(const char *why) {\n') + function(CORE, 'static void sd_hold_end(const char *why) {\n'), 'ENDING': CORE[ending:CORE.index('\n    }\n', ending) + 7]}
     return re.sub(r'@@(\w+)@@', lambda m: parts[m[1]], PROGRAM)
 
 
@@ -198,8 +198,8 @@ class FightPlay(unittest.TestCase):
         """The verdict, the pads' report and the match's are written before it goes."""
         self.assertEqual(len(re.findall(r'(?<!static void )\bplay_clear\(\)', CORE)), 2)   # (the beginning, and fight_clear)
         self.assertLess(CORE.index('        savestates(c, frame);'), CORE.index('if (S.over) { S.over = 0; event_raise(EV_FIGHT_OVER'))
-        hold = function(CORE, 'static void sd_hold_end(const char *why) {\n')
-        self.assertLess(hold.index('online_restore();'), hold.index('fight_clear();'))
+        decided = function(CORE, 'static void match_decided(const char *why) {\n')
+        self.assertLess(decided.index('online_restore();'), decided.index('fight_clear();'))
 
     def test_cleared_in_place(self):
         """A copy of it would be on a guest thread's stack."""

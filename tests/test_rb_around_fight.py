@@ -49,7 +49,7 @@ static int cd_part_is(u64 o) { return o == 5000; }
 static u64 results_countdown_find(void) { return ++looked >= found_at ? 5000 : 0; }
 static int net_result_mode(Cpu *c, u64 m) { (void)c; (void)m; return mode; }
 static u64 fm_ask(Cpu *c, u64 m, const char *s) { (void)c; (void)m; (void)s; return 2; }
-static struct { u64 net_panel0; } MU;
+static struct { u64 net_panel0; } MU;   /* (what a set-up leaves, and the two ends: test_rb_match_ends.py) */
 static int peek(u64 a, void *b, size_t n) { (void)a; (void)b; (void)n; return 0; }
 static u64 hfnv(u64 h, const void *b, size_t n) { (void)b; (void)n; return h; }
 static void online_forget(const char *w) { (void)w; }
@@ -58,7 +58,8 @@ static int map_on, map_off_calls, pages_kept, at_go, sent, restored, cleared, dr
 void rb_state_map_fight(int on) { map_on = on; map_off_calls += !on; }
 void kernel_rb_defer_fight(int on) { pages_kept = on; }
 static void online_restore(void) { restored++; }
-static void fight_clear(void) { cleared++; }
+static int fight_kept; static void fight_clear(void) { cleared++; fight_kept = 0; }
+static void match_left(const char *w);
 static void net_left_send(void) {}
 static void tag_restore(const char *w) { (void)w; }
 int rb_shadow_drop_on(void) { return drop_on; }
@@ -116,7 +117,9 @@ static void net_gone_reset(int same_match);
 @@RESULTS@@
 @@MENU_TAKE@@
 void (*gfx_wait_hook)(void);
+static void match_left(const char *w) { (void)w; after_clear(); net_armed = 0; }
 static void set_up(void) {
+    match_left("a new match set-up"); net_armed = 1;
     {
 @@SET_UP@@
     }
@@ -197,9 +200,9 @@ int main(void) {
     fight_starts(); printf("the next match: gone begun %d\n", lost_begun()); fight_ends();
 
     /* ... and a tie with none: another game leaves; the wait runs out with the copy of memory not given back; a new set-up */
-    sd_hold_arm(10); before_used(); left(2, 700); printf("left %d", TH.sd_left); sd_hold_frame(&cpu);
+    sd_hold_arm(10); fight_kept = 1; before_used(); left(2, 700); printf("left %d", TH.sd_left); sd_hold_frame(&cpu);
     printf(": tie at rest %d before at rest %d map %d pages %d dropped %d countdown %ld\n", REST(TH), REST(BF), map_on, pages_kept, dropped, net_countdown);
-    drop_on = 0; sd_hold_arm(10); before_used(); lf = 609; sd_hold_frame(&cpu); printf("held %d", TH.sd_holding); lf = 610; sd_hold_frame(&cpu);
+    drop_on = 0; sd_hold_arm(10); fight_kept = 1; before_used(); lf = 609; sd_hold_frame(&cpu); printf("held %d", TH.sd_holding); lf = 610; sd_hold_frame(&cpu);
     printf(": tie at rest %d before at rest %d map %d\n", REST(TH), REST(BF), map_on);
     fight_starts(); printf("the fight after: at GO! %d\n", at_go); fight_ends();
 
@@ -268,7 +271,7 @@ def program():
              'DCD': f('static void dcd_pre_start(void) {') + f('static void dcd_pre_fight(int deferred) {') + f('static void dcd_pre_drop(const char *why) {'),
              'BEGIN_BEFORE': f('static void before_over(') + f('static void net_pre_reset('), 'KEEPALIVE': f('static void net_load_keepalive('),
              'GONE_RESET': f('static void net_gone_reset(int same_match) {'), 'LEFT_TAKE': f('static int net_left_take(const u8 *buf, int len) {'), 'GONE_CHECK': f('static void net_gone_check(u32 key, double waited_ms) {'),
-             'HOLD': 'int rb_sd_hold_now(void) { return TH.sd_holding; }\n' + f('static void sd_hold_arm(u32 over_at) {') + f('static void sd_hold_end(const char *why) {')
+             'HOLD': 'int rb_sd_hold_now(void) { return TH.sd_holding; }\n' + f('static void sd_hold_arm(u32 over_at) {') + f('static void match_decided(const char *why) {') + f('static void sd_hold_end(const char *why) {')
              + f('static void sd_hold_frame(Cpu *c) {') + f('static void sd_hold_fight(void) {'),
              'SKIP': f('static void results_skip('), 'RESULTS': f('static void after_begin(') + f('static void net_results_frame('), 'MENU_TAKE': f('static int net_menu_take(const u8 *buf, int len) {'),
              'SET_UP': set_up()}

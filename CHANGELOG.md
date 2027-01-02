@@ -16,6 +16,7 @@ something was measured is in [`docs/research/`](docs/research/).
 - **A sudden death after a player disconnected stood still for 30 seconds,** and told you a second time that they were lost. The sudden death forgot who was gone and waited for them. It starts at once now (`063e190e`).
 - **Leftovers of the last match around a fight** *(read in the code)*. A fight that had no set-up of its own repeated the last match's "GO!" line in its log and told the other players
   that it was at GO!. Whether A was down as the last results screen ended was remembered until the next one; at most a line of the log was missing for it. What belongs to the time before a fight, a tie, a lost player and the results is cleared whole now, each in one place (`e8c7b3bd`).
+- **A friend's name tag could stay in your list** *(read in the code)* when a match was called off before its fight and the next one was played without rollback. It is taken out as the next match is set up, whichever way that one is played.
 
 ### For developers
 

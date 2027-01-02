@@ -35,7 +35,7 @@ static u64 *net_final; static u32 *net_peer_check[RBN_PLAYERS];
 @@PLAY@@
 @@FOUND@@
 static void in_say(int start) { if (start) FF.in_upper0[0] = 7; }
-/* what sd_hold_end does beside: the match's report, which reads the fight's numbers, and the rest */
+/* what a match's end does beside: the match's report, which reads the fight's numbers, and the rest */
 static long long reported;
 static void online_restore(void) { reported = FF.net_desyncs; }
 static void dcd_pre_drop(const char *why) { (void)why; }
@@ -66,7 +66,12 @@ static void fight(void) {
     memset(&FF, 0xff, sizeof FF); FF.net_desyncs = 5;
     net_final[3] = 9; net_peer_check[0][(1u << 20) - 1] = net_peer_check[2][4] = 9;
 }
-static void over(int tie) { TH.sd_holding = tie; event_raise(EV_FIGHT_OVER, NULL); }
+/* (safe_point, then savestates with the fight's own report, then the event) */
+static void over(int tie) {
+    TH.sd_holding = tie;
+    if (!tie) match_decided("the fight is over");
+    printf(" its report: %d", FF.net_desyncs == 5); event_raise(EV_FIGHT_OVER, NULL);
+}
 int main(void) {
     printf("at the start %d\n", clean());
     S.fights = 1; found_begin(601); printf("first %d", begun(601, 1200)); fight(); over(0); printf(" over %d hashes kept %d\n", clean(), net_final[3] == 9);
@@ -74,7 +79,7 @@ int main(void) {
     S.fights = 2; found_begin(1); printf("written between %d", begun(1, 600)); fight(); over(1); printf(" tie: kept %d\n", FF.net_desyncs == 5);
     TH.sd_holding = 0;   /* (sd_hold_fight) */
     S.fights = 3; found_begin(2000); printf("sudden death %d", begun(2000, 2400)); fight(); over(0); printf(" over %d\n", clean());
-    S.fights = 4; found_begin(1); fight(); over(1); sd_hold_end("no fight came"); printf("none came: reported %lld, then %d\n", reported, clean());
+    S.fights = 4; found_begin(1); fight(); over(1); sd_hold_end("no fight came"); printf(" none came: reported %lld, then %d\n", reported, clean());
     S.fights = 5; found_begin(1); printf("next %d\n", begun(1, 600));
     return 0;
 }
@@ -89,7 +94,7 @@ def function(source, head):
 def program():
     a = CORE.index('#define AP_KEEP 512')
     parts = {'ENGINE': (ROOT / 'engine').as_posix(), 'EVENTS': EVENTS, 'TIE': rb_code.tie_hold(), 'PLAY': rb_code.fight_play(), 'FOUND': CORE[a:CORE.index(OVER) + len(OVER)],
-             'BEGIN': function(CORE, 'static void found_begin(u32 key) {'), 'HOLD_END': function(CORE, 'static void sd_hold_end(const char *why) {\n')}
+             'BEGIN': function(CORE, 'static void found_begin(u32 key) {'), 'HOLD_END': function(CORE, 'static void match_decided(const char *why) {\n') + function(CORE, 'static void sd_hold_end(const char *why) {\n')}
     return re.sub(r'@@(\w+)@@', lambda m: parts[m[1]], PROGRAM)
 
 
@@ -101,8 +106,8 @@ class FightFound(unittest.TestCase):
             self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
             ran = subprocess.run([exe], capture_output=True, text=True, timeout=60)
         self.assertEqual(ran.stdout.splitlines(), [
-            'at the start 1', 'first 1 over 1 hashes kept 1', 'written between 1 tie: kept 1', 'sudden death 1 over 1',
-            'none came: reported 5, then 1', 'next 1'], ran.stderr)
+            'at the start 1', 'first 1 its report: 1 over 1 hashes kept 1', 'written between 1 its report: 1 tie: kept 1', 'sudden death 1 its report: 1 over 1',
+            ' its report: 1 none came: reported 5, then 1', 'next 1'], ran.stderr)
         # what wrote between two fights is said once: not for the first fight, nor for a sudden death, whose first fight is still there
         self.assertEqual(re.findall(r'fight (\d+): (\d+) bytes of what the games find', ran.stderr), [('2', '16')])
 
@@ -122,9 +127,9 @@ class FightFound(unittest.TestCase):
     def test_the_ends(self):
         # (the report without a tie is written in the safe point, and net_report in savestates: both before EV_FIGHT_OVER, test_rb_fight_counts.py)
         self.assertEqual(len(re.findall(r'(?<!static void )\bfound_clear\(\)', CORE)), 2)   # (the beginning, and fight_clear)
-        self.assertEqual(len(re.findall(r'(?<!static void )\bfight_clear\(\)', CORE)), 2)   # (the end, a sudden death that does not come)
+        self.assertEqual(len(re.findall(r'(?<!static void )\bfight_clear\(\)', CORE)), 2)   # (the end, and match_decided after a tie)
         point = function(CORE, 'static void safe_point(Cpu *c, uintptr_t sp) {\n    S.points++;')
-        self.assertLess(point.index('if (!hold) online_restore();'), point.index('if (hold) sd_hold_arm(over_at);'))
+        self.assertLess(point.index('if (!hold) match_decided('), point.index('if (hold) sd_hold_arm(over_at);'))
 
 
 if __name__ == '__main__':

@@ -39,6 +39,9 @@ place, at the net's first step of a fight, and is gone after the fight; after a 
 **Part 4 of 6 is built:** before and after a fight are four structures in the same file, as they are four stretches of a match: `BeforeFight` (a set-up to GO!), `LostPlayers` (a fight to the next), `TieHold` (a tie to its sudden
 death) and `AfterFight` (the results). Each begins whole in one place, and nothing of the match before is left in it. No frame of a fight changes. "Part 4 as built" in the architecture.
 
+**Part 5 of 6 is half built (5a):** what a set-up left for its match is one structure, `MatchSetUp` in the same file, and a match ends in one place for each of its two ends: `match_decided` (its last fight is over, no sudden death follows) and `match_left` (its results are done
+with, or the next match is set up). No frame of a fight changes. What the other games say of their next set-up stays outside, as it can come before this game's own. "Part 5a as built" in the architecture. 5b, the handshake and the Online match, is not begun.
+
 **Tests that play the game** (ADR [0019](adr/0019-a-test-starts-in-the-fight.md), parts T1 to T3 and T5 built): `dev play-test` plays the files of `tests/play/`, which are of a kind each: `menus/` and `whole/` skip nothing, `fights/` go
 straight from the start-up into the match they set (`engine/game/fight_test/hle_shortcut.c`), and one test in `whole/` holds that shortcut to a match picked by hand. C5's 20 matches, rollback off and on, are two of them. A run that stuck says "did not get there", not "failed". The presses follow the screen's name, and there is one copy of them. `pairs/` (T5) starts two games on this PC that play each other over the direct link on 127.0.0.1, with a slow link made up, and compares each fight's final hashes frame by frame. It can close one of them in the fight (`one-leaves`) and hold one before it (`slow-loading`). [How to use it](dev/played-tests.md).
 
@@ -256,6 +259,17 @@ A sudden death after a player was lost, on the same PC, 2027-01-02:
 - `pairs/sudden-death` (8,650 final hashes in part 4's run and this one, none different) and `pairs/one-leaves` pass. The benchmark fight is the same byte for byte, no frame late, p99 17.54 ms (16.83 in part 4's run; one run each).
 - 124 test files that read the changed folders: 117 pass, 7 skip themselves. The new checks were seen to fail with the change broken ten ways. The 20 matches, the rollback benchmark and Linux were not run again.
 
+Part 5a of `rollback/`, on the same PC, 2027-01-02, one run each, with the uncommitted time sync of "Online smoothness, step 1" in the engine too. The quick set; the full one comes once, with 5b:
+
+- The move, compared by script: with the structure's name taken off, only declarations and comments differ.
+- `pairs/three-matches` (281 s) and `pairs/sudden-death` (140 s) pass after the move and with the logic as it is now. Between the two, 25,847 final hashes are in both runs of each fight, none different; between the move and part 4's kept runs 25,818, none different. Each fight has one report in each
+  game, no rollback refused, nothing said to be written at rest. At the eight ends that decide a match the name tags go back ahead of the state map's end instead of after it, as meant. What else differs in the log at the ten ends and eight set-ups is how the run fell: the bots' presses, the report of every 600th save, whether the host's rules came before they were waited for.
+- The review moved `match_decided` ahead of the state map's end, where an Online match's report always was. Both pairs were played once more for it, and those are the numbers above; the benchmark fight is of the order before, as nothing in `match_decided` acts outside net mode.
+- `pairs/sudden-death` failed once on the way, rightly: the sudden death's own report was missing in both games. Mended, and a test without the game has the case now. Every number here is of the mended engine.
+- The benchmark fight is the same byte for byte as after part 4, no frame late, p99 16.85 ms. **After the move it was not, once in two runs:** the menus before the fight had saved twice instead of three times, so the fight began from another random state. The second run of the same engine, and one of the engine
+  without the move, were the same byte for byte. That first run came right after the test suite. Why the menus went another way is not known.
+- 125 test files that read the changed folders: 118 pass, 7 skip themselves (`test_installer.py` from PowerShell, as Git Bash hides the `whoami` it needs). `tests/test_rb_match_ends.py` is new. It and `test_rb_fight_found.py` were seen to fail with the change broken 36 ways.
+
 What `dev` shows while it runs ([`dev/building.md`](dev/building.md)), on the same PC, 2026-12-31:
 
 - In a terminal: `dev run` with the real game (hidden, Vulkan), `dev log` beside it, `--console`, `dev test`, `dev bench startup`, and `dev app` with lines added to its log by hand. No line was lost.
@@ -296,6 +310,8 @@ Setup's page after that build, on the same PC, 2026-12-31: it stood at "100 / 10
   Part 2: the same of that report, and of a sudden death that is waited for and does not come; the second was built alone with a made-up report. On Linux, in a container, the file compiles and its five nearest test files pass; nothing was run there. Not compiled on macOS. More than two players were not played. `tests/core`, `tests/desktop` and the rest of the suite were not run.
   Part 3: an Online match, three and more players, a game that leaves in the fight, and the relay: read in the code alone. `tests/core`, `tests/desktop` and the rest of the suite were not run. Not compiled on macOS; on Linux the game was not run.
   Part 4: the results of an Online match and their countdown, a Quickplay opponent's quit, three and more players, and a tie with no sudden death after it: the results and the tie were built alone, the rest read in the code. `tests/core`, `tests/desktop` and the rest of the suite were not run. Not compiled on macOS; on Linux the game was not run.
+  Part 5a of `rollback/`: the other four pairs, the 20 matches, the rollback benchmark and Linux (the full set, once 5b is in). An Online match, a relay's, a tie that no sudden death follows, and a rematch with no set-up were built alone, not played.
+  Why the benchmark fight differed once after 5a's move is unknown. The time sync's uncommitted engine changes were in the same tree for every one of its runs, so that run does not say which of the two it came from, if either.
 - **C4:** macOS was converted by script and compared, not compiled, the crash handler's move included; its own test build (`tests/test_mac_build.py`) names the new file. No crash was made on Linux after the move. A report of a real crash in the middle of a match, and the rollback's report since it takes its lines from the log, were
   not seen; the crash on purpose was at the start. No match between two games was played on it.
 - **C3:** only the benchmark match was played; the game's own menu was tried by tests alone. The carry-over was not tried on a copy of a
@@ -342,6 +358,7 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
   "Error Code: 2618-0006" box (next-test-1, over the internet, the host's window closed on the results screen). Wanted: the game that leaves says so, and the other player
   reads that they left and is back at the menu, with no box. From reading the code, not fixed or reproduced: the box is `error_dialog` (`engine/sdk/hle_env.c`); a player lost
   in the fight gets another, `net_gone_box` (`engine/rollback/hle_rb_core.c`); "Opponent disconnected" is for Quickplay alone.
+- **A friend's GameCube controller is taken for a Pro Controller in a sudden death and on the results:** what the other game said of its player is forgotten after every fight, a tied one too (`savestates`, `rb_slot_remote_gc`). On the friend's own PC it stays a GameCube controller, so the two games may come apart. Read in the code, not seen in a run.
 - **A match with a sudden death reports its second fight alone:** the desyncs, resyncs and hashes of the first fight are wiped as the sudden death begins, before the match's report is written (`online_report_match`). Ranked reads that report; to be decided with ranked. Read in the code, not seen in a run.
 
 ## To decide
@@ -356,7 +373,7 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
 
 ## Next action
 
-**The plan for part 5 of `rollback/`, the match agreed on,** for the owner to approve. Part 4 and the sudden death after a lost player are reviewed and committed (`e8c7b3bd`, `063e190e`), not pushed.
+**Piece 5b of `rollback/`** ("Part 5 as planned" in the architecture): `Handshake`, `OnlineMatch` and `Watched`, moved only, then the full set of checks for part 5. Piece 5a is reviewed and committed, the move and the logic apart, not pushed.
 The test build `next-test-2` (up to part 3 of `rollback/`) is on the fork since 2027-01-01; a match over the internet on it is not written down yet. After each part, `dev play-test pairs` beside the 20 matches. The benchmark
 fight and the 20 matches are compared after each. B2 to B5 are independent of one another, but B4 needs B3. Still open
 from A2: runs on an AMD card, a two-card laptop and a Steam Deck.

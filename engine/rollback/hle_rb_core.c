@@ -217,14 +217,14 @@ static int net_armed; static long long net_armed_at = -1;   /* (the fights befor
  * cleared it (as it loads the match) and set it again at GO!) */
 typedef struct SetUp { int said; u64 stage; u32 form; int hazards; } SetUp;   /* (beside setup_here) */
 /* What one set-up of a match left for it. All of it is the game's own thread's.
- * It begins at player 1's record of a match's set-up (record_before_steps), piece by piece, and has no end of its own: ch_have_mine is
- * dropped after the fight's report and in online_forget, the tags are put back at the match's end (tag_restore), the rest stays until the
- * next set-up writes over it. What stays outside, each for a reason:
- * - net_armed and net_armed_at: the pad threads and the overlay's read them;
+ * It begins whole at player 1's record of a match's set-up (set_up_begin) and is gone once the match is left (match_left); all zeros at
+ * rest. Directly and through a relay nothing but the next set-up leaves a match. What stays outside, each for a reason:
+ * - net_armed and net_armed_at: the pad threads and the overlay's read them. match_left turns net_armed off;
  * - ch_peer, ch_have_peer and rules_*: what the other games say of a set-up comes before this game's own, while it is still in its menus or
  *   its results; they are forgotten after each fight's report. Another thread reads the first two (rb_slot_remote_gc);
  * - record_caller: each record's, whoever builds it, offline too. */
 typedef struct MatchSetUp {
+    int begun;                                      /* in use; 0: at rest */
     int net_leftover;                               /* the fight flag was still set: see above */
     u64 net_panel0;                                 /* the first panel state: the record builder's x0. net_results_frame watches it */
     /* what this game says to the others */
@@ -239,6 +239,8 @@ typedef struct MatchSetUp {
     u32 tag_mine_slot;                              /* this game's player's tag: its slot + 1 here */
 } MatchSetUp;
 static MatchSetUp MU;
+static void match_decided(const char *why);   /* (the two steps of a match's end, above the sudden death) */
+static void match_left(const char *why);
 static int net_online, online_match;              /* (SSBU_RB_NET=online: defined with its section below) */
 static void online_forget(const char *why);
 static void online_here(void);
@@ -262,7 +264,7 @@ static int fight_on(void) {
         if (!net_armed) return 0;
         /* (Online mode: a fight with no set-up of its own - Quickplay's next game with the same player reuses the match
          * block, the game's own records back in it - is the game's own netcode's, on both games alike) */
-        if (net_online && !online_match && on) { online_forget("a fight with no set-up of its own (a rematch): the game's own netcode plays it"); net_armed = 0; return 0; }
+        if (net_online && !online_match && on) { match_left("a fight with no set-up of its own (a rematch): the game's own netcode plays it"); return 0; }
         if (MU.net_leftover) { if (!on) MU.net_leftover = 0; return 0; }
     }
     return on;
@@ -399,7 +401,7 @@ static void rest_look(const char *what, const void *at, size_t size) {
 }
 /* The wait for a sudden death, after a fight that ended in a tie: the match is held as it is, and its next fight is the same match's.
  * It begins as the tied fight ends (sd_hold_arm), and is gone with the sudden death's first safe point (sd_hold_fight) or when none came
- * (sd_hold_end). What makes the hold a wait before a fight stays outside: net_countdown, which the pad threads read, and BeforeFight,
+ * (sd_hold_end: the match is decided then). What makes the hold a wait before a fight stays outside: net_countdown, which the pad threads read, and BeforeFight,
  * begun with it. */
 typedef struct TieHold {
     int sd_holding;                                 /* a sudden death may follow the fight just over; 0: at rest */
@@ -486,7 +488,7 @@ static void play_clear(void) { memcpy(&PL, &play_rest, sizeof PL); }
  * desync's report is made of. Unlike FightCounts it has a say in the fight: net_resync and net_rollback go by it. What lasts longer
  * stays outside: the hashes themselves (net_final, net_peer_check) and the split log's ring (in_recs).
  * It begins at the net's first step of a fight (found_begin) and is gone after it. After a tie the match's report is still to come, and
- * reads it (online_report_match): then it stays, and FightPlay with it, until the sudden death begins, or until none came (sd_hold_end). A field needs no line
+ * reads it (online_report_match): then it stays, and FightPlay with it, until the sudden death begins, or until none came (match_decided). A field needs no line
  * of its own for any of that. Cleared in place: it is too large for a copy on the guest's stack. */
 #define AP_KEEP 512
 #define RB_HIST 32
@@ -540,7 +542,7 @@ typedef struct FightFound {
 } FightFound;
 static FightFound FF = {.net_first_desync = -1};
 static void found_clear(void) { memset(&FF, 0, sizeof FF); FF.net_first_desync = -1; }
-static int fight_kept;   /* (the last fight's end left both, FightPlay and FightFound: a sudden death may follow) */
+static int fight_kept;   /* (the last fight's end left both, FightPlay and FightFound: a sudden death may follow. 0 once it begins: what is there then is its own, match_decided) */
 static void fight_clear(void) { play_clear(); found_clear(); fight_kept = 0; }
 static void fight_over(const void *none) { (void)none; if (TH.sd_holding) fight_kept = 1; else fight_clear(); }
 ON_EVENT(EV_FIGHT_OVER, 20, fight_over)
@@ -552,20 +554,16 @@ static void safe_point(Cpu *c, uintptr_t sp) {
         if (!S.in_fight) ms_gn_frame();   /* (#686: a fight of the game's own netcode, read for its mastery) */
         if (S.in_fight) {
             watch_fight_over();   /* (delayed spectating: the stream's end) */
-            ms_fight_end();   /* (before the match's report: online_restore) */
+            ms_fight_end();   /* (before the match's report: match_decided) */
             u32 over_at = 0;
             int hold = sd_hold_begin(c, &over_at);   /* (a tie: the match goes on with a sudden death, the same match's next fight) */
             summary(hold ? "fight over (a sudden death may follow)" : "fight over"); S.in_fight = 0; S.over = 1; rb_pin(0); gc_skipf_summary();
             { void perf_rb_fight(int desyncs); perf_rb_fight(net_mode == 2 ? (int)FF.net_desyncs : 0); }   /* (debug_perf_session.c) */
             if (net_mode == 2) { perf_net_over(); ap_step(~0u, 1); if (FF.gen_fight) gen_report(); FF.gen_fight = 0; }
             auto_cost_fight_end();   /* (0.6.0 Auto delay v5: the fight's catch-ups -> this PC's rollback cost for the next Auto pick) */
-            if (!hold) online_restore();   /* (an Online match: the game's own set-up back for its results) */
+            if (!hold) match_decided("the fight is over");
             { void rb_state_map_fight(int on); rb_state_map_fight(0); }   /* (hle_rb_state.c: the alias area writable again) */
             ra_fight_over();   /* (before the catch-up's end below: run-ahead's hidden frame is not one) */
-            if (net_mode == 2 && !hold) net_left_send();   /* (the others stop waiting for this game's pads: v0.9) */
-            /* (the other players' name tags out of this PC's list now: the game saves its list as the results come,
-             * and a slot put back only after them had been saved with the friend's tag in it - gc2: 3 copies) */
-            if (!hold) tag_restore("the fight is over");
             /* A catch-up still running when the fight ended (a rollback at the last KO): its mode - presentation
              * work left out, the vsync thread unpaced - was only switched off at fight safe points, so it stayed on
              * through the results screen, which crashed in the job system (stress3, twopc13: main+0x35c4580, both
@@ -782,7 +780,7 @@ static int net_early_on(void) { if (net_early < 0) net_early = setting_on(SSBU_R
 static int net_local;                 /* (this game's player: defined with the net mode's state below) */
 /* After a fight: its results, and the A and B passed between the games there. The pad threads read it (rb_pad), so what they use is
  * written with Interlocked*.
- * It begins at the first frame after a fight, known by the fight's number (after_begin), and is gone at the next set-up (after_clear);
+ * It begins at the first frame after a fight, known by the fight's number (after_begin), and is gone once the match is left (match_left);
  * net_results alone is turned off before, as the results end. What lasts longer stays outside: the match agreed on (net_armed) and the
  * panel its set-up left (net_panel0). */
 typedef struct AfterFight {
@@ -3647,6 +3645,7 @@ static void found_begin(u32 key) {
         if (n) LOG_I(rb, "fight %lld: %zu bytes of what the games find of each other were written between the fights, the first at %zu of %zu", S.fights, n, first, sizeof FF);
     }
     found_clear();
+    fight_kept = 0;
     FF.net_checked = key;
     FF.gen_fight = 1;
     memset(FF.rg_at, 0xff, sizeof FF.rg_at); FF.rg_next = (key / 600 + 1) * 600;
@@ -4889,7 +4888,6 @@ static int net_rules_take(const u8 *buf, int len) {
 }
 /* at player 1's record: the host reads and sends its rules; a joiner waits for them and writes them over its own */
 static void net_rules_setup(u64 st) {
-    MU.rules_note[0] = 0;
     if (net_local == 0) {
         rules_have = 0;
         if (!readable(MELEE_INFO, RULE_BYTES) || !readable(STAGE_HIST, STAGE_HIST_BYTES) || !readable(STAGE_SEED, 4)) {
@@ -5562,6 +5560,38 @@ static u64 fm_ask(Cpu *c, u64 mgr, const char *sym) {   /* (a FighterManager que
     return v;
 }
 static int net_result_mode(Cpu *c, u64 mgr) { return (int)(fm_ask(c, mgr, "_ZN3app8lua_bind35FighterManager__is_result_mode_implEPNS_14FighterManagerE") & 0xff); }
+/* ---- a match's end ---------------------------------------------------------------------------------------------------
+ * A match ends twice: it is decided, and its results are shown; then it is left. Each in one place, whatever it was that ended it. */
+/* Its last fight is over and no sudden death follows. */
+static void match_decided(const char *why) {
+    online_restore();   /* (an Online match: its report, and the game's own set-up back for its results; nothing in any other) */
+    if (net_mode == 2) net_left_send();   /* (the others stop waiting for this game's pads: v0.9) */
+    /* (the other players' name tags out of this PC's list now: the game saves its list as the results come,
+     * and a slot put back only after them had been saved with the friend's tag in it - gc2: 3 copies) */
+    tag_restore(why);
+    /* (after a tie, whose sudden death did not come: the fight was kept for the match's report, and the frames before the next one had begun.
+     * After any other fight the fight goes once its own report is written: EV_FIGHT_OVER) */
+    if (fight_kept) { fight_clear(); before_over(); }
+}
+/* What a set-up left, gone: the tags first, whose copies MU holds. */
+static void set_up_over(const char *why) {
+    if (!MU.begun) rest_look("what a match's set-up leaves", &MU, sizeof MU);
+    tag_restore(why);
+    memset(&MU, 0, sizeof MU);
+}
+/* panel0: the first panel, at player 1's record. */
+static void set_up_begin(u64 panel0) {
+    set_up_over("a new set-up");
+    MU.begun = 1; MU.net_panel0 = panel0;
+}
+/* Nothing of it is wanted any more: an Online match's results are over or its scene is gone, a fight comes that is not its own, or the next
+ * match is set up. What the other games said of their next set-up is no part of it (ch_peer, rules_*) and stays, but in an Online match. */
+static void match_left(const char *why) {
+    after_clear();
+    set_up_over(why);
+    online_forget(why);   /* (nothing directly or through a relay: who the others are stays for the next match) */
+    net_armed = 0;
+}
 /* ---- a sudden death (#404 follow-up) ---------------------------------------------------------------------------
  * A match that ends in a tie (time out with the players level, or their last stocks lost on one frame) goes on with a
  * sudden death: the fighter manager's fight flag (+0xd2) goes off at TIME!/GAME!, and ~200 logic frames later on again
@@ -5626,13 +5656,9 @@ static void sd_hold_end(const char *why) {
     net_countdown = 0;
     dcd_pre_drop("a sudden death's hold ended");
     LOG_I(rb, "sudden death: %s: the match is over", why);
-    online_restore();
-    fight_clear();   /* (the match's report is written: fight_over left them for that) */
-    if (net_mode == 2) net_left_send();
-    tag_restore("the fight is over");
+    match_decided("the fight is over");
     int rb_shadow_drop(void);
-    before_over();   /* (the state map the hold turned on goes first) */
-    if (rb_shadow_drop_on()) rb_shadow_drop();
+    if (rb_shadow_drop_on()) rb_shadow_drop();   /* (after the state map the hold turned on: before_over) */
 }
 static void sd_hold_frame(Cpu *c) {
     u32 lf = ld32(LOGIC_FRAME);
@@ -5748,8 +5774,7 @@ static void net_results_frame(Cpu *c) {
     if (AF.fight_seen != S.fights) after_begin(mgr);   /* (a fight just ended) */
     AF.frames++;
     if (net_online && (mgr != AF.mgr0 || now_ms() - AF.t0 > 120000)) {   /* (an Online match's results: the scene gone, or 2 minutes on) */
-        online_forget(mgr != AF.mgr0 ? "the fight's scene is gone" : "2 minutes after the fight"); net_armed = 0;
-        InterlockedExchange(&AF.net_results, 0);
+        match_left(mgr != AF.mgr0 ? "the fight's scene is gone" : "2 minutes after the fight");
         return;
     }
     if (AF.ended && now_ms() - AF.t_end > 15000) return;   /* (then character select alone: the fighter manager no longer asked) */
@@ -5775,8 +5800,7 @@ static void net_results_frame(Cpu *c) {
     if (end) {
         InterlockedExchange(&AF.net_results, 0); AF.ended = 1; AF.t_end = now_ms();
         LOG_I(rb, "results: %s: A and B no longer mirrored", end);
-        tag_restore("the results are over");
-        if (net_online) { online_forget("the results are over"); net_armed = 0; }   /* (the next Online match: other players, maybe) */
+        if (net_online) match_left("the results are over");   /* (the next Online match: other players, maybe. Any other is left at the next set-up) */
         return;
     }
     for (int p = 0; p < net_n; p++)
@@ -7587,8 +7611,7 @@ static int online_watch(const u32 *seen, int peers, u32 key) {
     online_up.why = RBM_NO_ANSWER;
     return 0;
 }
-static int online_setup_try(u64 st) {
-    online_forget("a new match set-up");
+static int online_setup_try(u64 st) {   /* (the last match is left by now: match_left) */
     comp_refused = 0;
     u8 mode = ld8(MELEE_INFO);
     u32 seen[8];
@@ -7937,9 +7960,14 @@ static void record_before_steps(Cpu *c) {
         if (net_mode == 2) {
             if (TH.sd_holding && c->x[30] == MATCH_SETUP_CALLER) sd_hold_end("a new match is set up");
             if (c->x[30] == MATCH_SETUP_CALLER && (!net_online || net_match_on())) { void gfx_match_setup(void); event_raise(EV_MATCH_SETUP, NULL); gfx_match_setup(); }   /* (gpu_vk.c: the shader threads stop now) */
+            if (c->x[30] == MATCH_SETUP_CALLER) {
+                if (AF.net_results) LOG_I(rb, "results: a new match set up: A and B no longer passed");
+                match_left("a new match set-up");
+            }
             net_armed = c->x[30] == MATCH_SETUP_CALLER; net_armed_at = S.fights;
             watchdog_note("rollback: record_before -> online_setup (the other game's rollback, up to 15-45 s)");
             if (net_online) net_armed = net_armed && online_setup(st);   /* (Online mode: only its own matches, agreed) */
+            if (net_armed) set_up_begin(st);   /* (before the waits below: what is read or heard in them is this match's) */
             if (net_armed && online_match && ring_on) { ring_record(c, 0); ms_record(0, st, c->x[30]); }
             if (!net_armed) { void gfx_match_refused(void); gfx_match_refused(); }   /* (gpu_vk.c: a match that may never load) */
             watchdog_note("rollback: record_before (after online_setup)");
@@ -7953,8 +7981,6 @@ static void record_before_steps(Cpu *c) {
     }
     if (net_mode == 2 && idx == 0 && net_armed) {
         LOG_I(rb, "net mode: player 1's record is built (a match set-up): the %d players hold nothing until the fight", net_n);
-        tag_restore("a new set-up");
-        memset(MU.tag_given, 0, sizeof MU.tag_given);
         watchdog_note("rollback: record_before -> net_hello_wait (the seed, up to 10 min)");
         net_hello_wait();
         watchdog_note("rollback: record_before -> net_seed_global");
@@ -7966,10 +7992,7 @@ static void record_before_steps(Cpu *c) {
         net_countdown = 1;
         net_pre_reset();       /* (the GO! freeze: a new set-up's loading watched again) */
         { extern void (*gfx_wait_hook)(void); gfx_wait_hook = net_load_keepalive; }   /* (round 4: heard through the match's shader wait) */
-        if (AF.net_results) LOG_I(rb, "results: a new match set up: A and B no longer passed");
-        after_clear();
     }
-    if (net_mode == 2 && idx == 0) MU.net_panel0 = st;   /* (the results' research: character select's panel, watched after the fight) */
     if (net_mode == 2 && net_armed && idx >= 0 && idx < net_n && readable(st, 0x460)) {
         /* (the panel state, read off the PR's runs: + 0x78 type (0 human), + 0x88 ui_chara, + 0x90 colour,
          * + 0x210 the controller slot, + 0x450 "human with a name tag") */
@@ -7980,8 +8003,6 @@ static void record_before_steps(Cpu *c) {
               idx + 1, type, (int)slot, (unsigned long long)ld64(st + 0x88), ld8(st + 0x90));
         panel_dump("left", idx, st);
         if (idx == 0) {
-            MU.ch_have_mine = 0;   /* (a new set-up: this game's own choice read again) */
-            memset(&MU.su_peer, 0, sizeof MU.su_peer); MU.su_colours[0] = 0;
             if (!net_online && su_test_hazards() >= 0) st8(SEL_HAZ, (u8)su_test_hazards());
             MU.su_own = setup_here(sel);
             for (int k = 0; k < 0x20; k++) MU.su_entry[k] = ld8(sel + (u64)k);

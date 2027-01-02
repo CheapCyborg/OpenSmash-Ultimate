@@ -75,7 +75,7 @@ class OnlineMatch(unittest.TestCase):
         restore = core[core.index('static void online_restore(void) {'):core.index('static void online_forget(')]
         self.assertNotIn('ONLINE_REC), online_rec[p], ONLINE_REC)', restore)
         self.assertNotIn('ONLINE_REC), online_rec[from], ONLINE_REC)', restore)
-        self.assertIn('online_restore();   /* (an Online match: the game\'s own set-up back for its results) */', core)
+        self.assertIn('if (!hold) match_decided("the fight is over");', core)   # (which calls it: tests/test_rb_match_ends.py)
         self.assertIn('if (all || (k != 9 && k != 0xa) || now == online_hdr_rb[k]) { st8(MELEE_INFO + k, online_hdr[k]); undone++; continue; }', core,
                       'the header put back but for a sudden death: + 9 and + 0xa kept (Wuhu Island crashed at the results with + 0xa back to 0)')
         self.assertIn('memcpy(online_hdr_rb, P(u8, MELEE_INFO), ONLINE_HDR); online_hdr_rb_have = 1;', core)
@@ -86,7 +86,7 @@ class OnlineMatch(unittest.TestCase):
         self.assertIn('else if (online_lw) st8(MELEE_INFO, LOCAL_MELEE);', core,
                       'a Local Wireless room fight is a local melee: the room mode split on C-stick inputs (#181)')
         self.assertIn('setting(SSBU_RB_LW_RESTORE)', core)
-        self.assertIn('if (net_online) { online_forget("the results are over"); net_armed = 0; }', core,
+        self.assertIn('if (net_online) match_left("the results are over");', core,
                       'the next match may have other players')
 
     def test_poll_parks(self):
