@@ -49,7 +49,7 @@ static int cd_part_is(u64 o) { return o == 5000; }
 static u64 results_countdown_find(void) { return ++looked >= found_at ? 5000 : 0; }
 static int net_result_mode(Cpu *c, u64 m) { (void)c; (void)m; return mode; }
 static u64 fm_ask(Cpu *c, u64 m, const char *s) { (void)c; (void)m; (void)s; return 2; }
-static u64 net_panel0;
+static struct { u64 net_panel0; } MU;
 static int peek(u64 a, void *b, size_t n) { (void)a; (void)b; (void)n; return 0; }
 static u64 hfnv(u64 h, const void *b, size_t n) { (void)b; (void)n; return h; }
 static void online_forget(const char *w) { (void)w; }

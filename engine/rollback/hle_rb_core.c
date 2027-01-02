@@ -215,7 +215,30 @@ static int net_armed; static long long net_armed_at = -1;   /* (the fights befor
  * then read as a fight, the pads keyed by a logic frame standing still - the controls dead, both games stuck. In net
  * mode an unarmed screen is never a fight, and a flag left over when a match is armed counts only once the game has
  * cleared it (as it loads the match) and set it again at GO!) */
-static int net_leftover;
+typedef struct SetUp { int said; u64 stage; u32 form; int hazards; } SetUp;   /* (beside setup_here) */
+/* What one set-up of a match left for it. All of it is the game's own thread's.
+ * It begins at player 1's record of a match's set-up (record_before_steps), piece by piece, and has no end of its own: ch_have_mine is
+ * dropped after the fight's report and in online_forget, the tags are put back at the match's end (tag_restore), the rest stays until the
+ * next set-up writes over it. What stays outside, each for a reason:
+ * - net_armed and net_armed_at: the pad threads and the overlay's read them;
+ * - ch_peer, ch_have_peer and rules_*: what the other games say of a set-up comes before this game's own, while it is still in its menus or
+ *   its results; they are forgotten after each fight's report. Another thread reads the first two (rb_slot_remote_gc);
+ * - record_caller: each record's, whoever builds it, offline too. */
+typedef struct MatchSetUp {
+    int net_leftover;                               /* the fight flag was still set: see above */
+    u64 net_panel0;                                 /* the first panel state: the record builder's x0. net_results_frame watches it */
+    /* what this game says to the others */
+    RbnChoice ch_mine; int ch_have_mine;            /* its own player's choice, once it is read */
+    char rules_note[120];                           /* a joiner: why this match is not on the host's rules, for a desync's report; "": it is */
+    SetUp su_own, su_peer;                          /* the stage and the hazards, here and as the other game said them */
+    u8 su_entry[0x20];                              /* su_own's whole stage entry, for this game's CHOICE */
+    char su_colours[80];
+    /* the name tags */
+    u32 tag_given[RBN_PLAYERS];                     /* each player's panel + 0x214, once worked out */
+    struct { u64 at; u8 *was; } tag_kept[2 * RBN_PLAYERS]; int tag_nkept;   /* the slots written for the match, as they were (malloc): tag_restore */
+    u32 tag_mine_slot;                              /* this game's player's tag: its slot + 1 here */
+} MatchSetUp;
+static MatchSetUp MU;
 static int net_online, online_match;              /* (SSBU_RB_NET=online: defined with its section below) */
 static void online_forget(const char *why);
 static void online_here(void);
@@ -240,7 +263,7 @@ static int fight_on(void) {
         /* (Online mode: a fight with no set-up of its own - Quickplay's next game with the same player reuses the match
          * block, the game's own records back in it - is the game's own netcode's, on both games alike) */
         if (net_online && !online_match && on) { online_forget("a fight with no set-up of its own (a rematch): the game's own netcode plays it"); net_armed = 0; return 0; }
-        if (net_leftover) { if (!on) net_leftover = 0; return 0; }
+        if (MU.net_leftover) { if (!on) MU.net_leftover = 0; return 0; }
     }
     return on;
 }
@@ -2068,8 +2091,8 @@ static u32 net_remote_low(void) {
 }
 /* M5 step 6, the match's set-up agreed (CHOICE messages): each game's own player's fighter and colour,
  * player 1's game adds the stage; applied at the player record builder (its frame hook, record_before). */
-static RbnChoice ch_mine, ch_peer[RBN_PLAYERS];
-static int ch_have_mine, ch_have_peer[RBN_PLAYERS];
+static RbnChoice ch_peer[RBN_PLAYERS];
+static int ch_have_peer[RBN_PLAYERS];
 /* (hle_hid.c, version 12) the other PC's player's controller here: a GameCube controller if its game said so in its choice
  * (its analog triggers - light shield - and the GameCube controls, as on its own PC), else a Pro Controller */
 int rb_slot_remote_gc(u32 id) { return id < RBN_PLAYERS && ch_have_peer[id] && ch_peer[id].gc; }
@@ -4502,12 +4525,12 @@ static int net_choice_take(const u8 *buf, int len) {
     return 1;
 }
 static void net_choice_send(int ask) {
-    if (!ch_have_mine) return;
+    if (!MU.ch_have_mine) return;
     u8 out[RBN_CHOICE_BYTES];
-    ch_mine.ask = ask;
-    size_t k = rbn_choice_build(out, sizeof out, &ch_mine);
+    MU.ch_mine.ask = ask;
+    size_t k = rbn_choice_build(out, sizeof out, &MU.ch_mine);
     if (k) rbl_send(out, (int)k);
-    if (net_local == 0) { RbnChoice mine = ch_mine; mine.ask = 0; k = rbn_choice_build(out, sizeof out, &mine); if (k) rbw_host_blob(7, out, (int)k); }
+    if (net_local == 0) { RbnChoice mine = MU.ch_mine; mine.ask = 0; k = rbn_choice_build(out, sizeof out, &mine); if (k) rbw_host_blob(7, out, (int)k); }
 }
 /* ---- name tags (version 10) ------------------------------------------------------------------------------------
  * The save's name tags are a list of 0xF7D8-byte slots (the save at 0x13ac8; the game keeps two copies in memory,
@@ -4524,9 +4547,6 @@ static void net_choice_send(int ask) {
 #define TAG_SLOTS 60
 u32 kernel_rb_regions(u64 (*out)[2], u32 max);
 static u64 tag_list[2]; static int tag_lists, tag_slots;   /* (the copies' first slots; slots in each) */
-static struct { u64 at; u8 *was; } tag_kept[2 * RBN_PLAYERS]; static int tag_nkept;
-static u32 tag_mine_slot;                  /* (this game's player's tag: its slot + 1 here) */
-static u32 tag_given[RBN_PLAYERS];         /* (each player's panel + 0x214 this set-up, once worked out) */
 static int tag_slot_looks(u64 a);
 static int tag_slot_ok(u64 a) { return readable(a, RBN_TAG_BYTES) && tag_slot_looks(a); }
 /* (0.6.3) tag_find's search, inside a run it has already asked about ([lo, hi), committed and readable): the slot's
@@ -4736,12 +4756,12 @@ static int tag_noname(u8 *head) {
         for (int k = 0; k < tag_slots; k++) {
             u64 e = tag_list[0] + TAG_STRIDE * (u64)k;
             if (!tag_slot_ok(e) || ld32(e) != 0 || ld32(e + 4) != TAG_EMPTY_HASH) continue;
-            for (int l = 0; l < tag_lists && tag_nkept < 2 * RBN_PLAYERS; l++) {
+            for (int l = 0; l < tag_lists && MU.tag_nkept < 2 * RBN_PLAYERS; l++) {
                 u64 s = tag_list[l] - TAG_STRIDE;
                 u8 *was = malloc(TAG_STRIDE);
                 if (!was) break;
                 memcpy(was, G2H(s), TAG_STRIDE);
-                tag_kept[tag_nkept].at = s; tag_kept[tag_nkept].was = was; tag_nkept++;
+                MU.tag_kept[MU.tag_nkept].at = s; MU.tag_kept[MU.tag_nkept].was = was; MU.tag_nkept++;
                 memcpy(G2W(s + 0x24, RBN_TAG_BYTES - 0x24), G2H(e + 0x24), RBN_TAG_BYTES - 0x24);
             }
             LOG_I(rb, "name tags: (test) this game's no-name controls set to the defaults for the match");
@@ -4759,34 +4779,34 @@ static int tag_noname(u8 *head) {
 }
 static void tag_mine(u64 st) {
     u32 n = ld32(st + 0x214);
-    ch_mine.has_tag = 0; tag_mine_slot = 0;
+    MU.ch_mine.has_tag = 0; MU.tag_mine_slot = 0;
     if (!n || n == 0xffffffffu || (tag_find(), tag_lists <= 0 || n > (u32)tag_slots || !tag_slot_named(tag_list[0] + TAG_STRIDE * (n - 1)))) {
         /* (a deleted tag's slot, say: no tag on this PC; v0.9.7: on the others, this PC's no-name controls) */
         if (n && n != 0xffffffffu) {
             LOG_I(rb, "name tags: this game's player has tag %u, but it isn't a named tag in the list here: played without one, here too", n);
             st32(st + 0x214, 0);
         }
-        if (tag_noname(ch_mine.tag)) {
-            ch_mine.has_tag = 1;   /* (tag_mine_slot stays 0: here, the player plays without a tag, on these very controls) */
+        if (tag_noname(MU.ch_mine.tag)) {
+            MU.ch_mine.has_tag = 1;   /* (tag_mine_slot stays 0: here, the player plays without a tag, on these very controls) */
             LOG_I(rb, "name tags: this game's player has no tag: its no-name controls sent with its choice, as tag \"P%d\"", net_local + 1);
         }
         return;
     }
     u64 s = tag_list[0] + TAG_STRIDE * (n - 1);
-    for (int k = 0; k < RBN_TAG_BYTES; k++) ch_mine.tag[k] = ld8(s + (u64)k);
-    ch_mine.has_tag = 1; tag_mine_slot = n;
-    char nm[16]; tag_name(ch_mine.tag, nm, sizeof nm);
+    for (int k = 0; k < RBN_TAG_BYTES; k++) MU.ch_mine.tag[k] = ld8(s + (u64)k);
+    MU.ch_mine.has_tag = 1; MU.tag_mine_slot = n;
+    char nm[16]; tag_name(MU.ch_mine.tag, nm, sizeof nm);
     LOG_I(rb, "name tags: this game's player plays with tag \"%s\" (slot %u): sent with its choice", nm, n - 1);
 }
 /* Every slot written for the match back as it was. */
 static void tag_restore(const char *why) {
-    if (!tag_nkept) return;
-    for (int i = 0; i < tag_nkept; i++) {
-        if (readable(tag_kept[i].at, TAG_STRIDE)) memcpy(G2W(tag_kept[i].at, TAG_STRIDE), tag_kept[i].was, TAG_STRIDE);
-        free(tag_kept[i].was);
+    if (!MU.tag_nkept) return;
+    for (int i = 0; i < MU.tag_nkept; i++) {
+        if (readable(MU.tag_kept[i].at, TAG_STRIDE)) memcpy(G2W(MU.tag_kept[i].at, TAG_STRIDE), MU.tag_kept[i].was, TAG_STRIDE);
+        free(MU.tag_kept[i].was);
     }
-    LOG_I(rb, "name tags: the %d slot copies written for the match put back (%s)", tag_nkept, why);
-    tag_nkept = 0;
+    LOG_I(rb, "name tags: the %d slot copies written for the match put back (%s)", MU.tag_nkept, why);
+    MU.tag_nkept = 0;
 }
 /* Another player's tag: into a free slot (the last free in both copies), for the match. The slot + 1 for the panel;
  * 0 if it couldn't be placed (that player then plays with default controls here: the match will differ). */
@@ -4798,15 +4818,15 @@ static u32 tag_place(const u8 *head, int player) {
         for (int l = 0; l < tag_lists; l++) {
             u64 s = tag_list[l] + TAG_STRIDE * (u64)slot;
             if (!tag_slot_ok(s) || ld32(s) != 0) free_all = 0;
-            for (int i = 0; i < tag_nkept; i++) if (tag_kept[i].at == s) free_all = 0;   /* (another player's this match) */
+            for (int i = 0; i < MU.tag_nkept; i++) if (MU.tag_kept[i].at == s) free_all = 0;   /* (another player's this match) */
         }
         if (!free_all) continue;
-        for (int l = 0; l < tag_lists && tag_nkept < 2 * RBN_PLAYERS; l++) {
+        for (int l = 0; l < tag_lists && MU.tag_nkept < 2 * RBN_PLAYERS; l++) {
             u64 s = tag_list[l] + TAG_STRIDE * (u64)slot;
             u8 *was = malloc(TAG_STRIDE);
             if (!was) break;
             memcpy(was, G2H(s), TAG_STRIDE);
-            tag_kept[tag_nkept].at = s; tag_kept[tag_nkept].was = was; tag_nkept++;
+            MU.tag_kept[MU.tag_nkept].at = s; MU.tag_kept[MU.tag_nkept].was = was; MU.tag_nkept++;
             memcpy(G2W(s, RBN_TAG_BYTES), head, RBN_TAG_BYTES);
         }
         LOG_I(rb, "name tags: player %d's tag \"%s\" put in this PC's free slot %d for the match", player + 1, nm, slot);
@@ -4833,7 +4853,6 @@ static u8 rules_blob[RULES_TOTAL];
 static u32 rules_id;
 static int rules_have;                       /* (the host: read at this set-up; a joiner: every chunk of rules_id come) */
 static unsigned rules_chunks;                /* (a joiner: which chunks of rules_id came, a bit each) */
-static char rules_note[120];                 /* (a joiner: why this match is not on the host's rules, for a desync's report; "": it is) */
 static void net_rules_send(int ask) {
     static u8 out[RBN_RULES_HEAD + RBN_RULES_CHUNK];
     static RbnRules r;
@@ -4870,7 +4889,7 @@ static int net_rules_take(const u8 *buf, int len) {
 }
 /* at player 1's record: the host reads and sends its rules; a joiner waits for them and writes them over its own */
 static void net_rules_setup(u64 st) {
-    rules_note[0] = 0;
+    MU.rules_note[0] = 0;
     if (net_local == 0) {
         rules_have = 0;
         if (!readable(MELEE_INFO, RULE_BYTES) || !readable(STAGE_HIST, STAGE_HIST_BYTES) || !readable(STAGE_SEED, 4)) {
@@ -4905,12 +4924,12 @@ static void net_rules_setup(u64 st) {
         net_wait_say(NULL);
     }
     if (!rules_have) {
-        snprintf(rules_note, sizeof rules_note, "no rules came from the host");
+        snprintf(MU.rules_note, sizeof MU.rules_note, "no rules came from the host");
         LOG_I(rb, "handshake: no rules from the host after 10 min: this game's own (the match may differ)");
         return;
     }
     if (!readable(MELEE_INFO, RULE_BYTES) || !readable(STAGE_HIST, STAGE_HIST_BYTES) || !readable(STAGE_SEED, 4)) {
-        snprintf(rules_note, sizeof rules_note, "the rules aren't writable here");
+        snprintf(MU.rules_note, sizeof MU.rules_note, "the rules aren't writable here");
         LOG_I(rb, "handshake: the rules aren't writable here: this game's own (the match may differ)");
         return;
     }
@@ -4920,7 +4939,7 @@ static void net_rules_setup(u64 st) {
     /* (two rulesets differ in their settings - stocks, time, item switches - not in most of the header: a header far from
      * this game's is no rule header, and stays unwritten) */
     if (differ > 256) {
-        snprintf(rules_note, sizeof rules_note, "%u of the rule block's %u bytes differ (from +%#x to +%#x), more than rules do: left alone", differ, RULE_BYTES, first, last);
+        snprintf(MU.rules_note, sizeof MU.rules_note, "%u of the rule block's %u bytes differ (from +%#x to +%#x), more than rules do: left alone", differ, RULE_BYTES, first, last);
         LOG_I(rb, "handshake: WARNING: THE HOST'S RULES ARE NOT TAKEN: %u of the rule block's %u bytes differ from this game's (from +%#x to +%#x), "
               "not rules as known: each game keeps its own, and the match goes apart if they differ in anything that counts", differ, RULE_BYTES, first, last);
         return;
@@ -5638,7 +5657,6 @@ static void sd_hold_fight(void) {
  * the end is now its entry count or its fighter count changing from their values as the results began. Those, the
  * result mode, is_ready_go, the stage choice and the last set-up's first panel (a hash, every 30 frames) are logged
  * whenever one changes, to see character select come.) */
-u64 net_panel0;   /* (the first panel state at the last set-up: the record builder's x0) */
 /* #389: A on an Online match's results did nothing; the screen ran its countdown out (some 22 s) on both games, every
  * "pressed A" in the log all the same. The game ends those results on its own countdown alone: a layout part (its
  * state functions 0x7101d66860 / 66980 / 66aa0 / 66bc0 / 66d40, counting frames down at +0xf0, "count_%d" shown from
@@ -5738,7 +5756,7 @@ static void net_results_frame(Cpu *c) {
     int rm = impl ? net_result_mode(c, mgr) : 0;
     u64 cnt = impl ? fm_ask(c, mgr, "_ZN3app8lua_bind32FighterManager__entry_count_implEPNS_14FighterManagerE") & 0xffffffff : 0, num = impl ? fm_ask(c, mgr, "_ZN3app8lua_bind38FighterManager__total_fighter_num_implEPNS_14FighterManagerE") & 0xffffffff : 0;
     u64 rg = impl ? fm_ask(c, mgr, "_ZN3app8lua_bind32FighterManager__is_ready_go_implEPNS_14FighterManagerE") & 0xff : 0;
-    if (AF.frames % 30 == 1) { u8 panel[0x460]; AF.ph = net_panel0 && peek(net_panel0, panel, sizeof panel) ? hfnv(0xcbf29ce484222325ull, panel, sizeof panel) : 0; }
+    if (AF.frames % 30 == 1) { u8 panel[0x460]; AF.ph = MU.net_panel0 && peek(MU.net_panel0, panel, sizeof panel) ? hfnv(0xcbf29ce484222325ull, panel, sizeof panel) : 0; }
     u64 v[6] = {(u64)rm, cnt, num, rg, ld32(0x710530a968ull), AF.ph};
     if (memcmp(v, AF.seen, sizeof v) && AF.frames < 20000)
         LOG_I(rb, "results: frame %lld after the fight: result mode %llu, entry count %llu, fighters %llu, ready-go %llu, stage choice %llu, panel 1 %016llx",
@@ -5912,7 +5930,7 @@ static void savestates(Cpu *c, u64 frame) {
      * the launcher's 7200 is a floor, not a window - twopc8's report never came, its fight ending sooner) */
     if (net_mode == 2 && !S.in_fight && net_got && PL.pace_pending) { PL.pace_pending = 0; pace_verdict(); rb_io_summary(); perf_summary((PL.pace_end_ms - PL.net_t0) / 1000, PL.pace_now.key - PL.net_key0); }   /* (the whole fight's, not the first <frames> of it that net_report covers) */
     if (net_mode == 2 && !S.in_fight && net_got && !PL.net_done) {
-        PL.net_done = 1; net_report(); ch_have_mine = 0; memset(ch_have_peer, 0, sizeof ch_have_peer);
+        PL.net_done = 1; net_report(); MU.ch_have_mine = 0; memset(ch_have_peer, 0, sizeof ch_have_peer);
         rules_have = 0; rules_id = 0; rules_chunks = 0;   /* (the next set-up's rules again: the host's may change) */
         /* (an Online match: its players are forgotten once its results are over, net_results_frame: until then the other
          * player's controller slot stays one here, or the game would stop at its "connect a controller" screen) */
@@ -6282,10 +6300,6 @@ void rb_rand_draw(Cpu *c, GuestFn *orig, int which) {   /* (hle_rb_wraps.c: 0 ra
  * them there), what differs is logged, and a desync's report says both. Nothing is written over.
  * SSBU_RB_TEST_HAZARDS=<0|1>, tests: a match that isn't the game's own Online one keeps this game's stage settings the same
  * way, with the hazards set so: two games given 0 and 1 go apart as those would. */
-typedef struct SetUp { int said; u64 stage; u32 form; int hazards; } SetUp;
-static SetUp su_own, su_peer;
-static u8 su_entry[0x20];                  /* (su_own's whole stage entry, for this game's CHOICE) */
-static char su_colours[80];
 static int su_test_hazards(void) {
     static int v = -2;
     if (v == -2) { const char *e = setting(SSBU_RB_TEST_HAZARDS); v = e && (*e == '0' || *e == '1') ? *e - '0' : -1; }
@@ -6300,19 +6314,19 @@ static SetUp setup_here(u64 sel) { SetUp u = {1, ld64(sel), ld32(sel + 8), ld8(S
  * are as player 1's record was built, whichever player's record a game is at when it sends or hears) */
 static void setup_heard(int idx, const RbnChoice *pc, u64 st, int compare) {
     if (pc->has_stage) {
-        memset(&su_peer, 0, sizeof su_peer);
-        su_peer.said = 1; su_peer.hazards = pc->hazards;
-        memcpy(&su_peer.stage, pc->stage, 8); memcpy(&su_peer.form, pc->stage + 8, 4);
+        memset(&MU.su_peer, 0, sizeof MU.su_peer);
+        MU.su_peer.said = 1; MU.su_peer.hazards = pc->hazards;
+        memcpy(&MU.su_peer.stage, pc->stage, 8); memcpy(&MU.su_peer.form, pc->stage + 8, 4);
     }
     if (!compare) return;
-    const SetUp own = su_own;
-    if (pc->has_stage && (own.stage != su_peer.stage || own.form != su_peer.form || own.hazards != su_peer.hazards)) {
+    const SetUp own = MU.su_own;
+    if (pc->has_stage && (own.stage != MU.su_peer.stage || own.form != MU.su_peer.form || own.hazards != MU.su_peer.hazards)) {
         char a[80], b[80];
-        setup_text(a, sizeof a, &own); setup_text(b, sizeof b, &su_peer);
+        setup_text(a, sizeof a, &own); setup_text(b, sizeof b, &MU.su_peer);
         LOG_I(rb, "handshake: WARNING: THE TWO GAMES' SET-UPS DIFFER: %s here, %s in player %d's game (nothing is changed)", a, b, idx + 1);
     }
     if (ld8(st + 0x90) != (u8)pc->colour) {
-        snprintf(su_colours, sizeof su_colours, "; player %d's colour %d here, %d there", idx + 1, ld8(st + 0x90), pc->colour);
+        snprintf(MU.su_colours, sizeof MU.su_colours, "; player %d's colour %d here, %d there", idx + 1, ld8(st + 0x90), pc->colour);
         /* (seen in Online matches of two alike, fighter and colour: each game keeps its own player's colour and gives the other
          * another. No warning there, a desync's report says it) */
         if (!net_online) LOG_I(rb, "handshake: WARNING: player %d's colour differs between the games: %d here, %d in its own (nothing is changed)", idx + 1, ld8(st + 0x90), pc->colour);
@@ -6320,9 +6334,9 @@ static void setup_heard(int idx, const RbnChoice *pc, u64 st, int compare) {
 }
 static void setup_report(void) {
     char a[80], b[80];
-    setup_text(a, sizeof a, &su_own); setup_text(b, sizeof b, &su_peer);
-    LOG_I(rb, "  the match's set-up: here %s (hazards now %d); the other game's %s%s", a, readable(SEL_HAZ, 1) ? ld8(SEL_HAZ) : -1, b, su_colours);
-    LOG_I(rb, "  the host's rules: %s", net_local == 0 ? "this game's" : *rules_note ? rules_note : "taken");
+    setup_text(a, sizeof a, &MU.su_own); setup_text(b, sizeof b, &MU.su_peer);
+    LOG_I(rb, "  the match's set-up: here %s (hazards now %d); the other game's %s%s", a, readable(SEL_HAZ, 1) ? ld8(SEL_HAZ) : -1, b, MU.su_colours);
+    LOG_I(rb, "  the host's rules: %s", net_local == 0 ? "this game's" : *MU.rules_note ? MU.rules_note : "taken");
 }
 static void panel_dump(const char *when, int idx, u64 st) {
     for (u32 o = 0; o < 0x460; o += 0x40) {
@@ -6874,7 +6888,7 @@ static void online_forget(const char *why) {
     memset(hs_rtt_ring_n, 0, sizeof hs_rtt_ring_n); memset(hs_peer_cost, 0, sizeof hs_peer_cost);
     for (int p = 0; p < RBN_PLAYERS; p++) net_ping_reset(&ping_hist[p]);
     net_delay_how = NET_DELAY_UNKNOWN;
-    ch_have_mine = 0; memset(ch_have_peer, 0, sizeof ch_have_peer);
+    MU.ch_have_mine = 0; memset(ch_have_peer, 0, sizeof ch_have_peer);
     rules_have = 0; rules_id = 0; rules_chunks = 0;
 }
 /* (player 1's record about to be built) 1: this set-up is an Online match, now this game's rollback match */
@@ -7929,7 +7943,7 @@ static void record_before_steps(Cpu *c) {
             if (net_armed && online_match && ring_on) { ring_record(c, 0); ms_record(0, st, c->x[30]); }
             if (!net_armed) { void gfx_match_refused(void); gfx_match_refused(); }   /* (gpu_vk.c: a match that may never load) */
             watchdog_note("rollback: record_before (after online_setup)");
-            if (net_armed && fight_flag()) { net_leftover = 1; LOG_I(rb, "net mode: the controls screen's fight flag is still set: the fight starts once the game sets it anew"); }
+            if (net_armed && fight_flag()) { MU.net_leftover = 1; LOG_I(rb, "net mode: the controls screen's fight flag is still set: the fight starts once the game sets it anew"); }
             if (!net_armed) LOG_I(rb, "net mode: not a match's set-up (another screen builds records: controls?): no wait, played here alone");
         }
     }
@@ -7940,7 +7954,7 @@ static void record_before_steps(Cpu *c) {
     if (net_mode == 2 && idx == 0 && net_armed) {
         LOG_I(rb, "net mode: player 1's record is built (a match set-up): the %d players hold nothing until the fight", net_n);
         tag_restore("a new set-up");
-        memset(tag_given, 0, sizeof tag_given);
+        memset(MU.tag_given, 0, sizeof MU.tag_given);
         watchdog_note("rollback: record_before -> net_hello_wait (the seed, up to 10 min)");
         net_hello_wait();
         watchdog_note("rollback: record_before -> net_seed_global");
@@ -7955,7 +7969,7 @@ static void record_before_steps(Cpu *c) {
         if (AF.net_results) LOG_I(rb, "results: a new match set up: A and B no longer passed");
         after_clear();
     }
-    if (net_mode == 2 && idx == 0) net_panel0 = st;   /* (the results' research: character select's panel, watched after the fight) */
+    if (net_mode == 2 && idx == 0) MU.net_panel0 = st;   /* (the results' research: character select's panel, watched after the fight) */
     if (net_mode == 2 && net_armed && idx >= 0 && idx < net_n && readable(st, 0x460)) {
         /* (the panel state, read off the PR's runs: + 0x78 type (0 human), + 0x88 ui_chara, + 0x90 colour,
          * + 0x210 the controller slot, + 0x450 "human with a name tag") */
@@ -7966,11 +7980,11 @@ static void record_before_steps(Cpu *c) {
               idx + 1, type, (int)slot, (unsigned long long)ld64(st + 0x88), ld8(st + 0x90));
         panel_dump("left", idx, st);
         if (idx == 0) {
-            ch_have_mine = 0;   /* (a new set-up: this game's own choice read again) */
-            memset(&su_peer, 0, sizeof su_peer); su_colours[0] = 0;
+            MU.ch_have_mine = 0;   /* (a new set-up: this game's own choice read again) */
+            memset(&MU.su_peer, 0, sizeof MU.su_peer); MU.su_colours[0] = 0;
             if (!net_online && su_test_hazards() >= 0) st8(SEL_HAZ, (u8)su_test_hazards());
-            su_own = setup_here(sel);
-            for (int k = 0; k < 0x20; k++) su_entry[k] = ld8(sel + (u64)k);
+            MU.su_own = setup_here(sel);
+            for (int k = 0; k < 0x20; k++) MU.su_entry[k] = ld8(sel + (u64)k);
         }
         int kept = net_online || su_test_hazards() >= 0;   /* (the stage as this game has it, not as player 1's game says) */
         if (net_local != 0 && rules_have) { st8(st + 5, rules_blob[RULES_TOTAL - 2]); st8(st + 0xa, rules_blob[RULES_TOTAL - 1]); }   /* (the host's rule kind and stocks) */
@@ -7996,40 +8010,40 @@ static void record_before_steps(Cpu *c) {
             st32(st + 0x210, slot); st8(st + 0x451, 0);
         }
         int exact = type == 0 && slot == (u32)net_local, spare = !exact && type == 0 && net_local > 0 && !ch_have_spare && !net_online;
-        if (!ch_have_mine && (exact || spare)) {
-            memset(&ch_mine, 0, sizeof ch_mine);
-            ch_mine.player = net_local; ch_mine.chara = ld64(st + 0x88); ch_mine.colour = ld8(st + 0x90);
+        if (!MU.ch_have_mine && (exact || spare)) {
+            memset(&MU.ch_mine, 0, sizeof MU.ch_mine);
+            MU.ch_mine.player = net_local; MU.ch_mine.chara = ld64(st + 0x88); MU.ch_mine.colour = ld8(st + 0x90);
             tag_mine(st);
-            ch_mine.gc = hid_slot_is_gc((u32)net_local);
-            if (ch_mine.gc) LOG_I(rb, "handshake: this game's player plays a GameCube controller: its slot is one on every PC");
+            MU.ch_mine.gc = hid_slot_is_gc((u32)net_local);
+            if (MU.ch_mine.gc) LOG_I(rb, "handshake: this game's player plays a GameCube controller: its slot is one on every PC");
             if (kept) {   /* (each keeps its own stage: every game says it, to compare) */
-                ch_mine.has_stage = 1; ch_mine.hazards = su_own.hazards;
-                memcpy(ch_mine.stage, su_entry, sizeof su_entry);
+                MU.ch_mine.has_stage = 1; MU.ch_mine.hazards = MU.su_own.hazards;
+                memcpy(MU.ch_mine.stage, MU.su_entry, sizeof MU.su_entry);
             } else if (net_local == 0) {   /* (player 1's game says the stage) */
-                ch_mine.has_stage = 1; ch_mine.hazards = ld8(SEL_HAZ);
-                for (int k = 0; k < 0x20; k++) ch_mine.stage[k] = ld8(sel + (u64)k);
+                MU.ch_mine.has_stage = 1; MU.ch_mine.hazards = ld8(SEL_HAZ);
+                for (int k = 0; k < 0x20; k++) MU.ch_mine.stage[k] = ld8(sel + (u64)k);
             }
             if (spare) {
-                ch_spare = ch_mine; ch_have_spare = 1; memset(&ch_mine, 0, sizeof ch_mine);
+                ch_spare = MU.ch_mine; ch_have_spare = 1; memset(&MU.ch_mine, 0, sizeof MU.ch_mine);
                 LOG_I(rb, "handshake: this game's player picked on panel %d with controller slot %d, not %d: its choice unless its own slot's panel comes",
                       idx + 1, (int)slot, net_local);
             } else {
-                ch_have_mine = 1;
+                MU.ch_have_mine = 1;
                 LOG_I(rb, "handshake: this game's player %d (panel %d): ui_chara %016llx, colour %d%s (stage entry %u: %016llx, hazards %d)", net_local + 1, idx + 1,
-                      (unsigned long long)ch_mine.chara, ch_mine.colour, net_local == 0 ? ", sent with the stage" : "", cur, (unsigned long long)ld64(sel), ld8(SEL_HAZ));
+                      (unsigned long long)MU.ch_mine.chara, MU.ch_mine.colour, net_local == 0 ? ", sent with the stage" : "", cur, (unsigned long long)ld64(sel), ld8(SEL_HAZ));
                 for (int k = 0; k < 3; k++) { net_choice_send(0); Sleep(5); }
             }
         }
-        if (idx == net_local && !ch_have_mine && ch_have_spare) {
-            ch_mine = ch_spare; ch_have_mine = 1;
+        if (idx == net_local && !MU.ch_have_mine && ch_have_spare) {
+            MU.ch_mine = ch_spare; MU.ch_have_mine = 1;
             LOG_I(rb, "handshake: this game's player %d: the choice it made on another panel (ui_chara %016llx, colour %d)",
-                  net_local + 1, (unsigned long long)ch_mine.chara, ch_mine.colour);
+                  net_local + 1, (unsigned long long)MU.ch_mine.chara, MU.ch_mine.colour);
             for (int k = 0; k < 3; k++) { net_choice_send(0); Sleep(5); }
         }
         if (idx == net_local) {   /* this game's own player's slot: its own choice */
-            if (ch_have_mine && net_online) {   /* (an Online match: the game server's set-up is the same on both: kept) */
-            } else if (ch_have_mine) {
-                st64(st + 0x88, ch_mine.chara); st8(st + 0x90, (u8)ch_mine.colour);
+            if (MU.ch_have_mine && net_online) {   /* (an Online match: the game server's set-up is the same on both: kept) */
+            } else if (MU.ch_have_mine) {
+                st64(st + 0x88, MU.ch_mine.chara); st8(st + 0x90, (u8)MU.ch_mine.colour);
             } else LOG_I(rb, "handshake: player %d's own controller hasn't joined before this panel: join with your own controller FIRST (this match will not be the agreed one)", idx + 1);
         } else {   /* the other player: its game's choice, waited for */
             if (!ch_have_peer[idx]) {
@@ -8059,15 +8073,15 @@ static void record_before_steps(Cpu *c) {
         /* every game builds the same players: human, each on its own controller slot (whatever joined the panel
          * first), each with its own game's name tag (a tag brings its own controls): this game's from its list, the
          * others' put in a free slot here (version 10; before, no tag for anyone) */
-        if (!tag_given[idx]) {
-            if (idx == net_local) tag_given[idx] = ch_have_mine && ch_mine.has_tag ? tag_mine_slot : 0;
-            else if (ch_have_peer[idx] && ch_peer[idx].has_tag) tag_given[idx] = tag_place(ch_peer[idx].tag, idx);
+        if (!MU.tag_given[idx]) {
+            if (idx == net_local) MU.tag_given[idx] = MU.ch_have_mine && MU.ch_mine.has_tag ? MU.tag_mine_slot : 0;
+            else if (ch_have_peer[idx] && ch_peer[idx].has_tag) MU.tag_given[idx] = tag_place(ch_peer[idx].tag, idx);
         }
         /* (+ 0x450: 1 for a human's panel, 0 for a CPU's - tag research, 10-31; the PR's 0 for everyone left every
          * player on the default controls, the tag's own never applied: R jumped nowhere, gc1) */
-        if (!kept) su_own = setup_here(sel);   /* (the stage player 1's game said, written above) */
+        if (!kept) MU.su_own = setup_here(sel);   /* (the stage player 1's game said, written above) */
         st32(st + 0x78, 0); st32(st + 0x210, (u32)idx); st8(st + 0x450, 1);
-        st8(st + 0x454, 0); st8(st + 0x455, 0); st32(st + 0x214, tag_given[idx]);
+        st8(st + 0x454, 0); st8(st + 0x455, 0); st32(st + 0x214, MU.tag_given[idx]);
         panel_dump("built", idx, st);
     }
 }

@@ -48,7 +48,8 @@ int rb_shadow_drop(void) { return 0; }
 static void before_over(void) {}
 @@HOLD_END@@
 /* savestates, as a fight ends: its verdict and its report */
-static int verdicts, reports, ch_have_mine, ch_have_peer[2], rules_have, rules_id, rules_chunks; static u32 report_from; static double lasted;
+static struct { int ch_have_mine; } MU;
+static int verdicts, reports, ch_have_peer[2], rules_have, rules_id, rules_chunks; static u32 report_from; static double lasted;
 static void pace_verdict(void) { verdicts++; PL.pace_behind = 0; pace_fill(&PL.pace_now); }
 static void rb_io_summary(void) {}
 static void perf_summary(double seconds, u32 frames) { lasted = seconds; (void)frames; }

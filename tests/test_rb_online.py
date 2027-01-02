@@ -60,7 +60,7 @@ class OnlineMatch(unittest.TestCase):
         # each panel: this game's own on its number's slot, the network player a local one
         self.assertIn('slot = type == 0 && !ld8(st + 0x451) ? (u32)net_local : (u32)idx;', core)
         self.assertIn('st32(st + 0x210, slot); st8(st + 0x451, 0);', core)
-        self.assertIn('if (ch_have_mine && net_online) {', core, 'the game server\'s fighters and colours are kept')
+        self.assertIn('if (MU.ch_have_mine && net_online) {', core, 'the game server\'s fighters and colours are kept')
 
     def test_game_setup_back(self):
         core = src('rollback/hle_rb_core.c')
