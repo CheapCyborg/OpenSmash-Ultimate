@@ -250,7 +250,7 @@ Setup's page after that build, on the same PC, 2026-12-31: it stood at "100 / 10
 - **Played tests:** Linux and macOS (the runner and the shortcut are for Windows), the shortcut with other rules than a new save's or more than two players, the benchmark on the engine with the shortcut in it (off, it hooks nothing), a run with `--hidden`, and of the tools that take the shared presses now all but `dev bench`: only loaded, not run. What has no test: `dev play-test --gaps`.
 - **C5:** online matches one after the other (the loop mode does most of what they do at their end, not all), a session of hours, and other cards. macOS was not compiled.
   Part 1 of `rollback/`: two games over the direct link and a sudden death were played on it; the match's report of an Online match was only read in the code (a direct-link match writes none, so `pairs/` cannot see what it says of desyncs and resyncs). `tests/core`, `tests/desktop`, `test_installer.py` and the rest of the suite were not run.
-  Part 2: the same of that report, and of a sudden death that is waited for and does not come; the second was built alone with a made-up report. Not compiled on Linux or macOS. More than two players were not played. `tests/core`, `tests/desktop` and the rest of the suite were not run.
+  Part 2: the same of that report, and of a sudden death that is waited for and does not come; the second was built alone with a made-up report. On Linux, in a container, the file compiles and its five nearest test files pass; nothing was run there. Not compiled on macOS. More than two players were not played. `tests/core`, `tests/desktop` and the rest of the suite were not run.
 - **C4:** macOS was converted by script and compared, not compiled, the crash handler's move included; its own test build (`tests/test_mac_build.py`) names the new file. No crash was made on Linux after the move. A report of a real crash in the middle of a match, and the rollback's report since it takes its lines from the log, were
   not seen; the crash on purpose was at the start. No match between two games was played on it.
 - **C3:** only the benchmark match was played; the game's own menu was tried by tests alone. The carry-over was not tried on a copy of a
@@ -308,6 +308,6 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
 
 ## Next action
 
-**The owner's look at part 2 of `rollback/`** (built, checked and committed, as a move and then its logic; not pushed), then the plan for part 3, the fight as it is played: pads, pace, the last catch-up. After each part, `dev play-test pairs` beside the 20 matches. The benchmark
+**The plan for part 3 of `rollback/`**, the fight as it is played: pads, pace, the last catch-up; the owner approves it before it is built. Part 2 is built, checked, read through a second time and committed, as a move and then its logic. After each part, `dev play-test pairs` beside the 20 matches. The benchmark
 fight and the 20 matches are compared after each. B2 to B5 are independent of one another, but B4 needs B3. Still open
 from A2: runs on an AMD card, a two-card laptop and a Steam Deck.
