@@ -1081,7 +1081,8 @@ def mac_toolchain(runtime):
     """What build_mac.py takes from tools/mac/toolchain.py, its clang the made-up compiler's name."""
     tc = types.ModuleType('toolchain')
     tc.AR, tc.CLANG, tc.CODESIGN, tc.NM = 'ar', 'fakeclang', '/usr/bin/codesign', 'nm'
-    tc.TARGET = ['-arch', 'arm64', '-mmacosx-version-min=14.0', '-isysroot', '/sdk']
+    tc.HELPER = ['-mmacosx-version-min=14.0', '-isysroot', '/sdk']
+    tc.TARGET = ['-arch', 'arm64', *tc.HELPER]
     tc.CFLAGS = tc.TARGET + ['-mcpu=apple-m1', '-ffp-contract=off', '-w']
     tc.CXXFLAGS = ['-x', 'c++', '-std=gnu++20', '-fexceptions']
     tc.MIN_MACOS, tc.REPO, tc.RUNTIME, tc.INTERFACE = '14.0', str(ROOT), str(runtime), str(runtime)
