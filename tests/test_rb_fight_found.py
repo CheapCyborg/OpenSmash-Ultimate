@@ -43,7 +43,7 @@ static void net_left_send(void) {}
 static void tag_restore(const char *why) { (void)why; }
 int rb_shadow_drop_on(void) { return 0; }
 int rb_shadow_drop(void) { return 0; }
-static void sm_pre_reset(void) {}
+static void before_over(void) {}
 @@BEGIN@@
 @@HOLD_END@@
 static int clean(void) {
@@ -124,7 +124,7 @@ class FightFound(unittest.TestCase):
         self.assertEqual(len(re.findall(r'(?<!static void )\bfound_clear\(\)', CORE)), 2)   # (the beginning, and fight_clear)
         self.assertEqual(len(re.findall(r'(?<!static void )\bfight_clear\(\)', CORE)), 2)   # (the end, a sudden death that does not come)
         point = function(CORE, 'static void safe_point(Cpu *c, uintptr_t sp) {\n    S.points++;')
-        self.assertLess(point.index('if (!hold) online_restore();'), point.index('if (hold) sd_hold_arm(c);'))
+        self.assertLess(point.index('if (!hold) online_restore();'), point.index('if (hold) sd_hold_arm(over_at);'))
 
 
 if __name__ == '__main__':

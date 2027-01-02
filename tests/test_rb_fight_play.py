@@ -45,7 +45,7 @@ static void net_left_send(void) {}
 static void tag_restore(const char *why) { (void)why; }
 int rb_shadow_drop_on(void) { return 0; }
 int rb_shadow_drop(void) { return 0; }
-static void sm_pre_reset(void) {}
+static void before_over(void) {}
 @@HOLD_END@@
 /* savestates, as a fight ends: its verdict and its report */
 static int verdicts, reports, ch_have_mine, ch_have_peer[2], rules_have, rules_id, rules_chunks; static u32 report_from; static double lasted;

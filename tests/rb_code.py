@@ -38,10 +38,10 @@ def fight_play():
 
 
 def tie_hold():
-    """the wait for a sudden death (TieHold, its variable TH): for a piece that uses it. It needs u32 before it"""
+    """the wait for a sudden death (TieHold, its variable TH) and its end: for a piece that uses it. It needs u32 before it"""
     core = (ROOT / 'engine/rollback/hle_rb_core.c').read_text(encoding='utf-8')
     a = core.index('typedef struct TieHold {')
-    return core[a:core.index('\n', core.index('\nstatic TieHold TH', a) + 1) + 1]
+    return core[a:core.index('\n', core.index('\nstatic void tie_clear', a) + 1) + 1]
 
 
 def build(code, folder, name):

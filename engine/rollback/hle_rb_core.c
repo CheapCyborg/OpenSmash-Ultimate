@@ -367,19 +367,27 @@ static void online_forget(const char *why);
 static void rb_pin(int on);   /* (thread placement: above net_step) */
 static void gc_skipf_summary(void);   /* (with rb_skipf, below) */
 static u32 pr_sp_lf;   /* (#181: the logic frame at the last fight safe point, rb_pad's census) */
+/* A structure that is all zeros at rest, as its use begins: what wrote to it since it was last used, where nothing should, is said, not judged. */
+static void rest_look(const char *what, const void *at, size_t size) {
+    const u8 *b = (const u8 *)at;
+    size_t n = 0, first = 0;
+    for (size_t i = 0; i < size; i++) if (b[i] && !n++) first = i;
+    if (n) LOG_I(rb, "fight %lld: %zu bytes of %s were written while it was at rest, the first at %zu of %zu", S.fights, n, what, first, size);
+}
 /* The wait for a sudden death, after a fight that ended in a tie: the match is held as it is, and its next fight is the same match's.
- * It begins as the tied fight ends (sd_hold_arm); sd_lf0 is written before that, at the end of every fight (sd_hold_begin). It ends with
- * the sudden death's first safe point (sd_hold_fight), or when none came (sd_hold_end); only sd_holding is taken back there. What makes
- * the hold a wait before a fight stays outside: net_countdown, which the pad threads read, and BeforeFight, begun with it. */
+ * It begins as the tied fight ends (sd_hold_arm), and is gone with the sudden death's first safe point (sd_hold_fight) or when none came
+ * (sd_hold_end). What makes the hold a wait before a fight stays outside: net_countdown, which the pad threads read, and BeforeFight,
+ * begun with it. */
 typedef struct TieHold {
-    int sd_holding;                                 /* a sudden death may follow the fight just over */
+    int sd_holding;                                 /* a sudden death may follow the fight just over; 0: at rest */
     volatile int sd_left;                           /* ... and another game said it left meanwhile */
-    u32 sd_lf0;                                     /* the logic frame the last fight ended at */
+    u32 sd_lf0;                                     /* the logic frame the tied fight ended at */
     long long sd_points;                            /* the safe points since */
 } TieHold;
 static TieHold TH;
-static int sd_hold_begin(Cpu *c);
-static void sd_hold_arm(Cpu *c);
+static void tie_clear(void) { memset((void *)&TH, 0, sizeof TH); }
+static int sd_hold_begin(Cpu *c, u32 *over_at);
+static void sd_hold_arm(u32 over_at);
 static void sd_hold_frame(Cpu *c);
 static void sd_hold_end(const char *why);
 static void sd_hold_fight(void);
@@ -522,7 +530,8 @@ static void safe_point(Cpu *c, uintptr_t sp) {
         if (S.in_fight) {
             watch_fight_over();   /* (delayed spectating: the stream's end) */
             ms_fight_end();   /* (before the match's report: online_restore) */
-            int hold = sd_hold_begin(c);   /* (a tie: the match goes on with a sudden death, the same match's next fight) */
+            u32 over_at = 0;
+            int hold = sd_hold_begin(c, &over_at);   /* (a tie: the match goes on with a sudden death, the same match's next fight) */
             summary(hold ? "fight over (a sudden death may follow)" : "fight over"); S.in_fight = 0; S.over = 1; rb_pin(0); gc_skipf_summary();
             { void perf_rb_fight(int desyncs); perf_rb_fight(net_mode == 2 ? (int)FF.net_desyncs : 0); }   /* (debug_perf_session.c) */
             if (net_mode == 2) { perf_net_over(); ap_step(~0u, 1); if (FF.gen_fight) gen_report(); FF.gen_fight = 0; }
@@ -550,7 +559,7 @@ static void safe_point(Cpu *c, uintptr_t sp) {
             { void rb_stacks_release(void); rb_stacks_release(); }
             { void kernel_rb_defer_fight(int on); kernel_rb_defer_fight(0); }   /* (kernel.c SSBU_RB_DCDEFER: what the game gave back in the fight, decommitted now) */
             { void kernel_dcd_hold(int on); kernel_dcd_hold(0); }   /* (kernel.c SSBU_DCDEFER_ALL: kept outside a fight again from now on) */
-            if (hold) sd_hold_arm(c);
+            if (hold) sd_hold_arm(over_at);
         } else { if (TH.sd_holding) sd_hold_frame(c); rb_shadow_drop_step(); }
         { u32 fiber_rb_sweep(u32 most), fiber_rb_sweep_states(u32 most); fiber_rb_sweep(64); fiber_rb_sweep_states(8); }   /* (hle_fiber.c SSBU_RB_FIBER_FREE: the stacks kept for the states, once none is alive) */
         return;
@@ -749,29 +758,35 @@ static int net_early_on(void) { if (net_early < 0) net_early = setting_on(SSBU_R
 static int net_local;                 /* (this game's player: defined with the net mode's state below) */
 /* After a fight: its results, and the A and B passed between the games there. The pad threads read it (rb_pad), so what they use is
  * written with Interlocked*.
- * It begins at the first frame after a fight, which is known by the fight's number, twice: net_results_frame and results_skip each keep
- * their own. Nothing ends it: net_results alone is turned off, as the results end and at the next set-up. What lasts longer stays
- * outside: the match agreed on (net_armed) and the panel its set-up left (net_panel0). */
+ * It begins at the first frame after a fight, known by the fight's number (after_begin), and is gone at the next set-up (after_clear);
+ * net_results alone is turned off before, as the results end. What lasts longer stays outside: the match agreed on (net_armed) and the
+ * panel its set-up left (net_panel0). */
 typedef struct AfterFight {
     /* A and B, passed on */
     volatile LONG net_results;                      /* the results screen is on: see net_results_frame */
     volatile LONG net_menu_mine;                    /* this game's player's A and B there, as rb_pad read them */
     volatile LONG net_menu_remote[8];               /* each other player's, from its game */
-    double menu_heard_ms[RBN_PLAYERS];              /* ... and when that was last heard */
     volatile LONG net_results_a;                    /* (#389) each player's A pressed on the results, a bit a player */
+    LONG mine_was;                                  /* net_menu_mine a frame ago. From here on the game's thread alone: after_clear */
+    double menu_heard_ms[RBN_PLAYERS];              /* when each other player's were last heard */
     double net_results_t0;                          /* when this game's results began, now_ms */
-    LONG mine_was;                                  /* net_menu_mine a frame ago */
     /* the frames since the fight (net_results_frame) */
-    long long fight_seen, frames;                   /* the fight they are counted from; -1: none yet */
+    long long fight_seen, frames;                   /* the fight they are counted from; 0: at rest */
     u64 mgr0; double t0;                            /* the fighter manager then, and when (ms) */
-    int ended, rm_last; double t_end;               /* ended: the results are over, and when; rm_last: the result mode a frame ago, read nowhere */
+    int ended; double t_end;                        /* the results are over, and when */
     u64 cnt0, num0;                                 /* the entries and the fighters as the results began: another number is their end */
     u64 seen[6], ph;                                /* what the log said last; the set-up's first panel, hashed every 30 frames */
     /* the results' countdown, ended once everybody pressed A (results_skip) */
-    long long fight, next;                          /* the fight it is for, -1: none yet; the frame to look for it again */
+    long long next;                                 /* the frame to look for it again */
     int done, tries; u64 part;                      /* part: the layout part that counts, 0: not found */
 } AfterFight;
-static AfterFight AF = {.fight_seen = -1, .fight = -1};
+static AfterFight AF;
+static void after_clear(void) {
+    InterlockedExchange(&AF.net_results, 0);   /* (first: the pad threads use the others while it is on) */
+    InterlockedExchange(&AF.net_menu_mine, 0); InterlockedExchange(&AF.net_results_a, 0);
+    for (int p = 0; p < 8; p++) InterlockedExchange(&AF.net_menu_remote[p], 0);
+    memset((u8 *)&AF + offsetof(AfterFight, mine_was), 0, sizeof AF - offsetof(AfterFight, mine_was));
+}
 #define RESULTS_A_AFTER_MS 500.0      /* (an A counts from half a second into the results: not one held from the fight) */
 /* (offline) Is the game paused: the logic frame the same as at the last fight frame, outside a load's re-run frames?
  * Worked out once a fight frame; pz_extra counts paused frames, to keep the pads' sampling number moving. */
@@ -1231,9 +1246,9 @@ static void ring_test(Cpu *c, u64 frame) {
 #define NET_GONE_MS 8000.0
 #define NET_SILENT_MS 30000.0   /* (v0.9.3: nothing at all from a player since the fight began here: its game never started it) */
 /* Who is gone from the fight under way, and since when.
- * It begins as a fight begins (net_gone_reset), field by field, but for net_left_heard_*, which nothing clears: a LEFT comes between two
- * fights too. It does not end with the fight: the penalty (rb_online_self_cut), the match's report, the arena's verdict and the quit watch
- * read it after, until the next fight begins. What lasts longer stays outside: net_gone_last_check, kept from fight to fight with
+ * It begins as a fight begins (net_gone_reset), a sudden death too. It does not end with the fight: the penalty (rb_online_self_cut), the
+ * match's report, the arena's verdict and the quit watch read it after, and a LEFT comes after it too. So it is never at rest: the next
+ * fight's beginning clears it. What lasts longer stays outside: net_gone_last_check, kept from fight to fight with
  * SSBU_RB_WAIT_NOTE=0; the report's path (rb_kept_path). rb_net has its own record of who is gone (rbn_gone), for the pads. */
 typedef struct LostPlayers {
     u32 net_gone_after[RBN_PLAYERS];                /* the last logic frame with pads of theirs; 0: not gone */
@@ -1243,7 +1258,8 @@ typedef struct LostPlayers {
     double net_pads_heard_ms[RBN_PLAYERS];          /* when a message of theirs last came in this fight; 0: none */
     int net_self_cut;                               /* this game cut off from the others in the fight: net_all_gone */
     double net_fight_t0;                            /* (v0.9.3) when this fight began here: a player never heard from in it is gone after NET_SILENT_MS */
-    int net_pre_left_pending;                       /* who gave up on this game before the fight is still to be read: net_gone_check */
+    int net_pre_left[RBN_PLAYERS];                  /* who gave up on this game before the fight (BeforeFight's pre_left, handed over) */
+    int net_pre_left_pending;                       /* ... still to be read: net_gone_check */
     /* (0.6.3, SSBU_RB_QP_END_DROP) when and at which logic frame each other game's own LEFT (its fight over) last came, in or
      * after this game's fight: a Quickplay match both games ended at the same frame (quit_notice_qp_end) */
     volatile double net_left_heard_ms[RBN_PLAYERS];
@@ -4947,12 +4963,14 @@ void rb_state_map_fight(int on);   /* (hle_rb_state.c) */
 #define SM_PRE_RUNS 60
 #endif
 /* The frames from a match's set-up, or from a tie, to GO!: counted, and stepped with the other games.
- * It begins at a set-up and as a tie's hold begins (net_pre_reset), but for what has a place of its own: pre_logic0 (the first frame),
- * pre_refreshed, pre_skipped and pre_last_ok (the first copy), pre_logic_last (every frame), and last and the settle wait's three, which
- * nothing clears. Nothing ends it: the fight takes over the state map and the pages kept committed, its first lines read the counts, and
- * its first check of who is gone reads pre_left. What says that it is in use stays outside, as the pad threads read it: net_countdown. So
- * do the switches, read once (sm_pre, pre_hold, pre_hold_max_ms). */
+ * It begins at a set-up and as a tie's hold begins (net_pre_reset), and is gone once the fight has begun and said its GO! line
+ * (net_gone_reset), or when a hold ended with no fight (before_over). Two of its flags are promises: the state map asked for
+ * (sm_pre_armed) and the pages kept committed (dcd_pre_on). The fight takes both over and ends them; with no fight they are taken back
+ * by sm_pre_reset and dcd_pre_drop, never by a zero alone. pre_left goes to LostPlayers. What says to the pad threads that it is in use
+ * stays outside: net_countdown. So do the switches, read once (sm_pre, pre_hold, pre_hold_max_ms).
+ * Offline, run-ahead uses sm_pre_* alone, for its own frames before a fight (ra_set_up): there nothing else of it is used or ended. */
 typedef struct BeforeFight {
+    int begun;                                      /* 0: at rest */
     long long pre_frames;                           /* the frames since the set-up */
     u32 pre_logic0, pre_logic_last;                 /* the logic frame at the set-up, and on the last frame before the fight */
     /* in step with the others (net_pre_step) */
@@ -5077,13 +5095,16 @@ static void dcd_pre_drop(const char *why) {
     void kernel_rb_defer_fight(int on);
     kernel_rb_defer_fight(0);
 }
-static void net_pre_reset(void) {
-    dcd_pre_drop("a new set-up");
-    BF.pre_done = 0; BF.pre_quiet = 0; BF.pre_frames = 0; memset(BF.ready_from, 0, sizeof BF.ready_from); BF.all_ready = 0;
-    for (int p = 0; p < RBN_PLAYERS; p++) { BF.pre_peer[p] = -1; BF.pre_peer_ms[p] = 0; }
-    BF.pre_waited_ms = 0; BF.pre_waits = 0;
-    memset(BF.pre_left, 0, sizeof BF.pre_left);
+static void before_over(void) {   /* (the fight has the state map and the pages by now; with no fight, the map is let go here) */
     sm_pre_reset();
+    memset(&BF, 0, sizeof BF);
+}
+static void net_pre_reset(void) {
+    if (!BF.begun) rest_look("the frames before a fight", &BF, sizeof BF);
+    dcd_pre_drop("a new set-up");
+    before_over();
+    BF.begun = 1;
+    for (int p = 0; p < RBN_PLAYERS; p++) BF.pre_peer[p] = -1;
 }
 static void net_pre_send_n(u32 frames) {
     u8 out[RBN_PRE_BYTES];
@@ -5229,7 +5250,6 @@ static void net_pre_fight(Cpu *c, u64 frame) {
             rb_save_tag = 0xFFFFFFFFu;
             int saved = rb_save(c, frame);
             rb_ring_drop();
-            BF.pre_refreshed = BF.pre_skipped = 0;
             BF.pre_last_ok = saved == 1 ? BF.pre_frames : 0;
             LOG_I(rb, "before the fight: the whole copy at the set-up %s in %.0f ms", saved == 1 ? "taken" : "NOT taken (the threads didn't stop)", now_ms() - t0);
             return;
@@ -5338,6 +5358,7 @@ static void net_left_send(void) {
 }
 static double net_gone_last_check;   /* (net_gone_check's last check; net_gone_reset starts it again with each fight) */
 static void net_gone_reset(void) {
+    memset((void *)&LO, 0, sizeof LO);
     LO.net_fight_t0 = now_ms();
     /* (0.5.5, SSBU_RB_WAIT_NOTE, at net_wait_say) the last check was the previous fight's (or an earlier wait's): the time
      * since then is no stall of this fight. Kept, the first check of the fight took the whole time between the two (49 s
@@ -5354,13 +5375,9 @@ static void net_gone_reset(void) {
         LOG_I(rb, "before the fight: GO! at frame %lld since the set-up (logic frames %u); waited %.0f ms in all for the others, over %lld frames",
               BF.pre_frames, BF.pre_logic_last - BF.pre_logic0, BF.pre_waited_ms, BF.pre_waits);
     }
-    memset(LO.net_gone_after, 0, sizeof LO.net_gone_after);
-    LO.net_self_cut = 0;
-    memset(LO.net_pads_heard_ms, 0, sizeof LO.net_pads_heard_ms);
-    memset(LO.net_gone_shown, 0, sizeof LO.net_gone_shown);
-    memset(LO.net_gone_dump_late, 0, sizeof LO.net_gone_dump_late);
-    memset(LO.net_gone_why, 0, sizeof LO.net_gone_why);
+    memcpy(LO.net_pre_left, BF.pre_left, sizeof LO.net_pre_left);
     LO.net_pre_left_pending = 1;   /* (applied by the fight's first check of who is gone: net_gone_check) */
+    before_over();
 }
 static DWORD WINAPI net_gone_box(LPVOID text) {   /* (its own thread: the game goes on behind it) */
     /* (as hle_env.c's error_dialog: never in test runs - SSBU_HEADLESS=1, SSBU_SEQ - or with SSBU_ERROR_DIALOG=0: the log
@@ -5464,13 +5481,12 @@ static void net_gone_check(u32 key, double waited_ms) {
     net_gone_last_check = now;
     if (LO.net_pre_left_pending) {   /* (round 4: who gave up on this game while it loaded) */
         LO.net_pre_left_pending = 0;
-        if (net_local >= 0 && BF.pre_left[net_local]) net_all_gone("the host began the fight without this game (it loaded too long)");
+        if (net_local >= 0 && LO.net_pre_left[net_local]) net_all_gone("the host began the fight without this game (it loaded too long)");
         else for (int p = 0; p < net_n && p < RBN_PLAYERS; p++)
-            if (p != net_local && BF.pre_left[p]) {
+            if (p != net_local && LO.net_pre_left[p]) {
                 if (p == 0) net_all_gone("the host began the fight without this game (it loaded too long)");
                 else net_gone_mark(p, 1, "their game began the fight without this one (it loaded too long)");
             }
-        memset(BF.pre_left, 0, sizeof BF.pre_left);
     }
     for (int p = 0; p < net_n && p < RBN_PLAYERS; p++) {
         if (p == net_local) continue;
@@ -5541,7 +5557,8 @@ static int net_result_mode(Cpu *c, u64 mgr) { return (int)(fm_ask(c, mgr, "_ZN3a
 #define SD_WAIT_POINTS 3600   /* (safe points: in case the logic frame stands still) */
 #define RANK_TEAMS 0x71052cc5ddull      /* (13.0.5: 1 when the ranking is by teams) */
 #define RANK_TOP_TEAMS 0x71052cc5f7ull  /* (the teams at the top; the players at the top at +0x5f6, get_top_rank_player_num's) */
-static int sd_hold_begin(Cpu *c) {
+/* (over_at: the logic frame the fight ended at, for sd_hold_arm) */
+static int sd_hold_begin(Cpu *c, u32 *over_at) {
     static int on = -1;
     if (on < 0) on = setting_on(SSBU_RB_SUDDEN_DEATH);
     if (net_mode != 2 || !net_armed || !on) return 0;
@@ -5553,22 +5570,23 @@ static int sd_hold_begin(Cpu *c) {
     /* (that is the players at the top in a rule without teams, left as it was in a team rule: the ranking's maker,
      * main+0x15164f0, counts the teams at the top there instead, next to it) */
     if (ld8(RANK_TEAMS) == 1) top = ld8(RANK_TOP_TEAMS);
-    TH.sd_lf0 = ld32(LOGIC_FRAME);
-    LOG_I(rb, "the fight is over at logic frame %u: %d player%s at the top of the ranking%s", TH.sd_lf0, top, top == 1 ? "" : "s",
+    *over_at = ld32(LOGIC_FRAME);
+    LOG_I(rb, "the fight is over at logic frame %u: %d player%s at the top of the ranking%s", *over_at, top, top == 1 ? "" : "s",
           top >= 2 ? ": a tie - the match is held for a sudden death (rollback's set-up kept, the pads held to nothing)" : "");
     return top >= 2;
 }
 /* (hle_online_delay.c: a sudden death's hold is on - the Online step's own end of its session is done then) */
 int rb_sd_hold_now(void) { return TH.sd_holding; }
-static void sd_hold_arm(Cpu *c) {
-    TH.sd_holding = 1; TH.sd_points = 0; TH.sd_left = 0;
+static void sd_hold_arm(u32 over_at) {
+    if (!TH.sd_holding) rest_look("the wait for a sudden death", &TH, sizeof TH);
+    tie_clear();
+    TH.sd_holding = 1; TH.sd_lf0 = over_at;
     if (net_watching) rbw_watch_begin(watch_host, watch_match_id(watch_fight + 1), net_n);
     net_countdown = 1;
     net_pre_reset();   /* (the frames to the next fight stepped with the other games, as a loading) */
-    (void)c;
 }
 static void sd_hold_end(const char *why) {
-    TH.sd_holding = 0;
+    tie_clear();
     net_countdown = 0;
     dcd_pre_drop("a sudden death's hold ended");
     LOG_I(rb, "sudden death: %s: the match is over", why);
@@ -5577,7 +5595,8 @@ static void sd_hold_end(const char *why) {
     if (net_mode == 2) net_left_send();
     tag_restore("the fight is over");
     int rb_shadow_drop(void);
-    if (rb_shadow_drop_on()) { sm_pre_reset(); rb_shadow_drop(); }   /* (the state map the hold turned on goes first) */
+    before_over();   /* (the state map the hold turned on goes first) */
+    if (rb_shadow_drop_on()) rb_shadow_drop();
 }
 static void sd_hold_frame(Cpu *c) {
     u32 lf = ld32(LOGIC_FRAME);
@@ -5593,9 +5612,9 @@ static void sd_hold_frame(Cpu *c) {
     }
 }
 static void sd_hold_fight(void) {
-    TH.sd_holding = 0;
     LOG_I(rb, "sudden death: a fight again at logic frame %u (%d after the last one's end, %lld frames): rollback plays it, the same match",
           ld32(LOGIC_FRAME), (int)(ld32(LOGIC_FRAME) - TH.sd_lf0), TH.sd_points);
+    tie_clear();
 }
 /* (hj6: is_result_mode came on 113 frames after the fight - mirroring began right as the results showed - but stayed on
  * in character select, so the mirroring went on there. The fighters are let go after the results, the manager staying:
@@ -5652,7 +5671,6 @@ static u64 results_countdown_find(void) {
 static void results_skip(long long frames) {
     static int on = -1;
     if (on < 0) on = setting_on(SSBU_RB_RESULTS_SKIP);
-    if (AF.fight != S.fights) { AF.fight = S.fights; AF.done = 0; AF.tries = 0; AF.next = 0; AF.part = 0; }
     if (!on || AF.done || net_n <= 0 || net_n > 8) return;
     LONG all = (LONG)((1u << net_n) - 1);
     if ((AF.net_results_a & all) != all) return;
@@ -5679,15 +5697,20 @@ static void results_skip(long long frames) {
     LOG_I(rb, "results: every player pressed A: the countdown ended (%u frames left -> 60, its last state asked)", count);
     AF.done = 1;
 }
+/* The first frame after a fight: mgr, the fighter manager it left. */
+static void after_begin(u64 mgr) {
+    if (!AF.fight_seen) {
+        InterlockedExchange(&AF.net_menu_mine, 0);   /* (not looked at: a pad read under way as the results ended may still have written it) */
+        rest_look("what follows a fight", &AF, sizeof AF);
+    }
+    after_clear();
+    AF.fight_seen = S.fights; AF.mgr0 = mgr; AF.t0 = now_ms(); memset(AF.seen, 0xff, sizeof AF.seen);
+}
 static void net_results_frame(Cpu *c) {
     static u64 inst = 1;
     if (inst == 1) inst = rt_symbol("_ZN3lib9SingletonIN3app14FighterManagerEE9instance_E");
     u64 mgr = inst ? ld64(inst) : 0, impl = mgr ? ld64(mgr) : 0;
-    if (AF.fight_seen != S.fights) {   /* a fight just ended */
-        AF.fight_seen = S.fights; AF.mgr0 = mgr; AF.t0 = now_ms(); AF.frames = 0; AF.ended = 0; AF.rm_last = -1; memset(AF.seen, 0xff, sizeof AF.seen);
-        memset((void *)AF.net_menu_remote, 0, sizeof AF.net_menu_remote); InterlockedExchange(&AF.net_menu_mine, 0);
-        InterlockedExchange(&AF.net_results, 0); InterlockedExchange(&AF.net_results_a, 0);
-    }
+    if (AF.fight_seen != S.fights) after_begin(mgr);   /* (a fight just ended) */
     AF.frames++;
     if (net_online && (mgr != AF.mgr0 || now_ms() - AF.t0 > 120000)) {   /* (an Online match's results: the scene gone, or 2 minutes on) */
         online_forget(mgr != AF.mgr0 ? "the fight's scene is gone" : "2 minutes after the fight"); net_armed = 0;
@@ -5704,7 +5727,6 @@ static void net_results_frame(Cpu *c) {
         LOG_I(rb, "results: frame %lld after the fight: result mode %llu, entry count %llu, fighters %llu, ready-go %llu, stage choice %llu, panel 1 %016llx",
               AF.frames, v[0], v[1], v[2], v[3], v[4], v[5]);
     memcpy(AF.seen, v, sizeof v);
-    AF.rm_last = rm;
     if (!AF.net_results) {
         if (!AF.ended && rm) {
             AF.net_results_t0 = now_ms(); InterlockedExchange(&AF.net_results_a, 0);
@@ -7913,7 +7935,8 @@ static void record_before_steps(Cpu *c) {
         net_countdown = 1;
         net_pre_reset();       /* (the GO! freeze: a new set-up's loading watched again) */
         { extern void (*gfx_wait_hook)(void); gfx_wait_hook = net_load_keepalive; }   /* (round 4: heard through the match's shader wait) */
-        if (AF.net_results) { InterlockedExchange(&AF.net_results, 0); LOG_I(rb, "results: a new match set up: A and B no longer passed"); }
+        if (AF.net_results) LOG_I(rb, "results: a new match set up: A and B no longer passed");
+        after_clear();
     }
     if (net_mode == 2 && idx == 0) net_panel0 = st;   /* (the results' research: character select's panel, watched after the fight) */
     if (net_mode == 2 && net_armed && idx >= 0 && idx < net_n && readable(st, 0x460)) {

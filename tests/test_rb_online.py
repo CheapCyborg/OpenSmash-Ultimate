@@ -143,7 +143,7 @@ class OnlineMatch(unittest.TestCase):
         self.assertIn('else net_gone_mark(l.player, l.frame, NET_LEFT_WHY);', core)
         self.assertIn('if (why == NET_LEFT_WHY && !now_dump) { LO.net_gone_dump_late[p] = 1; return; }', core)
         self.assertRegex(core, r'LO\.net_gone_shown\[p\] = 1;\s+if \(LO\.net_gone_dump_late\[p\]\) \{')
-        self.assertIn('memset(LO.net_gone_dump_late, 0, sizeof LO.net_gone_dump_late);', core)
+        self.assertIn('memset((void *)&LO, 0, sizeof LO);', core[core.index('static void net_gone_reset(void) {\n'):core.index('static DWORD WINAPI net_gone_box(')], 'none held back into the next fight')
         self.assertIn('setting_on(SSBU_RB_LEFT_REPORT_NOW)', core)
 
     def test_over_asked_after_the_other_games_end(self):

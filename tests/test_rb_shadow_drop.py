@@ -386,7 +386,7 @@ class Where(unittest.TestCase):
 
     def test_after_a_tie_with_no_sudden_death(self):
         end = body(CORE, 'static void sd_hold_end(const char *why) {')
-        self.assertIn('if (rb_shadow_drop_on()) { sm_pre_reset(); rb_shadow_drop(); }', end, 'the state map a hold may have turned on goes first')
+        self.assertLess(end.index('before_over();'), end.index('if (rb_shadow_drop_on()) rb_shadow_drop();'), 'the state map a hold may have turned on goes first')
 
     def test_the_next_save_is_a_first_one(self):
         save = body(STATE, 'static int memory_save(int *lost) {')
