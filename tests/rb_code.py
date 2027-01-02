@@ -21,6 +21,14 @@ else:
 NEEDS = 'needs clang-cl on Windows, or clang on x86-64 Linux or an Apple silicon Mac'
 
 
+def fight_found():
+    """what the two games found of each other (FightFound, its variable FF) with the types it is made of: for a piece that uses it. It
+    needs u8, u32, u64 and hle_rb_net.h before it"""
+    core = (ROOT / 'engine/rollback/hle_rb_core.c').read_text(encoding='utf-8')
+    a = core.index('#define AP_KEEP 512')
+    return core[a:core.index('\n', core.index('\nstatic FightFound FF', a) + 1) + 1]
+
+
 def build(code, folder, name):
     """(the compiler's result, the program's path)"""
     src = os.path.join(folder, name + '.c')

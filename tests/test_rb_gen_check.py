@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 sys.path.insert(0, str(ROOT / 'tests'))
 import cc
+from rb_code import fight_found
 from test_rb_net import HAVE_CLANG
 from setting_h import SETTING_H  # noqa: E402
 
@@ -25,7 +26,8 @@ SOURCE = r'''
 typedef unsigned char u8; typedef uint32_t u32; typedef uint64_t u64;
 #define GLOBAL_GEN 0x71052391c0ull
 #define SCRIPT 0x5000ull
-static u64 *net_final; static u32 net_key0 = 1; static int net_mode = 2, net_local = 0, net_n = 2, gen_fight; static long long net_desyncs;
+static u64 *net_final; static u32 net_key0 = 1; static int net_mode = 2, net_local = 0, net_n = 2;
+@@FOUND@@
 static u32 conf, state[2][2][4];   /* [game][generator]: the other game's are this test's own */
 static int script_there = 1, sent[2];
 static u64 rng_base(void) { return script_there ? SCRIPT : 0; }
@@ -61,7 +63,7 @@ int main(int argc, char **argv) {
         gen_step(f);
     }
     gen_report();
-    printf("desyncs %lld sent %d %d\n", net_desyncs, sent[0], sent[1]);
+    printf("desyncs %lld sent %d %d\n", FF.net_desyncs, sent[0], sent[1]);
     return 0;
 }
 '''
@@ -79,7 +81,7 @@ class GenCheck(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory(prefix='rbgencheck ')
         src, net = os.path.join(cls.tmp.name, 'gencheck.c'), str(ROOT / 'engine' / 'rollback/hle_rb_net.c')
-        Path(src).write_text(SETTING_H + SOURCE.replace('@@GEN_CHECK@@', block()), encoding='utf-8')
+        Path(src).write_text(SETTING_H + SOURCE.replace('@@GEN_CHECK@@', block()).replace('@@FOUND@@', fight_found()), encoding='utf-8')
         cls.exe = os.path.join(cls.tmp.name, 'gencheck.exe' if os.name == 'nt' else 'gencheck')
         if os.name == 'nt':
             cmd = [cc.CLANG, '/nologo', '-DLOG_ALONE', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src, net, '/Fe' + cls.exe,

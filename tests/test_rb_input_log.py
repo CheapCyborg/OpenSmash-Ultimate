@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 sys.path.insert(0, str(ROOT / 'tests'))
 import cc
+from rb_code import fight_found
 from test_rb_net import HAVE_CLANG
 from setting_h import SETTING_H  # noqa: E402
 
@@ -35,8 +36,8 @@ static void st64(u64 a, u64 v) { memcpy(mem + a, &v, 8); }
 #define G2H(a) ((void *)(mem + (a)))
 static int net_mode = 2, rb_fast, catch_last; static u32 conf;
 void rb_upper_get(long long *used, long long *unmarked, char *where, size_t cap) { static int n; *used = 5 + n; *unmarked = n; n += 2; if (cap) snprintf(where, cap, " a.dll+0x10"); }
-@@FREC@@
-static u64 in_boma[8]; static FFrame now; static u32 pads = 1; static u64 gens = 1;
+@@FOUND@@
+static FFrame now; static u32 pads = 1; static u64 gens = 1;
 #define rbn_confirmed() conf
 @@INPUT_LOG@@
 static void module(u64 table) {
@@ -64,9 +65,9 @@ static void own(const char *what) {   /* (two rollbacks' worth of a fight each) 
     rb_fast = 0; frames(111, 112); in_say(0);
 }
 int main(int argc, char **argv) {
-    module(atoi(argv[2]) ? IN_CTRL_TABLE : 0x7104f00000ull); now.n = 1; in_boma[0] = BOMA; now.f[0].entry = 1; now.f[0].st = 0x1dc;
+    module(atoi(argv[2]) ? IN_CTRL_TABLE : 0x7104f00000ull); now.n = 1; FF.in_boma[0] = BOMA; now.f[0].entry = 1; now.f[0].st = 0x1dc;
     in_reset(); in_say(1);
-    if (!strcmp(argv[1], "own")) { mem[MODULE + 0x154 + 5] = 7; if (!strcmp(argv[3], "resync wrong")) in_resync = 1; own(argv[3]); return 0; }
+    if (!strcmp(argv[1], "own")) { mem[MODULE + 0x154 + 5] = 7; if (!strcmp(argv[3], "resync wrong")) FF.in_resync = 1; own(argv[3]); return 0; }
     float up = 1; memcpy(mem + MODULE + 0x34, &up, 4); st32(MODULE + 0x568, 0x420); mem[MODULE + 0x154 + 5] = 7; mem[MODULE + 0x154 + 10] = 3;
     conf = 100;
     for (u32 f = 98; f <= 102; f++) note(f);                             /* 98 to 101: real pads behind them; 102: a guess */
@@ -85,18 +86,13 @@ def block():
     return core[a:core.index('/* INPUT_LOG end */', a)]
 
 
-def records():
-    core = (ROOT / 'engine' / 'rollback/hle_rb_core.c').read_text(encoding='utf-8')
-    return '\n'.join(re.search(rf'^typedef struct {n} \{{.*\}} {n};$', core, re.M).group(0) for n in ('FRec', 'FFrame'))
-
-
 @unittest.skipUnless(HAVE_CLANG, 'needs clang-cl on Windows (deps\\llvm, or Visual Studio\'s C++ Clang tools), or clang')
 class InputLog(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory(prefix='rbinputlog ')
         src = os.path.join(cls.tmp.name, 'inputlog.c')
-        Path(src).write_text(SETTING_H + SOURCE.replace('@@INPUT_LOG@@', block()).replace('@@FREC@@', records()), encoding='utf-8')
+        Path(src).write_text(SETTING_H + SOURCE.replace('@@INPUT_LOG@@', block()).replace('@@FOUND@@', fight_found()), encoding='utf-8')
         cls.exe = os.path.join(cls.tmp.name, 'inputlog.exe' if os.name == 'nt' else 'inputlog')
         if os.name == 'nt':
             cmd = [cc.CLANG, '/nologo', '-DLOG_ALONE', *cc.LINK_FLAGS, '/I', str(ROOT / 'engine'), src, '/Fe' + cls.exe, '/Fo' + cls.tmp.name + os.sep, '/link', *cc.LINK_OPTIONS]
