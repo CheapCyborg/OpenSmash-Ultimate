@@ -66,7 +66,7 @@ static void own(const char *what) {   /* (two rollbacks' worth of a fight each) 
 }
 int main(int argc, char **argv) {
     module(atoi(argv[2]) ? IN_CTRL_TABLE : 0x7104f00000ull); now.n = 1; FF.in_boma[0] = BOMA; now.f[0].entry = 1; now.f[0].st = 0x1dc;
-    in_reset(); in_say(1);
+    in_say(1);
     if (!strcmp(argv[1], "own")) { mem[MODULE + 0x154 + 5] = 7; if (!strcmp(argv[3], "resync wrong")) FF.in_resync = 1; own(argv[3]); return 0; }
     float up = 1; memcpy(mem + MODULE + 0x34, &up, 4); st32(MODULE + 0x568, 0x420); mem[MODULE + 0x154 + 5] = 7; mem[MODULE + 0x154 + 10] = 3;
     conf = 100;

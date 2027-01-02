@@ -392,7 +392,10 @@ static void ms_sample(void);
 static void ap_step(u32 key, int over);   /* (what both games said of the frames after a desync, below) */
 /* What the two games found of each other in the fight under way: the hashes compared, the resync that joins them again, and what a
  * desync's report is made of. Unlike FightCounts it has a say in the fight: net_resync and net_rollback go by it. What lasts longer
- * stays outside: the hashes themselves (net_final, net_peer_check) and the split log's ring (in_recs). */
+ * stays outside: the hashes themselves (net_final, net_peer_check) and the split log's ring (in_recs).
+ * It begins at the net's first step of a fight (found_begin) and is gone after it. After a tie the match's report is still to come, and
+ * reads it (online_report_match): then it stays until the sudden death begins, or until none came (sd_hold_end). A field needs no line
+ * of its own for any of that. Cleared in place: it is too large for a copy on the guest's stack. */
 #define AP_KEEP 512
 #define RB_HIST 32
 #define IN_KEEP 1024
@@ -444,6 +447,10 @@ typedef struct FightFound {
     long long in_upper0[2];                         /* rb_upper_get's counts as the fight began */
 } FightFound;
 static FightFound FF = {.net_first_desync = -1};
+static int found_kept;   /* (the last fight's end left it: a sudden death may follow) */
+static void found_clear(void) { memset(&FF, 0, sizeof FF); FF.net_first_desync = -1; found_kept = 0; }
+static void found_over(const void *none) { (void)none; if (sd_holding) found_kept = 1; else found_clear(); }
+ON_EVENT(EV_FIGHT_OVER, 20, found_over)
 
 static void safe_point(Cpu *c, uintptr_t sp) {
     S.points++;
@@ -1344,7 +1351,6 @@ extern volatile u32 fp_test_mode;
  * frames, by frame: this game's newest hash, the one before it if that pass had its real pads too, and each other player's. From the
  * first DESYNC on, the frames after it and after each resync go to the log, AP_AFTER of them. Two small stores a frame. */
 #define AP_AFTER 60
-static void ap_reset(void) { memset(FF.ap_recs, 0, sizeof FF.ap_recs); memset(&FF.ap_rs, 0, sizeof FF.ap_rs); FF.ap_nwin = FF.ap_shown = 0; FF.ap_same_said = 0; }
 static ApartRec *ap_at(u32 key, int make) {
     ApartRec *r = &FF.ap_recs[key % AP_KEEP];
     if (r->key == key) return r;
@@ -2083,7 +2089,6 @@ static void rb_cost_report(void) {
  * frames and at the fight's end. The hashes say that the generators are alike, not whether they were used (number 3 on
  * Town & City and Smashville). Each pass over a logic frame writes its counts again, and a line is only printed once that
  * frame is final: its pads all real, and further back than a rollback goes. Reads only: nothing of it is hashed or sent. */
-static void rg_start(u32 key) { memset(FF.rg_at, 0xff, sizeof FF.rg_at); FF.rg_next = (key / 600 + 1) * 600; FF.rg_last = 0; }
 static void rg_say(u32 f, const char *when) {
     const u32 *n = FF.rg_at[f % 128].n;
     if (FF.rg_at[f % 128].key != f) return;
@@ -2245,7 +2250,6 @@ static int gen_on(void) {
     if (v < 0) v = setting_on(SSBU_RB_GEN_CHECK);
     return v && net_mode == 2;
 }
-static void gen_reset(void) { memset(FF.gen_own, 0, sizeof FF.gen_own); memset(FF.gen_peer, 0, sizeof FF.gen_peer); memset(FF.gen_seen, 0, sizeof FF.gen_seen); FF.gen_fight = 1; }
 static void gen_note(u32 key) {   /* (where a frame's hash is taken) */
     if (!gen_on()) return;
     u64 rb = rng_base();   /* (0: the script generators are not there) */
@@ -3389,7 +3393,6 @@ static InRec *in_recs;
 static void in_cost(double ms, int again) { FF.in_ms[again] += ms; FF.in_n[again]++; }
 static const char *const IN_WHAT[] = {"nothing", "the fighters in it", "the action", "the motion", "the position", "the speed", "the damage", "the inputs remembered", "the generators", "the body area"};
 static int in_log_on(void) { static int v = -1; if (v < 0) v = setting_on(SSBU_RB_SPLIT_LOG); return v && (net_mode == 1 || net_mode == 2); }
-static void in_reset(void) { FF.in_runs = 0; memset(FF.in_at, 0, sizeof FF.in_at); FF.in_last = FF.in_top = FF.in_from = 0; FF.in_chain = FF.in_after = FF.in_resync = 0; memset(&FF.in_own, 0, sizeof FF.in_own); memset(FF.in_ms, 0, sizeof FF.in_ms); memset(FF.in_n, 0, sizeof FF.in_n); }
 static u32 in_words(u32 h, u64 a, u64 e) { for (; a < e; a += 4) h = (h ^ ld32(a)) * 0x01000193u ^ h >> 15; return h; }
 static void in_inputs(InFighter *f, u64 m) {
     if (!m || ld64(m) != IN_CTRL_TABLE) return;
@@ -3520,6 +3523,27 @@ static u32 in_pad(u32 h, RbnPad p) {   /* (field by field: the struct has bytes 
     return h;
 }
 /* INPUT_LOG end */
+/* A fight's first step, at logic frame `key`: nothing found yet, and the hashes of the fight before wiped. */
+static void found_begin(u32 key) {
+    if (!found_kept) {   /* (said, not judged: what wrote here since the last fight's end, where nothing should) */
+        const u8 *b = (const u8 *)&FF;
+        size_t n = 0, first = 0, none = offsetof(FightFound, net_first_desync);   /* (the one field that is not 0 when clear) */
+        for (size_t i = 0; i < sizeof FF; i++) if (b[i] != (i >= none && i < none + sizeof FF.net_first_desync ? 0xff : 0) && !n++) first = i;
+        if (n) LOG_I(rb, "fight %lld: %zu bytes of what the games find of each other were written between the fights, the first at %zu of %zu", S.fights, n, first, sizeof FF);
+    }
+    found_clear();
+    FF.net_checked = key;
+    FF.gen_fight = 1;
+    memset(FF.rg_at, 0xff, sizeof FF.rg_at); FF.rg_next = (key / 600 + 1) * 600;
+    in_say(1);
+    if (!net_final) net_final = calloc(1u << 20, sizeof *net_final);
+    else memset(net_final, 0, (1u << 20) * sizeof *net_final);
+    for (int p = 0; p < net_n; p++) {
+        if (p == net_local || net_mode != 2) continue;
+        if (!net_peer_check[p]) net_peer_check[p] = calloc(1u << 20, sizeof *net_peer_check[p]);
+        else memset(net_peer_check[p], 0, (1u << 20) * sizeof *net_peer_check[p]);
+    }
+}
 static void net_step(Cpu *c, u64 frame) {
     int bn_was_real = rb_fast <= 0;
     if (bn_was_real) { gc_catch_tick = 0; gc_frame_ms = 0; }   /* (rb_gc_step) */
@@ -3531,8 +3555,8 @@ static void net_step(Cpu *c, u64 frame) {
     static long long net_fight = -1;
     if (net_fight != S.fights || !net_got) {   /* a fight starts (by its number: S.frames == 1 came twice once) */
         net_fight = S.fights;
-        if (!net_got) { net_got = calloc(1u << 20, 1); net_final = calloc(1u << 20, sizeof *net_final); }
-        else { memset(net_got, 0, 1u << 20); memset(net_final, 0, (1u << 20) * sizeof *net_final); }
+        if (!net_got) net_got = calloc(1u << 20, 1);
+        else memset(net_got, 0, 1u << 20);
         if (net_delay < 0) { net_delay = 2; net_delay_how = NET_DELAY_FIXED; LOG_I(rb, "net mode: no input delay agreed (no handshake): 2"); }
         if (net_mode == 2) {
             int measured = 0;
@@ -3569,17 +3593,9 @@ static void net_step(Cpu *c, u64 frame) {
          * controls, a press nobody made - a lone up + B at the start sent Steve off the stage) */
         net_live_pad = (RbnPad){0};
         memset(net_last_pad, 0, sizeof net_last_pad);
-        for (int p = 0; p < net_n; p++) {
-            if (p == net_local || net_mode != 2) continue;
-            if (!net_peer_check[p]) net_peer_check[p] = calloc(1u << 20, sizeof *net_peer_check[p]);
-            else memset(net_peer_check[p], 0, (1u << 20) * sizeof *net_peer_check[p]);
-        }
-        memset(net_acked_by, 0, sizeof net_acked_by); memset(net_heard, 0, sizeof net_heard); FF.net_checked = key;
+        found_begin(key);
+        memset(net_acked_by, 0, sizeof net_acked_by); memset(net_heard, 0, sizeof net_heard);
         net_countdown = 0;
-        FF.net_resyncs = 0; FF.net_resync_last = FF.net_resync_key = FF.net_last_good = FF.net_resync_seen = 0; FF.net_resync_pending = 0;
-        FF.net_alike_from = FF.net_last_bad = FF.net_resync_min = 0;
-        FF.net_resync_good_at = 0; FF.net_resync_same = FF.net_resync_off = 0;   /* (net_resync_deep: read once) */
-        FF.net_resync_hopeless = 0;
         rb_io_reset(); perf_reset();
         net_save_spacing(0, 0, 0, 0, 1);
         catch_last = 0;
@@ -3591,14 +3607,10 @@ static void net_step(Cpu *c, u64 frame) {
             if (!(e && *e == '0')) gpu_hide_fast = 2;
         }
         memset(rbn_miss, 0, sizeof rbn_miss); catch_hash_from = 0;
-        FF.net_checks = FF.net_desyncs = 0;
-        FF.net_first_desync = -1; gen_reset();
         lw_p = -1; memset(net_arrived_ms, 0, sizeof net_arrived_ms);
-        memset(FF.check_recs, 0, sizeof FF.check_recs); ap_reset(); in_reset(); in_say(1);
         net_adv_ours = net_adv_peer = 0;
         memset(net_sent_at, 0, sizeof net_sent_at);
         rbl_stats(&net_link_base[0], &net_link_base[1], &net_link_base[2]);
-        rg_start(key);
         net_key0 = net_low = key; net_t0 = now_ms(); net_done = 0;
         early_key = 0;   /* (SSBU_RB_EARLY_SEND) */
         we_sp_ok = 0;
@@ -5263,7 +5275,6 @@ static void net_gone_reset(void) {
      * fight frame 7, with no picture and nothing on the screen. Now the stall clock starts at the fight's start (a stall
      * of this game after it is still not counted against the others). */
     if (net_wait_note_on()) net_gone_last_check = net_fight_t0;
-    FF.rb_hist_n = 0;
     {   /* (v0.9.6, diagnostics: the main thread's floating-point mode and the processor, to set beside the other PC's) */
         LOG_I(rb, "fight start: this thread's MXCSR %08x; processor %s; the game's code: %s", _mm_getcsr(), cpu_brand(), game_code_made());
     }
@@ -5497,6 +5508,7 @@ static void sd_hold_end(const char *why) {
     dcd_pre_drop("a sudden death's hold ended");
     LOG_I(rb, "sudden death: %s: the match is over", why);
     online_restore();
+    found_clear();   /* (the match's report is written: found_over left it for that) */
     if (net_mode == 2) net_left_send();
     tag_restore("the fight is over");
     int rb_shadow_drop(void);

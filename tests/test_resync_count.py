@@ -24,7 +24,7 @@ MAIN = r'''
  * the wrong guess touched (33 on). */
 static int run(int order, int wrong_too) {
     RbnPad none, a; memset(&none, 0, sizeof none); a = none; a.buttons = 1;
-    rbn_reset(2, 0, 0); ap_reset(); FF.net_resync_pending = 0;
+    rbn_reset(2, 0, 0); memset(&FF, 0, sizeof FF);
     for (u32 f = 1; f <= 30; f++) { rbn_local(f, none); rbn_remote(1, f, none); }
     for (u32 f = 31; f <= 40; f++) { rbn_local(f, none); rbn_get(1, f, NULL); }
     for (u32 f = 1; f <= 40; f++) ap_ours(f, 1000 + f);

@@ -48,7 +48,7 @@ static void rbl_send(const void *b, int n) { RbnGen g; if (rbn_gen_parse(b, (siz
 static void draw(u32 *s) { u32 t = s[0]; t ^= t << 11; t ^= t >> 8; t ^= s[3] ^ s[3] >> 19; s[0] = s[1]; s[1] = s[2]; s[2] = s[3]; s[3] = t; }
 int main(int argc, char **argv) {
     int which = atoi(argv[1]); u32 at = (u32)atoi(argv[2]); script_there = atoi(argv[3]); int newer = atoi(argv[4]);   /* from frame `at` the other game's generator `which` had one draw more; newer 0: it sends the global one only */
-    static u32 theirs[2][1000]; net_final = calloc(1u << 20, 8); gen_reset();
+    static u32 theirs[2][1000]; net_final = calloc(1u << 20, 8);
     for (int g = 0; g < 2; g++) for (int q = 0; q < 2; q++) for (int k = 0; k < 4; k++) state[g][q][k] = 7u + (u32)k + 100u * (u32)q;
     { u32 x[4] = {1, 2, 3, 4}, y[4] = {1, 2, 3, 4}; draw(y); if (rbn_gen_draws(x, y, 2) != 1) { printf("not the game's step\n"); return 1; } }
     for (u32 f = 1; f < 900; f++) {

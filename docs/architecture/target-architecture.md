@@ -1153,7 +1153,7 @@ The table has the rest, but for some 50 of the safe point and its hooks. Each pa
 | Part | Variables | Lives for |
 |---|---|---|
 | **1. What a fight counted**, for its report and the lines once a second | 150: 73 of them done, the rest are settings or belong to what parts 2 to 6 move | a fight |
-| **2. What the two games found of each other**: hashes, resync, what a desync's report is made of | 65 | a fight; the totals its match reports, a match |
+| **2. What the two games found of each other**: hashes, resync, what a desync's report is made of | 65: 46 of them done, the rest are buffers, switches or belong to other parts | a fight; after a tie until the sudden death begins or none came |
 | **3. The fight as it is played**: pads, pace, the last catch-up | 50 | a fight, some a frame |
 | **4. Before and after**: the wait for GO!, sudden death, a player gone, the results | 55 | a match |
 | **5. The match agreed on**: handshake, rules, panels, arena, the watcher | 120 | a match, some the online session |
@@ -1169,6 +1169,20 @@ Part 1 as built:
 - **No `core/lifetime.h`.** One structure and two subscribers need none. Part 4 or 5, with a lifetime inside another, will show whether it is wanted.
 - **Found by it:** the pad reads "in this fight", the saves held up by a thread, and the rollbacks from the wait for the display were never cleared: each line said the sum since the program's start.
 - **Kept out on purpose:** `net_desyncs` and `net_resyncs`. The match's report reads them, which after an expected sudden death that does not come is written long after the fight's end. Part 2.
+
+Part 2 as built (2027-01-01):
+
+- **`FightFound` in `hle_rb_core.c`, its variable `FF`:** 46 variables in one structure, under their names. The resync, the hashes compared, and what a desync's report is made of. Unlike `FightCounts` it has a say in the
+  fight: `net_resync` and `net_rollback` go by it. Not in it: `net_key0`, `net_got` and `net_low`, the fight as it is played (part 3), and `net_resync_deep`, a switch read once.
+- **It begins where it began, in one place.** `found_begin`, at the net's first step of a fight, instead of a line for each and four functions. Not `EV_FIGHT_START`. The plan's reason, that messages may be taken in between,
+  does not hold: in net mode a fight counts as one only once its match is set up, so that step is in the event's own safe point. It stays there because the fight's pads and buffers begin there too, and that is part 3.
+- **It ends at `EV_FIGHT_OVER`, unless the match's report is still to come.** After a tie the structure stays; a sudden death clears it as it begins, as every fight does, and if none comes `sd_hold_end` does, after the report.
+- **Nobody misses it between two fights.** The other game's messages are taken in a fight alone, so a late one is neither counted nor compared, then as now. Only `SSBU_RB_TEST_SPLIT`, a switch for tests, looks at
+  `net_resyncs` outside one: it would hold the stick again if the logic frame of a loading or a results screen lay in its window.
+- **The buffers stay the program's** (`net_final`, each player's `net_peer_check`, `in_recs`: 8 MB and more); the hashes are wiped as a fight begins. The structure is cleared in place: a guest thread's stack has no room for a copy.
+- **What a match reports does not change.** With a sudden death it has the second fight's desyncs and hashes alone, as before (Known issues, `docs/STATUS.md`).
+- **What is written between two fights is said:** one line as a fight begins, with how many bytes. In 20 matches with rollback and the three `pairs/` tests it was never said: nothing writes there.
+- **Not checkable here, read in the code:** the match's report of an Online match, and the wait for a sudden death that does not come. The second is built alone in `tests/test_rb_fight_found.py`, with a made-up report.
 
 ### Played tests, before the rest of C5 (accepted 2027-01-01; T1 to T3 built, [how to use it](../dev/played-tests.md))
 
