@@ -37,7 +37,7 @@ place, at the net's first step of a fight, and is gone after the fight; after a 
 `FightFound` and ends with it. A fight's pad reads before the net's first step get none of the last fight's pads any more. "Part 3 as built" in the architecture.
 
 **Tests that play the game** (ADR [0019](adr/0019-a-test-starts-in-the-fight.md), parts T1 to T3 and T5 built): `dev play-test` plays the files of `tests/play/`, which are of a kind each: `menus/` and `whole/` skip nothing, `fights/` go
-straight from the start-up into the match they set (`engine/game/fight_test/hle_shortcut.c`), and one test in `whole/` holds that shortcut to a match picked by hand. C5's 20 matches, rollback off and on, are two of them. A run that stuck says "did not get there", not "failed". The presses follow the screen's name, and there is one copy of them. `pairs/` (T5) starts two games on this PC that play each other over the direct link on 127.0.0.1, with a slow link made up, and compares each fight's final hashes frame by frame. [How to use it](dev/played-tests.md).
+straight from the start-up into the match they set (`engine/game/fight_test/hle_shortcut.c`), and one test in `whole/` holds that shortcut to a match picked by hand. C5's 20 matches, rollback off and on, are two of them. A run that stuck says "did not get there", not "failed". The presses follow the screen's name, and there is one copy of them. `pairs/` (T5) starts two games on this PC that play each other over the direct link on 127.0.0.1, with a slow link made up, and compares each fight's final hashes frame by frame. It can close one of them in the fight (`one-leaves`) and hold one before it (`slow-loading`): the "before" of part 4 of `rollback/`. [How to use it](dev/played-tests.md).
 
 C4, second half: the crash handlers, their reports and the minidumps are in `engine/diag/crash.c`, moved out of `engine/core/host.c` without a change of logic.
 
@@ -170,6 +170,12 @@ Tests that play the game, on the same PC, 2027-01-01:
   (`SSBU_RB_TEST_SPLIT=600`, kept) `three-matches` fails: fight 1 differs from frame 611 on.
   `split-and-resync`, 187 s: the same split without "kept", in each of two fights. Found at logic frame 609, one resync in each game, alike again from 616 at the latest and to the end (2,314 and 2,351 frames, none different in the final hashes). The reports say 1 and 2 frames
   different in the first fight, 2 and 3 in the second: each fight its own, nothing carried over. It is the "before" for part 2 of `rollback/`.
+- One of two games alone, one run each, on the engine with part 3 of `rollback/` in it, no engine file changed. `one-leaves`, 101 s: the joiner's window is closed at logic frame 1,228 and it ends with exit 0. The host stands still for 7.9 s at frame 1,237, calls
+  player 2 gone after frame 1,230 ("nothing came from their game for 8 seconds": a closed game says no goodbye), plays on to frame 3,600, writes its report and closes with exit 0, with no message box open. That fight ended in a tie, and the game was closed before the sudden death's GO!.
+  `slow-loading`, 99 s: the joiner is held for 7 s, the host waits 7.0 s for it, both come to GO! at logic frame 216, 2,233 final hashes are in both games, none different, nobody is called gone, both exit 0. `three-matches` still passes on the changed runner, 281 s.
+  Before GO! the `pairs/` tests show some 47 frames a second: with their input delay of 1 each game waits for the other on nearly every frame of the entrances, 3.7 to 4.1 s in all. With the automatic delay (5 at this lag; one trial run, its file not kept)
+  the host waits 0 s and the joiner 1.0 s, most of it in the first second and a half.
+  `test_played.py` passes (36 tests); its new checks were seen to fail with the runner broken 28 ways.
 - The shortcut against a match picked by hand (`whole/by-hand-or-shortcut`): the same for all 9,000 frames of a 2:30 match. To get there, the fixed random state had to be given to every match of a
   test run, not to debug matches alone, and the clock to be set to 2:30.
 - `menus/pick-and-fight` (11 s) and `whole/two-matches` (two fights picked by hand and back to the main menu) pass, and close well. Two runs made to stick said "did not get there", with the
@@ -261,7 +267,7 @@ Setup's page after that build, on the same PC, 2026-12-31: it stood at "100 / 10
 - **The test build:** whether the port opened by itself (UPnP) or by hand in the match over the internet, how far apart the two were, and whether the friend's PC had
   a compiler before its setup. No log of that match was read.
 
-- **Two games (`pairs/`):** the relay, a lobby, a room's code and the game's Online mode; one of the two leaving; whether memory grows (three matches are too few to say: each game went from 4.8 to 5.6 GB in them); other fighters and stages; a run with `--hidden`.
+- **Two games (`pairs/`):** the relay, a lobby, a room's code and the game's Online mode; the host leaving, a game that is killed or loses its line, and a sudden death with a player gone; a game held without saying that it is there (`quiet`); whether memory grows (three matches are too few to say: each game went from 4.8 to 5.6 GB in them); other fighters and stages; a run with `--hidden`.
 - **Played tests:** Linux and macOS (the runner and the shortcut are for Windows), the shortcut with other rules than a new save's or more than two players, the benchmark on the engine with the shortcut in it (off, it hooks nothing), a run with `--hidden`, and of the tools that take the shared presses now all but `dev bench`: only loaded, not run. What has no test: `dev play-test --gaps`.
 - **C5:** online matches one after the other (the loop mode does most of what they do at their end, not all), a session of hours, and other cards. macOS was not compiled.
   Part 1 of `rollback/`: two games over the direct link and a sudden death were played on it; the match's report of an Online match was only read in the code (a direct-link match writes none, so `pairs/` cannot see what it says of desyncs and resyncs). `tests/core`, `tests/desktop`, `test_installer.py` and the rest of the suite were not run.
@@ -327,6 +333,7 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
 
 ## Next action
 
-**A test build (`next-test-2`) that the owner and a friend play over the internet**, the first since C5 began, then the plan for part 4 of `rollback/`, before and after a fight: the wait for GO!, a sudden death, a player gone, the results. After each part, `dev play-test pairs` beside the 20 matches. The benchmark
+**The owner's word on the plan for part 4 of `rollback/`** ("Part 4 as planned" in the architecture): before and after a fight are four structures, not one, and the two `pairs/` tests that come first, a player who leaves and a game that loads long, are built and wait for their review. Nothing of the part itself is built.
+A test build (`next-test-2`) that the owner and a friend play over the internet, the first since C5 began, is still to make. After each part, `dev play-test pairs` beside the 20 matches. The benchmark
 fight and the 20 matches are compared after each. B2 to B5 are independent of one another, but B4 needs B3. Still open
 from A2: runs on an AMD card, a two-card laptop and a Steam Deck.

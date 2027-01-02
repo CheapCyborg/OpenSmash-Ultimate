@@ -1,0 +1,21 @@
+about = "one of two games is closed in the fight: the other says who is gone, plays on to the end and closes well"
+covers = ["other-leaves"]
+
+[match]
+fighters = ["mario", "donkey"]
+stage = "battle_field"
+minutes = 1
+
+[run]
+lag = 60
+delay = 1
+leaves = 1200   # the joiner's window is closed as its log says this frame of the fight, or the first after it
+
+[expect]
+gone = 1      # in the game that stays: a reason, the frame it was closed at, and the fight played on to its end
+desyncs = 0
+rolled_back = 1
+refused_rollbacks = 0
+matches = 1
+reports = true
+closes = true   # both: the one closed in the fight too

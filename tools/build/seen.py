@@ -84,6 +84,23 @@ def window(pid):
     return found[0] if found else None
 
 
+def boxes(pid):
+    """The titles of the message boxes a process shows: windows of Windows' own class for them, which no game window of ours is."""
+    found = []
+
+    @EACH
+    def each(h, _):
+        owner, kind, title = wintypes.DWORD(), ctypes.create_unicode_buffer(64), ctypes.create_unicode_buffer(256)
+        user.GetWindowThreadProcessId(h, ctypes.byref(owner))
+        user.GetClassNameW(h, kind, 64)
+        if owner.value == pid and kind.value == "#32770" and user.IsWindowVisible(h):
+            user.InternalGetWindowText(h, title, 256)   # (GetWindowText would ask the other program's thread, and wait for it)
+            found.append(title.value or "(no title)")
+        return True
+    user.EnumWindows(each, 0)
+    return found
+
+
 def close(pid):
     """WM_CLOSE, as the window's close button gives. False when it has no window."""
     w = window(pid)

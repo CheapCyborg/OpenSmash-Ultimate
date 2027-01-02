@@ -11,9 +11,32 @@ import subprocess
 from . import menus, workspace
 
 GAMES = (0, 1)     # the player each game plays; the first is the host
+OTHER = 1          # the joiner: the game that is closed in the fight (leaves), or held before it (held)
+OF_WHO_LEAVES = ("closes", "desyncs", "rolled_back", "refused_rollbacks")   # what is expected of it all the same
 LAG = 60           # ms one way
 NEED_GB = 9        # of memory free before the two are started, as tools/dev/ranked_pair.py
 LOW_GB = 1.5       # below that they are stopped
+
+
+def refused(t):
+    """What a pair's file says that does not go together, or None."""
+    run, expect = t.get("run", {}), t.get("expect", {})
+    if "leaves" in run:
+        if run.get("matches", 1) > 1 or run.get("tie"):
+            return "nothing is played after the match a game leaves"
+        if not 0 < run["leaves"] < t["match"].get("minutes", 1) * 3600:
+            return "'leaves' is a frame of the fight, before its clock has run out"
+        if "in_step" in expect:
+            return "the game that leaves writes no final hashes, so in_step has nothing to compare: say desyncs"
+    if ("leaves" in run) != (expect.get("gone", 0) > 0):
+        return "'leaves' and 'gone = 1' go together: who is closed is to be called gone, and nobody else"
+    if expect.get("gone", 0) not in (0, 1):
+        return "'gone' is 0 or 1: one game stays"
+    if ("held" in run) != expect.get("waited", False):
+        return "'held' and 'waited = true' go together: a game that is held is to be waited for"
+    if "held" in run and run["held"] < 1:
+        return "'held' is a number of seconds"
+    return None
 
 
 def profile(player):
@@ -78,7 +101,8 @@ def environment(test, player, at, base):
     if run.get("tie"):   # (through the sudden death, which raises no mark of its own, and the results: in a fight the bot has the pads, not these presses)
         end += " @untilmark:screen:CharaSelectScene:A/90/6"
     split = {"SSBU_RB_TEST_SPLIT": str(run["split"])} if "split" in run else {}   # (the host alone acts on it, until its first resync of the fight)
-    return {**base, **split, "SSBU_RB": "1", "SSBU_RB_SEED": "1", "SSBU_RB_NET_BOT": run.get("bot", "1"),
+    held = {"SSBU_RB_TEST_PRE_STALL": str(run["held"])} if "held" in run and player == OTHER else {}   # (it goes on saying that it is there)
+    return {**base, **split, **held, "SSBU_RB": "1", "SSBU_RB_SEED": "1", "SSBU_RB_NET_BOT": run.get("bot", "1"),
             "SSBU_RB_NET": f"net,{player},{at[player]},{at[1 - player]},{run.get('delay', -1)},7200,{'*' if player == 0 else '127.0.0.1'}",
             "SSBU_RB_BIND": "127.0.0.1", "SSBU_RB_UPNP": "0", "SSBU_NET_UPNP": "0", "SSBU_NET_SIM": str(run.get("lag", LAG)),
             "SSBU_SEQ": f"{menus.to_fights(matches)[0]} {end}", "SSBU_SEQ2": "900000 900000 900000"}
@@ -169,6 +193,52 @@ def check_sudden_deaths(wanted, run):
     """Ties that went on with a sudden death which was fought."""
     ties, fought = (sum(said in line for line in run["log"]) for said in ("the match is held for a sudden death", "sudden death: a fight again"))
     return None if ties == fought == wanted else f"{ties} ties and {fought} sudden deaths, not {wanted}"
+
+
+GONE = re.compile(r"net mode: player (\d+) is gone from this fight \((.+)\) after logic frame (\d+)")
+
+
+def check_gone(wanted, run):
+    """Who this game calls gone. One who was closed: with a reason, from about the frame it was closed at, and the fight went on without them
+    to its own end. (Its last pads may be a few frames older than the line it was closed by, or newer.)"""
+    gone = {}
+    for line in run["log"]:
+        if m := GONE.search(line):
+            gone.setdefault(int(m[1]), (m[2], int(m[3])))
+    if len(gone) != wanted:
+        return f"{len(gone)} players called gone, not {wanted}" + "".join(f"; player {p} after frame {at}: {why}" for p, (why, at) in gone.items())
+    for p, (_, at) in gone.items():
+        closed = run["closed_at"][p - 1]
+        if closed is None or not closed - 30 <= at <= closed + 60:
+            return f"player {p} is called gone after frame {at}, and was closed at {closed}"
+        if not any(f"this fight went on past player {p}'s end" in line for line in run["log"]):
+            return f"the fight did not go on past player {p}'s end"
+        over = [int(m[1]) for line in run["log"] if (m := re.search(r"the fight is over at logic frame (\d+)", line))]
+        if not over or over[-1] <= at:
+            return f"the fight was not played to its end without player {p}"
+    return None
+
+
+def check_waited(wanted, run):
+    """Before each fight: the one game was held, the other said that it waits for it, and then came its GO!."""
+    if not wanted:
+        return None
+    said = "TEST: this game's thread held" if run["player"] == OTHER else "before the fight: waiting for the other game's loading"
+    fights, before = [], False
+    for line in run["log"]:
+        before = before or said in line
+        if "before the fight: GO! at frame" in line:
+            fights.append(before)
+            before = False
+    matches = run["test"].get("run", {}).get("matches", 1)
+    if len(fights) != matches:
+        return f"{len(fights)} fights came to GO!, not {matches}"
+    return None if all(fights) else f"fight {fights.index(False) + 1}: " + ("it was not held" if run["player"] == OTHER else "it did not wait for the other game's loading")
+
+
+def check_boxes(run):
+    """A message box on the desktop: always wrong, whatever a file expects. It stays until somebody clicks it, so one look at the end sees it."""
+    return f"a message box is open: {run['boxes'][0]}" if run["boxes"] else None
 
 
 def elsewhere(log):

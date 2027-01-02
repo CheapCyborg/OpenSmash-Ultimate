@@ -33,7 +33,8 @@ class Failed(Exception):
 
 KEYS = {"about": str, "covers": list, "match": dict, "run": dict, "step": list, "expect": dict}
 MATCH = {"fighters": list, "stage": str, "form": str, "minutes": int, "stock": int, "level": int}
-RUN = {"matches": int, "rollback": bool, "menus": bool, "speed": int, "stalled": int, "lag": int, "delay": int, "bot": str, "tie": bool, "split": int}
+RUN = {"matches": int, "rollback": bool, "menus": bool, "speed": int, "stalled": int, "lag": int, "delay": int, "bot": str, "tie": bool, "split": int,
+       "leaves": int, "held": int}
 STEP = {"screen": str, "mark": str, "ready": bool, "wait": int, "press": list, "to": str, "again": int}
 
 
@@ -87,11 +88,13 @@ def read(name, text=None, have=None):
         raise Failed(f"{name}: {no[0]} is not for a pair: it always plays with rollback, through the menus, at normal speed (the lag is in real time)")
     elif len(t.get("match", {}).get("fighters", [])) != 2:
         raise Failed(f"{name}: [match] names two fighters")
-    for part, keys in ((t.get("run", {}), ("lag", "delay", "bot", "tie", "split")), (t.get("expect", {}), OF_A_PAIR)):
+    for part, keys in ((t.get("run", {}), ("lag", "delay", "bot", "tie", "split", "leaves", "held")), (t.get("expect", {}), OF_A_PAIR)):
         if kind != "pairs" and (no := [k for k in keys if k in part]):
             raise Failed(f"{name}: {no[0]} is for two games, in pairs/")
     if kind == "pairs" and "same_fight" in t.get("expect", {}):
         raise Failed(f"{name}: same_fight compares one game's matches; in_step the two games")
+    if kind == "pairs" and (why := pair.refused(t)):
+        raise Failed(f"{name}: {why}")
     if "same_as_shortcut" in t.get("expect", {}) and kind != "whole":
         raise Failed(f"{name}: same_as_shortcut compares a match picked by hand, in whole/")
     if not t.get("expect"):
@@ -191,13 +194,15 @@ def environment(test, folder):
 
 PROGRESS = re.compile(r"\[seq\] screen |\[seq\] mark (?:fight|match|over):|set up: player|the sequence has ended")
 ENDED = "the sequence has ended"
+LOGIC = re.compile(r"\(logic (\d+)\)")   # the fight's own frame: in a pair's log some 45 frames apart. (Presses count frames run again too, so they cannot name one)
 DEMO = "HowToPlayScene"   # what a title left alone goes to by itself: a fight of its own, which is no match of the test
 
 
 class Reader:
     """One running game: its log read as it comes, until its presses are done. name: in front of what is said of it, for a pair."""
-    def __init__(self, process, log, test, name="", left=None):
+    def __init__(self, process, log, test, name="", left=None, leaves=None):
         self.process, self.log, self.test, self.name, self.left = process, log, test, name, left
+        self.leaves, self.closed_at = leaves, None   # (the frame this game is to be closed at in the fight, and the one it was)
         self.at, self.last, self.due, self.match, self.done = 0, time.monotonic(), None, 0, False
         self.measured, self.finals = [], []   # {match, memory and handles} four seconds into each fight; a pair's final hashes, a file a fight
 
@@ -213,6 +218,11 @@ class Reader:
             if self.left and "final hashes in" in line and os.path.isfile(self.left):   # (the next fight's end writes over it)
                 self.finals.append(f"{os.path.splitext(self.log)[0]}-fight-{len(self.finals) + 1}.txt")
                 shutil.move(self.left, self.finals[-1])
+            if self.leaves and not self.closed_at and (m := LOGIC.search(line)) and int(m[1]) >= self.leaves:
+                if not seen.close(self.process.pid):
+                    return "no window to close it by"
+                self.closed_at, self.done, self.last = int(m[1]), True, time.monotonic()   # (what is left of it is its exit code: once())
+                live.status(f"  {self.last - t0:4.0f} s  {self.name}closed at logic frame {m[1]}")
             if not PROGRESS.search(line):
                 continue
             self.last = time.monotonic()
@@ -287,30 +297,35 @@ def once(test, folder, config, hidden, say):
                     os.remove(left)   # (an earlier run's)
             log = os.path.join(folder, f"game-{i + 1}.txt" if two else "log.txt")
             process, _ = play.start(config, profile, hidden=hidden, log=log, args=("--status", "10"), extra=env)
-            games.append(Reader(process, log, test, f"game {i + 1}: " if two else "", left))
+            games.append(Reader(process, log, test, f"game {i + 1}: " if two else "", left,
+                                test.get("run", {}).get("leaves") if two and i == pair.OTHER else None))
         there, why = watch(games, pair.low if two else None)
-        crashed = [g.process.poll() is not None for g in games]
+        crashed = [not g.closed_at and g.process.poll() is not None for g in games]
+        boxes = [seen.boxes(g.process.pid) for g in games]
         for i, g in enumerate(games):
-            if not crashed[i] and (not there or test["kind"] in AS_A_PLAYER):
+            if not crashed[i] and not g.closed_at and (not there or test["kind"] in AS_A_PLAYER):
                 seen.picture(g.process.pid, os.path.join(folder, ("end" if there else "stuck") + (f"-{i + 1}.png" if two else ".png")))
         if there:
-            closed = [None if c else close(g.process) for g, c in zip(games, crashed)]
+            closed = [None if c else close(g.process, bool(g.closed_at)) for g, c in zip(games, crashed)]
     finally:
         for g in games:
             play.stop(g.process)
     runs = []
-    for g, c in zip(games, closed):
+    for i, (g, c) in enumerate(zip(games, closed)):
         with open(g.log, encoding="utf-8", errors="replace") as f:
-            runs.append({"log": f.read().splitlines(), "folder": folder, "sizes": g.measured, "closed": c, "test": test, "finals": g.finals})
+            runs.append({"log": f.read().splitlines(), "folder": folder, "sizes": g.measured, "closed": c, "test": test, "finals": g.finals,
+                         "player": i, "boxes": boxes[i], "closed_at": [x.closed_at for x in games]})
     result = judge_pair(test, runs, there, why, crashed) if two else judge(test, runs[0], there, why, crashed[0])
     result.update(closed=closed if two else closed[0], skipped=KINDS[test["kind"]], seconds=round(time.monotonic() - t0), when=when,
                   sizes=[g.measured for g in games] if two else games[0].measured)
+    if test.get("run", {}).get("leaves"):
+        result["closed_at"] = games[pair.OTHER].closed_at
     return result, runs[0]
 
 
-def close(process):
-    """The window closed as a player does it: the exit code, or None when it had to be stopped."""
-    if not seen.close(process.pid):
+def close(process, asked=False):
+    """The window closed as a player does it: the exit code, or None when it had to be stopped. asked: it was closed before."""
+    if not asked and not seen.close(process.pid):
         return None
     try:
         return process.wait(20)
@@ -336,14 +351,15 @@ def judge(test, run, there, why, crashed):
 
 def judge_pair(test, runs, there, why, crashed):
     """Both games judged each by itself, then the two against each other."""
-    wrong = [f"game {i}: {w}" for i, run in enumerate(runs, 1) if (w := pair.elsewhere(run["log"]))]
+    wrong = [f"game {i}: {w}" for i, run in enumerate(runs, 1) for w in (pair.elsewhere(run["log"]), pair.check_boxes(run)) if w]
     if not there:
         on = ", ".join(f"game {i} on {last_screen(run)}" for i, run in enumerate(runs, 1))
         return {"result": FAILED if wrong or any(crashed) else NOT_THERE, "why": [*wrong, f"{why} ({on})"]}
     if w := pair.check_in_step(test["expect"].get("in_step"), runs):
         wrong.append(w)
-    alone = {**test, "expect": {k: v for k, v in test["expect"].items() if k != "in_step"}}
-    wrong += [f"game {i}: {w}" for i, (run, c) in enumerate(zip(runs, crashed), 1) for w in judge(alone, run, there, why, c)["why"]]
+    for i, (run, c) in enumerate(zip(runs, crashed), 1):   # (of a game closed in the fight nothing is asked that only the fight's end shows)
+        asked = {k: v for k, v in test["expect"].items() if k != "in_step" and (k in pair.OF_WHO_LEAVES or not run["closed_at"][run["player"]])}
+        wrong += [f"game {i}: {w}" for w in judge({**test, "expect": asked}, run, there, why, c)["why"]]
     return {"result": FAILED if wrong else PASSED, "why": wrong}
 
 
@@ -529,8 +545,10 @@ CHECKS = {   # {what a file can expect: (its type, check(value, run) -> what is 
     "desyncs": (int, pair.check_desyncs),
     "reports": (bool, pair.check_reports),
     "sudden_deaths": (int, pair.check_sudden_deaths),
+    "gone": (int, pair.check_gone),
+    "waited": (bool, pair.check_waited),
 }
-OF_A_PAIR = ("in_step", "resyncs", "desyncs", "reports", "sudden_deaths")
+OF_A_PAIR = ("in_step", "resyncs", "desyncs", "reports", "sudden_deaths", "gone", "waited")
 
 
 # ---- what has no test ------------------------------------------------------------------------------

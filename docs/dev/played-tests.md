@@ -18,7 +18,7 @@ A test is a file in `tests/play/<kind>/`. Windows only so far; it needs the buil
 | `menus/` | A screen, the input, a setting | Whoever the test picks on the screens. The runner refuses a file that says it otherwise |
 | `fights/` | The fight, rollback, what a match leaves behind | The file's `[match]`. Straight from the start-up into the fight (some 3 s), and from its results into the next: no title, no menus, no select screens |
 | `whole/` | All of it together, as a player goes | As in `menus/` |
-| `pairs/` | What two games know of each other: the handshake, the hashes, a desync | The file's `[match]`, a bot in each game. Two games, through the menus |
+| `pairs/` | What two games know of each other: the handshake, the hashes, a desync, one that leaves or loads long | The file's `[match]`, a bot in each game. Two games, through the menus |
 
 **Three results.** *Passed*; *failed*, with what was wrong; *did not get there*: the run stuck or went elsewhere, so nothing is said about what it was to test. `work/reports/played/<kind>-<name>/` has the log,
 `result.json` and a picture of the window where it stuck.
@@ -41,9 +41,13 @@ A way through the screens: see [`pick-and-fight.toml`](../../tests/play/menus/pi
 
 Two games: see [`three-matches.toml`](../../tests/play/pairs/three-matches.toml). `[match]` as for a fight (no `level`: bots play). `[run]` takes `matches`, `stalled` (120), `lag` (60: ms one way, made up), `delay` (the input delay
 in frames; not said, the handshake takes one that hides the lag and next to nothing is rolled back: say 1), `bot` (`"calm"`: they stay where they stand) and `tie` (true: the last match is expected to go on with a sudden death, which is
-played through to the select screen), and `split` (a frame: from there the first game plays a stick the other never hears of, in every fight, until its first resync). `[expect]` takes `in_step`, the check that matters: each fight's final hashes, which each game writes of the frames that ran on real pads, are the same in both, frame by frame;
+played through to the select screen), and `split` (a frame: from there the first game plays a stick the other never hears of, in every fight, until its first resync).
+Two keys are for the second game alone, the joiner: `leaves` (a frame: its window is closed as its log says that frame of the fight or the first after it, some 45 frames apart; one match only) and `held` (seconds: it is held that long before each fight, as by a long loading, and goes
+on saying that it is there. Its own loading comes after that, so the other waits about as long as it was held: 7.0 s for 7. The other has loaded after 4.3 s and says that it waits after one more: from 6 on that happens while the one is still held). `[expect]` takes `in_step`, the check that matters: each fight's final hashes, which each game writes of the frames that ran on real pads, are the same in both, frame by frame;
 `desyncs`, `reports` (each game wrote its report of each fight), `sudden_deaths`, for a `split` `resyncs` (each fight's report in each game: frames came out different, at least so many resyncs, none different 30 frames after the last;
-`in_step` holds there too, as the frames a resync runs again get new hashes), and of those below `matches`, `rolled_back`, `refused_rollbacks`, `growth_mb`, `growth_handles` and `closes`, asked of each game.
+`in_step` holds there too, as the frames a resync runs again get new hashes), `gone` (how many players a game calls gone: with `leaves` it is 1, and then with a reason, at about the frame that game was closed, and the fight has to go on to its own end;
+without `leaves`, 0), `waited` (goes with `held`: before each fight the one game was held, the other said that it waits for it, and both came to GO!), and of those below `matches`, `rolled_back`, `refused_rollbacks`, `growth_mb`, `growth_handles` and `closes`, asked of each game.
+Of a game closed in the fight only `closes` (its exit code is 0 too), `desyncs`, `rolled_back` and `refused_rollbacks` are asked, and `in_step` cannot be: it writes no final hashes. A message box on the desktop fails any pair.
 
 `[expect]`, at least one: `screens` (in this order, others between), `fighters` (`"*"`: whoever), `stage`, `matches` played to their end, `same_fight`, `growth_mb` and `growth_handles` (from six matches on; `result.json` has each match's handles by kind), `rolled_back`,
 `refused_rollbacks`, `closes`, and in `whole/` `same_as_shortcut`: the match picked on the screens is played a second time by the shortcut, and has to be the same fight frame by frame. A new one is a function in `CHECKS`, [`tools/build/played.py`](../../tools/build/played.py).

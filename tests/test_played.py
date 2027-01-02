@@ -249,10 +249,10 @@ class Pairs(unittest.TestCase):
             self.assertEqual((e["SSBU_RB_BIND"], e["SSBU_RB_UPNP"], e["SSBU_NET_UPNP"], e["SSBU_NET_SIM"]), ("127.0.0.1", "0", "0", "40"))
             self.assertFalse({"SSBU_SHORTCUT", "SSBU_NET_RELAY", "SSBU_OFFICIAL_LOBBY", "SSBU_SPEED"} & set(e))
 
-    def judged(self, a, b, logs=None, closed=(0, 0), crashed=(False, False), there=True, expect=None, matches=1):
+    def judged(self, a, b, logs=None, closed=(0, 0), crashed=(False, False), there=True, expect=None, matches=1, run=None, closed_at=(None, None), boxes=((), ())):
         with tempfile.TemporaryDirectory() as d:
             runs = []
-            test = {"kind": "pairs", "match": {"fighters": ["mario", "fox"]}, "run": {"matches": matches},
+            test = {"kind": "pairs", "match": {"fighters": ["mario", "fox"]}, "run": {"matches": matches, **(run or {})},
                     "expect": expect or {"in_step": True, "desyncs": 0, "reports": True, "closes": True}}
             for i, fights in enumerate((a, b)):
                 files = []
@@ -260,7 +260,8 @@ class Pairs(unittest.TestCase):
                     files.append(os.path.join(d, f"{i}-{n}"))
                     with open(files[-1], "w") as f:
                         f.writelines(f"{k} {h:016x}\n" for k, h in hashes.items())
-                runs.append({"log": logs[i] if logs else self.FOUGHT, "sizes": [], "closed": closed[i], "test": test, "finals": files})
+                runs.append({"log": logs[i] if logs else self.FOUGHT, "sizes": [], "closed": closed[i], "test": test, "finals": files,
+                             "player": i, "boxes": boxes[i], "closed_at": closed_at})
             return played.judge_pair(test, runs, there, None if there else "game 2: nothing new for 120 s", crashed)
 
     def test_the_same_in_both(self):
@@ -304,6 +305,101 @@ class Pairs(unittest.TestCase):
         self.assertIsNone(pair.check_sudden_deaths(1, {"log": log}))
         self.assertIn("1 ties and 0 sudden deaths", pair.check_sudden_deaths(1, {"log": log[:1]}))
         self.assertIn("not 1", pair.check_sudden_deaths(1, {"log": []}))
+
+    LEAVES = FILE.replace("matches = 2", "leaves = 1200").replace("in_step = true", "gone = 1")
+    HELD = FILE.replace("matches = 2", "held = 7").replace("in_step = true", "in_step = true\nwaited = true\ngone = 0")
+
+    def test_what_a_file_may_say_of_one_game_alone(self):
+        played.read("pairs/x", self.LEAVES, self.HAVE)
+        played.read("pairs/x", self.HELD, self.HAVE)
+        for text, why in ((self.LEAVES.replace("gone = 1", "gone = 0"), "go together"), (self.LEAVES.replace("leaves = 1200", "lag = 1").replace("lag = 40\n", ""), "go together"),
+                          (self.LEAVES + "in_step = true\n", "nothing to compare"), (self.LEAVES.replace("1200", "3600"), "before its clock"),
+                          (self.LEAVES.replace("leaves", "matches = 2\nleaves"), "nothing is played after"), (self.LEAVES.replace("gone = 1", "gone = 2"), "one game stays"),
+                          (self.HELD.replace("waited = true\n", ""), "waited for"), (self.HELD.replace("held = 7\n", ""), "waited for"), (self.HELD.replace("7", "0"), "number of seconds")):
+            self.refused(text, why)
+        for key, text in (("leaves", self.LEAVES), ("held", self.HELD)):
+            self.refused(text.replace('"net"', '"end"').replace("lag = 40\ndelay = 1\n", ""), f"{key} is for two games", "fights/x")
+
+    def test_one_game_alone_gets_its_switch(self):
+        with tempfile.TemporaryDirectory() as d:
+            one, two = played.environments(played.read("pairs/x", self.HELD, self.HAVE), d)
+        self.assertEqual((one.get("SSBU_RB_TEST_PRE_STALL"), two.get("SSBU_RB_TEST_PRE_STALL")), (None, "7"))
+        for e in (one, two):   # (either keeps the engine's message boxes off the desktop: net_gone_box)
+            self.assertTrue(e["SSBU_SEQ"] and e["SSBU_ERROR_DIALOG"] == "0")
+
+    def test_one_game_is_closed_at_its_frame_and_the_other_read_on(self):
+        from unittest import mock
+        process = mock.Mock(pid=7, returncode=None, poll=mock.Mock(return_value=None))
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(played.seen, "close", return_value=True) as close:
+            log = os.path.join(d, "log.txt")
+
+            def said(text):
+                with open(log, "a", encoding="utf-8") as f:
+                    f.write(text)
+            said("[seq] mark fight:1\n[rb] net sync, fight frame 1900 (logic 1194): x\n")
+            stays, leaves = (played.Reader(process, log, {"kind": "pairs"}, n, leaves=at) for n, at in (("game 1: ", None), ("game 2: ", 1200)))
+            self.assertEqual((leaves.step(0), leaves.done), (None, False))
+            close.assert_not_called()
+            said("[rb] net sync, fight frame 1950 (logic 1216): x\n[rb] net sync, fight frame 2000 (logic 1250): x\n")
+            self.assertEqual((leaves.step(0), leaves.done, leaves.closed_at), (None, True, 1216))
+            self.assertEqual((stays.step(0), stays.done, stays.closed_at), (None, False, None))
+            close.assert_called_once_with(7)
+            process.poll.return_value = process.returncode = 0   # (its end is what was asked for; the other's would be none)
+            self.assertIsNone(leaves.step(0))
+            self.assertIn("ended by itself", stays.step(0))
+        ended = mock.Mock(pid=7, wait=mock.Mock(return_value=0))
+        with mock.patch.object(played.seen, "close", return_value=False):
+            self.assertEqual((played.close(ended, True), played.close(ended)), (0, None))
+
+    GONE = ["[rb] net mode: player 2 is gone from this fight (nothing came from their game for 8 seconds) after logic frame 1213; this game is at 1221",
+            "[rb] net mode: this fight went on past player 2's end: the box shown", "[rb] the fight is over at logic frame 3600: 1 player at the top of the ranking"]
+
+    def test_who_is_gone(self):
+        def check(log, wanted=1, closed=(None, 1216)):
+            return pair.check_gone(wanted, {"log": log, "closed_at": closed}) or ""
+        self.assertEqual((check(self.GONE), check([], 0)), ("", ""))
+        self.assertIn("0 players called gone", check([]))
+        self.assertIn("nothing came from", check(self.GONE, 0))
+        self.assertIn("0 players", check([self.GONE[0].replace("(nothing came from their game for 8 seconds)", "()")] + self.GONE[1:]))
+        self.assertIn("was closed at 2400", check(self.GONE, closed=(None, 2400)))
+        self.assertIn("was closed at None", check(self.GONE, closed=(1216, None)))
+        self.assertIn("did not go on", check(self.GONE[:1] + self.GONE[2:]))
+        self.assertIn("not played to its end", check(self.GONE[:2]))
+
+    def test_of_the_game_that_left_only_its_end_is_asked(self):
+        expect = {"gone": 1, "matches": 1, "reports": True, "closes": True}
+        left = self.FOUGHT[:6]
+        def judged(**more):  # noqa: E306
+            return self.judged([], [], **{"logs": [self.FOUGHT[:-1] + self.GONE + self.FOUGHT[-1:], left], "expect": expect, "run": {"leaves": 1200}, "closed_at": (None, 1216), **more})
+        self.assertEqual(judged(), {"result": played.PASSED, "why": []})
+        self.assertEqual(judged(closed=(0, 5))["why"], ["game 2: the window was closed and the game did not end well (exit 5)"])
+        self.assertEqual(judged(closed=(None, 0))["why"], ["game 1: the window was closed and the game did not end well (exit None)"])
+        self.assertEqual(judged(boxes=(["Smash Bros multiplayer"], []))["why"], ["game 1: a message box is open: Smash Bros multiplayer"])
+        self.assertEqual(len(judged(closed_at=(None, None))["why"]), 4)   # (not closed by the runner: all is asked of both)
+
+    def test_the_one_game_waits_for_the_other_that_is_held(self):
+        go = "[rb] before the fight: GO! at frame 700 since the set-up (logic frames 216); waited 1 ms in all"
+        waits, held = "[rb] before the fight: waiting for the other game's loading (logic frames 4 here, 0 there)", "[rb] TEST: this game's thread held 7 s before the fight (saying it is there)"
+        def check(player, log, matches=1):  # noqa: E306
+            return pair.check_waited(True, {"log": log, "player": player, "test": {"run": {"matches": matches}}}) or ""
+        self.assertEqual((check(0, [waits, go]), check(1, [held, go]), check(0, [waits, go] * 2, 2)), ("", "", ""))
+        self.assertIn("fight 1: it did not wait", check(0, [go, waits]))
+        self.assertIn("fight 2: it did not wait", check(0, [waits, go, go], 2))
+        self.assertIn("it was not held", check(1, [waits, go]))
+        self.assertIn("0 fights came to GO!", check(0, [waits]))
+
+    @unittest.skipUnless(os.name == "nt", "Windows")
+    def test_a_message_box_is_seen(self):
+        """(a window of a message box's class, far off the screen and without the keyboard)"""
+        from build import seen
+        make = seen.user.CreateWindowExW
+        make.restype = seen.ctypes.c_void_p
+        self.assertEqual(seen.boxes(os.getpid()), [])
+        box = seen.ctypes.c_void_p(make(0x08000080, "#32770", "Smash Bros multiplayer", 0x90000000, -32000, -32000, 50, 50, None, None, None, None))
+        try:
+            self.assertEqual(seen.boxes(os.getpid()), ["Smash Bros multiplayer"])
+        finally:
+            seen.user.DestroyWindow(box)
 
     def test_another_game_is_seen_and_a_launcher_is_not(self):
         from unittest import mock

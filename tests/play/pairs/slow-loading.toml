@@ -1,0 +1,23 @@
+about = "one of two games loads long: the other waits, and both begin the same fight together"
+covers = ["slow-loading"]
+
+[match]
+fighters = ["mario", "donkey"]
+stage = "battle_field"
+minutes = 1
+
+[run]
+lag = 60
+delay = 1
+held = 7   # seconds: the other game has loaded after 4.3 and says that it waits after one more, while this one is still held and only says that it is there
+
+[expect]
+waited = true
+gone = 0
+in_step = true
+desyncs = 0
+rolled_back = 1
+refused_rollbacks = 0
+matches = 1
+reports = true
+closes = true

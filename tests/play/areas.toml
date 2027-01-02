@@ -52,6 +52,9 @@ kinds = ["pairs"]
 [area.other-leaves]
 about = "one of two games is closed in a match: the other says so and goes on"
 kinds = ["pairs"]
+[area.slow-loading]
+about = "one of two games loads long: the other waits for it, and both fight the same fight"
+kinds = ["pairs"]
 [area.resync]
 about = "two games that came apart are joined again by a resync, and each fight's report counts its own"
 kinds = ["pairs"]
