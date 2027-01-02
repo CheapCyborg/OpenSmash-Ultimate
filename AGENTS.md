@@ -64,6 +64,7 @@ Today's layout; the target is in section 6 of the architecture.
 1. Run the tests that cover what you changed, and say which ran and which did not.
 2. A change to rendering, rollback, the CPU layer or the recompiler states its benchmark comparison.
 3. Update `docs/STATUS.md`. It describes the present; do not append a log.
+   A bug fixed, however small, a feature, or other behaviour gets its entry in [`CHANGELOG.md`](CHANGELOG.md), under Unreleased, in the same commit.
 4. A decision that changes the architecture gets a record in `docs/adr/`, `proposed` until the owner accepts it.
 5. A finding that cost real effort, a failed approach included, goes in `docs/research/`.
 6. Say what you did not verify.

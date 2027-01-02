@@ -1,6 +1,6 @@
 # Status
 
-Where the project stands. This file says what is true now; history is in git, findings in [`research/`](research/), decisions in
+Where the project stands. This file says what is true now; what was fixed and changed is in [`CHANGELOG.md`](../CHANGELOG.md), history in git, findings in [`research/`](research/), decisions in
 [`adr/`](adr/). Last updated 2027-01-02.
 
 ## Objective
@@ -356,7 +356,7 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
 
 ## Next action
 
-**The review of part 4 of `rollback/` and of the sudden death after a lost player,** two changes, and the owner's word to commit each. Then the plan for part 5, the match agreed on, for the owner to approve.
+**The plan for part 5 of `rollback/`, the match agreed on,** for the owner to approve. Part 4 and the sudden death after a lost player are reviewed and committed (`e8c7b3bd`, `063e190e`), not pushed.
 The test build `next-test-2` (up to part 3 of `rollback/`) is on the fork since 2027-01-01; a match over the internet on it is not written down yet. After each part, `dev play-test pairs` beside the 20 matches. The benchmark
 fight and the 20 matches are compared after each. B2 to B5 are independent of one another, but B4 needs B3. Still open
 from A2: runs on an AMD card, a two-card laptop and a Steam Deck.

@@ -11,7 +11,7 @@
 ![Windows, Linux, macOS](https://img.shields.io/badge/Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-555)
 [![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/pkgyYGf3YB)
 
-[What it is](#what-it-is) · [Progress](#progress) · [Features](#what-the-game-can-do) · [Requirements](#requirements) · [Build it](#build-it) · [Commands](#commands) · [Guides](#guides) · [Contributing](#contributing) · [Credits](#credits)
+[What it is](#what-it-is) · [Progress](#progress) · [Features](#what-the-game-can-do) · [Requirements](#requirements) · [Build it](#build-it) · [Commands](#commands) · [Guides](#guides) · [Changelog](CHANGELOG.md) · [Contributing](#contributing) · [Credits](#credits)
 
 </div>
 
