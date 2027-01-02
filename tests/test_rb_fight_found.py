@@ -27,10 +27,11 @@ PROGRAM = r'''
 #include <string.h>
 #include "@@ENGINE@@/rollback/hle_rb_net.h"
 typedef unsigned char u8; typedef uint32_t u32; typedef uint64_t u64;
-static int sd_holding, net_mode = 2, net_n = 3, net_local = 1, net_countdown;
+static int net_mode = 2, net_n = 3, net_local = 1, net_countdown;
 static struct { long long fights; } S;
 static u64 *net_final; static u32 *net_peer_check[RBN_PLAYERS];
 @@EVENTS@@
+@@TIE@@
 @@PLAY@@
 @@FOUND@@
 static void in_say(int start) { if (start) FF.in_upper0[0] = 7; }
@@ -65,13 +66,13 @@ static void fight(void) {
     memset(&FF, 0xff, sizeof FF); FF.net_desyncs = 5;
     net_final[3] = 9; net_peer_check[0][(1u << 20) - 1] = net_peer_check[2][4] = 9;
 }
-static void over(int tie) { sd_holding = tie; event_raise(EV_FIGHT_OVER, NULL); }
+static void over(int tie) { TH.sd_holding = tie; event_raise(EV_FIGHT_OVER, NULL); }
 int main(void) {
     printf("at the start %d\n", clean());
     S.fights = 1; found_begin(601); printf("first %d", begun(601, 1200)); fight(); over(0); printf(" over %d hashes kept %d\n", clean(), net_final[3] == 9);
     memset(FF.in_boma, 1, 16);
     S.fights = 2; found_begin(1); printf("written between %d", begun(1, 600)); fight(); over(1); printf(" tie: kept %d\n", FF.net_desyncs == 5);
-    sd_holding = 0;   /* (sd_hold_fight) */
+    TH.sd_holding = 0;   /* (sd_hold_fight) */
     S.fights = 3; found_begin(2000); printf("sudden death %d", begun(2000, 2400)); fight(); over(0); printf(" over %d\n", clean());
     S.fights = 4; found_begin(1); fight(); over(1); sd_hold_end("no fight came"); printf("none came: reported %lld, then %d\n", reported, clean());
     S.fights = 5; found_begin(1); printf("next %d\n", begun(1, 600));
@@ -87,7 +88,7 @@ def function(source, head):
 
 def program():
     a = CORE.index('#define AP_KEEP 512')
-    parts = {'ENGINE': (ROOT / 'engine').as_posix(), 'EVENTS': EVENTS, 'PLAY': rb_code.fight_play(), 'FOUND': CORE[a:CORE.index(OVER) + len(OVER)],
+    parts = {'ENGINE': (ROOT / 'engine').as_posix(), 'EVENTS': EVENTS, 'TIE': rb_code.tie_hold(), 'PLAY': rb_code.fight_play(), 'FOUND': CORE[a:CORE.index(OVER) + len(OVER)],
              'BEGIN': function(CORE, 'static void found_begin(u32 key) {'), 'HOLD_END': function(CORE, 'static void sd_hold_end(const char *why) {\n')}
     return re.sub(r'@@(\w+)@@', lambda m: parts[m[1]], PROGRAM)
 

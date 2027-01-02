@@ -379,7 +379,7 @@ class Where(unittest.TestCase):
         self.assertLess(point.index('rb_release_held();'), drop, 'and the threads let go')
         self.assertLess(point.index('rb_ring_drop();'), drop, 'and the states')
         self.assertLess(drop, point.index('kernel_rb_defer_fight(0);'), 'before what the fight gave back is decommitted (it would be copied)')
-        self.assertIn('} else { if (sd_holding) sd_hold_frame(c); rb_shadow_drop_step(); }', point, 'on at the safe points outside a fight')
+        self.assertIn('} else { if (TH.sd_holding) sd_hold_frame(c); rb_shadow_drop_step(); }', point, 'on at the safe points outside a fight')
         self.assertEqual(CORE.count(' rb_shadow_drop();'), 2, 'the match\'s end and a sudden death\'s hold that ends without a fight')
         for head in ('static void net_pre_fight(Cpu *c, u64 frame) {', 'static void net_pre_step(Cpu *c, u64 frame) {', 'static void net_pre_reset(void) {'):
             self.assertNotIn('rb_shadow_drop', body(CORE, head), 'never by the copies taken before a fight')

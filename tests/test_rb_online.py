@@ -141,9 +141,9 @@ class OnlineMatch(unittest.TestCase):
         # fight goes on past their end the report comes with the box. SSBU_RB_LEFT_REPORT_NOW=1: at once, as 0.5.4)
         core = src('rollback/hle_rb_core.c')
         self.assertIn('else net_gone_mark(l.player, l.frame, NET_LEFT_WHY);', core)
-        self.assertIn('if (why == NET_LEFT_WHY && !now_dump) { net_gone_dump_late[p] = 1; return; }', core)
-        self.assertRegex(core, r'net_gone_shown\[p\] = 1;\s+if \(net_gone_dump_late\[p\]\) \{')
-        self.assertIn('memset(net_gone_dump_late, 0, sizeof net_gone_dump_late);', core)
+        self.assertIn('if (why == NET_LEFT_WHY && !now_dump) { LO.net_gone_dump_late[p] = 1; return; }', core)
+        self.assertRegex(core, r'LO\.net_gone_shown\[p\] = 1;\s+if \(LO\.net_gone_dump_late\[p\]\) \{')
+        self.assertIn('memset(LO.net_gone_dump_late, 0, sizeof LO.net_gone_dump_late);', core)
         self.assertIn('setting_on(SSBU_RB_LEFT_REPORT_NOW)', core)
 
     def test_over_asked_after_the_other_games_end(self):
@@ -182,7 +182,7 @@ class OnlineMatch(unittest.TestCase):
         self.assertEqual(len(re.findall(r'penalty_settle\(c\);\s+arena_scene_end\(c, self\);', step)), 2, 'both of its places')
         self.assertEqual(step.count('arena_scene_end(c, self);'), 2)
         d = core[core.index('static int arena_decided_now('):core.index('static void online_restore(void) {')]
-        for x in ('online_lw', 'online_hdr[0] != ARENA_MELEE', 'net_n != 2', 'net_self_cut', 'net_gone_shown[p]', 'MS.end != MATCH_END_LEFT'):
+        for x in ('online_lw', 'online_hdr[0] != ARENA_MELEE', 'net_n != 2', 'LO.net_self_cut', 'LO.net_gone_shown[p]', 'MS.end != MATCH_END_LEFT'):
             self.assertIn(x, d)
         r = core[core.index('static void online_restore(void) {'):]
         self.assertLess(r.index('arena_decided_now()'), r.index('online_report_match();'), 'read before the report takes it')

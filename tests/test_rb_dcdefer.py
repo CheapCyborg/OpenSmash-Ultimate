@@ -167,9 +167,9 @@ class BeforeTheFight(unittest.TestCase):
 
     def test_on_before_the_set_up_copy(self):
         pre = self.body('static void net_pre_fight(Cpu *c, u64 frame) {')
-        first = pre[pre.index('if (pre_frames == 1) {'):]
+        first = pre[pre.index('if (BF.pre_frames == 1) {'):]
         self.assertLess(first.index('dcd_pre_start();'), first.index('rb_save(c, frame)'))
-        done = pre[pre.index('pre_done = 1;'):]
+        done = pre[pre.index('BF.pre_done = 1;'):]
         self.assertLess(done.index('dcd_pre_start();'), done.index('rb_save(c, frame)'))
 
     def test_taken_over_or_let_go(self):
@@ -178,7 +178,7 @@ class BeforeTheFight(unittest.TestCase):
         self.assertIn('dcd_pre_drop("a new set-up");', self.body('static void net_pre_reset(void) {'))
         self.assertIn('dcd_pre_drop("a sudden death\'s hold ended");', self.body('static void sd_hold_end(const char *why) {'))
         start = self.body('static void dcd_pre_start(void) {')
-        self.assertIn('if (!dcd_pre_mode() || dcd_pre_on || S.in_fight) return;', start)
+        self.assertIn('if (!dcd_pre_mode() || BF.dcd_pre_on || S.in_fight) return;', start)
         self.assertIn('v = setting_on(SSBU_RB_DCDEFER_PRE);', self.body('static int dcd_pre_mode(void) {'))
 
 class DcDeferAllSource(unittest.TestCase):

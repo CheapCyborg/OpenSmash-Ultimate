@@ -25,7 +25,7 @@ class WaitNote(unittest.TestCase):
         self.assertIn('double last_check = net_gone_last_check;', g)
         self.assertIn('net_gone_last_check = now;', g)
         r = body('static void net_gone_reset(void) {')
-        self.assertLess(r.index('net_fight_t0 = now_ms();'), r.index('if (net_wait_note_on()) net_gone_last_check = net_fight_t0;'))
+        self.assertLess(r.index('LO.net_fight_t0 = now_ms();'), r.index('if (net_wait_note_on()) net_gone_last_check = LO.net_fight_t0;'))
 
     def test_wait_shown(self):
         i = C.index('while (!rbn_can_run(key + 1) && now_ms() - w0 < 600000) {')

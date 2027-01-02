@@ -25,13 +25,14 @@ PROGRAM = r'''
 #include <string.h>
 #include "@@ENGINE@@/rollback/hle_rb_net.h"
 typedef unsigned char u8; typedef uint32_t u32; typedef uint64_t u64;
-static int sd_holding, net_mode = 2, net_countdown;
+static int net_mode = 2, net_countdown;
 static struct { long long fights; int in_fight; } S;
 static struct { long long net_rollbacks, net_rerun, net_waits, net_sync_waits; double net_catch_ms, net_wait_ms; } FC;
 static u8 *net_got;
 static double clock_ms = 1000;
 static double now_ms(void) { return clock_ms; }
 @@EVENTS@@
+@@TIE@@
 @@PLAY@@
 @@FOUND@@
 @@FILL@@
@@ -76,7 +77,7 @@ static int begun(u32 key) {   /* (at rest, but for what a beginning sets) */
     return good;
 }
 static int begin(u32 key) {   /* (the net's first step of a fight, and what it does first) */
-    S.fights++; S.in_fight = 1; sd_holding = 0; clock_ms += 500;
+    S.fights++; S.in_fight = 1; TH.sd_holding = 0; clock_ms += 500;
     if (!net_got) net_got = calloc(1, 1);
     play_begin(key);
     return begun(key);
@@ -87,7 +88,7 @@ static void fight(u32 key) {   /* (every field written) */
 }
 static void over(int tie) {   /* (the frame it ends in: safe_point, savestates, the event) */
     verdicts = reports = 0; report_from = 0; lasted = 0;
-    S.in_fight = 0; if (tie) sd_holding = 1;
+    S.in_fight = 0; if (tie) TH.sd_holding = 1;
     frame_outside();
     event_raise(EV_FIGHT_OVER, NULL);
 }
@@ -149,7 +150,7 @@ int main(void) {
 def program():
     a = CORE.index('#define AP_KEEP 512')
     ending = CORE.index('    if (net_mode == 2 && !S.in_fight && net_got && PL.pace_pending)')
-    parts = {'ENGINE': (ROOT / 'engine').as_posix(), 'EVENTS': EVENTS, 'PLAY': rb_code.fight_play(), 'FOUND': CORE[a:CORE.index(OVER) + len(OVER)],
+    parts = {'ENGINE': (ROOT / 'engine').as_posix(), 'EVENTS': EVENTS, 'TIE': rb_code.tie_hold(), 'PLAY': rb_code.fight_play(), 'FOUND': CORE[a:CORE.index(OVER) + len(OVER)],
              'FILL': function(CORE, 'static void pace_fill(PaceCount *c) {'), 'BEGIN': function(CORE, 'static void play_begin(u32 key) {'),
              'HOLD_END': function(CORE, 'static void sd_hold_end(const char *why) {\n'), 'ENDING': CORE[ending:CORE.index('\n    }\n', ending) + 7]}
     return re.sub(r'@@(\w+)@@', lambda m: parts[m[1]], PROGRAM)

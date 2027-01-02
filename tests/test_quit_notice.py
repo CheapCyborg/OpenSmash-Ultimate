@@ -325,7 +325,7 @@ class QuitNoticeWiring(unittest.TestCase):
         self.assertNotIn('quit_rb_end = 1;', gn)
         left = core[core.index('static int net_left_take(const u8 *buf, int len) {'):]
         left = left[:left.index('\n}\n')]
-        self.assertLess(left.index('net_left_heard_ms[l.player] = now_ms();'), left.index('if (!S.in_fight) {'))
+        self.assertLess(left.index('LO.net_left_heard_ms[l.player] = now_ms();'), left.index('if (!S.in_fight) {'))
         hold = core[core.index('static int quit_hold(Cpu *c, LONG gen, int code) {'):]
         self.assertIn('quit_held_e[k].lr = c->x[30];', hold[:hold.index('\n}\n')])
 
