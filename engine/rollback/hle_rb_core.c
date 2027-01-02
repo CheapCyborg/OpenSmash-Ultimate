@@ -357,7 +357,7 @@ void profile_start_gated(double seconds);
 static void tape_clear(void);
 static void tag_restore(const char *why);
 static void net_left_send(void);
-static void net_gone_reset(void);
+static void net_gone_reset(int same_match);
 static int ra_engaged;              /* (run-ahead, below: on in this fight) */
 static void ra_fight_over(void);
 static int rb_idle(void);   /* (below: nothing in this fight needs the savestates) */
@@ -566,7 +566,8 @@ static void safe_point(Cpu *c, uintptr_t sp) {
     }
     double t = now_ms();
     if (!S.in_fight) {
-        if (TH.sd_holding) sd_hold_fight();
+        int sudden_death = TH.sd_holding;
+        if (sudden_death) sd_hold_fight();
         tape_clear();
         S.in_fight = 1; S.fights++; S.frames = 0; S.thread = GetCurrentThreadId(); S.thread_changed = 0;
         S.sp_ref = sp; S.last_t = 0;
@@ -579,7 +580,7 @@ static void safe_point(Cpu *c, uintptr_t sp) {
         if (!S.idle && net_mode == 2) { void kernel_rb_defer_fight(int on); kernel_rb_defer_fight(1); dcd_pre_fight(1); }
         else { dcd_pre_fight(0); LOG_I(rb, "this fight needs no savestates (run-ahead off, no rollback): no per-frame work"); }
         summary("fight start");   /* (clears the window; its numbers are all zero) */
-        if (net_mode == 2) net_gone_reset();
+        if (net_mode == 2) net_gone_reset(sudden_death);
         online_fight_start();
         ms_fight_start();
         S.sp_same = 0;
@@ -1248,7 +1249,7 @@ static void ring_test(Cpu *c, u64 frame) {
 /* Who is gone from the fight under way, and since when.
  * It begins as a fight begins (net_gone_reset), a sudden death too. It does not end with the fight: the penalty (rb_online_self_cut), the
  * match's report, the arena's verdict and the quit watch read it after, and a LEFT comes after it too. So it is never at rest: the next
- * fight's beginning clears it. What lasts longer stays outside: net_gone_last_check, kept from fight to fight with
+ * fight's beginning clears it; but a sudden death is the same match, and who was gone stays gone (net_lost_before). What lasts longer stays outside: net_gone_last_check, kept from fight to fight with
  * SSBU_RB_WAIT_NOTE=0; the report's path (rb_kept_path). rb_net has its own record of who is gone (rbn_gone), for the pads. */
 typedef struct LostPlayers {
     u32 net_gone_after[RBN_PLAYERS];                /* the last logic frame with pads of theirs; 0: not gone */
@@ -1260,6 +1261,7 @@ typedef struct LostPlayers {
     double net_fight_t0;                            /* (v0.9.3) when this fight began here: a player never heard from in it is gone after NET_SILENT_MS */
     int net_pre_left[RBN_PLAYERS];                  /* who gave up on this game before the fight (BeforeFight's pre_left, handed over) */
     int net_pre_left_pending;                       /* ... still to be read: net_gone_check */
+    const char *net_lost_before[RBN_PLAYERS];       /* (a sudden death) gone already in the fight before it, and why: none of their pads is waited for */
     /* (0.6.3, SSBU_RB_QP_END_DROP) when and at which logic frame each other game's own LEFT (its fight over) last came, in or
      * after this game's fight: a Quickplay match both games ended at the same frame (quit_notice_qp_end) */
     volatile double net_left_heard_ms[RBN_PLAYERS];
@@ -3655,6 +3657,7 @@ static void net_step(Cpu *c, u64 frame) {
                   measured ? "" : " (no round trip measured)");
         }
         rbn_reset(net_mode == 2 ? net_n : 2, net_mode == 2 ? net_local : 0, net_delay);
+        if (net_mode == 2) for (int p = 0; p < net_n && p < RBN_PLAYERS; p++) if (LO.net_lost_before[p]) rbn_gone(p, 0, 0);   /* (its record of who is gone began anew too) */
         if (net_mode == 2) {
             path_reset();
             if (!online_reported_path) net_path_since();   /* (counted from the match's first fight: online_report_match) */
@@ -5357,8 +5360,22 @@ static void net_left_send(void) {
     for (int i = 0; k && i < 3; i++) rbl_send(out, (int)k);
 }
 static double net_gone_last_check;   /* (net_gone_check's last check; net_gone_reset starts it again with each fight) */
-static void net_gone_reset(void) {
+static void net_gone_reset(int same_match) {
+    LostPlayers was;
+    memcpy(&was, (const void *)&LO, sizeof was);
     memset((void *)&LO, 0, sizeof LO);
+    /* (a sudden death: forgotten, a player lost in the fight before it counted as one never heard from, and the game stood still for
+     * NET_SILENT_MS a few frames in, then wrote a second report. What the box and the report said already is not said again) */
+    if (same_match) {
+        LO.net_self_cut = was.net_self_cut;
+        for (int p = 0; p < RBN_PLAYERS; p++) {
+            if (!was.net_gone_after[p]) continue;
+            LO.net_lost_before[p] = LO.net_gone_why[p] = was.net_gone_why[p];
+            LO.net_gone_after[p] = 1;   /* (as rb_net says it of one gone before its first pad) */
+            LO.net_gone_shown[p] = was.net_gone_shown[p]; LO.net_gone_dump_late[p] = was.net_gone_dump_late[p];
+            LOG_I(rb, "sudden death: player %d was lost in the fight before it (%s): not waited for", p + 1, was.net_gone_why[p]);
+        }
+    }
     LO.net_fight_t0 = now_ms();
     /* (0.5.5, SSBU_RB_WAIT_NOTE, at net_wait_say) the last check was the previous fight's (or an earlier wait's): the time
      * since then is no stall of this fight. Kept, the first check of the fight took the whole time between the two (49 s
@@ -5388,7 +5405,7 @@ static DWORD WINAPI net_gone_box(LPVOID text) {   /* (its own thread: the game g
     return 0;
 }
 static void net_gone_mark(int p, u32 after, const char *why) {
-    if (p < 0 || p >= net_n || p == net_local) return;
+    if (p < 0 || p >= net_n || p == net_local || LO.net_lost_before[p]) return;
     if (LO.net_gone_after[p] && LO.net_gone_after[p] <= after) return;   /* (the earliest cutoff heard holds, as in rb_net) */
     rbn_gone(p, after, ld32(LOGIC_FRAME));   /* (0: before its first pad) */
     LO.net_gone_after[p] = rbn_gone_after(p); if (!LO.net_gone_why[p]) LO.net_gone_why[p] = why;

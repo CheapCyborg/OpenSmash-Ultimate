@@ -22,8 +22,8 @@ def refused(t):
     """What a pair's file says that does not go together, or None."""
     run, expect = t.get("run", {}), t.get("expect", {})
     if "leaves" in run:
-        if run.get("matches", 1) > 1 or run.get("tie"):
-            return "nothing is played after the match a game leaves"
+        if run.get("matches", 1) > 1:
+            return "nothing is played after the match a game leaves (its sudden death is of the same match)"
         if not 0 < run["leaves"] < t["match"].get("minutes", 1) * 3600:
             return "'leaves' is a frame of the fight, before its clock has run out"
         if "in_step" in expect:
@@ -156,6 +156,8 @@ def check_reports(wanted, run):
     got = [int(m[1]) for line in run["log"] if (m := COMPARED.search(line))]
     if not fights or len(got) != fights:
         return f"{len(got)} fights' reports for {fights} fights"
+    if "leaves" in run["test"].get("run", {}):   # (a sudden death fought alone has nobody to compare with)
+        got = got[:1]
     return None if all(got) else "a fight's report says that no frame was compared"
 
 
@@ -200,7 +202,8 @@ GONE = re.compile(r"net mode: player (\d+) is gone from this fight \((.+)\) afte
 
 def check_gone(wanted, run):
     """Who this game calls gone. One who was closed: with a reason, from about the frame it was closed at, and the fight went on without them
-    to its own end. (Its last pads may be a few frames older than the line it was closed by, or newer.)"""
+    to its own end. (Its last pads may be a few frames older than the line it was closed by, or newer.) A sudden death after it knows them
+    from its start: it does not wait for them, and they are not called gone, reported or shown a second time."""
     gone = {}
     for line in run["log"]:
         if m := GONE.search(line):
@@ -214,8 +217,18 @@ def check_gone(wanted, run):
         if not any(f"this fight went on past player {p}'s end" in line for line in run["log"]):
             return f"the fight did not go on past player {p}'s end"
         over = [int(m[1]) for line in run["log"] if (m := re.search(r"the fight is over at logic frame (\d+)", line))]
-        if not over or over[-1] <= at:
+        if not over or over[0] <= at:
             return f"the fight was not played to its end without player {p}"
+        again = next((i for i, line in enumerate(run["log"]) if "sudden death: a fight again" in line), None)
+        if again is None:
+            continue
+        after = run["log"][again:]
+        if len(over) < 2:
+            return f"the sudden death was not played to its end without player {p}"
+        if said := [line for line in after if re.search(rf"player {p} is gone from this fight|\(player {p} lost:|past player {p}'s end|\] long wait \d+:", line)]:
+            return f"the sudden death did not know that player {p} was gone: {said[0][:120]}"
+        if not any(f"sudden death: player {p} was lost in the fight before it" in line for line in after):
+            return f"the sudden death does not say that player {p} was gone before it"
     return None
 
 

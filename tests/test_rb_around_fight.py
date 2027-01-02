@@ -107,7 +107,7 @@ static void net_gone_mark(int p, u32 after, const char *why) { LO.net_gone_after
 static void net_all_gone(const char *why) { (void)why; LO.net_self_cut = 1; printf(" cut off"); }
 static void net_left_for(int p, u32 after) { (void)p; (void)after; }
 static void net_gone_show(int p) { LO.net_gone_shown[p] = 1; }
-static void net_gone_reset(void);
+static void net_gone_reset(int same_match);
 @@GONE_RESET@@
 @@LEFT_TAKE@@
 @@GONE_CHECK@@
@@ -137,9 +137,10 @@ static void before_used(void) {   /* (every field, and the two promises as their
     dcd_pre_start(); sm_pre_step(9);
 }
 static void fight_starts(void) {   /* (safe_point) */
-    if (TH.sd_holding) sd_hold_fight();
+    int sudden_death = TH.sd_holding;
+    if (sudden_death) sd_hold_fight();
     S.in_fight = 1; S.fights++; rb_state_map_fight(1); kernel_rb_defer_fight(1); dcd_pre_fight(1);
-    at_go = 0; net_gone_reset(); net_countdown = 0;
+    at_go = 0; net_gone_reset(sudden_death); net_countdown = 0;
 }
 static void fight_ends(void) { S.in_fight = 0; rb_state_map_fight(0); kernel_rb_defer_fight(0); map_off_calls = 0; }
 static int lost_begun(void) {
@@ -186,6 +187,15 @@ int main(void) {
     lf = 3650; sd_hold_frame(&cpu); lf = 3800; before_used(); BF.pre_frames = 200; fight_starts();
     printf("the sudden death: tie at rest %d before at rest %d at GO! %d map %d\n", REST(TH), REST(BF), at_go, map_on); fight_ends();
 
+    /* ... with a player lost before it, shown already, and one who left at its very end, not shown yet: both stay gone, the next match begins clean */
+    LO.net_gone_after[0] = 60; LO.net_gone_why[0] = "quiet"; LO.net_gone_shown[0] = 1; LO.net_self_cut = 1; LO.net_left_heard_frame[0] = 60;
+    LO.net_gone_after[2] = 3590; LO.net_gone_why[2] = "left"; LO.net_gone_dump_late[2] = 1;
+    sd_hold_arm(3600); fight_starts(); clock_ms += 31000; net_gone_last_check = 0; net_gone_check(20, 0);
+    printf("a sudden death alone: gone %u %u (%s %s) shown %d %d report owed %d %d cut off %d LEFT %u", LO.net_gone_after[0], LO.net_gone_after[2], LO.net_lost_before[0], LO.net_lost_before[2],
+           LO.net_gone_shown[0], LO.net_gone_shown[2], LO.net_gone_dump_late[0], LO.net_gone_dump_late[2], LO.net_self_cut, LO.net_left_heard_frame[0]);
+    net_gone_check(32, 0); printf(" then shown %d\n", LO.net_gone_shown[2]); fight_ends();
+    fight_starts(); printf("the next match: gone begun %d\n", lost_begun()); fight_ends();
+
     /* ... and a tie with none: another game leaves; the wait runs out with the copy of memory not given back; a new set-up */
     sd_hold_arm(10); before_used(); left(2, 700); printf("left %d", TH.sd_left); sd_hold_frame(&cpu);
     printf(": tie at rest %d before at rest %d map %d pages %d dropped %d countdown %ld\n", REST(TH), REST(BF), map_on, pages_kept, dropped, net_countdown);
@@ -223,6 +233,8 @@ after it: gone kept 60 1, LEFT heard at 901
 no set-up: at GO! 0 gone begun 1
 a tie: held 1 from 3600 left 0 points 0 before 1
 the sudden death: tie at rest 1 before at rest 1 at GO! 3 map 1
+a sudden death alone: gone 1 1 (quiet left) shown 1 0 report owed 0 1 cut off 1 LEFT 0 then shown 1
+the next match: gone begun 1
 left 1: tie at rest 1 before at rest 1 map 0 pages 0 dropped 1 countdown 0
 held 1: tie at rest 1 before at rest 1 map 0
 the fight after: at GO! 0
@@ -255,7 +267,7 @@ def program():
              'SM': f('static void sm_pre_count(') + f('static void sm_pre_reset(') + f('static void sm_pre_step('),
              'DCD': f('static void dcd_pre_start(void) {') + f('static void dcd_pre_fight(int deferred) {') + f('static void dcd_pre_drop(const char *why) {'),
              'BEGIN_BEFORE': f('static void before_over(') + f('static void net_pre_reset('), 'KEEPALIVE': f('static void net_load_keepalive('),
-             'GONE_RESET': f('static void net_gone_reset(void) {'), 'LEFT_TAKE': f('static int net_left_take(const u8 *buf, int len) {'), 'GONE_CHECK': f('static void net_gone_check(u32 key, double waited_ms) {'),
+             'GONE_RESET': f('static void net_gone_reset(int same_match) {'), 'LEFT_TAKE': f('static int net_left_take(const u8 *buf, int len) {'), 'GONE_CHECK': f('static void net_gone_check(u32 key, double waited_ms) {'),
              'HOLD': 'int rb_sd_hold_now(void) { return TH.sd_holding; }\n' + f('static void sd_hold_arm(u32 over_at) {') + f('static void sd_hold_end(const char *why) {')
              + f('static void sd_hold_frame(Cpu *c) {') + f('static void sd_hold_fight(void) {'),
              'SKIP': f('static void results_skip('), 'RESULTS': f('static void after_begin(') + f('static void net_results_frame('), 'MENU_TAKE': f('static int net_menu_take(const u8 *buf, int len) {'),
@@ -278,7 +290,7 @@ class AroundFight(unittest.TestCase):
         self.assertEqual(re.findall(r'(\d+) bytes of (.*?) were written while it was at rest', written),
                          [('1', 'the frames before a fight'), ('2', 'what follows a fight'), ('1', 'the wait for a sudden death')])
         self.assertEqual(re.findall(r'GO! at frame (\d+) since the set-up \(logic frames (\d+)\)', before), [('473', '216'), ('200', '0')])   # (the two that had one)
-        self.assertEqual(re.findall(r'a fight again at logic frame (\d+) \((\d+) after the last one.s end, (\d+) frames\)', before), [('3800', '200', '1')])
+        self.assertEqual(re.findall(r'a fight again at logic frame (\d+) \((\d+) after the last one.s end, (\d+) frames\)', before), [('3800', '200', '1'), ('3800', '200', '0')])
 
     def test_each_ends_in_one_place(self):
         """One cleared by hand elsewhere is one that somebody could forget."""
@@ -292,9 +304,16 @@ class AroundFight(unittest.TestCase):
     def test_the_fight_takes_over_first(self):
         """The state map and the pages kept are the fight's before the frames before it end."""
         point = function(CORE, 'static void safe_point(Cpu *c, uintptr_t sp) {\n    S.points++;')
-        self.assertLess(point.index('rb_state_map_fight(1);'), point.index('net_gone_reset();'))
-        self.assertLess(point.index('dcd_pre_fight(1);'), point.index('net_gone_reset();'))
-        self.assertLess(point.index('if (TH.sd_holding) sd_hold_fight();'), point.index('net_gone_reset();'))
+        self.assertLess(point.index('rb_state_map_fight(1);'), point.index('net_gone_reset(sudden_death);'))
+        self.assertLess(point.index('dcd_pre_fight(1);'), point.index('net_gone_reset(sudden_death);'))
+        self.assertLess(point.index('int sudden_death = TH.sd_holding;\n        if (sudden_death) sd_hold_fight();'), point.index('net_gone_reset(sudden_death);'))
+
+    def test_rollback_is_told_who_was_gone(self):
+        """rb_net's own record begins anew with each fight: a sudden death's is told at once, before anything waits for a pad."""
+        reset = CORE.index('        rbn_reset(net_mode == 2 ? net_n : 2')
+        told = CORE.index('if (LO.net_lost_before[p]) rbn_gone(p, 0, 0);', reset)
+        self.assertNotIn(';', re.sub(r'/\*.*?\*/|for \([^)]*\)', '', CORE[CORE.index('\n', reset):told], flags=re.S))
+        self.assertIn('|| LO.net_lost_before[p]) return;', f('static void net_gone_mark('))   # (and nobody calls them gone again)
 
     def test_what_the_pad_threads_read(self):
         """Written with Interlocked, all through the file; the results off before the presses go."""

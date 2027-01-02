@@ -366,6 +366,17 @@ class Pairs(unittest.TestCase):
         self.assertIn("did not go on", check(self.GONE[:1] + self.GONE[2:]))
         self.assertIn("not played to its end", check(self.GONE[:2]))
 
+    def test_a_sudden_death_knows_who_was_gone(self):
+        def check(*after):
+            return pair.check_gone(1, {"log": [*self.GONE, "[rb] sudden death: a fight again at logic frame 61 (x)", *after], "closed_at": (None, 1216)}) or ""
+        known, over = "[rb] sudden death: player 2 was lost in the fight before it (x): not waited for", "[rb] the fight is over at logic frame 900: 1 player"
+        self.assertEqual(check(known, over), "")
+        self.assertIn("does not say", check(over))
+        self.assertIn("not played to its end", check(known))
+        for line in (self.GONE[0], "[rb] report: reports/x.txt written (player 2 lost: their game never started this fight)",
+                     "[rb] net mode: this fight went on past player 2's end: the box shown", "[rb] long wait 1: 29999 ms at logic frame 61 for player 2 (gone): x"):
+            self.assertIn("did not know", check(known, line, over))
+
     def test_of_the_game_that_left_only_its_end_is_asked(self):
         expect = {"gone": 1, "matches": 1, "reports": True, "closes": True}
         left = self.FOUGHT[:6]

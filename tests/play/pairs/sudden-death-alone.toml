@@ -1,0 +1,23 @@
+about = "one of two games is closed in a fight that ends in a tie: the other fights the sudden death too, and does not wait for who is gone"
+covers = ["sudden-death", "other-leaves"]
+
+[match]
+fighters = ["mario", "donkey"]
+stage = "battle_field"
+minutes = 1
+
+[run]
+lag = 60
+delay = 1
+bot = "calm"
+tie = true
+leaves = 1200
+
+[expect]
+gone = 1
+sudden_deaths = 1
+desyncs = 0
+rolled_back = 1
+refused_rollbacks = 0
+reports = true
+closes = true

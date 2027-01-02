@@ -24,7 +24,7 @@ class WaitNote(unittest.TestCase):
         self.assertNotIn('static double last_check;', g)          # no longer a function's own static, kept from fight to fight
         self.assertIn('double last_check = net_gone_last_check;', g)
         self.assertIn('net_gone_last_check = now;', g)
-        r = body('static void net_gone_reset(void) {')
+        r = body('static void net_gone_reset(int same_match) {')
         self.assertLess(r.index('LO.net_fight_t0 = now_ms();'), r.index('if (net_wait_note_on()) net_gone_last_check = LO.net_fight_t0;'))
 
     def test_wait_shown(self):

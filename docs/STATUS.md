@@ -249,6 +249,13 @@ Phase C5, part 4 of `rollback/` (before and after a fight), on the same PC, 2027
 - 124 test files that read the changed folders: 117 pass, 7 skip themselves. Two of them quoted lines that had changed and passed once they had the new ones; `test_h264_ahead.py` failed beside many and passed alone.
   `test_rb_around_fight.py` (new) was seen to fail with the change broken 34 ways. Linux, in a container: the file compiles, and 13 related test files pass.
 
+A sudden death after a player was lost, on the same PC, 2027-01-02:
+
+- `pairs/sudden-death-alone` (new): one of two games is closed in a fight that ends in a tie, and the other fights the sudden death. Before, it stood still for 29,999 ms at the sudden death's first frame, wrote a second report and showed
+  the box again. Now it waits for no frame, and the player is called gone once. The sudden death ends at the same frame, 1868, with the same result.
+- `pairs/sudden-death` (8,650 final hashes in part 4's run and this one, none different) and `pairs/one-leaves` pass. The benchmark fight is the same byte for byte, no frame late, p99 17.54 ms (16.83 in part 4's run; one run each).
+- 124 test files that read the changed folders: 117 pass, 7 skip themselves. The new checks were seen to fail with the change broken ten ways. The 20 matches, the rollback benchmark and Linux were not run again.
+
 What `dev` shows while it runs ([`dev/building.md`](dev/building.md)), on the same PC, 2026-12-31:
 
 - In a terminal: `dev run` with the real game (hidden, Vulkan), `dev log` beside it, `--console`, `dev test`, `dev bench startup`, and `dev app` with lines added to its log by hand. No line was lost.
@@ -282,7 +289,7 @@ Setup's page after that build, on the same PC, 2026-12-31: it stood at "100 / 10
 - **The test build:** whether the port opened by itself (UPnP) or by hand in the match over the internet, how far apart the two were, and whether the friend's PC had
   a compiler before its setup. No log of that match was read.
 
-- **Two games (`pairs/`):** the relay, a lobby, a room's code and the game's Online mode; the host leaving, a game that is killed or loses its line, and a sudden death with a player gone; a game held without saying that it is there (`quiet`); whether memory grows (three matches are too few to say: each game went from 4.8 to 5.6 GB in them); other fighters and stages; a run with `--hidden`.
+- **Two games (`pairs/`):** the relay, a lobby, a room's code and the game's Online mode; the host leaving (also before a sudden death), a game that is killed or loses its line, and a sudden death with a player gone and two or more still there; a game held without saying that it is there (`quiet`); whether memory grows (three matches are too few to say: each game went from 4.8 to 5.6 GB in them); other fighters and stages; a run with `--hidden`.
 - **Played tests:** Linux and macOS (the runner and the shortcut are for Windows), the shortcut with other rules than a new save's or more than two players, the benchmark on the engine with the shortcut in it (off, it hooks nothing), a run with `--hidden`, and of the tools that take the shared presses now all but `dev bench`: only loaded, not run. What has no test: `dev play-test --gaps`.
 - **C5:** online matches one after the other (the loop mode does most of what they do at their end, not all), a session of hours, and other cards. macOS was not compiled.
   Part 1 of `rollback/`: two games over the direct link and a sudden death were played on it; the match's report of an Online match was only read in the code (a direct-link match writes none, so `pairs/` cannot see what it says of desyncs and resyncs). `tests/core`, `tests/desktop`, `test_installer.py` and the rest of the suite were not run.
@@ -335,7 +342,6 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
   "Error Code: 2618-0006" box (next-test-1, over the internet, the host's window closed on the results screen). Wanted: the game that leaves says so, and the other player
   reads that they left and is back at the menu, with no box. From reading the code, not fixed or reproduced: the box is `error_dialog` (`engine/sdk/hle_env.c`); a player lost
   in the fight gets another, `net_gone_box` (`engine/rollback/hle_rb_core.c`); "Opponent disconnected" is for Quickplay alone.
-- **A sudden death after a player is lost is wrong:** who is gone is forgotten as it begins, so the game should stand still for some 30 s a few frames in, then write a second report. Older than part 4, which left it as it was. Read in the code, not seen in a run.
 - **A match with a sudden death reports its second fight alone:** the desyncs, resyncs and hashes of the first fight are wiped as the sudden death begins, before the match's report is written (`online_report_match`). Ranked reads that report; to be decided with ranked. Read in the code, not seen in a run.
 
 ## To decide
@@ -350,8 +356,7 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
 
 ## Next action
 
-**The review of part 4 of `rollback/`,** and the owner's word to commit its logic. Then the sudden death with a lost player (see "Known issues"), a piece of its own, with `pairs/one-leaves` played on through the sudden death as its test.
-Then the plan for part 5, the match agreed on, for the owner to approve.
-A test build (`next-test-2`) that the owner and a friend play over the internet, the first since C5 began, is still to make. After each part, `dev play-test pairs` beside the 20 matches. The benchmark
+**The review of part 4 of `rollback/` and of the sudden death after a lost player,** two changes, and the owner's word to commit each. Then the plan for part 5, the match agreed on, for the owner to approve.
+The test build `next-test-2` (up to part 3 of `rollback/`) is on the fork since 2027-01-01; a match over the internet on it is not written down yet. After each part, `dev play-test pairs` beside the 20 matches. The benchmark
 fight and the 20 matches are compared after each. B2 to B5 are independent of one another, but B4 needs B3. Still open
 from A2: runs on an AMD card, a two-card laptop and a Steam Deck.
