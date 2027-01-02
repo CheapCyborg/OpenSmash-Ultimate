@@ -403,6 +403,7 @@ typedef struct PaceCount {
 } PaceCount;
 typedef struct FightPlay {
     /* where it began and how far it is */
+    long long fight;                                /* its number (S.fights): another than the fight under way, and that one's net has not begun (net_pad_for) */
     u32 net_key0;                                   /* the logic frame the fight started at */
     double net_t0;                                  /* and when (ms) */
     u32 net_low;                                    /* (loop mode) every frame below this delivered */
@@ -3551,6 +3552,7 @@ static void play_begin(u32 key) {
     PL.net_key0 = PL.net_low = key; PL.net_t0 = now_ms(); PL.net_done = 0;
     PL.pace_excused = PL.pace_pending = 1;
     pace_fill(&PL.pace_now); PL.pace_now.key = key; PL.pace_win = PL.pace_now;
+    PL.fight = S.fights;   /* (last: another thread's pad reads go by it) */
 }
 /* ... nothing found yet, and the hashes of the fight before wiped. */
 static void found_begin(u32 key) {
@@ -4223,7 +4225,7 @@ void rb_wait_point(Cpu *c) {
 static int net_pad_for(u32 id, u32 key, u64 *buttons, i32 *lx, i32 *ly, i32 *rx, i32 *ry, i32 *lt, i32 *rt) {
     if (net_mode != 1 && net_mode != 2) return 0;
     if (net_mode == 2 && !net_armed) return 0;   /* (the controls screen's test fight: this PC's own pads) */
-    if (!net_got) {   /* a fight's reads before its first safe point: they were live; now the bots' too (both from net_pad) */
+    if (!net_got || PL.fight != S.fights) {   /* a fight's reads before its first safe point (by its number: after a tie PL is still the last fight's): they were live; now the bots' too (both from net_pad) */
         static int shown;
         if (shown < 16 && id < 2) {
             shown++;
