@@ -13,7 +13,7 @@ Where the project stands. This file says what is true now; history is in git, fi
 **Phases A (build), A2 (shaders), B1 (engine source organisation) and C1 (start and stop of the engine) are finished. The owner played C1 and accepted
 it on 2026-12-31. C2 (events) and C3 (settings) are built and checked; the owner and a friend played four games on them over the internet (2026-12-31).** Phase C has five parts, in section 21 of the
 architecture. **C4 (log and diagnostics) is built and checked**, both halves. **C5 (lifetimes) has begun:** the repetition it is
-measured by is two played tests, the three leaks it showed are closed, and the first two of six parts of `rollback/` have their lifetime. A2 has not been run on other cards yet.
+measured by is two played tests, the three leaks it showed are closed, and the first three of six parts of `rollback/` have their lifetime. A2 has not been run on other cards yet.
 
 **A test build for a friend can be made** (`tools/release/make_test_build.py`, [`dev/building.md`](dev/building.md)): a zip that is closed to the official
 servers and touches no other install. The first is the pre-release `next-test-1` on the fork: the owner built it from nothing in the app and
@@ -32,6 +32,9 @@ events, `EV_FIGHT_START` and `EV_FIGHT_OVER`. Three lines of the report had told
 
 **Part 2 of 6 is built:** what the two games found of each other (the resync, the hashes compared, what a desync's report is made of) is one structure, `FightFound` in the same file. It begins clean in one
 place, at the net's first step of a fight, and is gone after the fight; after a tie it stays until the sudden death begins or none came, as the match's report reads it. What a match reports is unchanged. "Part 2 as built" in the architecture.
+
+**Part 3 of 6 is built:** the fight as it is played (the pads and who has them, the wait for a player, the pace, the catch-up under way) is one structure, `FightPlay` in the same file. It begins in one place beside
+`FightFound` and ends with it. A fight's pad reads before the net's first step get none of the last fight's pads any more. "Part 3 as built" in the architecture.
 
 **Tests that play the game** (ADR [0019](adr/0019-a-test-starts-in-the-fight.md), parts T1 to T3 and T5 built): `dev play-test` plays the files of `tests/play/`, which are of a kind each: `menus/` and `whole/` skip nothing, `fights/` go
 straight from the start-up into the match they set (`engine/game/fight_test/hle_shortcut.c`), and one test in `whole/` holds that shortcut to a match picked by hand. C5's 20 matches, rollback off and on, are two of them. A run that stuck says "did not get there", not "failed". The presses follow the screen's name, and there is one copy of them. `pairs/` (T5) starts two games on this PC that play each other over the direct link on 127.0.0.1, with a slow link made up, and compares each fight's final hashes frame by frame. [How to use it](dev/played-tests.md).
@@ -213,6 +216,18 @@ Phase C5, part 2 of `rollback/` (what the two games found of each other), on the
   benchmark: the fight's log the same byte for byte, 193 rollbacks each, rollback frame 4.18 and 3.98 ms (median), p99 5.99 and 5.71 ms. This one had `7fb43a9c` (shaders) in it too, committed meanwhile.
 - 121 test files that read the changed folders: 114 pass, 7 skip themselves. `test_rb_fight_found.py` (new) was seen to fail with the change broken seven ways.
 
+Phase C5, part 3 of `rollback/` (the fight as it is played), on the same PC, 2027-01-01:
+
+- The move alone was compared by script: every line but the declarations is the old one. The game id is unchanged. `pairs/split-and-resync` passes on it, 11,069 final hashes as in part 2's run.
+- With the logic, `dev play-test pairs`: all three pass, seven fights, each with one report and one verdict, as many rollbacks as in part 2's run, no rollback refused. 36,690 final hashes are in both runs, none different.
+  `fights/twenty-matches-rollback` passed in 412 s: the 20 fights are the same line by line as in part 2's run. Handles 708 at match 4, 704 at match 20; memory 4,750 and 4,766 MB.
+- The engine of `f4a6a4b0` against it, one run each. The benchmark fight: the same byte for byte (1,634 lines), no frame late, p99 16.85 and 17.06 ms, 4,129 and 4,157 MB; `dev bench compare`: all the same. The rollback benchmark: the
+  fight's log the same byte for byte, 193 rollbacks each, rollback frame 3.17 and 3.25 ms (median), p99 4.44 and 4.36 ms. The benchmarks were not run again with the early pad reads.
+- With the early pad reads: the three pairs pass, 36,708 final hashes in both runs, none different. **The 20 matches failed once and passed once.** In the run that failed, match 5's random numbers were others than in the run before (both
+  fighters were the same on every frame), and the test counted 19 fights and 21 handles more. Neither came from the pads, as no early read was logged: see "Known issues". The second run passed in 413 s, the 20 fights the same line by line.
+- 123 test files that read the changed folders: 116 pass, 7 skip themselves. `test_rb_fight_play.py` (new) was seen to fail with the change broken 16 ways.
+- Linux, in a container: the file compiles, and its seven nearest test files pass.
+
 What `dev` shows while it runs ([`dev/building.md`](dev/building.md)), on the same PC, 2026-12-31:
 
 - In a terminal: `dev run` with the real game (hidden, Vulkan), `dev log` beside it, `--console`, `dev test`, `dev bench startup`, and `dev app` with lines added to its log by hand. No line was lost.
@@ -251,6 +266,7 @@ Setup's page after that build, on the same PC, 2026-12-31: it stood at "100 / 10
 - **C5:** online matches one after the other (the loop mode does most of what they do at their end, not all), a session of hours, and other cards. macOS was not compiled.
   Part 1 of `rollback/`: two games over the direct link and a sudden death were played on it; the match's report of an Online match was only read in the code (a direct-link match writes none, so `pairs/` cannot see what it says of desyncs and resyncs). `tests/core`, `tests/desktop`, `test_installer.py` and the rest of the suite were not run.
   Part 2: the same of that report, and of a sudden death that is waited for and does not come; the second was built alone with a made-up report. On Linux, in a container, the file compiles and its five nearest test files pass; nothing was run there. Not compiled on macOS. More than two players were not played. `tests/core`, `tests/desktop` and the rest of the suite were not run.
+  Part 3: an Online match, three and more players, a game that leaves in the fight, and the relay: read in the code alone. `tests/core`, `tests/desktop` and the rest of the suite were not run. Not compiled on macOS; on Linux the game was not run.
 - **C4:** macOS was converted by script and compared, not compiled, the crash handler's move included; its own test build (`tests/test_mac_build.py`) names the new file. No crash was made on Linux after the move. A report of a real crash in the middle of a match, and the rollback's report since it takes its lines from the log, were
   not seen; the crash on purpose was at the start. No match between two games was played on it.
 - **C3:** only the benchmark match was played; the game's own menu was tried by tests alone. The carry-over was not tried on a copy of a
@@ -287,6 +303,9 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
 - On Linux `test_kernel_waits.py` fails in a container (also before B1).
 - `[power]` lines of the Linux log are in no list of what a pre-release may send (`OpenSmash.Core/BetaClean.cs`).
 - `tests/test_compact.py` fails now and then on a busy PC; not of A2.
+- `fights/twenty-matches-rollback` can fail for two reasons of the test's own (seen once, 2027-01-01). Its log knows a new fight by a fighter at an address not seen before (`frame_line`, `engine/game/fight_test/hle_fight_test.c`): when the
+  game puts a match's fighters where the last match's were, it counts on and leaves out the fixed random seeds. And the engine takes some 20 handles once, at a moment that differs from run to run (before match 1 to match 16; also
+  before part 3), which the test calls growth when it comes late. Whose handles they are is not known.
 - Vulkan, not Direct3D 11, is the Windows default on AMD, NVIDIA and Intel cards; section 8 of the architecture says otherwise.
 - The ranked proof of concept is still in the engine, off unless `SSBU_COMPETITIVE=1`. It is not being worked on. Its open
   points are in [`research/2026-12-30-phase-1-first-ranked-matches.md`](research/2026-12-30-phase-1-first-ranked-matches.md).
@@ -308,6 +327,6 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
 
 ## Next action
 
-**The plan for part 3 of `rollback/`**, the fight as it is played: pads, pace, the last catch-up; the owner approves it before it is built. Part 2 is built, checked, read through a second time and committed, as a move and then its logic. After each part, `dev play-test pairs` beside the 20 matches. The benchmark
+**A test build (`next-test-2`) that the owner and a friend play over the internet**, the first since C5 began, then the plan for part 4 of `rollback/`, before and after a fight: the wait for GO!, a sudden death, a player gone, the results. After each part, `dev play-test pairs` beside the 20 matches. The benchmark
 fight and the 20 matches are compared after each. B2 to B5 are independent of one another, but B4 needs B3. Still open
 from A2: runs on an AMD card, a two-card laptop and a Steam Deck.

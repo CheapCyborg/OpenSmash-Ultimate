@@ -1154,7 +1154,7 @@ The table has the rest, but for some 50 of the safe point and its hooks. Each pa
 |---|---|---|
 | **1. What a fight counted**, for its report and the lines once a second | 150: 73 of them done, the rest are settings or belong to what parts 2 to 6 move | a fight |
 | **2. What the two games found of each other**: hashes, resync, what a desync's report is made of | 65: 46 of them done, the rest are buffers, switches or belong to other parts | a fight; after a tie until the sudden death begins or none came |
-| **3. The fight as it is played**: pads, pace, the last catch-up | 50 | a fight, some a frame |
+| **3. The fight as it is played**: pads, pace, the last catch-up | 50: 34 of them done, the rest have a lock of their own or belong to other parts | a fight; after a tie until the sudden death begins or none came |
 | **4. Before and after**: the wait for GO!, sudden death, a player gone, the results | 55 | a match |
 | **5. The match agreed on**: handshake, rules, panels, arena, the watcher | 120 | a match, some the online session |
 | **6. The states and the copy of memory** | 450 | the program (buffers, threads, locks); the rest a fight, or one save or load |
@@ -1183,6 +1183,29 @@ Part 2 as built (2027-01-01):
 - **What a match reports does not change.** With a sudden death it has the second fight's desyncs and hashes alone, as before (Known issues, `docs/STATUS.md`).
 - **What is written between two fights is said:** one line as a fight begins, with how many bytes. In 20 matches with rollback and the three `pairs/` tests it was never said: nothing writes there.
 - **Not checkable here, read in the code:** the match's report of an Online match, and the wait for a sudden death that does not come. The second is built alone in `tests/test_rb_fight_found.py`, with a made-up report.
+
+Part 3 as built (2027-01-01):
+
+- **`FightPlay` in `hle_rb_core.c`, its variable `PL`:** 34 variables in one structure, under their names. Where the fight began and how far it is (`net_key0`, `net_t0`, `net_low`, `net_done`, `we_sp_*`), the pads and who has
+  them (`net_last_*`, `net_live_pad`, `early_key`, `net_acked_by`, `net_heard`, `net_sent_*`, `net_adv_*`), the wait for a player (`lw_*`, `net_arrived_ms`), the pace (`pace*`), and the catch-up under way (`catch_*`).
+- **What it leaves, each for a reason:** the pad tape and the pause (`tape`, `rb_sampling`, `pz_*`: other threads write them under a lock of their own, and a fight already begins them); the input delay (`net_delay`:
+  agreed for the match, part 5); the save spacing (`net_save_every`, `net_sp_*`: kept from fight to fight on purpose); the I/O barrier (`io_*`, `late_key`: other threads, its own lock); `pending_fast`, which the ring
+  test uses too; and `net_got`, the program's buffer, wiped as a fight begins.
+- **This part plays the fight, so nothing it does may change.** Part 2's state only judged the fight; this one decides which pad a frame gets and when a game waits. The proof is the same fights, line by line and
+  hash by hash, before and after: `docs/STATUS.md` has the runs.
+- **It begins in one function,** `play_begin`, beside `found_begin` at the net's first step of a fight. The step's own test of "a fight starts" is not touched.
+- **It ends with `FightFound`, by the same rule:** at `EV_FIGHT_OVER`, or after a tie once the match's report is written, which reads `net_key0`. One function ends both (`fight_over`), one flag says both are kept.
+- **At rest it is not all zeros.** `net_done` is 1 outside a fight: it is what keeps the fight's report from being written twice. `lw_p` is -1. They are written once (`play_rest`), so the structure is the same at rest before the
+  first fight and between two. No other field's "nothing" differs from 0.
+- **Who uses it outside a fight, read in the code:** on the game's thread nobody, but for the verdict and the reports in the fight's last frame, which come before the clear. Another thread's pad read can write `net_last_*` and
+  `net_live_pad` in the moment between a fight's start and the net's first step; the beginning clears them, as before. The display's thread reads `net_key0` (`rb_online_match_now`), for a watched match that is being left alone,
+  and that match is over by then or kept after a tie. Seven fields were not cleared as a fight began and are now (`net_last_key`, `net_sent_ms`, `lw_gap`, `we_sp_key`, `catch_from`, and the times of the last catch-up): each is
+  written in the fight before it is read.
+- **Early pad reads:** a fight's pad reads before the net's first step had gone one way in the first fight, and in every later one asked the last fight's pads. All go the first fight's way now, by the fight's number (`PL.fight`
+  in `net_pad_for`), a sudden death's too. The line "pad read before
+  the fight's first safe point" can be seen in every fight now, before only in a first one. It is in no log: not in the pairs' seven fights, nor in 40 matches. So no fight here needed the change; it is proven by a test built alone.
+- **What is written between two fights is said:** one line as a fight begins. None was in any run.
+- **Not checkable here, read in the code:** an Online match, three and more players, a game that leaves in the fight, the relay.
 
 ### Played tests, before the rest of C5 (accepted 2027-01-01; T1 to T3 built, [how to use it](../dev/played-tests.md))
 
