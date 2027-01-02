@@ -1,7 +1,8 @@
 """`dev play-test`: tests that play the game (docs/adr/0019-a-test-starts-in-the-fight.md, docs/dev/played-tests.md).
 
 A test is a file, tests/play/<kind>/<name>.toml. Its kind says what it may skip: menus/ and whole/ nothing at all, and a file there that
-asks for it is refused. fights/ goes straight into the fight (engine/game/fight_test/hle_shortcut.c). A run has one of three results: passed, failed, or "did not get there", which is neither of the two."""
+asks for it is refused. fights/ goes straight into the fight (engine/game/fight_test/hle_shortcut.c). pairs/ starts two games that play
+each other (pair.py), the one exception to one game at a time. A run has one of three results: passed, failed, or "did not get there", which is neither of the two."""
 import json
 import os
 import re
@@ -9,7 +10,7 @@ import shutil
 import time
 import tomllib
 
-from . import live, menus, play, seen, workspace
+from . import live, menus, pair, play, seen, workspace
 
 FOLDER = os.path.join(workspace.ROOT, "tests", "play")
 REPORTS = workspace.path("reports", "played")
@@ -17,6 +18,7 @@ KINDS = {   # {kind: what its result says was skipped}
     "menus": "nothing skipped",
     "fights": "title, menus and select screens skipped; who fights is set by the test",
     "whole": "nothing skipped",
+    "pairs": "nothing skipped; two games, who fights is set by the test, bots play",
 }
 AS_A_PLAYER = ("menus", "whole")
 PASSED, FAILED, NOT_THERE = "passed", "failed", "did not get there"
@@ -31,7 +33,7 @@ class Failed(Exception):
 
 KEYS = {"about": str, "covers": list, "match": dict, "run": dict, "step": list, "expect": dict}
 MATCH = {"fighters": list, "stage": str, "form": str, "minutes": int, "stock": int, "level": int}
-RUN = {"matches": int, "rollback": bool, "menus": bool, "speed": int, "stalled": int}
+RUN = {"matches": int, "rollback": bool, "menus": bool, "speed": int, "stalled": int, "lag": int, "delay": int, "bot": str, "tie": bool, "split": int}
 STEP = {"screen": str, "mark": str, "ready": bool, "wait": int, "press": list, "to": str, "again": int}
 
 
@@ -81,8 +83,15 @@ def read(name, text=None, have=None):
             raise Failed(f"{name}: no steps")
     elif "step" in t:
         raise Failed(f"{name}: a fight test has no steps: [match] says who fights")
+    elif kind == "pairs" and (no := [k for k in ("rollback", "menus", "speed") if k in t.get("run", {})]):
+        raise Failed(f"{name}: {no[0]} is not for a pair: it always plays with rollback, through the menus, at normal speed (the lag is in real time)")
     elif len(t.get("match", {}).get("fighters", [])) != 2:
         raise Failed(f"{name}: [match] names two fighters")
+    for part, keys in ((t.get("run", {}), ("lag", "delay", "bot", "tie", "split")), (t.get("expect", {}), OF_A_PAIR)):
+        if kind != "pairs" and (no := [k for k in keys if k in part]):
+            raise Failed(f"{name}: {no[0]} is for two games, in pairs/")
+    if kind == "pairs" and "same_fight" in t.get("expect", {}):
+        raise Failed(f"{name}: same_fight compares one game's matches; in_step the two games")
     if "same_as_shortcut" in t.get("expect", {}) and kind != "whole":
         raise Failed(f"{name}: same_as_shortcut compares a match picked by hand, in whole/")
     if not t.get("expect"):
@@ -146,10 +155,23 @@ def debug_match(m, second):
     return ",".join(said)
 
 
+SWITCHES = {"SSBU_FIXED_SEED": "1", "SSBU_DETERMINISTIC": "1", "SSBU_VOLUME": "0", "SSBU_RENDERER": "vulkan", "SSBU_ERROR_DIALOG": "0",
+            "SSBU_WINDOW": "windowed", "SSBU_WINDOW_SIZE": "960x540"}
+
+
+def environments(test, folder):
+    """Each game's switches: one game, or a pair's two."""
+    if test["kind"] != "pairs":
+        return [environment(test, folder)]
+    listed, at = os.path.join(folder, "match.list"), pair.ports()
+    workspace.write_if_changed(listed, debug_match(test["match"], True) + "\n")
+    base = {**SWITCHES, "SSBU_DEBUG_MATCH_LIST": listed}   # (no SSBU_FIGHT_HASH: it counts a frame run again as another one, and each game runs others again)
+    return [pair.environment(test, player, at, base) for player in pair.GAMES]
+
+
 def environment(test, folder):
     run, rollback = test.get("run", {}), test.get("run", {}).get("rollback", False)
-    env = {"SSBU_FIXED_SEED": "1", "SSBU_DETERMINISTIC": "1", "SSBU_FIGHT_HASH": os.path.join(folder, "fight.txt"), "SSBU_VOLUME": "0",
-           "SSBU_RENDERER": "vulkan", "SSBU_ERROR_DIALOG": "0", "SSBU_SPEED": str(run.get("speed", 4)), "SSBU_WINDOW": "windowed", "SSBU_WINDOW_SIZE": "960x540"}
+    env = {**SWITCHES, "SSBU_FIGHT_HASH": os.path.join(folder, "fight.txt"), "SSBU_SPEED": str(run.get("speed", 4))}
     if test["kind"] in AS_A_PLAYER:
         env["SSBU_SEQ"] = sequence(test["step"])
         return env
@@ -172,38 +194,58 @@ ENDED = "the sequence has ended"
 DEMO = "HowToPlayScene"   # what a title left alone goes to by itself: a fight of its own, which is no match of the test
 
 
-def watch(process, log, test, say, measured):
-    """Reads the log as it comes until the presses are done: (got there, why not). measured: gets (match, memory and handles) four
-    seconds into each fight."""
-    at, last, t0 = 0, time.monotonic(), time.monotonic()
-    stalled, due, n = test.get("run", {}).get("stalled", 60), None, 0
-    while True:
-        gone = process.poll() is not None
-        with open(log, "rb") as f:
-            f.seek(at)
+class Reader:
+    """One running game: its log read as it comes, until its presses are done. name: in front of what is said of it, for a pair."""
+    def __init__(self, process, log, test, name="", left=None):
+        self.process, self.log, self.test, self.name, self.left = process, log, test, name, left
+        self.at, self.last, self.due, self.match, self.done = 0, time.monotonic(), None, 0, False
+        self.measured, self.finals = [], []   # {match, memory and handles} four seconds into each fight; a pair's final hashes, a file a fight
+
+    def step(self, t0):
+        """What is new: why it did not get there, or None."""
+        gone = self.process.poll() is not None
+        with open(self.log, "rb") as f:
+            f.seek(self.at)
             new = f.read()
         new = new[:new.rfind(b"\n") + 1]
-        at += len(new)
+        self.at += len(new)
         for line in new.decode("utf-8", "replace").splitlines():
+            if self.left and "final hashes in" in line and os.path.isfile(self.left):   # (the next fight's end writes over it)
+                self.finals.append(f"{os.path.splitext(self.log)[0]}-fight-{len(self.finals) + 1}.txt")
+                shutil.move(self.left, self.finals[-1])
             if not PROGRESS.search(line):
                 continue
-            last = time.monotonic()
-            live.status(f"  {last - t0:4.0f} s  {line[:110]}")
+            self.last = time.monotonic()
+            live.status(f"  {self.last - t0:4.0f} s  {self.name}{line[:110]}")
             if m := re.search(r"mark match:(\d+)", line):
-                n = int(m[1])
+                self.match = int(m[1])
             if "mark fight:" in line:
-                due = last + 4
-            if DEMO in line and not any(DEMO in str(s) for s in test.get("step", [])):
-                return False, "the title was left alone and the game began its demo"
-            if ENDED in line:
-                return True, None
-        if due and time.monotonic() >= due:
-            due = None
-            measured.append({"match": n, "at": round(time.monotonic() - t0, 1), **seen.size(process.pid)})
-        if gone:
-            return False, f"the game ended by itself, exit {process.returncode}"
-        if time.monotonic() - last > stalled:
-            return False, f"nothing new for {stalled} s"
+                self.due = self.last + 4
+            if DEMO in line and not any(DEMO in str(s) for s in self.test.get("step", [])):
+                return "the title was left alone and the game began its demo"
+            self.done = self.done or ENDED in line
+        if self.due and time.monotonic() >= self.due:
+            self.due = None
+            self.measured.append({"match": self.match, "at": round(time.monotonic() - t0, 1), **seen.size(self.process.pid)})
+        if gone and not self.done:
+            return f"the game ended by itself, exit {self.process.returncode}"
+        stalled = self.test.get("run", {}).get("stalled", 120 if self.test["kind"] == "pairs" else 60)   # (a pair's minute of fight is a minute)
+        if not self.done and time.monotonic() - self.last > stalled:
+            return f"nothing new for {stalled} s"
+        return None
+
+
+def watch(games, low=None):
+    """Reads the games' logs until the presses of each are done: (got there, why not)."""
+    t0 = time.monotonic()
+    while True:
+        for g in games:
+            if why := g.step(t0):
+                return False, g.name + why
+        if all(g.done for g in games):
+            return True, None
+        if low and (why := low()):
+            return False, why
         time.sleep(0.05)
 
 
@@ -227,27 +269,43 @@ def one(name, config="dev", hidden=False, say=print):
 
 
 def once(test, folder, config, hidden, say):
-    """One game: (its result, what it left to look at)."""
+    """One game, or a pair's two: (the result, what each left to look at)."""
     os.makedirs(folder)
-    play.fresh_save(config, "played", always=True, say=say)
-    log, t0, measured = os.path.join(folder, "log.txt"), time.monotonic(), []
-    process, _ = play.start(config, "played", hidden=hidden, log=log, args=("--status", "10"), extra=environment(test, folder))
-    closed = None
+    two, when = test["kind"] == "pairs", time.strftime("%Y-%m-%d %H:%M")
+    if two and (why := pair.cannot()):
+        return {"result": NOT_THERE, "why": [why], "closed": None, "skipped": KINDS[test["kind"]], "seconds": 0, "when": when, "sizes": []}, None
+    profiles = [pair.profile(p) for p in pair.GAMES] if two else ["played"]
+    for profile in profiles:
+        play.fresh_save(config, profile, always=True, say=say)
+    t0, games, closed = time.monotonic(), [], [None] * len(profiles)
     try:
-        there, why = watch(process, log, test, say, measured)
-        crashed = process.poll() is not None
-        if not crashed and (not there or test["kind"] in AS_A_PLAYER):
-            seen.picture(process.pid, os.path.join(folder, "end.png" if there else "stuck.png"))
-        if there and not crashed:
-            closed = close(process)
+        for i, (profile, env) in enumerate(zip(profiles, environments(test, folder))):
+            left = pair.hashes_left(i) if two else None
+            if left:
+                os.makedirs(os.path.dirname(left), exist_ok=True)   # (the game makes no folder for it, and then writes none)
+                if os.path.exists(left):
+                    os.remove(left)   # (an earlier run's)
+            log = os.path.join(folder, f"game-{i + 1}.txt" if two else "log.txt")
+            process, _ = play.start(config, profile, hidden=hidden, log=log, args=("--status", "10"), extra=env)
+            games.append(Reader(process, log, test, f"game {i + 1}: " if two else "", left))
+        there, why = watch(games, pair.low if two else None)
+        crashed = [g.process.poll() is not None for g in games]
+        for i, g in enumerate(games):
+            if not crashed[i] and (not there or test["kind"] in AS_A_PLAYER):
+                seen.picture(g.process.pid, os.path.join(folder, ("end" if there else "stuck") + (f"-{i + 1}.png" if two else ".png")))
+        if there:
+            closed = [None if c else close(g.process) for g, c in zip(games, crashed)]
     finally:
-        play.stop(process)
-    with open(log, encoding="utf-8", errors="replace") as f:
-        said = f.read().splitlines()
-    run = {"log": said, "folder": folder, "sizes": measured, "closed": closed, "test": test}
-    result = judge(test, run, there, why, crashed)
-    result.update(closed=closed, skipped=KINDS[test["kind"]], seconds=round(time.monotonic() - t0), when=time.strftime("%Y-%m-%d %H:%M"), sizes=measured)
-    return result, run
+        for g in games:
+            play.stop(g.process)
+    runs = []
+    for g, c in zip(games, closed):
+        with open(g.log, encoding="utf-8", errors="replace") as f:
+            runs.append({"log": f.read().splitlines(), "folder": folder, "sizes": g.measured, "closed": c, "test": test, "finals": g.finals})
+    result = judge_pair(test, runs, there, why, crashed) if two else judge(test, runs[0], there, why, crashed[0])
+    result.update(closed=closed if two else closed[0], skipped=KINDS[test["kind"]], seconds=round(time.monotonic() - t0), when=when,
+                  sizes=[g.measured for g in games] if two else games[0].measured)
+    return result, runs[0]
 
 
 def close(process):
@@ -260,16 +318,32 @@ def close(process):
         return None
 
 
+def last_screen(run):
+    on = [line.split("screen ", 1)[1] for line in run["log"] if "[seq] screen " in line]
+    return on[-1] if on else "no screen yet"
+
+
 def judge(test, run, there, why, crashed):
     if not there:
-        on = [line.split("screen ", 1)[1] for line in run["log"] if "[seq] screen " in line]
-        on = on[-1] if on else "no screen yet"
-        return {"result": FAILED if crashed else NOT_THERE, "why": [f"{why}, on {on}"]}
+        return {"result": FAILED if crashed else NOT_THERE, "why": [f"{why}, on {last_screen(run)}"]}
     expect = {k: v for k, v in test["expect"].items() if k != "same_as_shortcut"}   # (that one takes a second game: one())
     if test.get("match"):   # (who the file says fights is always looked at: a match list the game did not take would pass the rest)
         expect = {"fighters": test["match"]["fighters"], "stage": test["match"].get("stage", "battle_field"), **expect}
     wrong = ["the game ended by itself after the last press"] if crashed else []
     wrong += [w for key, value in expect.items() if (w := CHECKS[key][1](value, run))]
+    return {"result": FAILED if wrong else PASSED, "why": wrong}
+
+
+def judge_pair(test, runs, there, why, crashed):
+    """Both games judged each by itself, then the two against each other."""
+    wrong = [f"game {i}: {w}" for i, run in enumerate(runs, 1) if (w := pair.elsewhere(run["log"]))]
+    if not there:
+        on = ", ".join(f"game {i} on {last_screen(run)}" for i, run in enumerate(runs, 1))
+        return {"result": FAILED if wrong or any(crashed) else NOT_THERE, "why": [*wrong, f"{why} ({on})"]}
+    if w := pair.check_in_step(test["expect"].get("in_step"), runs):
+        wrong.append(w)
+    alone = {**test, "expect": {k: v for k, v in test["expect"].items() if k != "in_step"}}
+    wrong += [f"game {i}: {w}" for i, (run, c) in enumerate(zip(runs, crashed), 1) for w in judge(alone, run, there, why, c)["why"]]
     return {"result": FAILED if wrong else PASSED, "why": wrong}
 
 
@@ -426,7 +500,13 @@ CHECKS = {   # {what a file can expect: (its type, check(value, run) -> what is 
     "refused_rollbacks": (int, check_refused),
     "closes": (bool, check_closed),
     "same_as_shortcut": (bool, None),   # (a second game: one())
+    "in_step": (bool, None),   # (both games at once: judge_pair)
+    "resyncs": (int, pair.check_resyncs),
+    "desyncs": (int, pair.check_desyncs),
+    "reports": (bool, pair.check_reports),
+    "sudden_deaths": (int, pair.check_sudden_deaths),
 }
+OF_A_PAIR = ("in_step", "resyncs", "desyncs", "reports", "sudden_deaths")
 
 
 # ---- what has no test ------------------------------------------------------------------------------

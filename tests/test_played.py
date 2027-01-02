@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
-from build import menus, played  # noqa: E402
+from build import menus, pair, played  # noqa: E402
 
 AREAS = {"area": {"title": {"about": "", "kinds": ["menus"]}, "end": {"about": "", "kinds": ["fights", "whole"]}}, "fault": {"late": {"about": "", "kinds": ["fights"]}}}
 STEP = '[[step]]\nscreen = "TitleScene"\npress = ["A"]\nto = "MainMenuScene"\n'
@@ -27,7 +27,7 @@ class Files(unittest.TestCase):
 
     def test_ours_are_right_and_none_is_empty(self):
         names = played.find([])
-        self.assertTrue({n.split("/")[0] for n in names} >= {"menus", "fights", "whole"})
+        self.assertTrue({n.split("/")[0] for n in names} >= {"menus", "fights", "whole", "pairs"})
         for n in names:
             played.read(n)
 
@@ -180,6 +180,103 @@ class ByHandAndByShortcut(unittest.TestCase):
         self.assertIn("lines to compare", self.compare(full[:100], full[:100]))
         self.assertIn("missing", self.compare(full, []))
         self.assertIn("another match", self.compare(full, full, [line.replace("ken 0c684f1e72", "fox 0c6eacd0fa") for line in self.LOG]))
+
+
+class Pairs(unittest.TestCase):
+    """Two games: what a pair's file may say, that it speaks to this PC alone, and that two games which went apart are no pass."""
+    FILE = 'covers = ["net"]\n[match]\nfighters = ["mario", "fox"]\n[run]\nmatches = 2\nlag = 40\ndelay = 1\n[expect]\nin_step = true\n'
+    HAVE = {"area": {"net": {"about": "", "kinds": ["pairs"]}, "end": {"about": "", "kinds": ["fights"]}}}
+    REPORT = "[rb] net mode (player 1): 3590 hashes compared with the peer's, 0 DIFFERENT (in sync); messages 4051 sent"
+    FOUGHT = ["[rb] link: UDP port 1, the host (player 1) at 127.0.0.1:2 (127.0.0.1)", "[fight] match 1 set up: stage 154b5c4392 form 0",
+              "[fight] match 1 set up: player 1 mario 0edaf3c863 colour 0 human", "[fight] match 1 set up: player 2 fox 0c6eacd0fa colour 0 human",
+              "[seq] mark fight:1", "[rb] net mode: the match seed was agreed (1)", "[seq] mark over:1", REPORT]
+
+    def refused(self, text, why, name="pairs/x"):
+        with self.assertRaisesRegex(played.Failed, why):
+            played.read(name, text, self.HAVE)
+
+    def test_what_a_file_may_say(self):
+        played.read("pairs/x", self.FILE, self.HAVE)
+        for line in ("rollback = true", "menus = true", "speed = 4"):
+            self.refused(self.FILE.replace("lag = 40", line), "is not for a pair")
+        self.refused(self.FILE.replace("in_step", "same_fight"), "in_step the two games")
+        played.read("pairs/x", self.FILE.replace("in_step = true", "resyncs = 1").replace("lag = 40", "split = 600"), self.HAVE)
+        one = self.FILE.replace('"net"', '"end"')
+        self.refused(one, "for two games", "fights/x")
+        self.refused(one.replace("lag = 40\ndelay = 1\n", ""), "for two games", "fights/x")
+
+    def test_the_two_games_switches(self):
+        with tempfile.TemporaryDirectory() as d:
+            one, two = played.environments(played.read("pairs/x", self.FILE, self.HAVE), d)
+        a, b = (e["SSBU_RB_NET"].split(",") for e in (one, two))
+        self.assertEqual((a[:2], a[6], b[:2], b[6]), (["net", "0"], "*", ["net", "1"], "127.0.0.1"))
+        self.assertEqual((a[2], a[3]), (b[3], b[2]))
+        self.assertNotEqual(a[2], a[3])
+        for e in (one, two):
+            self.assertEqual((e["SSBU_RB_BIND"], e["SSBU_RB_UPNP"], e["SSBU_NET_UPNP"], e["SSBU_NET_SIM"]), ("127.0.0.1", "0", "0", "40"))
+            self.assertFalse({"SSBU_SHORTCUT", "SSBU_NET_RELAY", "SSBU_OFFICIAL_LOBBY", "SSBU_SPEED"} & set(e))
+
+    def judged(self, a, b, logs=None, closed=(0, 0), crashed=(False, False), there=True, expect=None, matches=1):
+        with tempfile.TemporaryDirectory() as d:
+            runs = []
+            test = {"kind": "pairs", "match": {"fighters": ["mario", "fox"]}, "run": {"matches": matches},
+                    "expect": expect or {"in_step": True, "desyncs": 0, "reports": True, "closes": True}}
+            for i, fights in enumerate((a, b)):
+                files = []
+                for n, hashes in enumerate(fights):
+                    files.append(os.path.join(d, f"{i}-{n}"))
+                    with open(files[-1], "w") as f:
+                        f.writelines(f"{k} {h:016x}\n" for k, h in hashes.items())
+                runs.append({"log": logs[i] if logs else self.FOUGHT, "sizes": [], "closed": closed[i], "test": test, "finals": files})
+            return played.judge_pair(test, runs, there, None if there else "game 2: nothing new for 120 s", crashed)
+
+    def test_the_same_in_both(self):
+        full = {k: k * 7 + 1 for k in range(3600)}
+        self.assertEqual(self.judged([full], [full]), {"result": played.PASSED, "why": []})
+        self.assertEqual(self.judged([full], [{k: h for k, h in full.items() if k % 50}])["result"], played.PASSED)   # (frames only one has)
+        apart = self.judged([full], [{**full, 700: 1, 701: 2}])
+        self.assertEqual((apart["result"], apart["why"]), (played.FAILED, ["fight 1: the games differ from frame 700 on, in 2 of 3600 frames"]))
+        self.assertIn("only 100 frames", self.judged([full], [{k: full[k] for k in range(100)}])["why"][0])
+        self.assertIn("1 and 0 fights", self.judged([full], [])["why"][0])
+        self.assertIn("not 2 in each", self.judged([full], [full], matches=2)["why"][0])
+
+    def test_each_game_is_judged_and_named(self):
+        full = {k: k + 1 for k in range(3600)}
+        other = self.FOUGHT[:-1] + ["[rb] net mode: DESYNC with player 2 at logic frame 9 (ours 1, theirs 2)", self.REPORT.replace(", 0 DIFF", ", 5 DIFF")]
+        why = self.judged([full], [full], [self.FOUGHT, other], closed=(0, None))["why"]
+        self.assertEqual(len(why), 2)
+        self.assertTrue(all(w.startswith("game 2: ") for w in why), why)
+        self.assertIn("0 fights' reports for 1 fights", self.judged([full], [full], [self.FOUGHT, self.FOUGHT[:-1]])["why"][0])
+        away = self.FOUGHT + ["[net] the lobby at 203.0.113.7:39420"]
+        self.assertIn("not this PC", self.judged([full], [full], [away, self.FOUGHT])["why"][0])
+
+    def test_not_there_and_gone(self):
+        self.assertEqual(self.judged([], [], there=False)["result"], played.NOT_THERE)
+        self.assertEqual(self.judged([], [], there=False, crashed=(False, True))["result"], played.FAILED)
+
+    def test_each_fight_s_report_counts_its_own_resyncs(self):
+        def report(resyncs, late, different):
+            return [f"[rb] resyncs: {resyncs} ({late} DESYNCs at frames 30 or more after the last one's rollback), rollbacks impossible: 0",
+                    f"[rb] net mode (player 1): 2000 hashes compared with the peer's, {different} DIFFERENT; messages 1 sent"]
+        good = report(1, 0, 4)
+        self.assertEqual(pair.fight_reports(good * 2), [{"resyncs": 1, "late": 0, "compared": 2000, "different": 4}] * 2)
+        self.assertIsNone(pair.check_resyncs(1, {"log": good * 2}))
+        for other, why in ((report(0, 0, 4), "fight 2: 0 resyncs"), (report(1, 0, 0), "nothing to join"), (report(1, 1700, 1747), "1700 frames still different")):
+            self.assertIn(why, pair.check_resyncs(1, {"log": good + other}))
+        self.assertIn("no fight", pair.check_resyncs(1, {"log": []}))
+
+    def test_a_tie_without_its_sudden_death_is_no_pass(self):
+        log = ["[rb] the fight is over at logic frame 3600: 2 players at the top of the ranking: a tie - the match is held for a sudden death (x)",
+               "[rb] sudden death: a fight again at logic frame 61: rollback plays it, the same match"]
+        self.assertIsNone(pair.check_sudden_deaths(1, {"log": log}))
+        self.assertIn("1 ties and 0 sudden deaths", pair.check_sudden_deaths(1, {"log": log[:1]}))
+        self.assertIn("not 1", pair.check_sudden_deaths(1, {"log": []}))
+
+    def test_another_game_is_seen_and_a_launcher_is_not(self):
+        from unittest import mock
+        for said, there in (('"ssbu.exe","1"\n', ["ssbu.exe"]), ('"ssbu_native.exe","1"\n', ["ssbu_native.exe"]), ('"SSBU-Arena.exe","1"\n"x.exe","2"\n', [])):
+            with mock.patch.object(pair.subprocess, "run", return_value=mock.Mock(stdout=said)):
+                self.assertEqual(pair.games_running(), there)
 
 
 class Shared(unittest.TestCase):

@@ -9,6 +9,7 @@ A test is a file in `tests/play/<kind>/`. Windows only so far; it needs the buil
 | Play one, or all of a kind | `dev play-test menus/pick-and-fight`, `dev play-test fights` |
 | See them, and how each went here last | `dev play-test --list` |
 | See what has no test | `dev play-test --gaps` |
+| Two games against each other | `dev play-test pairs/three-matches` |
 
 **Which kind?** The folder says it, and with it what may be skipped.
 
@@ -17,6 +18,7 @@ A test is a file in `tests/play/<kind>/`. Windows only so far; it needs the buil
 | `menus/` | A screen, the input, a setting | Whoever the test picks on the screens. The runner refuses a file that says it otherwise |
 | `fights/` | The fight, rollback, what a match leaves behind | The file's `[match]`. Straight from the start-up into the fight (some 3 s), and from its results into the next: no title, no menus, no select screens |
 | `whole/` | All of it together, as a player goes | As in `menus/` |
+| `pairs/` | What two games know of each other: the handshake, the hashes, a desync | The file's `[match]`, a bot in each game. Two games, through the menus |
 
 **Three results.** *Passed*; *failed*, with what was wrong; *did not get there*: the run stuck or went elsewhere, so nothing is said about what it was to test. `work/reports/played/<kind>-<name>/` has the log,
 `result.json` and a picture of the window where it stuck.
@@ -37,6 +39,12 @@ A way through the screens: see [`pick-and-fight.toml`](../../tests/play/menus/pi
 | `press` | Keys in turn, as `SSBU_SEQ` has them: `"A"`, `"SRIGHT/25"` holds the stick for 25 frames |
 | `to` | A screen or a mark. The last press is made again, every `again` frames (90), until it led there |
 
+Two games: see [`three-matches.toml`](../../tests/play/pairs/three-matches.toml). `[match]` as for a fight (no `level`: bots play). `[run]` takes `matches`, `stalled` (120), `lag` (60: ms one way, made up), `delay` (the input delay
+in frames; not said, the handshake takes one that hides the lag and next to nothing is rolled back: say 1), `bot` (`"calm"`: they stay where they stand) and `tie` (true: the last match is expected to go on with a sudden death, which is
+played through to the select screen), and `split` (a frame: from there the first game plays a stick the other never hears of, in every fight, until its first resync). `[expect]` takes `in_step`, the check that matters: each fight's final hashes, which each game writes of the frames that ran on real pads, are the same in both, frame by frame;
+`desyncs`, `reports` (each game wrote its report of each fight), `sudden_deaths`, for a `split` `resyncs` (each fight's report in each game: frames came out different, at least so many resyncs, none different 30 frames after the last;
+`in_step` holds there too, as the frames a resync runs again get new hashes), and of those below `matches`, `rolled_back`, `refused_rollbacks`, `growth_mb`, `growth_handles` and `closes`, asked of each game.
+
 `[expect]`, at least one: `screens` (in this order, others between), `fighters` (`"*"`: whoever), `stage`, `matches` played to their end, `same_fight`, `growth_mb` and `growth_handles` (from six matches on), `rolled_back`,
 `refused_rollbacks`, `closes`, and in `whole/` `same_as_shortcut`: the match picked on the screens is played a second time by the shortcut, and has to be the same fight frame by frame. A new one is a function in `CHECKS`, [`tools/build/played.py`](../../tools/build/played.py).
 
@@ -51,4 +59,10 @@ A way through the screens: see [`pick-and-fight.toml`](../../tests/play/menus/pi
   [`hle_shortcut.c`](../../engine/game/fight_test/hle_shortcut.c).
 - **Presses from the title to a fight are in one place,** [`tools/build/menus.py`](../../tools/build/menus.py). The benchmarks and the other tools use them too. They stop as the match is set up; one that came later once made a fighter
   begin crouched.
-- **One game at a time.** Two share the processor and the card, and neither's numbers count.
+- **One game at a time,** but for `pairs/`. Two share the processor and the card, and neither's numbers count: a pair says nothing about speed.
+- **A pair talks over the direct link on 127.0.0.1,** and to nobody else: another address in a log fails it. It does not start beside another game or with less than 9 GB of memory free, and stops when 1.5 GB is left: both are
+  "did not get there". Not covered: the relay, a lobby, a room's code, the game's Online mode.
+- **A pair cannot take the shortcut:** the handshake asks the select screen's panel who this game's player is, before the shortcut has filled it, and both games then wait for the other for good.
+- **`SSBU_FIGHT_HASH` cannot compare two games that roll back:** it counts a frame run again as one more. The final hashes do.
+- **To see a pair fail:** `SSBU_RB_TEST_SPLIT=600 SSBU_RB_TEST_SPLIT_KEEP=1` in front of `dev play-test pairs/three-matches`: from frame 600 the first game plays twelve frames the other never hears of, and no resync can join them. `SSBU_RB_TEST_SPLIT_KEEP=1` alone does it to `pairs/split-and-resync`. Another
+  `SSBU_RB_SEED` in one of them does nothing: the handshake gives both the host's.

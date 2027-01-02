@@ -25,6 +25,8 @@ command that is believed. Today it is a script of blind key presses, and at leas
 | `tests/play/whole/` | Does it all hold together? | From the title | **Nothing** | Menus, fight, results, next match, back to the menu, close |
 | `tests/play/online/` | Do two games stay in step? | Two games on this PC, by a local relay | Says so in the file | Both games' fights the same, one leaving. Never an official server |
 
+(2027-01-01: the last kind is built as `tests/play/pairs/`, over the direct link on 127.0.0.1 and not a relay, which would need the lobby server of another repository. It goes through the menus. One of the two leaving has no test yet.)
+
 The runner **refuses** a file in `menus/` or `whole/` that asks for a shortcut. Every result says its kind and what was skipped ("fight test, menus skipped"), so a fight test that passes is never read as "the menus work".
 
 The launcher is not here: its tests are `tests/core` and `tests/desktop`, without a game.

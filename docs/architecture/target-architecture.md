@@ -1181,13 +1181,24 @@ B3's part that plays the game, taken early: C5's large part is checked by playin
 | **T3. Straight to the fight** | No select screens between matches (the results are pressed through: they belong to a match's end) | Time outside the fights under half of today's 39 %: **missed, it is 25 %** (20 matches with rollback, speed 4), nearly all of it the results screens; no fighter loaded that does not play; the same comparison passes |
 | **T4. The fight again** | The fight's first frame from a saved state | The same fight begins again in under a second, the same line by line |
 
-| **T5. Two games** (planned 2027-01-01, before part 2 of `rollback/`) | A kind `pairs/`: two games on this PC play a rollback match with each other over the direct link on 127.0.0.1, bots on the pads, a slow link made up (`SSBU_NET_SIM`) so that rollbacks happen. No lobby, no relay, no server | `dev play-test pairs/three-matches` passes: the two games' fights are the same line by line, neither reports a desync or refuses a rollback, each writes its fight's report, three matches follow one another, both close, nothing is left running. A fault put in on purpose makes it fail |
+| **T5. Two games** (built 2027-01-01, before part 2 of `rollback/`) | A kind `pairs/`: two games on this PC play a rollback match with each other over the direct link on 127.0.0.1, bots on the pads, a slow link made up (`SSBU_NET_SIM`) so that rollbacks happen. No lobby, no relay, no server | `dev play-test pairs/three-matches` passes: the two games' fights are the same line by line, neither reports a desync or refuses a rollback, each writes its fight's report, three matches follow one another, both close, nothing is left running. A fault put in on purpose makes it fail |
 
 T4 is wanted when a fight itself is worked on. T5 comes before the rest of C5's work on `rollback/`: parts 2 to 5 there
 hold what one game knows of the other, and the loop mode has no other game. It is the one test that starts two games;
 what it measures of speed or memory of a frame counts for nothing, the two share the processor and the card. It does
 not cover the relay, a lobby, a room entered by its code, or the game's Online mode, which needs the official servers
 and is never started from here. Recorded menu tests and pictures of our own menu come later, as needed.
+
+T5 as built (`tools/build/pair.py`), where it differs from what was thought:
+
+- **Through the menus, not by the shortcut.** In net mode the handshake reads from the select screen's panels who this game's player is, before the shortcut has filled them, and both games wait for the other for good.
+  A change of the engine could mend that; none was made.
+- **What is compared is the final hashes,** which the engine writes at each fight's end for the frames that ran on real pads (`build/rb_net_<n>.txt`), not `SSBU_FIGHT_HASH`'s lines: those count a frame run again as
+  one more, and each game runs others again. A frame run again in the middle of a catch-up has no hash, so 62 to 73 % of the frames are in both, with no gap over 7.
+- **The input delay is fixed at 1.** The one the handshake takes for 60 ms, 5 frames, hides the lag: 0 and 1 rollbacks in a minute.
+- **Another seed in one game is no fault:** the handshake gives both the host's. The fault on purpose is `SSBU_RB_TEST_SPLIT` with `SSBU_RB_TEST_SPLIT_KEEP=1`, which the engine has for it.
+- **`pairs/sudden-death`** came with it: two calm bots tie, and the sudden death is a second fight of the same match in both games.
+- **`pairs/split-and-resync`,** asked for by the owner as the "before" of part 2: the games are split on purpose in each fight and a resync joins them again.
 
 ### Phase A as built
 

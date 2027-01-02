@@ -30,8 +30,8 @@ are gone (`engine/rollback/hle_rb_state.c`). The loop mode ends a match as an on
 events, `EV_FIGHT_START` and `EV_FIGHT_OVER`. Three lines of the report had told the sum of all fights since the start and tell this fight's now. The six parts, their order and why there is no `core/lifetime.h` yet: "C5's work on
 `rollback/`" in the architecture. New there, and for the owner to accept: a fight is a lifetime of its own inside a match, as a sudden death is a second one.
 
-**Tests that play the game** (ADR [0019](adr/0019-a-test-starts-in-the-fight.md), parts T1 to T3 built): `dev play-test` plays the files of `tests/play/`, which are of a kind each: `menus/` and `whole/` skip nothing, `fights/` go
-straight from the start-up into the match they set (`engine/game/fight_test/hle_shortcut.c`), and one test in `whole/` holds that shortcut to a match picked by hand. C5's 20 matches, rollback off and on, are two of them. A run that stuck says "did not get there", not "failed". The presses follow the screen's name, and there is one copy of them. [How to use it](dev/played-tests.md).
+**Tests that play the game** (ADR [0019](adr/0019-a-test-starts-in-the-fight.md), parts T1 to T3 and T5 built): `dev play-test` plays the files of `tests/play/`, which are of a kind each: `menus/` and `whole/` skip nothing, `fights/` go
+straight from the start-up into the match they set (`engine/game/fight_test/hle_shortcut.c`), and one test in `whole/` holds that shortcut to a match picked by hand. C5's 20 matches, rollback off and on, are two of them. A run that stuck says "did not get there", not "failed". The presses follow the screen's name, and there is one copy of them. `pairs/` (T5) starts two games on this PC that play each other over the direct link on 127.0.0.1, with a slow link made up, and compares each fight's final hashes frame by frame. [How to use it](dev/played-tests.md).
 
 C4, second half: the crash handlers, their reports and the minidumps are in `engine/diag/crash.c`, moved out of `engine/core/host.c` without a change of logic.
 
@@ -159,6 +159,11 @@ Tests that play the game, on the same PC, 2027-01-01:
 - `dev play-test fights`, by the shortcut: 20 matches with rollback off in 301 s (as fast as it goes) and 20 with it on in 413 s (speed 4); through the menus they took 521 and 488 s, both at
   speed 4. All 20 fights the same line by line in each; 20 of 20 rolled back, no rollback refused. Handles do not grow (691 at match 2, 685 at match 20; with rollback 708 at match 4, 704 at
   match 20). Memory from match 5 to match 20: +34 MB with rollback off, going up and down by as much on the way, and +10 MB with it on.
+- Two games (`pairs/`, 60 ms one way, input delay 1), on the engine with part 1 of `rollback/` in it. `three-matches`, 281 s: 2,409, 2,372 and 2,320 frames in both games, none different; some 390 rollbacks a fight in one game and 690 in the other, none
+  refused; a report of each fight in each game, both closed with exit 0, no address but 127.0.0.1 in the logs. `sudden-death`, 140 s: a tie and its sudden death, 2,613 and 1,182 frames, none different, a report of both fights. With the games split on purpose
+  (`SSBU_RB_TEST_SPLIT=600`, kept) `three-matches` fails: fight 1 differs from frame 611 on.
+  `split-and-resync`, 187 s: the same split without "kept", in each of two fights. Found at logic frame 609, one resync in each game, alike again from 616 at the latest and to the end (2,314 and 2,351 frames, none different in the final hashes). The reports say 1 and 2 frames
+  different in the first fight, 2 and 3 in the second: each fight its own, nothing carried over. It is the "before" for part 2 of `rollback/`.
 - The shortcut against a match picked by hand (`whole/by-hand-or-shortcut`): the same for all 9,000 frames of a 2:30 match. To get there, the fixed random state had to be given to every match of a
   test run, not to debug matches alone, and the clock to be set to 2:30.
 - `menus/pick-and-fight` (11 s) and `whole/two-matches` (two fights picked by hand and back to the main menu) pass, and close well. Two runs made to stick said "did not get there", with the
@@ -227,9 +232,10 @@ Setup's page after that build, on the same PC, 2026-12-31: it stood at "100 / 10
 - **The test build:** whether the port opened by itself (UPnP) or by hand in the match over the internet, how far apart the two were, and whether the friend's PC had
   a compiler before its setup. No log of that match was read.
 
+- **Two games (`pairs/`):** the relay, a lobby, a room's code and the game's Online mode; one of the two leaving; whether memory grows (three matches are too few to say: each game went from 4.8 to 5.6 GB in them); other fighters and stages; a run with `--hidden`.
 - **Played tests:** Linux and macOS (the runner and the shortcut are for Windows), the shortcut with other rules than a new save's or more than two players, the benchmark on the engine with the shortcut in it (off, it hooks nothing), a run with `--hidden`, and of the tools that take the shared presses now all but `dev bench`: only loaded, not run. What has no test: `dev play-test --gaps`.
 - **C5:** online matches one after the other (the loop mode does most of what they do at their end, not all), a session of hours, and other cards. macOS was not compiled.
-  Part 1 of `rollback/`: no online match and no sudden death was played on it, so the report of a real one, and the two events around a sudden death, were only read in the code. `tests/core`, `tests/desktop`, `test_installer.py` and the rest of the suite were not run.
+  Part 1 of `rollback/`: two games over the direct link and a sudden death were played on it; the match's report of an Online match was only read in the code (a direct-link match writes none, so `pairs/` cannot see what it says of desyncs and resyncs). `tests/core`, `tests/desktop`, `test_installer.py` and the rest of the suite were not run.
 - **C4:** macOS was converted by script and compared, not compiled, the crash handler's move included; its own test build (`tests/test_mac_build.py`) names the new file. No crash was made on Linux after the move. A report of a real crash in the middle of a match, and the rollback's report since it takes its lines from the log, were
   not seen; the crash on purpose was at the start. No match between two games was played on it.
 - **C3:** only the benchmark match was played; the game's own menu was tried by tests alone. The carry-over was not tried on a copy of a
@@ -277,7 +283,7 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
 ## To decide
 
 - What to take for the product from Brawl Online and 4Glory, which the owner named on 2027-01-01 as references for the goals beside the seven for the structure: a replay of every online
-  match, the set and its history in one place, a page of rules. What each does and how far it was read: section 2 of the architecture. Nothing of it is decided or begun; the test in which two games play a match is, as T5 (Next action).
+  match, the set and its history in one place, a page of rules. What each does and how far it was read: section 2 of the architecture. Nothing of it is decided or begun; the test in which two games play a match is built, as T5.
 - Which settings ranked gets of its own, when it is taken up again: a limit on the opponent's ping is the first candidate (Quickplay has one). Everything else is shared with the
   other modes and in the one `settings.ini` ([0010](adr/0010-one-table-of-settings.md)).
 - Mod support as a long-term goal: the order of work and what a native mod is ([proposal](research/2026-12-31-mod-support.md)). Its first step, measuring which popular mods
@@ -286,6 +292,6 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
 
 ## Next action
 
-**T5, a played test with two games** (the architecture's "Played tests"; the owner's word, 2027-01-01): `dev play-test pairs/...` starts two games on this PC that play a rollback match over the direct link on 127.0.0.1, and compares them. It comes before part 2 of `rollback/` (what the two games found of each other: hashes, resync, a desync's report), because that part and the three after it hold what only a second game fills. Part 1 is committed, as a move and then its logic, and not pushed. The benchmark
+**Part 2 of `rollback/`** (what the two games found of each other: hashes, resync, a desync's report), once its plan is written and the owner has approved it. The test it waited for is there: after each part, `dev play-test pairs` beside the 20 matches. Part 1 is committed, as a move and then its logic, and not pushed. The benchmark
 fight and the 20 matches are compared after each. B2 to B5 are independent of one another, but B4 needs B3. Still open
 from A2: runs on an AMD card, a two-card laptop and a Steam Deck.

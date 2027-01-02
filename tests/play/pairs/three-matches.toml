@@ -1,0 +1,21 @@
+about = "two games on this PC play three matches with each other, a slow link between them: the same fight in both"
+covers = ["online-match"]
+
+[match]
+fighters = ["mario", "donkey"]
+stage = "battle_field"
+minutes = 1
+
+[run]
+matches = 3
+lag = 60    # ms one way
+delay = 1   # frames: what the handshake would take, 5, hides the lag, and nothing is rolled back
+
+[expect]
+in_step = true
+desyncs = 0
+rolled_back = 3
+refused_rollbacks = 0
+matches = 3
+reports = true
+closes = true

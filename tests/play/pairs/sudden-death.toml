@@ -1,0 +1,22 @@
+about = "two games: a tie, and the sudden death after it is one fight in both"
+covers = ["sudden-death"]
+
+[match]
+fighters = ["mario", "donkey"]
+stage = "battle_field"
+minutes = 1
+
+[run]
+lag = 60
+delay = 1
+bot = "calm"   # they stay where they stand, so nobody loses a stock
+tie = true
+
+[expect]
+in_step = true
+desyncs = 0
+rolled_back = 2
+refused_rollbacks = 0
+sudden_deaths = 1
+reports = true
+closes = true

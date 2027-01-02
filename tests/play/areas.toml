@@ -42,7 +42,16 @@ about = "rollback with other fighters and stages than the standard ones"
 kinds = ["fights"]
 [area.sudden-death]
 about = "a tie and the sudden death after it"
-kinds = ["fights"]
+kinds = ["fights", "pairs"]
 [area.shortcut]
 about = "a match picked by hand is the same fight as one set by the test"
 kinds = ["whole"]
+[area.online-match]
+about = "two games play each other over a slow link, match after match, and stay the same"
+kinds = ["pairs"]
+[area.other-leaves]
+about = "one of two games is closed in a match: the other says so and goes on"
+kinds = ["pairs"]
+[area.resync]
+about = "two games that came apart are joined again by a resync, and each fight's report counts its own"
+kinds = ["pairs"]

@@ -1,0 +1,22 @@
+about = "two games split on purpose, in each of two matches: a resync joins them again, and the reports say so"
+covers = ["resync"]
+
+[match]
+fighters = ["mario", "donkey"]
+stage = "battle_field"
+minutes = 1
+
+[run]
+matches = 2
+lag = 60
+delay = 1
+split = 600   # from this frame on the first game plays its fighter with a stick the other never hears of, until its first resync: in every fight
+
+[expect]
+in_step = true   # the resync runs the frames apart again, and their new hashes are what is compared
+resyncs = 1
+rolled_back = 2
+refused_rollbacks = 0
+matches = 2
+reports = true
+closes = true
