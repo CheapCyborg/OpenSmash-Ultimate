@@ -6,7 +6,7 @@ Status: **accepted** by the owner on 2026-12-30, with eight refinements that are
 [`../research/2026-12-30-phase-a-build-foundation.md`](../research/2026-12-30-phase-a-build-foundation.md).
 
 Evidence is cited as `path:line`. Paths that start with a project name (`mkw/`, `totk/`, `kalamar/`, `las/`,
-`sw/`, `recompia/`, `longshot/`) are in the local clones under `G:\Projects\opensmash-references\`; the commits
+`sw/`, `recompia/`, `longshot/`, `brawlonline/`) are in the local clones under `G:\Projects\opensmash-references\`; the commits
 inspected are listed in section 2. All other paths are in this repository as it is today.
 
 Names used here: **engine** (the C program that runs the game: `engine/` → `ssbu.exe`), **game library**
@@ -75,7 +75,45 @@ changed **0.7 s**; the widest header changed **6.3 s**; nothing changed **0.4 s*
 
 Our licence is GPL-3.0-or-later, so ideas and code from all seven are usable with attribution in `NOTICE.md`.
 None of the seven has rollback netcode, a ranked mode, or a separate desktop app as large as ours: those parts
-are ours to design.
+are ours to design, with the two projects below to measure them against.
+
+### Two references for the product (2027-01-01)
+
+The seven above say how to build it. These two say what it should be for the people who play: both are a rollback
+service for a Smash game with accounts, ranked play and a launcher, which none of the seven has. The owner named
+them on 2027-01-01. They are for the goals; the seven stay the references for the structure.
+
+| Project | What it is | Seen at | Licence | What it does best for a player |
+|---|---|---|---|---|
+| **Brawl Online** ([site](https://brawlonline.net), `sarahkittyy/brawlonline.net`) | Rollback and servers for Project+ (a mod of Brawl) on a Dolphin of its own, on a real Wii, and on a recompiled Brawl started from the same launcher. Open since October 2026; its own report of 2026-11-12 counts over 150,000 matches and over 100 updates | commit `9930460d` (about 6,400 commits in three months) and the site, both on 2027-01-01 | Each part its own: Dolphin and the server GPL-2.0-or-later, the launcher GPL-3.0, the game's code MIT, the Wii's app GPL-3.0-or-later. `NOTICE` names none for `core/`, `harness/`, `docs/`, `tools/` and `website/` | **Everything in one place:** the launcher sets the game up and holds play, rooms, ranked, the leaderboard, replays, history, watching and profiles. **Every online game is kept** as a replay, its best moments are found for the player, and a set and its games are one row. **Ranked** is sets of best of three with a plain rating; a rank with tiers is drawn from the rating and changes nothing else. **Live games can be watched** from the players' inputs, through the server. **It tells what it measured:** a frame of input delay less, in milliseconds, and how much faster a rollback got |
+| **4Glory** ([site](https://4glory.gg)) | Rollback for Smash 4 (Wii U) in a native PC program, with matchmaking, rooms and ranked. A closed alpha by invitation, Windows first | the site alone, six pages, on 2027-01-01. Its repository (`skierrz/4glory`, named in the site's footer) answers "not found"; the site says the source is to be public at launch | The site says GPL-3.0-or-later; there is no source to read | **The way in is short and checked:** a player reserves a connect code on the site before there is anything to download, and the launcher checks the player's own game files against a checksum before the first start. **Mods have ladders of their own:** every player's active mod files are compared before a game, and a modded setup is ranked apart from the plain game. **The rules are written before the doors open:** fair play, what a ban is and how to appeal, what is stored about a player, that nothing of the game is hosted, and that coding tools are used |
+
+What both have that ours can be measured against (none of it is decided here, and ranked play is not being worked on):
+
+- **Two games play an online match on one PC with nobody at the controls, and their states are compared, as a test.**
+  Brawl Online's harness (`harness/`, 229 files; `docs/harness-protocol.md`) starts the game, holds the controllers,
+  reads memory, hosts and joins a rollback match and compares the two sides. Ours did that once (2026-12-31, a private
+  room between two games, 8,260 frames compared), but `dev play-test` starts one game that plays both sides
+  (section 13). So every phase since reports an online match as not played.
+- **Every online match is kept.** Both save it without being asked, as a file of inputs that plays back the same,
+  which only a game that runs the same on two PCs can do. Ours has the game's own replays, saved by hand after a
+  match; one of a rollback match was not tried here.
+- **The player sees a set, a rating and a history in one place,** in the launcher and on a page of the site.
+  Section 12 puts results, rating and leaderboards in the game; that work rests with ranked.
+- **The public pages exist:** what to own, what is free, the rules, what is stored, who to write to. Ours are in the
+  guides of `docs/player/` (what to own, and "Logs and privacy" in the multiplayer guide); there is no page of rules.
+
+What not to take: Brawl Online runs an emulator, so its save and load of a whole machine and its Dolphin code do not
+fit a recompiled game; its launcher is a fork of another project's and grew one feature at a time, which its own
+redesign document says. Neither shows how it pays for its servers. Code or text may be taken from Brawl Online only
+out of a part whose licence `NOTICE` names and ours allows, with attribution in `NOTICE.md`; from the parts without
+one, and from 4Glory, ideas alone.
+
+**How far this was read.** Brawl Online: `README.md`, `NOTICE`, `CONTRIBUTING.md`, the list of its 12,182 files, the
+first page and the headings of 13 of its 63 design documents, and four pages of the site. Its code was not read; it is
+cloned beside the seven as `brawlonline/`, without its submodules, to be read and never built or run. 4Glory: the six pages; nothing could be tried, the leaderboard and the rooms ask
+for a sign-in, and the site gives no number of players or matches. What each claims of its netcode is its own claim:
+nothing of either was run or measured here.
 
 ---
 
@@ -1143,8 +1181,13 @@ B3's part that plays the game, taken early: C5's large part is checked by playin
 | **T3. Straight to the fight** | No select screens between matches (the results are pressed through: they belong to a match's end) | Time outside the fights under half of today's 39 %: **missed, it is 25 %** (20 matches with rollback, speed 4), nearly all of it the results screens; no fighter loaded that does not play; the same comparison passes |
 | **T4. The fight again** | The fight's first frame from a saved state | The same fight begins again in under a second, the same line by line |
 
-T4 is wanted when a fight itself is worked on. Online files,
-recorded menu tests and pictures of our own menu come later, as needed.
+| **T5. Two games** (planned 2027-01-01, before part 2 of `rollback/`) | A kind `pairs/`: two games on this PC play a rollback match with each other over the direct link on 127.0.0.1, bots on the pads, a slow link made up (`SSBU_NET_SIM`) so that rollbacks happen. No lobby, no relay, no server | `dev play-test pairs/three-matches` passes: the two games' fights are the same line by line, neither reports a desync or refuses a rollback, each writes its fight's report, three matches follow one another, both close, nothing is left running. A fault put in on purpose makes it fail |
+
+T4 is wanted when a fight itself is worked on. T5 comes before the rest of C5's work on `rollback/`: parts 2 to 5 there
+hold what one game knows of the other, and the loop mode has no other game. It is the one test that starts two games;
+what it measures of speed or memory of a frame counts for nothing, the two share the processor and the card. It does
+not cover the relay, a lobby, a room entered by its code, or the game's Online mode, which needs the official servers
+and is never started from here. Recorded menu tests and pictures of our own menu come later, as needed.
 
 ### Phase A as built
 

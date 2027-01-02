@@ -276,6 +276,8 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
 
 ## To decide
 
+- What to take for the product from Brawl Online and 4Glory, which the owner named on 2027-01-01 as references for the goals beside the seven for the structure: a replay of every online
+  match, the set and its history in one place, a page of rules. What each does and how far it was read: section 2 of the architecture. Nothing of it is decided or begun; the test in which two games play a match is, as T5 (Next action).
 - Which settings ranked gets of its own, when it is taken up again: a limit on the opponent's ping is the first candidate (Quickplay has one). Everything else is shared with the
   other modes and in the one `settings.ini` ([0010](adr/0010-one-table-of-settings.md)).
 - Mod support as a long-term goal: the order of work and what a native mod is ([proposal](research/2026-12-31-mod-support.md)). Its first step, measuring which popular mods
@@ -284,6 +286,6 @@ rest are plans. [0015](adr/0015-ready-is-asked-of-the-driver.md) to [0017](adr/0
 
 ## Next action
 
-Part 2 of `rollback/`, what the two games found of each other (hashes, resync, a desync's report), when the owner says so. Part 1 is committed, as a move and then its logic, and not pushed. The benchmark
+**T5, a played test with two games** (the architecture's "Played tests"; the owner's word, 2027-01-01): `dev play-test pairs/...` starts two games on this PC that play a rollback match over the direct link on 127.0.0.1, and compares them. It comes before part 2 of `rollback/` (what the two games found of each other: hashes, resync, a desync's report), because that part and the three after it hold what only a second game fills. Part 1 is committed, as a move and then its logic, and not pushed. The benchmark
 fight and the 20 matches are compared after each. B2 to B5 are independent of one another, but B4 needs B3. Still open
 from A2: runs on an AMD card, a two-card laptop and a Steam Deck.
